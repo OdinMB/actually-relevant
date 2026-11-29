@@ -15,6 +15,7 @@ import 'dotenv/config'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { apiCheck } from './apiCheck.js'
+import { failedCallsSection } from './failedCalls.js'
 import { loadFixtures, type Fixtures } from './fixtures.js'
 import { excludedIds, fixtureMismatch } from './freshSample.js'
 import { classifyDb, openReadOnlyDb, readOnlyStatus } from './readOnlyDb.js'
@@ -175,7 +176,7 @@ async function main(): Promise<void> {
     thisRunUsd: ctx.spentThisRunUsd(),
     rating,
   })
-  writeFileSync(join(out, 'results.md'), report + cap.section())
+  writeFileSync(join(out, 'results.md'), report + failedCallsSection(ctx.failures()) + cap.section())
   console.log(cap.line())
   console.log(
     `wrote ${join(out, 'results.md')}${rating.written ? ', rating-sets.json, rating-key.json' : '; the existing rating deliverable was left as it was'}`,

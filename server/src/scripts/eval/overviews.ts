@@ -50,6 +50,7 @@ import 'dotenv/config'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { config } from '../../config.js'
+import { failedCallsSection } from './failedCalls.js'
 import { createEvalContext } from './models.js'
 import { OVERVIEW_FACT_SOURCES, parseOverviewOptions, type OverviewOptions, type OverviewStep } from './options.js'
 import { classifyDb, openReadOnlyDb, readOnlyStatus, type ReadOnlyDb } from './readOnlyDb.js'
@@ -641,8 +642,12 @@ async function main(): Promise<void> {
     }
 
     const file = join(out, overviewReportName(opts))
-    writeFileSync(file, renderOverviewReport({ ...report, thisRunUsd: ctx.spentThisRunUsd(), folderUsd: ctx.spentUsd() }) + cap.section())
+    writeFileSync(
+      file,
+      renderOverviewReport({ ...report, thisRunUsd: ctx.spentThisRunUsd(), folderUsd: ctx.spentUsd() }) + failedCallsSection(ctx.failures()) + cap.section(),
+    )
     for (const s of skipped) console.log(`${s.step}: ${s.reason}`)
+    if (ctx.failures().length > 0) console.log(`${ctx.failures().length} calls failed or had an attempt fail: see "Failed calls" in the report`)
     console.log(cap.line())
     console.log(`wrote ${file}; model calls this run: ${ctx.liveCalls()}; Tavily searches this run: ${tavily.liveRequests()}`)
   } finally {

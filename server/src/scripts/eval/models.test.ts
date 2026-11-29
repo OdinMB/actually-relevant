@@ -1,9 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { AIMessage } from '@langchain/core/messages'
+import { InternalServerError } from 'openai'
 import { z } from 'zod'
+import { noteFailedAttempt } from '../../lib/requestFailure.js'
+import { SpendCapReached } from '../../lib/spendCap.js'
 import {
   costOf,
   classifyOutcome,
@@ -13,21 +16,27 @@ import {
   cacheKey,
   createEvalContext,
   HOLD_OUTPUT_TOKENS,
+  SPEND_CAP_REACHED,
   versionedSchemaName,
 } from './models.js'
 import type { CallRecord } from './types.js'
 
-/** The client factory's model: each live call waits until the test answers it, or fails it. */
-const llm = vi.hoisted(() => ({ waiting: [] as ((outcome: 'answer' | 'fail') => void)[] }))
+/**
+ * The client factory's model: each live call waits until the test answers it, or fails it; or, while
+ * `script` is set, runs it in the call's own context, as the SDK's requests run in it.
+ */
+const llm = vi.hoisted(() => ({ waiting: [] as ((outcome: 'answer' | 'fail') => void)[], script: null as (() => Promise<unknown>) | null }))
 vi.mock('../../services/llm.js', () => ({
   createChatModel: () => ({
     withStructuredOutput: () => ({
       invoke: () =>
-        new Promise((resolve, reject) => {
-          llm.waiting.push(outcome =>
-            outcome === 'fail' ? reject(new Error('429 rate limit')) : resolve({ raw: new AIMessage({ content: '{"ok":true}' }), parsed: { ok: true } }),
-          )
-        }),
+        llm.script
+          ? llm.script()
+          : new Promise((resolve, reject) => {
+              llm.waiting.push(outcome =>
+                outcome === 'fail' ? reject(new Error('429 rate limit')) : resolve({ raw: new AIMessage({ content: '{"ok":true}' }), parsed: { ok: true } }),
+              )
+            }),
     }),
   }),
 }))
@@ -183,6 +192,96 @@ describe('createEvalContext', () => {
     expect((await settle('prompt 3', 'fail')).outcome).toBe('error')
     expect((await settle('prompt 4', 'answer')).outcome).toBe('ok')
     expect(ctx.liveCalls()).toBe(3)
+  })
+})
+
+describe('createEvalContext: why a call failed', () => {
+  const dirs: string[] = []
+  const tempLedger = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'eval-fail-'))
+    dirs.push(dir)
+    return join(dir, 'calls.jsonl')
+  }
+  afterEach(() => {
+    llm.script = null
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true })
+  })
+  const schema = z.object({ ok: z.boolean() })
+  const sol = arm('gpt-6.1-sol', 'high')
+  const answer = { raw: new AIMessage({ content: '{"ok":true}' }), parsed: { ok: true } }
+  const busy = { status: 503, type: 'server_error', message: 'Overloaded', settledUsd: 1.31 }
+  const logLines = (cacheFile: string) =>
+    readFileSync(join(dirname(cacheFile), 'failures.jsonl'), 'utf8')
+      .trim()
+      .split('\n')
+      .map(l => JSON.parse(l) as Record<string, unknown>)
+
+  it('records why a call failed from the attempt the spend guard noted, logs it apart and never caches it, so a rerun tries it again', async () => {
+    const file = tempLedger()
+    llm.script = async () => {
+      noteFailedAttempt(busy)
+      throw new InternalServerError(503, { message: 'Overloaded', type: 'server_error' }, undefined, new Headers())
+    }
+    const ctx = createEvalContext({ cacheFile: file, budgetUsd: 10, concurrency: 1, offline: false })
+    const rec = await ctx.call(sol, 'judge', schema, 'prompt')
+    expect(rec).toMatchObject({ outcome: 'error', failure: { status: 503, type: 'server_error', message: 'Overloaded' }, failedAttempts: [busy] })
+    expect(ctx.failures()).toEqual([rec])
+    expect(logLines(file)).toEqual([
+      expect.objectContaining({ key: rec.key, arm: 'gpt-6.1-sol@high', schema: 'judge', outcome: 'error', failure: rec.failure }),
+    ])
+    expect(logLines(file)[0]).not.toHaveProperty('parsed')
+    expect(existsSync(file)).toBe(false)
+    llm.script = async () => answer
+    expect((await ctx.call(sol, 'judge', schema, 'prompt')).outcome).toBe('ok')
+  })
+
+  it('reads why from the error itself when no attempt was noted, its message sanitized', async () => {
+    const cause = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' })
+    llm.script = async () => {
+      throw Object.assign(new TypeError('fetch failed for key sk-live-abcdef123'), { cause })
+    }
+    const ctx = createEvalContext({ cacheFile: tempLedger(), budgetUsd: 10, concurrency: 1, offline: false })
+    const rec = await ctx.call(sol, 'judge', schema, 'prompt')
+    expect(rec.failure).toEqual({ status: null, type: 'ECONNRESET', message: 'fetch failed for key sk-…: socket hang up' })
+    expect(rec.failedAttempts).toBeUndefined()
+    expect(rec.error).not.toContain('abcdef')
+  })
+
+  it('keeps the failure of an attempt whose retry the cap refused: the call is stopped at the cap, and it was live', async () => {
+    llm.script = async () => {
+      noteFailedAttempt(busy)
+      throw new SpendCapReached('task', 1.31, 0.5)
+    }
+    const ctx = createEvalContext({ cacheFile: tempLedger(), budgetUsd: 10, concurrency: 1, offline: false })
+    const rec = await ctx.call(sol, 'judge', schema, 'prompt')
+    expect(rec).toMatchObject({ outcome: 'skipped', error: SPEND_CAP_REACHED, failure: { status: 503 }, failedAttempts: [busy] })
+    expect(ctx.liveCalls()).toBe(1)
+    expect(ctx.failures()).toEqual([rec])
+    // Refused before anything was sent: no failure, no live call, nothing listed
+    llm.script = async () => {
+      throw new SpendCapReached('task', 1.31, 0.5)
+    }
+    const refused = await ctx.call(sol, 'judge', schema, 'another prompt')
+    expect(refused.failure).toBeUndefined()
+    expect(ctx.liveCalls()).toBe(1)
+    expect(ctx.failures()).toHaveLength(1)
+  })
+
+  it("caches an answer that came after a failed attempt without that attempt, and lists the attempt as this run's alone", async () => {
+    const file = tempLedger()
+    llm.script = async () => {
+      noteFailedAttempt(busy)
+      return answer
+    }
+    const ctx = createEvalContext({ cacheFile: file, budgetUsd: 10, concurrency: 1, offline: false })
+    const rec = await ctx.call(sol, 'judge', schema, 'prompt')
+    expect(rec).toMatchObject({ outcome: 'ok', failedAttempts: [busy] })
+    expect(rec.failure).toBeUndefined()
+    expect(ctx.failures()).toEqual([rec])
+    expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('failedAttempts')
+    const rerun = createEvalContext({ cacheFile: file, budgetUsd: 10, concurrency: 1, offline: true })
+    expect((await rerun.call(sol, 'judge', schema, 'prompt')).failedAttempts).toBeUndefined()
+    expect(rerun.failures()).toEqual([])
   })
 })
 

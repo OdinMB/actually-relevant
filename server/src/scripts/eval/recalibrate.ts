@@ -26,6 +26,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { Fixtures } from './fixtures.js'
 import { isPhase1Sample, PHASE1_FOLDER } from './freshSample.js'
+import { failedCallsSection } from './failedCalls.js'
 import { createEvalContext, estimateCallUsd } from './models.js'
 import { parseRecalibrationOptions, type RecalibrationStep } from './options.js'
 import { sampleFor } from './recalibration.js'
@@ -130,7 +131,9 @@ async function main(): Promise<void> {
       thisRunUsd: ctx.spentThisRunUsd(),
       ledgerUsd: ctx.spentUsd(),
       budgetUsd: opts.budget,
-    }) + cap.section(),
+    }) +
+      failedCallsSection(ctx.failures()) +
+      cap.section(),
   )
   for (const s of skipped) console.log(`${s.step}: ${s.reason}`)
   console.log(cap.line())

@@ -18,6 +18,7 @@ import 'dotenv/config'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { config } from '../../config.js'
+import { failedCallsSection } from './failedCalls.js'
 import { createEvalContext } from './models.js'
 import { parseResearchOptions, type ResearchOptions } from './options.js'
 import { classifyDb, openReadOnlyDb, readOnlyStatus } from './readOnlyDb.js'
@@ -133,7 +134,9 @@ async function main(): Promise<void> {
       thisRunUsd: ctx.spentThisRunUsd(),
       creditsRecorded: tavily.creditsRecorded(),
       relevanceMin,
-    }) + cap.section(),
+    }) +
+      failedCallsSection(ctx.failures()) +
+      cap.section(),
   )
   writeFileSync(join(out, names.drafts), renderDrafts({ stories, results: run.results, siteUrl: config.siteUrl }))
   console.log(cap.line())
