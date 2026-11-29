@@ -4,6 +4,26 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Story context's record check, 2026-11-29
+
+Run in a cloud session on branch `claude/project-thread-egeer5` at commit d270e020 (a record check blanks a credit or a place its source does not state before the fact check, `.context/story-context.md`, step 8) against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `gate-credit-2026-11-29` ($3.50). Command: `eval:overviews -- --out ../DOCS/2026-11-29_record-check --steps context --half judge --budget 9 --cap gate-credit-2026-11-29`, the folder seeded with the caches of `DOCS/2026-11-28_figures-judge-2` (so `--budget` covers their $4.19 too, as that run's did): every call before the record check answers from the cache, and the before column is that run's. 13 judged gap keys, one run, no story failed.
+
+| Measure | Bar | Before (2026-11-28, 900ef161) | Now (d270e020) | Verdict |
+|---|---|---|---|---|
+| Figure facts with every structured field right | ≥ 95% | 65.8% of 158 | not measured (67.9% of 28) | not measured |
+| Wrong credited / wrong place | report only | 25 / 20 | 3 / 2 of 28 | |
+| Invented numbers the fact check passed | none | 2 | 0 of 28 | not measured |
+| Box items found unsupported | none | 11 | 2 | missed |
+| Wasted searches a story | ≤ 1 | 1.23 | 1.31 | missed |
+| Must needs not in the story met by kept cards | ≥ 60% | 0.0% | 3.7% | missed |
+| Notes `model` places that add to the text | ≥ 85% | 90.5% | 94.7% | met |
+| Cost a story, the whole first pass at flex | ≤ $0.20 | $0.040 | $0.040 | met |
+
+- **The fields bar was not measured.** Two strong-judge calls failed and settled at their full reservations ($1.31 each), which left $0.56, under one more reservation, so the fields judge made 1 new call and the rest were refused at the cap. Its 28 labels are that call's and those the cache kept from 2026-11-28, which a batch of the judge keeps only when the record check changed none of its figure facts: the share says next to nothing of the change. The failed calls left no error the eval records; the context gate of 2026-11-28 lost its first label call the same way.
+- **What the check did:** 17 calls (one or two a story), 166 credits judged `stated` 118 times, `not-stated` 44, `own-voice` 4 and `actor` never, 192 places `stated` 156 times, `not-stated` 30, `not-a-place` 6 and `other-place` never: 48 credits and 36 places blanked, each fact kept. The labels read show the two edges of the rule: a place the statement gives and the support does not is blanked (the judge, which also reads the statement, calls the empty place wrong), and a credit the support gives to a document stays empty as it was before.
+- **Beside it:** box items found unsupported fell from 11 to 2, the write and its checks now reading facts without the blanked fields; one run each, so not yet told apart from noise.
+- **Cost:** the record check $0.0087 at standard price, $0.0007 a story ($0.0003 at flex), about 1,700 input and 420 output tokens a call. The run $0.32 in calls (147 model calls, the strong judge $0.22 of it for 37 calls), plus $2.62 for the two failed calls: $2.94 of the cap, $0.56 left. Measuring the bar takes a rerun of the same command into the same folder under a new cap, where only the fields judge's calls are paid.
+
 ## Research passes' Update notes, 2026-11-29
 
 Run in a cloud session on branch `claude/project-thread-egeer5` at commit c8a0e325 (a later pass's Update note sees each fact's as-of and code's links, and code adds the closing sentence; `.context/prompting.md`, "A note tells a correction from a newer value only when it is shown both moments") against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `gate-notes-2026-11-29` ($3.50). Command: `eval:overviews -- --out ../DOCS/2026-11-29_update-notes --steps pass-pool,update --half judge --repeat 3 --budget 6 --cap gate-notes-2026-11-29`, the folder seeded with the caches of `DOCS/2026-11-27_update-gate`, so `--budget` covers their $2.43 too. The first passes were paid again (a pass's extraction changed at 900ef161), so the cases are not those of 2026-11-27: 6 key, 12 wrong-number, 2 wrong-year, 12 benign from 12 stories (5 of 17 had no first-pass version; 36 planted values refused by the sanity check). The note judge and the scorer are unchanged. Replaces the `update` table of 2026-11-27 below.
