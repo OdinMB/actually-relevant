@@ -15,7 +15,7 @@
 import { config } from '../../../config.js'
 import { refreshStands, standsFacts, type MemberFact, type OfferedFact } from '../../../services/overviewStands.js'
 import { ROLE_KINDS, type LinkStory, type Role } from '../../../services/overviewTypes.js'
-import { renderFact, type ContextFactData } from '../../../services/storyContextChecks.js'
+import { renderFact, sourceWords, type ContextFactData } from '../../../services/storyContextChecks.js'
 import { versionedSchemaName } from '../models.js'
 import { runNumbers } from '../repeats.js'
 import type { SuiteContext } from '../types.js'
@@ -86,7 +86,7 @@ export function standsFactFixtures(kept: readonly KeptLine[], size: number): Con
         .map(f => f.counted)
         .filter(Boolean)
         .join('; '),
-      sentence: l.facts.map(f => f.passage ?? f.supportingSentence).join(' '),
+      sentence: l.facts.map(sourceWords).join(' '),
     }
   })
   return {

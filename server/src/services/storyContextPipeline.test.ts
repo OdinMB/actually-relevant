@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { ZERO_USAGE } from '../lib/llmUsage.js'
 import { promptText } from '../lib/promptCache.js'
 import { TavilyError } from '../lib/tavily.js'
-import type { BoxesAnswer, ContextExtraction, FigureAnswer, GapList } from '../schemas/storyContext.js'
+import type { BoxesAnswer, ContextExtraction, CreditAnswer, FigureAnswer, GapList, PlaceAnswer } from '../schemas/storyContext.js'
 import { contextFact } from '../test/contextFixtures.js'
 import {
   buildStoryContext,
@@ -102,6 +102,8 @@ interface Fakes {
   structured?: Record<string, Partial<typeof fields>>
   /** The figure check's answer for a figure, by its id; `given` for every figure not named. */
   figures?: Record<string, FigureAnswer>
+  /** The record check's answers for a fact, by its id; `stated` for every field not named, `none` where the fact has none. */
+  records?: Record<string, { credited?: CreditAnswer; place?: PlaceAnswer }>
   /** Labels the checks reject. */
   reject?: string[]
   answers?: Record<string, ContextSearchAnswer>
@@ -127,6 +129,14 @@ function fakeDeps(f: Fakes = {}) {
       if (step === 'structure') parsed = { facts: [...prompt.matchAll(/<FACT id="([^"]+)"/g)].map(m => ({ id: m[1], ...fields, ...f.structured?.[m[1]!] })) }
       else if (step === 'figure-check')
         parsed = { figures: [...prompt.matchAll(/<FIGURE id="([^"]+)"/g)].map(m => ({ id: m[1], inSource: f.figures?.[m[1]!] ?? 'given' })) }
+      else if (step === 'record-check')
+        parsed = {
+          facts: [...prompt.matchAll(/<FACT id="([^"]+)">\n((?:<CREDITED>.*\n)?)((?:<PLACE>.*\n)?)/g)].map(m => ({
+            id: m[1],
+            credited: m[2] ? (f.records?.[m[1]!]?.credited ?? 'stated') : 'none',
+            place: m[3] ? (f.records?.[m[1]!]?.place ?? 'stated') : 'none',
+          })),
+        }
       else if (step === 'gap-list') parsed = f.gap ?? gap('yes')
       else if (step === 'extract')
         parsed = f.extract
@@ -641,6 +651,66 @@ describe('buildStoryContext: the figure check before the fact check', () => {
     expect(out).toMatchObject({ status: 'failed', outcome: 'technical', error: 'fact-check: error', facts: [] })
     expect(out.record.calls.map(c => c.step)).toContain('figure-check')
     expect(out.record.removedFigures).toEqual([])
+  })
+})
+
+describe('buildStoryContext: the record check before the fact check', () => {
+  const allCovered = { ...gap('yes'), slots: gap('yes').slots.map(s => ({ ...s, covered: 'yes' as const })) }
+  const withRecords: Fakes = {
+    gap: allCovered,
+    structured: {
+      S0F1: { value: 2_880_000, unit: 'hectares', counted: 'area burned', credited: 'Indonesia’s disaster agency', creditedKind: 'official', place: 'Riau' },
+      S0F2: { place: 'Indonesia' },
+    },
+  }
+
+  it('checks credits and places after the figure check, and the fact check is shown a fact without the field its source does not state', async () => {
+    const { deps, prompts } = fakeDeps({ ...withRecords, records: { S0F1: { credited: 'own-voice' } } })
+    const out = await buildStoryContext(input(), deps)
+
+    expect(out.record.calls.map(c => c.step)).toEqual(['structure', 'gap-list', 'figure-check', 'record-check', 'fact-check', 'write'])
+    const check = prompts['fact-check']![0]!
+    expect(check).not.toContain('credited to: Indonesia’s disaster agency')
+    expect(check).toContain('place: Riau')
+    // The fact stays, with its figure and place, its credit gone
+    expect(out.facts.map(f => [f.ref, f.value, f.credited, f.creditedKind, f.place, f.verdict])).toEqual([
+      ['S0F1', 2_880_000, '', null, 'Riau', 'supported'],
+      ['S0F2', null, '', null, 'Indonesia', 'supported'],
+    ])
+    expect(out.record.blankedFields).toEqual([{ ref: 'S0F1', field: 'credited', value: 'Indonesia’s disaster agency', answer: 'own-voice' }])
+  })
+
+  it('makes no record call and records no blank when no fact carries a credit or a place', async () => {
+    const { deps } = fakeDeps({ gap: allCovered })
+    const out = await buildStoryContext(input(), deps)
+    expect(out.record.calls.map(c => c.step)).not.toContain('record-check')
+    expect(out.record.blankedFields).toEqual([])
+  })
+
+  it('fails the run as technical when the record call gives no answer, with nothing stored, no fact check, and the call’s transient flag', async () => {
+    for (const transient of [true, false]) {
+      const { deps, prompts } = fakeDeps(withRecords)
+      const original = deps.call
+      deps.call = async (step, schema, prompt) =>
+        step === 'record-check' ? { parsed: null, outcome: 'error', usage: ZERO_USAGE, costUsd: 0, model: 'm', transient } : original(step, schema, prompt)
+      const out = await buildStoryContext(input(), deps)
+
+      expect(out, `transient ${transient}`).toMatchObject({ status: 'failed', outcome: 'technical', error: 'record-check: error', transient, facts: [] })
+      expect(prompts['fact-check']).toBeUndefined()
+      expect(out.record.blankedFields).toEqual([])
+    }
+  })
+
+  it('records no blank when the fact check fails after the record check answered: the run stores no fact', async () => {
+    const { deps } = fakeDeps({ ...withRecords, records: { S0F2: { place: 'not-stated' } } })
+    const original = deps.call
+    deps.call = async (step, schema, prompt) =>
+      step === 'fact-check' ? { parsed: null, outcome: 'error', usage: ZERO_USAGE, costUsd: 0, model: 'm' } : original(step, schema, prompt)
+    const out = await buildStoryContext(input(), deps)
+
+    expect(out).toMatchObject({ status: 'failed', outcome: 'technical', error: 'fact-check: error', facts: [] })
+    expect(out.record.calls.map(c => c.step)).toContain('record-check')
+    expect(out.record.blankedFields).toEqual([])
   })
 })
 

@@ -7,7 +7,7 @@
 import { ZERO_USAGE } from '../lib/llmUsage.js'
 import { promptText } from '../lib/promptCache.js'
 import type { FactCheck } from '../schemas/research.js'
-import type { BoxesAnswer, ContextExtraction, FigureCheck, GapList, StructureAnswer, StructuredFact, WrittenBox } from '../schemas/storyContext.js'
+import type { BoxesAnswer, ContextExtraction, FigureCheck, GapList, RecordCheck, StructureAnswer, StructuredFact, WrittenBox } from '../schemas/storyContext.js'
 import type { ContextDeps, ContextStep } from '../services/storyContextPipeline.js'
 
 /** What each step's call answers, by its schema; null where the fake answers with nothing. */
@@ -16,6 +16,7 @@ interface StepAnswers {
   'gap-list': GapList
   extract: ContextExtraction | null
   'figure-check': FigureCheck
+  'record-check': RecordCheck
   'fact-check': FactCheck
   write: BoxesAnswer | null
   'box-check': FactCheck
@@ -88,8 +89,8 @@ const answered = <T>(parsed: T | null, step: ContextStep) => ({
 
 /**
  * Answers every step: research's facts structured (S0F1 with a figure), nothing missing, every figure
- * given by its source (the figure check, ADR-0080), all supported, a box with the figure as its tile
- * and a box of sentences. `failWrite` answers the write with nothing; `writeError` fails it as a
+ * given by its source (the figure check, ADR-0080), every credit and place stated, all supported, a
+ * box with the figure as its tile and a box of sentences. `failWrite` answers the write with nothing; `writeError` fails it as a
  * problem that may pass (`transient`) or one that would not (`lasting`).
  */
 export function fakeContextDeps(options: { failWrite?: boolean; writeError?: 'transient' | 'lasting' } = {}): ContextDeps {
@@ -104,6 +105,8 @@ export function fakeContextDeps(options: { failWrite?: boolean; writeError?: 'tr
     // Never asked: the gap list leaves nothing to search, and a search finds nothing
     extract: () => null,
     'figure-check': prompt => ({ figures: captured(prompt, /<FIGURE id="([^"]+)"/g).map(id => ({ id, inSource: 'given' })) }),
+    // Never asked: no structured fact carries a credit or a place
+    'record-check': prompt => ({ facts: captured(prompt, /<FACT id="([^"]+)">/g).map(id => ({ id, credited: 'stated', place: 'stated' })) }),
     'fact-check': allSupported,
     write: () => (options.failWrite ? null : twoBoxes('S0F1', 'S0F2')),
     'box-check': allSupported,

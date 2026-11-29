@@ -3,7 +3,7 @@ import { ZERO_USAGE } from '../lib/llmUsage.js'
 import { promptText } from '../lib/promptCache.js'
 import { AS_OF_RULE } from '../prompts/factRules.js'
 import { coverageExtractionSchema, type Draft, type Extraction, type FactCheck } from '../schemas/research.js'
-import type { FigureAnswer, FigureCheck, GapList } from '../schemas/storyContext.js'
+import type { CreditAnswer, FigureAnswer, FigureCheck, GapList, PlaceAnswer, RecordCheck } from '../schemas/storyContext.js'
 import { articleOf } from './articleVersions.js'
 import { buildResearchedStory } from './researchedStory.js'
 import { runResearchPass, type PassDeps, type PassInput } from './researchPass.js'
@@ -603,6 +603,72 @@ describe('runResearchPass: the figure check before the fact check', () => {
       expect(result.record.context.removedFigures).toEqual([])
       for (const ref of ['S0F1', 'S1F1']) expect(poolFact(result, ref), ref).toMatchObject({ verdict: 'unjudged', structured: { value: 22 } })
     }
+  })
+})
+
+describe('runResearchPass: the record check before the fact check', () => {
+  // Both pages' first fact, S0F1 and S1F1, carries a credit and a place; the second facts carry neither
+  const extractWithRecords = () => ({
+    ...extraction(),
+    facts: extraction().facts.map((f, i) => ({
+      ...f,
+      ...fields,
+      ...(i === 0 ? { credited: 'the energy ministry', creditedKind: 'official', place: 'Pakistan' } : {}),
+    })),
+  })
+  /** The record check's answer: `stated` for every field in the prompt but those `answers` names. */
+  const recordsAnswered =
+    (answers: Record<string, { credited?: CreditAnswer; place?: PlaceAnswer }> = {}) =>
+    (prompt: string): RecordCheck => ({
+      facts: [...prompt.matchAll(/<FACT id="([^"]+)">/g)].map(m => ({
+        id: m[1]!,
+        credited: answers[m[1]!]?.credited ?? 'stated',
+        place: answers[m[1]!]?.place ?? 'stated',
+      })),
+    })
+  const poolFact = (result: { pool: Pool }, ref: string) => result.pool.facts.find(f => f.ref === ref)!
+
+  it("writes a blanked credit into the pool with the fact's verdict, its kind blanked with it, its place and who structured it kept", async () => {
+    const fake = fakeDeps({ extract: extractWithRecords, 'record-check': recordsAnswered({ S1F1: { credited: 'actor' } }) })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(result).toMatchObject({ status: 'completed', outcome: 'written' })
+    expect(poolFact(result, 'S1F1')).toMatchObject({
+      verdict: 'supported',
+      structured: { credited: '', creditedKind: null, place: 'Pakistan', by: { model: 'model-extract', promptVersion: 'research-extract' } },
+    })
+    expect(poolFact(result, 'S0F1')).toMatchObject({
+      verdict: 'supported',
+      structured: { credited: 'the energy ministry', creditedKind: 'official', place: 'Pakistan' },
+    })
+    expect(result.record.context.blankedFields).toEqual([{ ref: 'S1F1', field: 'credited', value: 'the energy ministry', answer: 'actor' }])
+    expect(fake.stepsCalled().indexOf('record-check')).toBeLessThan(fake.stepsCalled().indexOf('facts-check'))
+    const check = fake.calls.find(c => c.step === 'facts-check')!.prompt
+    expect(check.split('the energy ministry').length - 1).toBe(1)
+  })
+
+  it('leaves the fields of a fact the fact check leaves unjudged in the pool, and out of the blanks', async () => {
+    const leavesOutS1F1 = (prompt: string): FactCheck => ({ items: checking()(prompt).items.filter(i => items(prompt)[i.number - 1]?.label !== 'Fact S1F1') })
+    const fake = fakeDeps({
+      extract: extractWithRecords,
+      'record-check': recordsAnswered({ S0F1: { place: 'other-place' }, S1F1: { credited: 'not-stated', place: 'not-stated' } }),
+      'facts-check': leavesOutS1F1,
+    })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(poolFact(result, 'S1F1')).toMatchObject({ verdict: 'unjudged', checkedBy: null, structured: { credited: 'the energy ministry', place: 'Pakistan' } })
+    expect(poolFact(result, 'S0F1')).toMatchObject({ verdict: 'supported', structured: { credited: 'the energy ministry', place: '' } })
+    expect(result.record.context.blankedFields).toEqual([{ ref: 'S0F1', field: 'place', value: 'Pakistan', answer: 'other-place' }])
+  })
+
+  it('fails the pass when the record call gives no answer, with the pool’s facts unjudged and their fields kept', async () => {
+    const fake = fakeDeps({ extract: extractWithRecords, 'record-check': () => null })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(result).toMatchObject({ status: 'failed', outcome: 'technical', error: 'record-check: error', version: null })
+    expect(fake.stepsCalled()).not.toContain('facts-check')
+    for (const ref of ['S0F1', 'S1F1'])
+      expect(poolFact(result, ref), ref).toMatchObject({ verdict: 'unjudged', structured: { credited: 'the energy ministry' } })
   })
 })
 

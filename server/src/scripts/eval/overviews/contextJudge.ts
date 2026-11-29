@@ -13,7 +13,7 @@ import { config } from '../../../config.js'
 import type { Prompt } from '../../../lib/promptCache.js'
 import { buildFactCheckPromptParts } from '../../../prompts/research.js'
 import { factCheckSchema, type FactCheck } from '../../../schemas/research.js'
-import { boxCheckItems, promptItems, renderFact, type BoxItem, type ContextFactData } from '../../../services/storyContextChecks.js'
+import { boxCheckItems, promptItems, renderFact, sourceWords, type BoxItem, type ContextFactData } from '../../../services/storyContextChecks.js'
 import type { ContextInput, StoryContextResult } from '../../../services/storyContextPipeline.js'
 import { SECTION } from '../../../services/storyContextPlacement.js'
 import { placeServed, servedBoxes } from '../../../services/storyContextServed.js'
@@ -210,7 +210,7 @@ const fieldsCall = (batch: FieldFact[]): JudgeCall<FieldsJudgeAnswer> => ({
   schema: fieldsJudgeSchema,
   prompt: buildFieldsJudgePrompt(
     batch.map(({ fact: f }) => ({
-      evidence: f.passage ?? f.supportingSentence,
+      evidence: sourceWords(f),
       statement: f.statement,
       outlet: f.source.outlet,
       date: f.source.date,

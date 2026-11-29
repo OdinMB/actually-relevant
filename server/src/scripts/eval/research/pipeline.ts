@@ -86,6 +86,8 @@ export const STEP_ESTIMATES: Record<StepName, StepEstimate> = {
   'gap-list': { input: 4000, output: 1000, inDesign: false },
   'gap-extract': { input: 15000, output: 10000, inDesign: false },
   'figure-check': { input: 7000, output: 2500, inDesign: false },
+  // Measured 2026-11-29 on the judged half: 17 calls on 13 stories, about 1,700 input and 420 output tokens a call
+  'record-check': { input: 2500, output: 600, inDesign: false },
   'facts-check': { input: 18000, output: 4500, inDesign: false },
   'cards-write': { input: 10000, output: 3000, inDesign: false },
   'box-check': { input: 5000, output: 1500, inDesign: false },

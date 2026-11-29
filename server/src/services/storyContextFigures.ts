@@ -7,10 +7,11 @@
  * Pure: the call is injected (`checkFacts`, `storyContextPipeline.ts`).
  */
 import { config } from '../config.js'
+import { chunks } from '../lib/chunks.js'
 import type { FigureItem } from '../prompts/storyContext.js'
 import { fieldText } from '../schemas/factFields.js'
 import type { FigureAnswer, FigureCheck } from '../schemas/storyContext.js'
-import type { ContextFactData } from './storyContextChecks.js'
+import { sourceWords, type ContextFactData } from './storyContextChecks.js'
 import { spelledFigure } from './storyContextVisuals.js'
 
 /** What removing a fact's figure sets. The fact keeps its statement, place, as-of date, credit, flags and everything else. */
@@ -42,10 +43,8 @@ export interface RemovedFigure {
 export function figureItemOf(fact: ContextFactData): FigureItem | null {
   const number = spelledFigure(fact)
   if (number === null) return null
-  return { id: fact.ref, number, counts: fieldText(fact.counted) || fieldText(fact.unit), source: fact.passage ?? fact.supportingSentence }
+  return { id: fact.ref, number, counts: fieldText(fact.counted) || fieldText(fact.unit), source: sourceWords(fact) }
 }
-
-const chunks = <T>(list: T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
 
 /** The answer for each figure asked, by its id: answers for ids not asked ignored, the first for an id counting. */
 function answersOf(batch: FigureItem[], answer: FigureCheck): Map<string, FigureAnswer> {

@@ -1,8 +1,9 @@
 /**
  * One story's context, steps 2-12 (`.context/story-context.md`, "What one story goes through"):
  * structure research's facts, the gap list, the searches with the opt-out and source filter, one
- * extraction per new source, the figure check and the fact check (`checkFacts`; the figure judgment
- * is `storyContextFigures.ts`), the write, the box checks and the response check. On a
+ * extraction per new source, the figure check, the record check and the fact check (`checkFacts`;
+ * the figure judgment is `storyContextFigures.ts`, the credit and place judgment
+ * `storyContextRecordCheck.ts`), the write, the box checks and the response check. On a
  * story with earlier runs (`ContextInput.earlier`) it builds on them: their facts carried over, their
  * judged research facts, queries, response angles and read pages not repeated. No I/O
  * of its own, as `researchStory` has none: model calls, search and the opt-out policy are injected
@@ -10,6 +11,7 @@
  */
 import type { z } from 'zod'
 import { config } from '../config.js'
+import { chunks } from '../lib/chunks.js'
 import type { LlmCallOutcome, LlmTokenUsage } from '../lib/llmUsage.js'
 import type { Prompt } from '../lib/promptCache.js'
 import { unescapeXmlDeep } from '../lib/xml.js'
@@ -23,6 +25,7 @@ import {
   buildFigureCheckPrompt,
   buildGapListPrompt,
   buildGapListPromptParts,
+  buildRecordCheckPrompt,
   buildStructurePrompt,
   buildStructurePromptParts,
   type StoryText,
@@ -34,6 +37,7 @@ import {
   contextExtractionSchema,
   figureCheckSchema,
   gapListSchema,
+  recordCheckSchema,
   structureSchema,
   type ContextSlot,
   type GapList,
@@ -62,11 +66,12 @@ import {
 } from './storyContextChecks.js'
 import { judgeFigures, type RemovedFigure } from './storyContextFigures.js'
 import { layoutSpots, type StoryLayout } from './storyContextLayout.js'
+import { judgeRecords, type BlankedField } from './storyContextRecordCheck.js'
 import { boxRefs, factKey } from './storyContextRecords.js'
 import { normalizedQuery, passageAround, pickNewSources, type ContextSearchAnswer, type ContextSearchRequest, type SourceDrop } from './storyContextSources.js'
 import { isCurrent, normalizeAsOf, pastAsOf, type ValidityWindows } from './storyContextVisuals.js'
 
-export const CONTEXT_STEPS = ['structure', 'gap-list', 'extract', 'figure-check', 'fact-check', 'write', 'box-check'] as const
+export const CONTEXT_STEPS = ['structure', 'gap-list', 'extract', 'figure-check', 'record-check', 'fact-check', 'write', 'box-check'] as const
 export type ContextStep = (typeof CONTEXT_STEPS)[number]
 
 /** The starting tier of each step: small throughout, the write at medium, as research's write. The eval moves a step up. */
@@ -75,6 +80,7 @@ export const CONTEXT_STEP_TIERS: Record<ContextStep, 'small' | 'medium'> = {
   'gap-list': 'small',
   extract: 'small',
   'figure-check': 'small',
+  'record-check': 'small',
   'fact-check': 'small',
   write: 'medium',
   'box-check': 'small',
@@ -195,6 +201,8 @@ export interface ContextRunRecord {
   droppedFacts: { ref: string; text: string; verdict: 'rejected' | 'unjudged'; problem: string | null }[]
   /** Each figure the figure check removed before the fact check, with its answer (`judgeFigures`); the fact went on without it. */
   removedFigures: RemovedFigure[]
+  /** Each credit and place the record check blanked before the fact check, with its answer (`judgeRecords`); the fact went on without it. */
+  blankedFields: BlankedField[]
   boxDrops: BoxDrop[]
   numberHints: { label: string; numbers: string[] }[]
   /** `response` was searched for, the story does not report it, and nothing supported answers it: no card says so. */
@@ -268,6 +276,7 @@ export const CONTEXT_PROMPT_VERSIONS: Record<ContextStep, string> = {
     contextExtractionSchema,
   ),
   'figure-check': versionOf(buildFigureCheckPrompt([{ id: 'S1F1', number: '1 unit', counts: 'Thing.', source: 'Sentence.' }]), figureCheckSchema),
+  'record-check': versionOf(buildRecordCheckPrompt([{ id: 'S1F1', credited: 'Body', place: 'Place', source: 'Sentence.' }]), recordCheckSchema),
   'fact-check': versionOf(buildFactCheckPrompt([CANONICAL_ITEM], [], []), factCheckSchema),
   write: versionOf(
     buildBoxesPrompt({
@@ -443,8 +452,6 @@ const asCandidate = (r: ContextSearchAnswer['results'][number]): CandidateSource
   favicon: null,
 })
 
-const chunks = <T>(list: T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
-
 /** A step call as the stages make it, recorded and its answer unescaped (`stepCaller`). */
 export type ContextStepCall = <T>(
   step: ContextStep,
@@ -474,6 +481,7 @@ export function emptyContextRecord(optOutChecked: boolean): ContextRunRecord {
     facts: { research: 0, leftOut: 0, search: 0, reused: 0, carried: 0, supported: 0, rejected: 0, unjudged: 0 },
     droppedFacts: [],
     removedFigures: [],
+    blankedFields: [],
     boxDrops: [],
     numberHints: [],
     responseNotFound: false,
@@ -649,16 +657,21 @@ export async function gapStage(
 
 /**
  * Step 8: first the figure check (`judgeFigures`): a figure its source does not give is removed and
- * recorded, and the fact goes on without it. Then the fact check, research's prompt, at most
- * `checkBatchSize` items a call; each fact with its verdict, counted and its drops recorded. A call of
- * either that gives no answer throws (`Stop`, with its transient flag) before anything is returned,
- * and before any removal is recorded: the record lists a removal only with the facts it returns.
+ * recorded, and the fact goes on without it. Then the record check (`judgeRecords`): a credit or a
+ * place its source does not state is blanked and recorded, and the fact goes on without it. Then the
+ * fact check, research's prompt, at most `checkBatchSize` items a call; each fact with its verdict,
+ * counted and its drops recorded. A call of any of the three that gives no answer throws (`Stop`,
+ * with its transient flag) before anything is returned, and before any removal or blank is recorded:
+ * the record lists one only with the facts it returns.
  */
 export async function checkFacts(unjudged: ContextFactData[], call: ContextStepCall, record: ContextRunRecord): Promise<ContextFactData[]> {
   const judged = await judgeFigures(unjudged, async figures =>
     required(await call('figure-check', figureCheckSchema, buildFigureCheckPrompt(figures)), 'figure-check'),
   )
-  const toCheck = judged.facts
+  const records = await judgeRecords(judged.facts, async items =>
+    required(await call('record-check', recordCheckSchema, buildRecordCheckPrompt(items)), 'record-check'),
+  )
+  const toCheck = records.facts
   const verdictOf = new Map<string, { verdict: ContextFactData['verdict']; problem: string | null }>()
   const checkedTexts = new Map<string, string>()
   for (const batch of chunks(toCheck, config.storyContext.checkBatchSize)) {
@@ -675,6 +688,7 @@ export async function checkFacts(unjudged: ContextFactData[], call: ContextStepC
     return { ...f, verdict: v.verdict, verdictProblem: v.problem }
   })
   record.removedFigures.push(...judged.removed)
+  record.blankedFields.push(...records.blanked)
   for (const f of facts) {
     record.facts[f.verdict]++
     if (f.verdict !== 'supported')

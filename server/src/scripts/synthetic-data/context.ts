@@ -325,6 +325,7 @@ export function contextRows(seed: ContextSeed, origin: string, idFor: (key: stri
     },
     droppedFacts: [],
     removedFigures: [],
+    blankedFields: [],
     boxDrops: [],
     numberHints: [],
     responseNotFound: true,

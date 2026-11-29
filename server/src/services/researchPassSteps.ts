@@ -18,6 +18,7 @@ export const CARD_STEPS = {
   'gap-list': 'gap-list',
   'gap-extract': 'extract',
   'figure-check': 'figure-check',
+  'record-check': 'record-check',
   'facts-check': 'fact-check',
   'cards-write': 'write',
   'box-check': 'box-check',

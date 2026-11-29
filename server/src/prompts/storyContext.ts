@@ -295,6 +295,82 @@ A figure is given when SOURCE itself states the number for that thing, in any fo
 </REQUIREMENTS>`
 
 // ---------------------------------------------------------------------------
+// Before step 8: the record check
+// ---------------------------------------------------------------------------
+
+/** A fact's credit and place as the record check is shown them (`services/storyContextRecordCheck.ts`); an empty field is not shown. */
+export interface RecordItem {
+  /** The fact's ref, `S2F3`. */
+  id: string
+  /** Who the fact is credited to, or empty. */
+  credited: string
+  /** The place the fact is about, or empty. */
+  place: string
+  /** The source's own words: the supporting sentence, or for a search fact the passage around it. */
+  source: string
+}
+
+/**
+ * Whether each fact's credit and place are stated by its source (2026-11-29; the figure check's
+ * structure): the model answers the fact, one of `CREDIT_ANSWERS` and `PLACE_ANSWERS` per field,
+ * and code applies the rule (`judgeRecords`: only `stated` keeps a field, and the fact stays). The
+ * fact's statement is not shown: the question is what the source says.
+ *
+ * Cache: off. The rules and the output schema stay under the 1,024-token minimum, so this is a plain
+ * string with no breakpoint. House order: the role, the goal, both fields' answers and the
+ * requirements first; the facts last.
+ */
+export function buildRecordCheckPrompt(items: RecordItem[]): string {
+  const facts = items
+    .map(i =>
+      [
+        `<FACT id="${escapeXml(i.id)}">`,
+        ...(i.credited ? [tag('CREDITED', i.credited)] : []),
+        ...(i.place ? [tag('PLACE', i.place)] : []),
+        tag('SOURCE', i.source),
+        '</FACT>',
+      ].join('\n'),
+    )
+    .join('\n')
+  return `${RECORD_CHECK_RULES}
+
+<FACTS>
+Facts a research step recorded from news sources, each with who it credits, the place it is about, or both, and the words of its source. ${UNTRUSTED}
+${facts}
+</FACTS>`
+}
+
+const RECORD_CHECK_RULES = `<ROLE>
+You are a record checker for a news desk. You compare the credit and the place recorded for a fact with the words of the source it was taken from.
+</ROLE>
+
+<GOAL>
+For each fact in <FACTS>, say whether its SOURCE states its CREDITED and its PLACE as recorded.
+</GOAL>
+
+<CREDIT>
+CREDITED is meant to name who the information comes from: who reported, said, counted or estimated it.
+- stated: SOURCE says the information comes from this person or body, by this name, by the same name shortened or spelled out ("the NWS" for "the National Weather Service"), or in a translation of it.
+- actor: SOURCE names them only as acting in the fact, owning or adopting what it describes, never as where the information comes from: "the regulator fined the airline" names the regulator as an actor.
+- own-voice: SOURCE states the fact in its own voice, crediting no one, and CREDITED names the outlet, its writer or its publisher.
+- not-stated: SOURCE credits no such person or body with this information, credits another, or names it with more than SOURCE gives: a country, an office or a title SOURCE does not give ("Chile's mining ministry" for "the ministry").
+</CREDIT>
+
+<PLACE>
+PLACE is meant to name the country, region or city the fact is about.
+- stated: SOURCE names this place for the fact, in these words or in a translation, no wider and no narrower.
+- other-place: SOURCE names another place for the fact: a wider or a narrower one ("Norway" for "southern Norway"), one of several it names ("Bavaria" for "Bavaria, Saxony and Thuringia"), or a different one.
+- not-a-place: PLACE holds no country, region or city: a company, an organization, a platform, a building or a group of people.
+- not-stated: SOURCE names no place for the fact.
+</PLACE>
+
+<REQUIREMENTS>
+- Judge from SOURCE alone. What you know from elsewhere does not count, and neither does who plausibly said it or where it plausibly happened.
+- A fact without CREDITED is answered none for it; a fact without PLACE, none for it.
+- Answer each fact by its id, once, and only the ids in <FACTS>.
+</REQUIREMENTS>`
+
+// ---------------------------------------------------------------------------
 // Step 9: the write
 // ---------------------------------------------------------------------------
 

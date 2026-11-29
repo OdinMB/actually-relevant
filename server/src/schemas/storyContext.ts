@@ -3,8 +3,8 @@
  * shape (`context_boxes.sentences` and `.visual`). Format guidance lives in the `.describe()`s
  * (`.context/prompting.md`, "Schema carries format guidance"); each schema is part of its step's
  * prompt version (`CONTEXT_PROMPT_VERSIONS`), so a changed description changes the version.
- * The fact and box checks reuse research's `factCheckSchema` unchanged; the figure check before
- * them has its own (`figureCheckSchema`).
+ * The fact and box checks reuse research's `factCheckSchema` unchanged; the figure and record checks
+ * before them have their own (`figureCheckSchema`, `recordCheckSchema`).
  */
 import { z } from 'zod'
 import { structuredFactFields } from './factFields.js'
@@ -186,8 +186,35 @@ export const figureCheckSchema = z.object({
     .describe('One entry for every figure in <FIGURES>, in its order.'),
 })
 
+/**
+ * What the record check answers for a fact's credit and place (`prompts/storyContext.ts`,
+ * `buildRecordCheckPrompt`): whether its source states each as recorded. Code applies the rule: only
+ * `stated` keeps the field (`services/storyContextRecordCheck.ts`).
+ */
+export const CREDIT_ANSWERS = ['stated', 'actor', 'own-voice', 'not-stated'] as const
+export type CreditAnswer = (typeof CREDIT_ANSWERS)[number]
+export const PLACE_ANSWERS = ['stated', 'other-place', 'not-a-place', 'not-stated'] as const
+export type PlaceAnswer = (typeof PLACE_ANSWERS)[number]
+
+export const recordCheckSchema = z.object({
+  facts: z
+    .array(
+      z.object({
+        id: z.string().describe('The id of the fact in <FACTS>, e.g. "S2F3".'),
+        credited: z
+          .enum([...CREDIT_ANSWERS, 'none'])
+          .describe('For a fact with CREDITED, the one of <CREDIT> that applies: stated, actor, own-voice or not-stated. none for a fact without CREDITED.'),
+        place: z
+          .enum([...PLACE_ANSWERS, 'none'])
+          .describe('For a fact with PLACE, the one of <PLACE> that applies: stated, other-place, not-a-place or not-stated. none for a fact without PLACE.'),
+      }),
+    )
+    .describe('One entry for every fact in <FACTS>, in its order.'),
+})
+
 export type StructureAnswer = z.infer<typeof structureSchema>
 export type FigureCheck = z.infer<typeof figureCheckSchema>
+export type RecordCheck = z.infer<typeof recordCheckSchema>
 export type GapList = z.infer<typeof gapListSchema>
 export type ContextExtraction = z.infer<typeof contextExtractionSchema>
 export type BoxesAnswer = z.infer<typeof boxesSchema>

@@ -16,7 +16,7 @@ import { config } from '../../../config.js'
 import { buildFigureCheckPrompt, type FigureItem } from '../../../prompts/storyContext.js'
 import { fieldText } from '../../../schemas/factFields.js'
 import { figureCheckSchema, type FigureAnswer, type FigureCheck } from '../../../schemas/storyContext.js'
-import type { ContextFactData } from '../../../services/storyContextChecks.js'
+import { sourceWords, type ContextFactData } from '../../../services/storyContextChecks.js'
 import { figureItemOf, type RemovedFigure } from '../../../services/storyContextFigures.js'
 import { armKey, versionedSchemaName } from '../models.js'
 import type { OverviewHalf, RenderedFactSource } from '../options.js'
@@ -120,7 +120,7 @@ function storyFigures({ slug, facts, removed }: StoryFacts): FigureFixture[] {
           ...base,
           kept: false,
           answer: removal.answer,
-          shown: { number: removal.figure, counts: removal.counted, source: fact.passage ?? fact.supportingSentence },
+          shown: { number: removal.figure, counts: removal.counted, source: sourceWords(fact) },
         },
       ]
     }

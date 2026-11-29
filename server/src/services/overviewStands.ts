@@ -8,6 +8,7 @@
  * fact: a line cites pool facts by row id. Pure.
  */
 import { config } from '../config.js'
+import { chunks } from '../lib/chunks.js'
 import type { CheckedItem } from '../prompts/research.js'
 import { OVERVIEW_PROMPT_VERSIONS, type StandsPromptInput } from '../prompts/overviews.js'
 import type { FactCheck } from '../schemas/research.js'
@@ -209,9 +210,6 @@ export interface StandsResult {
   model: string | null
   promptVersion: string
 }
-
-const chunks = <T>(list: readonly T[], size: number): T[][] =>
-  Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
 
 /**
  * Writes the stands from the facts offered (steps 2 and 3), never from the previous version: nothing

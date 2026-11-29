@@ -1610,6 +1610,13 @@ export interface ContextRunRecord {
   droppedFacts: { ref: string; text: string; verdict: 'rejected' | 'unjudged'; problem: string | null }[]
   /** Each figure the figure check removed because its source does not give it (the fact stays); absent on records from before 2026-11-24. */
   removedFigures?: { ref: string; figure: string; counted: string; answer: 'computed' | 'other-thing' | 'not-stated' | 'no-answer' }[]
+  /** Each credit and place the record check blanked because its source does not state it (the fact stays); absent on records from before 2026-11-29. */
+  blankedFields?: {
+    ref: string
+    field: 'credited' | 'place'
+    value: string
+    answer: 'actor' | 'own-voice' | 'other-place' | 'not-a-place' | 'not-stated' | 'no-answer'
+  }[]
   boxDrops: { label: string; cause: 'structure' | 'expired' | 'undrawn' | 'check' | 'unjudged' | 'copying' | 'empty'; problem?: string }[]
   numberHints: { label: string; numbers: string[] }[]
   /** `response` was searched for, the story does not report it, and nothing supported answers it: no card says so. */

@@ -41,6 +41,7 @@ import { asResearchEarlier, asResearchSource, contextFact, usable, type ArticleV
 import { researchedValues } from './researchSwap.js'
 import type { ContextFactData, DraftBox } from './storyContextChecks.js'
 import { FIGURELESS } from './storyContextFigures.js'
+import { FIELD_BLANKS } from './storyContextRecordCheck.js'
 import type { StoryLayout } from './storyContextLayout.js'
 import {
   checkFacts,
@@ -326,19 +327,22 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
 
 /**
  * Step 7's writes to the pool: each fact the check judged gets its verdict and, when the figure check
- * removed its figure, its stored fields without it in the same update (`FIGURELESS`; who structured
- * it kept). A fact left unjudged is written nothing: it keeps its figure and is judged again by the
- * next pass, figure and all, so its removal is taken out of the record, which lists only those stored.
+ * removed its figure or the record check blanked its credit or place, its stored fields without them
+ * in the same update (`FIGURELESS`, `FIELD_BLANKS`; who structured it kept). A fact left unjudged is
+ * written nothing: it keeps its fields and is judged again by the next pass, fields and all, so its
+ * removal and blanks are taken out of the record, which lists only those stored.
  */
 function storeJudged(pool: WorkingPool, checked: ContextFactData[], context: ContextRunRecord, checkedBy: NonNullable<PoolFact['checkedBy']>): void {
   const judged = checked.filter(f => f.verdict !== 'unjudged')
   const refs = new Set(judged.map(f => f.ref))
   context.removedFigures = context.removedFigures.filter(r => refs.has(r.ref))
+  context.blankedFields = context.blankedFields.filter(b => refs.has(b.ref))
   const removed = new Set(context.removedFigures.map(r => r.ref))
   for (const f of judged) {
     const stored = pool.facts.find(p => p.ref === f.ref)?.structured
-    const figureless = removed.has(f.ref) && stored ? { structured: { ...stored, ...FIGURELESS } } : {}
-    pool.update(f.ref, { verdict: f.verdict, verdictProblem: f.verdictProblem, checkedBy, ...figureless })
+    const cleared = [...(removed.has(f.ref) ? [FIGURELESS] : []), ...context.blankedFields.filter(b => b.ref === f.ref).map(b => FIELD_BLANKS[b.field])]
+    const fields = stored && cleared.length > 0 ? { structured: cleared.reduce<typeof stored>((s, c) => ({ ...s, ...c }), stored) } : {}
+    pool.update(f.ref, { verdict: f.verdict, verdictProblem: f.verdictProblem, checkedBy, ...fields })
   }
 }
 
