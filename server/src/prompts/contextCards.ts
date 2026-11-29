@@ -57,8 +57,9 @@ export interface QuestionInput {
 }
 
 /**
- * Cache: split, below the minimum today. The rules, the type's block and the output schema come to
- * about 800 tokens (measured 2026-11-29: 2,300-2,450 characters of prompt), under the cache's 1,024,
+ * Cache: split, below the minimum today. The rules, the type's block and the output schema came to
+ * about 800 tokens (measured 2026-11-29: 2,300-2,450 characters of prompt), and the story's-point
+ * rule of the same day adds about 650 characters, so still under the cache's 1,024,
  * so no call reads a cached prefix yet; the split costs nothing and holds the order, so a longer
  * type block or more rules reach the minimum without a change here. The story and the facts follow
  * the breakpoint.
@@ -89,6 +90,7 @@ Frame the one question the card in <CARD> asks about <STORY>, or decide that non
 </GOAL>`
 
 const QUESTION_RULES = `<REQUIREMENTS>
+- The story's point is what its title and first paragraph report, and why that matters as its Why This Matters points say. The card's question serves that point: it asks about the one thing the point most rests on, never a thing the story mentions on its way, nor a target, program or detail around that thing.
 - The question is about the subject of the story, never about our story, its sources or its wording. It is specific to this story, one question and not several, and answerable in two or three sentences.
 - A reader of <STORY> is left with it: <STORY>'s paragraphs, Why This Matters points and caveats do not answer it. A question the story answers is worse than no question.
 - ask is false when every question of this kind is answered by <STORY>, would interest few of its readers, or asks what every adult reader knows.
@@ -165,9 +167,10 @@ const DRAFT_RULES = `<REQUIREMENTS>
 // ---------------------------------------------------------------------------
 
 export const EXPLAINER_QUESTION = `An explainer card says what one thing <STORY> names is, and why it matters here: a term, a body, an agreement, a law, a mechanism, a disease or a place a reader needs explained to follow the story.
-- Ask about the one thing a reader most needs explained: one the story names without explaining, or explains too little for its point to land (what an agreement obliges, what a body can decide, how a mechanism works, what a condition does).
+- Ask about the one thing the story's point most rests on that <STORY> itself does not explain: the term, body, agreement, mechanism or condition a reader must understand for the point to land, and what about it the point needs (what it is, what it obliges, what a body can decide, how it works, what a condition does).
 - Never the story's own development, and never a thing every adult reader knows.
   Bad, beside a story on a wetland listed under the Ramsar Convention: "What is a wetland?"
+  Bad, beside the same story: "What are the convention's targets for 2030?" (a target around the listing, not the listing the point rests on)
   Good: "What does listing a wetland under the Ramsar Convention oblige a country to do?"`
 
 export const EXPLAINER_DRAFT = `An explainer card: what the thing in <QUESTION> is, then what that means for this story.
@@ -175,7 +178,7 @@ export const EXPLAINER_DRAFT = `An explainer card: what the thing in <QUESTION> 
 - The heading names the thing explained ("What a Ramsar listing obliges").`
 
 export const COMPARISON_QUESTION = `A comparison card sets the story's central figure or development against the baseline a reader needs to judge how big it is: the same measure in an earlier year or at its record, the total it is a part of, the target it is measured against, or the same measure for comparable places or groups.
-- Ask about the one comparison that most changes how big or how unusual the development looks; a figure the story gives without any baseline first.
+- Ask for the baseline the story's key figure most needs: the key figure is the one the story's point rests on, most often in its title or first paragraph, never a figure it mentions on its way; its baseline is the one comparison that most changes how big or how unusual that figure looks.
 - The question names the figure and the baseline it wants ("compared with the same month last year", "as a share of all", "against the 2030 target").
   Bad, beside a story on a city that recycled 41% of its waste: "Is 41% a lot?"
   Good: "How does the city's 41% recycling rate compare with its rate five years earlier?"
