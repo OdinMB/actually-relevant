@@ -125,12 +125,8 @@ function fakeDeps() {
       voices: [],
     }),
     structure: prompt => ({ facts: [...prompt.matchAll(/<FACT id="([^"]+)"/g)].map(m => ({ id: m[1], ...fields })) }),
-    'gap-list': () => ({
-      slots: [{ slot: 'response', needed: true, covered: 'yes' }],
-      responseInStory: '',
-      responseSearches: { action: '', elsewhere: '' },
-      searches: [],
-    }),
+    // No card type finds a question worth asking: no card search, no draft
+    'card-question': () => ({ ask: false, question: '', subject: '', query: '', factIds: [] }),
     'facts-check': supported,
     judge: prompt => {
       const newFacts = prompt.slice(prompt.indexOf('<NEW_FACTS>'))
@@ -143,7 +139,6 @@ function fakeDeps() {
     update: () => ({ items: [{ label: 'Story paragraph 2', text: REWRITE, factIds: [fresh] }], quote: '', quoteAttribution: '', quoteSourceId: '' }),
     'fact-check': supported,
     note: () => ({ text: NOTE, factIds: [fresh], namesEveryChange: true }),
-    'cards-write': () => ({ boxes: [] }),
   }
   const deps: PassDeps = {
     async call(step, _schema, prompt) {

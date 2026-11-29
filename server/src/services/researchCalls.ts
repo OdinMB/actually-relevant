@@ -36,12 +36,13 @@ const STEP_OUTPUT_TOKENS: Record<PassStep, number> = {
   derive: 1500,
   // A research pass's card steps (story context's, at its desk estimate)
   structure: 1500,
-  'gap-list': 1000,
+  // A card's question (one a card type) and its draft (the large tier)
+  'card-question': 800,
   'gap-extract': 2000,
   'figure-check': 1500,
   'record-check': 1500,
   'facts-check': 1500,
-  'cards-write': 3000,
+  'card-draft': 2500,
   'box-check': 1500,
   // A later pass's judge (a verdict per section), its rewrite of the flagged sections, and the Update note
   judge: 1500,

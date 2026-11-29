@@ -9,6 +9,8 @@ import { buildAssessPrompt, buildAssessPromptParts } from './assess.js'
 import { buildPreassessPrompt, buildPreassessPromptParts } from './preassess.js'
 import * as research from './research.js'
 import * as context from './storyContext.js'
+import * as cards from './contextCards.js'
+import { CARD_TYPES } from '../services/contextCardTypes.js'
 import * as pass from './researchPass.js'
 import * as overviews from './overviews.js'
 
@@ -72,7 +74,24 @@ const cases: Case[] = [
     ['Solar doubled.', 'Polio nearly gone', 'S1F1', 'S1T'],
   ),
   pair('structure', context.buildStructurePromptParts, context.buildStructurePrompt, structureInput('S1F1'), structureInput('S2F4'), ['S1F1', 'S2F4']),
-  pair('gap list', context.buildGapListPromptParts, context.buildGapListPrompt, gapInput('Solar'), gapInput('Polio'), ['Solar', 'Polio']),
+  ...CARD_TYPES.flatMap(type => [
+    pair(
+      `${type.name} question`,
+      (i: cards.QuestionInput) => cards.buildQuestionPromptParts(type, i),
+      (i: cards.QuestionInput) => cards.buildQuestionPrompt(type, i),
+      questionInput('Solar'),
+      questionInput('Polio'),
+      ['Solar', 'Polio'],
+    ),
+    pair(
+      `${type.name} draft`,
+      (i: cards.DraftInput) => cards.buildDraftPromptParts(type, i),
+      (i: cards.DraftInput) => cards.buildDraftPrompt(type, i),
+      draftInput('Solar'),
+      draftInput('Polio'),
+      ['Solar', 'Polio'],
+    ),
+  ]),
   pair(
     'context extraction',
     context.buildContextExtractionPromptParts,
@@ -81,7 +100,6 @@ const cases: Case[] = [
     contextExtractionInput('Polio'),
     ['Solar', 'Polio'],
   ),
-  pair('boxes', context.buildBoxesPromptParts, context.buildBoxesPrompt, boxesInput('Solar'), boxesInput('Polio'), ['Solar', 'Polio']),
   pair('judge', pass.buildJudgePromptParts, pass.buildJudgePrompt, judgeInput('2026-03-01'), judgeInput('2026-04-02'), ['2026-03-01', '2026-04-02']),
   pair('update rewrite', pass.buildUpdateRewritePromptParts, pass.buildUpdateRewritePrompt, repairInput('Paragraph one.'), repairInput('Paragraph two.'), [
     'Paragraph one.',
@@ -197,8 +215,16 @@ function storyText(title: string): context.StoryText {
   return { title, date: '2026-01-01', paragraphs: [{ id: 'P1', text: `${title} paragraph` }], points: [], caveats: [] }
 }
 
-function gapInput(title: string) {
-  return { story: storyText(title), facts: [{ id: 'S1F1', text: `${title} fact`, current: true }] }
+function cardFacts(title: string): cards.CardFact[] {
+  return [{ id: 'S1F1', text: `${title} fact`, outlet: 'Dawn', date: null, current: true }]
+}
+
+function questionInput(title: string): cards.QuestionInput {
+  return { story: storyText(title), facts: cardFacts(title) }
+}
+
+function draftInput(title: string): cards.DraftInput {
+  return { story: storyText(title), question: `What is ${title}?`, facts: cardFacts(title) }
 }
 
 function contextExtractionInput(title: string): context.ContextExtractionInput {
@@ -206,15 +232,6 @@ function contextExtractionInput(title: string): context.ContextExtractionInput {
     story: { title, summary: `${title} summary` },
     wanted: [{ slot: 'compared', wanted: `${title} record` }],
     source: { outlet: 'Dawn', url: 'https://a.example', date: null, title: `${title} page`, text: `${title} text` },
-  }
-}
-
-function boxesInput(title: string): context.BoxesInput {
-  return {
-    story: storyText(title),
-    facts: [{ id: 'S1F1', text: `${title} fact`, outlet: 'Dawn', date: null, current: true }],
-    needed: [{ slot: 'compared', covered: 'yes' }],
-    responseInStory: title === 'Polio',
   }
 }
 

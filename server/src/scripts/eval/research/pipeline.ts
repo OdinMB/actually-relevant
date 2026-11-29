@@ -46,8 +46,9 @@ export type { DropKind, ResearchEarlier, ResearchSource } from '../../../service
 /** Production's tier defaults today, as constants. */
 export const SMALL = arm('gpt-6-luna', 'low')
 export const MEDIUM = arm('gpt-6-luna', 'medium')
+export const LARGE = arm('gpt-6.1-sol', 'medium')
 
-const TIER_ARMS: Record<(typeof PASS_STEP_TIERS)[StepName], Arm> = { small: SMALL, medium: MEDIUM }
+const TIER_ARMS: Record<(typeof PASS_STEP_TIERS)[StepName], Arm> = { small: SMALL, medium: MEDIUM, large: LARGE }
 
 /** Each step's tier arm, an extraction step at production's extraction effort on its tier's model (`passStepEffort`). */
 export const STEP_ARMS = Object.fromEntries(
@@ -70,8 +71,9 @@ export interface StepEstimate {
  * The design's desk estimate per story, plus the calls it has no row for: the neighbour
  * confirmation, a repair round (`rewrite`, counted here with its fact check; sized for the old
  * whole-draft rewrite, not yet measured), the derived fields written again (`derive`, with its
- * check), and the card steps at the research passes plan's estimate (a structure call, the gap
- * list, about 5 gap extractions, 3 fact-check calls over 50 to 60 facts, the card write and check).
+ * check), and the card steps (a structure call, 3 fact-check calls over 50 to 60 facts, and since
+ * 2026-11-29 two card questions, up to 4 extractions, two drafts at the large tier and the box check;
+ * a desk estimate, not yet measured).
  */
 export const STEP_ESTIMATES: Record<StepName, StepEstimate> = {
   confirm: { input: 1500, output: 500, inDesign: false },
@@ -83,13 +85,14 @@ export const STEP_ESTIMATES: Record<StepName, StepEstimate> = {
   rewrite: { input: 17000, output: 5500, inDesign: false },
   derive: { input: 3000, output: 2000, inDesign: false },
   structure: { input: 5000, output: 1500, inDesign: false },
-  'gap-list': { input: 4000, output: 1000, inDesign: false },
-  'gap-extract': { input: 15000, output: 10000, inDesign: false },
+  // The cards since 2026-11-29: two questions (one a card type), up to 4 extractions, two drafts at the large tier
+  'card-question': { input: 8000, output: 1600, inDesign: false },
+  'gap-extract': { input: 12000, output: 8000, inDesign: false },
   'figure-check': { input: 7000, output: 2500, inDesign: false },
   // Measured 2026-11-29 on the judged half: 17 calls on 13 stories, about 1,700 input and 420 output tokens a call
   'record-check': { input: 2500, output: 600, inDesign: false },
   'facts-check': { input: 18000, output: 4500, inDesign: false },
-  'cards-write': { input: 10000, output: 3000, inDesign: false },
+  'card-draft': { input: 6000, output: 4000, inDesign: false },
   'box-check': { input: 5000, output: 1500, inDesign: false },
   // A later pass's article step: the plan's "with rewrite" row less its checks, which count under fact-check
   judge: { input: 6000, output: 1500, inDesign: false },
@@ -121,19 +124,22 @@ const RESEARCH_SCHEMA_NAMES = {
 
 const COVERAGE_EXTRACT_SCHEMA_NAME = versionedSchemaName('research-extract-structured', coverageExtractionSchema)
 
-const cardNames = new Map<CardStep, string>()
+/** Each card step's schema name, by step and schema: a card's draft has one schema a card type. */
+const cardNames = new Map<CardStep, Map<z.ZodType, string>>()
 
 const isCardStep = (step: StepName): step is CardStep => Object.hasOwn(CARD_STEPS, step)
 
-/** Research's step under research's name, a later pass's under `pass-<step>`; a card step under its context step's, `overview-context-<step>#<schema fingerprint>`, computed once. */
+/** Research's step under research's name, a later pass's under `pass-<step>`; a card step under its context step's, `overview-context-<step>#<schema fingerprint>`, computed once a schema. */
 function schemaNameOf(step: StepName, schema: z.ZodType): string {
   // A pass's extraction asks for the structured fields too: its own schema, under its own name
   if (step === 'extract' && schema === coverageExtractionSchema) return COVERAGE_EXTRACT_SCHEMA_NAME
   if (!isCardStep(step)) return RESEARCH_SCHEMA_NAMES[step]
-  let name = cardNames.get(step)
+  const names = cardNames.get(step) ?? new Map<z.ZodType, string>()
+  cardNames.set(step, names)
+  let name = names.get(schema)
   if (name === undefined) {
     name = versionedSchemaName(`overview-context-${CARD_STEPS[step]}`, schema)
-    cardNames.set(step, name)
+    names.set(schema, name)
   }
   return name
 }

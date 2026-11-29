@@ -66,11 +66,11 @@ describe('passCall', () => {
     const schema = z.object({ facts: z.array(z.string()) })
     await passCall(ctx)('queries', schema, 'prompt')
     await passCall(ctx)('gap-extract', schema, 'prompt')
-    await passCall(ctx, 2)('cards-write', schema, 'prompt')
+    await passCall(ctx, 2)('card-draft', schema, 'prompt')
     expect(ctx.calls.map(c => c.schemaName)).toEqual([
       expect.stringMatching(/^research-queries#[0-9a-f]{8}$/),
       expect.stringMatching(/^overview-context-extract#[0-9a-f]{8}$/),
-      expect.stringMatching(/^overview-context-write#[0-9a-f]{8}~run2$/),
+      expect.stringMatching(/^overview-context-draft#[0-9a-f]{8}~run2$/),
     ])
   })
 })

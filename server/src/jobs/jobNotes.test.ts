@@ -53,11 +53,8 @@ describe('jobNotes', () => {
     ['publish_stories', () => override(config.research.pipeline, { maxWaitMinutes: 47 }), ['47']],
     [
       'build_story_context',
-      () => (
-        override(config.storyContext, { lookbackDays: 4, maxSearches: 5, failedStoriesMin: 7 }),
-        override(config.jobs.failureShare, { share: 0.3, minItems: 31 })
-      ),
-      ['4', '5', '30%', '31', '7'],
+      () => (override(config.storyContext, { lookbackDays: 4, failedStoriesMin: 7 }), override(config.jobs.failureShare, { share: 0.3, minItems: 31 })),
+      ['4', '30%', '31', '7'],
     ],
     ['research_pass', () => override(config.research.pass, { perRun: 37, concurrency: 29, failedStoriesMin: 7 }), ['37', '29', '7']],
     [

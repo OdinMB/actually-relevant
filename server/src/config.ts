@@ -433,8 +433,6 @@ export const config = {
       /** A pass's ceiling, reserved against the cap when it starts: about twice a pass's target ($0.16 first, $0.12 later). */
       firstPassUsd: 0.4,
       laterPassUsd: 0.25,
-      /** Gap searches (for the cards' slots) one pass makes at most, the two `response` searches first. */
-      maxGapSearches: 3,
       /** Selected stories one run of the job takes, and how many at once (an editor's bulk pass too). */
       perRun: parseWholeNumber(process.env.RESEARCH_PASS_PER_RUN, 20, 'RESEARCH_PASS_PER_RUN'),
       concurrency: parseWholeNumber(process.env.RESEARCH_PASS_CONCURRENCY, 4, 'RESEARCH_PASS_CONCURRENCY'),
@@ -464,8 +462,6 @@ export const config = {
     lookbackDays: 3,
     /** Stories one run builds at once. */
     concurrency: 3,
-    /** Searches one story's second pass makes at most, in the gap list's order. */
-    maxSearches: 3,
     searchDepth: 'basic' as const,
     resultsPerSearch: 5,
     /** Sources one query adds at most, and one story at most in all. */

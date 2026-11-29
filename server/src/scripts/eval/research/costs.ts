@@ -82,8 +82,8 @@ export function deskEstimateUsd(step: StepName): number {
   return costOf(STEP_ARMS[step].model, { input: e.input, cached: 0, output: e.output, reasoning: 0 })
 }
 
-/** Gap searches a first pass makes at most, at context's basic depth (production's `research.pass.maxGapSearches`, as a constant). */
-export const GAP_SEARCHES = 3
+/** The cards' searches a first pass makes at most, at context's basic depth: one a card type (production's `CARD_TYPES`, as a constant). */
+export const GAP_SEARCHES = 2
 
 /** Credits a story's searches are expected to cost: one coverage search per query at research's depth, and every gap search. */
 export const expectedCredits = (language: string): number => queryCount(language) * CREDITS_PER_SEARCH[TAVILY_DEPTH] + GAP_SEARCHES * CREDITS_PER_SEARCH.basic

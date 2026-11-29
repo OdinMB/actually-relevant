@@ -100,7 +100,7 @@ export class WorkingPool {
 
   constructor(
     private readonly pool: Pool,
-    private readonly passId: string,
+    readonly passId: string,
   ) {
     this.sources = pool.sources.map(s => ({ ...s }))
     this.facts = pool.facts.map(f => ({ ...f }))
@@ -189,9 +189,21 @@ export class WorkingPool {
     }
   }
 
-  /** The gap searches' facts, unjudged, each page under the id the gap stage gave it where it is free. */
-  admitGapFacts(facts: readonly ContextFactData[], optOutChecked: boolean): void {
-    for (const f of facts) this.add(this.source(searchPage(f, optOutChecked), f.source.id), { ...searchFact(f, 'unjudged'), reusedFromId: null })
+  /**
+   * The cards' search facts (`writeCards`), each with its verdict (a judged one checked by
+   * `checkedBy`), each page under the id the runner gave it and each fact under its ref: the cards cite
+   * them by those refs. The runner numbers its pages after every ref taken and counts a fact a page
+   * gave twice once, so both are free; one that is not throws, as `admitOffered` does.
+   */
+  admitGapFacts(facts: readonly ContextFactData[], optOutChecked: boolean, checkedBy: NonNullable<PoolFact['checkedBy']>): void {
+    for (const f of facts) {
+      const verdict = { verdict: f.verdict, verdictProblem: f.verdictProblem }
+      const source = this.source(searchPage(f, optOutChecked), f.source.id)
+      if (source.ref !== f.source.id) throw new Error(`A search page found as ${f.source.id} is held as ${source.ref}`)
+      const ref = this.add(source, { ...searchFact(f, 'unjudged'), ...verdict, reusedFromId: null }, f.ref)
+      if (ref !== f.ref) throw new Error(`A search fact found as ${f.ref} is held as ${ref}`)
+      if (f.verdict !== 'unjudged') this.update(ref, { checkedBy })
+    }
   }
 
   /**

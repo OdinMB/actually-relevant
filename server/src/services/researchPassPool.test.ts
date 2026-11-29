@@ -99,30 +99,44 @@ describe('WorkingPool', () => {
     expect(working.offer([offered('earlier-a', 'a2', 'https://a.example/x')]).map(f => f.ref)).toEqual(['S2F2'])
   })
 
-  it("offers a fact of a page the pool holds under that page's ref, and a fact the pool then adds to the page skips the reserved ref", () => {
+  it("offers a fact of a page the pool holds under that page's ref", () => {
     const working = new WorkingPool(pool, 'pass-1')
     const [fact] = working.offer([offered('earlier-a', 'a', 'https://dawn.example/a')])
     expect(fact).toMatchObject({ ref: 'S1F2', source: { id: 'S1' } })
-
-    working.admitGapFacts([contextFact('S9F1', 'https://dawn.example/a', 'A gap fact.')], true)
-    expect(working.facts.map(f => f.ref)).toEqual(['S1F1', 'S1F3'])
   })
 
-  it('admits a cited offered fact under the refs the card cites, and a gap page at its address takes the reserved ref', () => {
+  const checkedBy = { model: 'judge', promptVersion: 'v1', passId: 'pass-1' }
+
+  it("admits the cards' search facts under the refs the runner gave them, each with its verdict, a judged one as checked, and a cited offered fact under its refs", () => {
     const working = new WorkingPool(pool, 'pass-1')
     const [fact] = working.offer([offered('earlier-a', 'a', 'https://a.example/x')])
-    working.admitGapFacts([contextFact('S3F1', 'https://a.example/x', 'A gap fact.'), contextFact('S4F1', 'https://c.example/y', 'Another.')], true)
+    const rejected = { ...contextFact('S3F2', 'https://c.example/y', 'Wrong.'), verdict: 'rejected' as const, verdictProblem: 'not in its source' }
+    working.admitGapFacts(
+      [{ ...contextFact('S3F1', 'https://c.example/y', 'Found.'), verdict: 'supported' }, rejected, contextFact('S4F1', 'https://d.example/z', 'Unjudged.')],
+      true,
+      checkedBy,
+    )
     working.admitOffered(fact!)
 
-    expect(working.sources.filter(s => s.id === null).map(s => [s.ref, s.url])).toEqual([
-      ['S2', 'https://a.example/x'],
-      ['S4', 'https://c.example/y'],
+    expect(working.sources.filter(s => s.id === null).map(s => [s.ref, s.url, s.optOutChecked])).toEqual([
+      ['S3', 'https://c.example/y', true],
+      ['S4', 'https://d.example/z', true],
+      ['S2', 'https://a.example/x', true],
     ])
-    expect(working.facts.filter(f => f.id === null).map(f => [f.ref, f.verdict, f.reusedFromId])).toEqual([
-      ['S2F2', 'unjudged', null],
-      ['S4F1', 'unjudged', null],
-      ['S2F1', 'supported', 'a'],
+    expect(working.facts.filter(f => f.id === null).map(f => [f.ref, f.verdict, f.verdictProblem, f.checkedBy, f.reusedFromId])).toEqual([
+      ['S3F1', 'supported', null, checkedBy, null],
+      ['S3F2', 'rejected', 'not in its source', checkedBy, null],
+      ['S4F1', 'unjudged', null, null, null],
+      ['S2F1', 'supported', null, null, 'a'],
     ])
+  })
+
+  it('throws rather than admit a search fact under another ref than the one a card may cite', () => {
+    const working = new WorkingPool(pool, 'pass-1')
+    // The page is the pool's S1: the runner never reads a known page again
+    expect(() => working.admitGapFacts([contextFact('S5F1', 'https://dawn.example/a', 'A gap fact.')], true, checkedBy)).toThrow(/held as S1/)
+    const twice = contextFact('S6F1', 'https://e.example/q', 'Twice.')
+    expect(() => working.admitGapFacts([twice, { ...twice, ref: 'S6F2' }], true, checkedBy)).toThrow(/held as S6F1/)
   })
 
   it('never offers a fact the pool holds, nor one of a story the pass does not link', () => {

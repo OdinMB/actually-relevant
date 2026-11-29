@@ -178,7 +178,7 @@ export const NOTES: Readonly<Record<string, () => string>> = {
     return (
       'Builds the context cards of the researched stories about to be published that have none yet, ' +
       `then of the stories published in the last ${count(c.lookbackDays, 'day')} that still have none: ` +
-      `it reads their research, searches the web for up to ${count(c.maxSearches, 'missing piece')}, checks every fact and card against its source, and keeps what passes. ` +
+      'it reads their research, asks one question a reader is left with for each kind of card (what a term means, how a figure compares), searches the web for the answer, checks every fact and card against its source, and keeps what passes. ' +
       'In the daily edition it builds the cards of the stories about to be published before Publish Stories, so they go out with them, ' +
       'and those of the published stories once publishing is done, so publishing never waits for them; on a night with such stories, its last run shown here is that second part. ' +
       'It takes every story it owes, and if it fails, publishing goes ahead without cards. ' +

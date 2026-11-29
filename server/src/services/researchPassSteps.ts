@@ -11,16 +11,17 @@ import { unescapeXmlDeep } from '../lib/xml.js'
 import { LATER_STEP_TIERS, LATER_STEPS, type LaterCall } from './researchPassLater.js'
 import { STEP_TIERS, STEPS, type ResearchCall, type StepResult } from './researchPipeline.js'
 import { CONTEXT_STEP_TIERS, type ContextCall, type ContextStep } from './storyContextPipeline.js'
+import type { ModelTier } from './structuredCall.js'
 
 /** Context's steps as a pass names them, apart from research's steps of the same name. */
 export const CARD_STEPS = {
   structure: 'structure',
-  'gap-list': 'gap-list',
+  'card-question': 'question',
   'gap-extract': 'extract',
   'figure-check': 'figure-check',
   'record-check': 'record-check',
   'facts-check': 'fact-check',
-  'cards-write': 'write',
+  'card-draft': 'draft',
   'box-check': 'box-check',
 } as const satisfies Record<string, ContextStep>
 
@@ -33,10 +34,10 @@ export type PassStep = (typeof PASS_STEPS)[number]
 /** A context step's pass name. */
 export const CARD_STEP_OF = Object.fromEntries(Object.entries(CARD_STEPS).map(([pass, step]) => [step, pass])) as Record<ContextStep, CardStep>
 
-/** The tier each step starts on: research's and context's as they are, the later pass's medium; the eval moves a step up. */
-export const PASS_STEP_TIERS: Record<PassStep, 'small' | 'medium'> = {
+/** The tier each step starts on: research's and context's as they are (a card's draft large), the later pass's medium; the eval moves a step up. */
+export const PASS_STEP_TIERS: Record<PassStep, ModelTier> = {
   ...STEP_TIERS,
-  ...(Object.fromEntries(Object.entries(CARD_STEPS).map(([pass, step]) => [pass, CONTEXT_STEP_TIERS[step]])) as Record<CardStep, 'small' | 'medium'>),
+  ...(Object.fromEntries(Object.entries(CARD_STEPS).map(([pass, step]) => [pass, CONTEXT_STEP_TIERS[step]])) as Record<CardStep, ModelTier>),
   ...LATER_STEP_TIERS,
 }
 

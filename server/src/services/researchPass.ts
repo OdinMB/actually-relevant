@@ -19,7 +19,7 @@ import { decideGate, type GateVerdict } from './researchChecks.js'
 import { buildResearchedStory } from './researchedStory.js'
 import type { SourcePolicy } from './researchFilter.js'
 import type { ResearchStory } from './researchInput.js'
-import { gapStep, writeCards } from './researchPassCards.js'
+import { structureStep, writeCards } from './researchPassCards.js'
 import { updateArticle, type UpdateOutcome } from './researchPassLater.js'
 import { coverageSearches, knownPages, laterStory, laterWindow, planSteps, type CoveragePlan } from './researchPassPlan.js'
 import { WorkingPool, type OfferedFact } from './researchPassPool.js'
@@ -51,7 +51,6 @@ import {
   stepCaller,
   type ContextDeps,
   type ContextRunRecord,
-  type GapStageResult,
 } from './storyContextPipeline.js'
 import { normalizedQuery } from './storyContextSources.js'
 
@@ -242,18 +241,16 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
   pool.admitCoverage(r, r.calls.find(c => c.step === 'extract')?.model ?? 'unknown')
   if (stop?.failed === 'budget') return budgetStop()
 
-  // Steps 4-6: the structure call, the gap list and its searches. A story with no research facts
-  // gets no cards, as context's rule has it; a technical failure leaves the article its coverage
-  // and fails only the cards
-  let gap: GapStageResult | null = null
-  if (pool.pages().some(s => pool.factsOf(s).length > 0)) {
-    try {
-      gap = await gapStep({ input, pool, deps, call: cardCall, context, spent, optOutChecked })
-    } catch (err) {
-      if (isBudget(err)) return budgetStop()
-      record.cards = 'failed'
-      record.cardsError = contextFailure(err, deps.transient).error
-    }
+  // Step 4: the structure call on the pages' facts without fields. A technical failure leaves the
+  // article its coverage and fails only the cards
+  let structuredOk = true
+  try {
+    await structureStep(pool, cardCall, context)
+  } catch (err) {
+    if (isBudget(err)) return budgetStop()
+    structuredOk = false
+    record.cards = 'failed'
+    record.cardsError = contextFailure(err, deps.transient).error
   }
 
   // Step 7: one fact check of each fact no pass or run judged, after the figure check: our earlier
@@ -311,10 +308,11 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
     version = r.verdict.kind === 'keep' || r.verdict.kind === 'research-rating' ? firstVersion(r, input.passId) : null
   }
 
-  // Step 9: the cards from the pool's supported facts, never our own stories', for the new version's
-  // places when the pass made one; they never fail the pass
+  // Step 9: the cards from the pool's supported facts, never our own stories', their questions framed
+  // against the new version when the pass made one; they never fail the pass
   const settled = { version, ...(outcome ? { outcome } : {}) }
-  const cards = await writeCards(input, pool, gap, version, cardCall, context)
+  if (!structuredOk) return finish(settled)
+  const cards = await writeCards({ input, pool, version, deps, call: cardCall, context, spent, optOutChecked })
   if (cards.kind === 'error') {
     record.cards = isBudget(cards.err) ? 'budget' : 'failed'
     record.cardsError = record.cards === 'failed' ? contextFailure(cards.err, deps.transient).error : null
