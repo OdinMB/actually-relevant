@@ -95,7 +95,15 @@ function judgeAnswers(schemaName: string, prompt: string): unknown {
   const numbers = (tag: string) => [...prompt.matchAll(new RegExp(`<${tag} number="(\\d+)"`, 'g'))].map(m => Number(m[1]))
   if (schemaName.startsWith('overview-context-needs'))
     return {
-      needs: [...prompt.matchAll(/<NEED id="([^"]+)"/g)].map(m => ({ id: m[1], article: false, cards: true, factIds: ['S1F1'], why: 'the card says it' })),
+      needs: [...prompt.matchAll(/<NEED id="([^"]+)"/g)].map(m => ({
+        id: m[1],
+        mainPoint: 'm',
+        article: 'unmet',
+        cards: 'met',
+        together: 'met',
+        factIds: ['S1F1'],
+        why: 'the card says it',
+      })),
     }
   if (schemaName.startsWith('overview-box-support')) return supportedItems(prompt)
   if (schemaName.startsWith('overview-context-placement')) return { notes: numbers('NOTE').map(number => ({ number, adds: true, why: 'adds' })) }

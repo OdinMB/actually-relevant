@@ -205,15 +205,24 @@ ${stories.join('\n')}
 // Judge: which needs the article and the kept cards meet
 // ---------------------------------------------------------------------------
 
+const coverage = (what: string) =>
+  z
+    .enum(['met', 'partial', 'unmet'])
+    .describe(
+      `How far ${what} covers the need: met when it states the main point, partial when it states another part of what ACCEPTS asks for but not the main point, unmet otherwise.`,
+    )
+
 export const needsJudgeSchema = z.object({
   needs: z
     .array(
       z.object({
         id: z.string().describe('The id of the need in <NEEDS>.'),
-        article: z.boolean().describe("True when <STORY> itself states what the need's ACCEPTS asks for. False otherwise."),
-        cards: z.boolean().describe("True when an item in <CONTEXT> states what the need's ACCEPTS asks for. False otherwise."),
-        factIds: z.array(z.string()).describe('When cards is true: the ids of the facts the meeting items cite. Empty otherwise.'),
-        why: z.string().describe('One short sentence: the paragraph, point or item that meets it, or what is missing.'),
+        mainPoint: z.string().describe("The need's main point in a few words: the one thing in its ACCEPTS a reader most needs, which its other parts serve."),
+        article: coverage('<STORY> alone'),
+        cards: coverage('the items in <CONTEXT> alone'),
+        together: coverage('<STORY> and <CONTEXT> read as one'),
+        factIds: z.array(z.string()).describe('When cards is met or partial: the ids of the facts the covering items cite. Empty otherwise.'),
+        why: z.string().describe('One short sentence: the paragraph, point or item that covers it, and what is missing.'),
       }),
     )
     .describe('One entry for every need in <NEEDS>, in its order.'),
@@ -256,7 +265,7 @@ You are an exacting editor. You check a news story's article and the context car
 </ROLE>
 
 <GOAL>
-For each need in <NEEDS>, judge whether <STORY> meets it, and whether the context in <CONTEXT> meets it, as its ACCEPTS says, and name the facts the context rests on.
+For each need in <NEEDS>, name its main point, then judge how far <STORY> covers it, how far the context in <CONTEXT> covers it, and how far the two read together do, as its ACCEPTS says, and name the facts the context rests on.
 </GOAL>
 
 ${storyBlock(input.story, ARTICLE_ABOUT[input.article])}
@@ -277,11 +286,14 @@ ${facts || '(none)'}
 </FACTS>
 
 <REQUIREMENTS>
-- A need is met only where the text states what its ACCEPTS asks for: the figure with its scope, or the fact, from a named source. Text on the same topic that leaves out what ACCEPTS asks for does not meet it.
-- article is whether <STORY> alone meets the need, cards whether the items in <CONTEXT> alone do; both can be true.
+- Each need has one main point: the thing in its ACCEPTS a reader most needs. A need that asks for several things (a term and how it differs from another, two articles of a treaty, a figure and its cause) has as its main point the one its other parts explain, qualify or add to. Name it in mainPoint before judging.
+- met: the text states the main point as ACCEPTS asks for it: the figure with its scope, or the fact, from a named source. The need's other parts are not required.
+- partial: the text states another part of what ACCEPTS asks for, but not the main point; or states the main point without the scope or source ACCEPTS asks of it.
+- unmet: the text states nothing ACCEPTS asks for. Text on the same topic alone is unmet.
+- article judges <STORY> alone, cards the items in <CONTEXT> alone, together the two read as one: together is met when the main point is covered by either, or by the two between them, and is never below the better of article and cards.
 - A card names the source of its items: the outlets shown below it are those of the facts in <FACTS> its items cite. An item meets a need's named source through its card without naming the source in its own words.
 - ${RECORD_GOVERNS}
-- A need the cards meet names the facts cited by the items that meet it.
+- A need the cards cover, met or partial, names the facts cited by the items that cover it.
 - Answer every need by its id, once.
 </REQUIREMENTS>`
 }

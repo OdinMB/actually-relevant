@@ -48,20 +48,47 @@ const MAX_LISTED = 30
 // ---------------------------------------------------------------------------
 
 /**
- * The strong judge on one key need, against its `accepts`: whether the article the cards sit beside
- * meets it (version 1 when the pass kept one, else the published story), and whether a kept card
- * does, citing the cards' fact ids. The need is met when either does.
+ * How much of a need a text covers (the owner, 2026-11-29): `met` when it states the need's main
+ * point as its `accepts` asks (a compound need's other parts are not required), `partial` when it
+ * states some of what `accepts` asks for but not the main point, `unmet` otherwise.
+ */
+export type Coverage = 'met' | 'partial' | 'unmet'
+
+export const COVERAGES: Coverage[] = ['met', 'partial', 'unmet']
+
+const RANK: Record<Coverage, number> = { unmet: 0, partial: 1, met: 2 }
+
+/** The better of the coverages. */
+export const bestCoverage = (...list: Coverage[]): Coverage => list.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'unmet')
+
+/**
+ * The strong judge on one key need, against its `accepts`: how far the article the cards sit beside
+ * covers it (version 1 when the pass kept one, else the published story), how far the kept cards do,
+ * citing their fact ids, and how far the two read together do. The bar counts `together`.
  */
 export interface NeedVerdict {
   id: string
-  article: boolean
-  cards: boolean
-  /** The kept cards' fact ids that meet it; empty unless `cards`. */
+  article: Coverage
+  cards: Coverage
+  /** The article and the cards read as one; never below the better of the two. */
+  together: Coverage
+  /** The kept cards' fact ids that cover it; empty when `cards` is unmet. */
   factIds: string[]
+  /** The need's main point as the judge read it: what `met` asks for. */
+  mainPoint: string
   why: string
 }
 
-const needMet = (v: NeedVerdict) => v.article || v.cards
+/** Met and partial counts of one reading; unmet is the rest of the must needs. */
+export interface CoverageTally {
+  met: number
+  partial: number
+}
+
+/** The three readings of a need: the bar's, and each side alone. */
+export type NeedReading = 'together' | 'article' | 'cards'
+
+export const NEED_READINGS: NeedReading[] = ['together', 'article', 'cards']
 
 /** The strong judge on one kept box item (a sentence, tile or chart) against its cited facts. Null: no verdict. */
 export interface ItemVerdict {
@@ -134,8 +161,8 @@ const counts = <T>(list: T[] | null, isYes: (t: T) => boolean | null) => ({
 })
 
 export interface StoryScore {
-  /** `met` by the article or a card; `article` and `cards` each alone, so a need both meet counts in each. */
-  needs: { must: number; met: number; article: number; cards: number; unmet: string[] }
+  /** `together` the bar's reading; `article` and `cards` each alone, so a need both meet counts in each. `unmet` lists the must needs `together` does not meet. */
+  needs: { must: number; unmet: string[] } & Record<NeedReading, CoverageTally>
   searches: { total: number; wasted: number; notNeeded: number; response: { total: number; hit: number } }
   response: { findable: boolean; card: boolean }
   boxes: { judged: number; unsupported: number; unjudged: number }
@@ -144,12 +171,20 @@ export interface StoryScore {
   costUsd: number
 }
 
+/** Each open must need's verdict, or null where the judge gave none (counted unmet). */
+const mustVerdicts = (r: StoryRun) => {
+  const byId = new Map((r.needs ?? []).map(v => [v.id, v]))
+  return openMustNeeds(r.key).map(n => ({ id: n.id, verdict: byId.get(n.id) ?? null }))
+}
+
+const coverageOf = (v: NeedVerdict | null, reading: NeedReading): Coverage => v?.[reading] ?? 'unmet'
+
 export function storyScore(r: StoryRun): StoryScore {
-  const ids = (yes: (v: NeedVerdict) => boolean) => new Set((r.needs ?? []).filter(yes).map(v => v.id))
-  const met = ids(needMet)
-  const byArticle = ids(v => v.article)
-  const byCards = ids(v => v.cards)
-  const must = openMustNeeds(r.key)
+  const verdicts = mustVerdicts(r)
+  const tally = (reading: NeedReading): CoverageTally => ({
+    met: verdicts.filter(v => coverageOf(v.verdict, reading) === 'met').length,
+    partial: verdicts.filter(v => coverageOf(v.verdict, reading) === 'partial').length,
+  })
   const notNeeded = new Set(r.key.notNeeded.map(n => n.slot))
   const items = counts(r.items, v => v.supported)
   const placement = (mode: JudgedMode) => {
@@ -161,11 +196,11 @@ export function storyScore(r: StoryRun): StoryScore {
   }
   return {
     needs: {
-      must: must.length,
-      met: must.filter(n => met.has(n.id)).length,
-      article: must.filter(n => byArticle.has(n.id)).length,
-      cards: must.filter(n => byCards.has(n.id)).length,
-      unmet: must.filter(n => !met.has(n.id)).map(n => n.id),
+      must: verdicts.length,
+      together: tally('together'),
+      article: tally('article'),
+      cards: tally('cards'),
+      unmet: verdicts.filter(v => coverageOf(v.verdict, 'together') !== 'met').map(v => v.id),
     },
     searches: {
       total: r.result.record.searches.length,
@@ -189,8 +224,8 @@ export interface RunScore {
   stories: number
   /** Runs that ended as a technical failure: they count, with nothing kept. */
   failed: number
-  /** `recall` is `met` (by the article or a card) of `must`; `article` and `cards` count each alone. */
-  needs: { must: number; met: number; article: number; cards: number; recall: number | null }
+  /** `recall` is `together.met` of `must`; `article` and `cards` count each alone. */
+  needs: { must: number; recall: number | null } & Record<NeedReading, CoverageTally>
   /** `wasted` leaves the `response` searches out; `response` is how many of them found a fact a kept box cites. */
   searches: { total: number; wasted: number; perStory: number | null; notNeeded: number; response: { total: number; hit: number; share: number | null } }
   response: { findable: number; withCard: number; share: number | null }
@@ -207,7 +242,11 @@ function runScore(run: number, stories: StoryRun[]): RunScore {
   const s = stories.map(storyScore)
   const findable = s.filter(x => x.response.findable)
   const must = sum(s.map(x => x.needs.must))
-  const met = sum(s.map(x => x.needs.met))
+  const tally = (reading: NeedReading): CoverageTally => ({
+    met: sum(s.map(x => x.needs[reading].met)),
+    partial: sum(s.map(x => x.needs[reading].partial)),
+  })
+  const together = tally('together')
   const wasted = sum(s.map(x => x.searches.wasted))
   const responseTotal = sum(s.map(x => x.searches.response.total))
   const responseHit = sum(s.map(x => x.searches.response.hit))
@@ -220,7 +259,7 @@ function runScore(run: number, stories: StoryRun[]): RunScore {
     run,
     stories: stories.length,
     failed: stories.filter(r => r.result.status === 'failed').length,
-    needs: { must, met, article: sum(s.map(x => x.needs.article)), cards: sum(s.map(x => x.needs.cards)), recall: ratio(met, must) },
+    needs: { must, together, article: tally('article'), cards: tally('cards'), recall: ratio(together.met, must) },
     searches: {
       total: sum(s.map(x => x.searches.total)),
       wasted,
@@ -265,12 +304,12 @@ const BAR_RULES: { name: BarName; of: (r: RunScore) => number | null; ok: (v: nu
 export interface ContextScore {
   runs: RunScore[]
   bars: Bar[]
-  /** The needs bar's two halves over the runs, each alone: by the article, by the kept cards. */
-  needsApart: { article: Spread | null; cards: Spread | null }
-  /** For a read: the box items found unsupported, the open must needs not met, the wasted searches; each capped. */
+  /** The must needs judged, summed over the runs, by each reading: met, partial and unmet. */
+  needsBy: { must: number } & Record<NeedReading, Record<Coverage, number>>
+  /** For a read: the box items found unsupported, the open must needs not met (with how close they came), the wasted searches; each capped. */
   listed: {
     unsupported: { slug: string; run: number; label: string; text: string; problem: string }[]
-    unmet: { slug: string; run: number; need: string }[]
+    unmet: { slug: string; run: number; need: string; coverage: Exclude<Coverage, 'met'>; mainPoint: string; why: string }[]
     wasted: { slug: string; run: number; slot: string; query: string }[]
   }
 }
@@ -287,20 +326,29 @@ export function scoreContext(stories: StoryRun[]): ContextScore {
     const s = spread(runs.map(rule.of))
     return { name: rule.name, value: s?.mean ?? null, spread: s, met: s ? rule.ok(s.mean) : null }
   })
+  const must = sum(runs.map(r => r.needs.must))
+  const by = (reading: NeedReading): Record<Coverage, number> => {
+    const met = sum(runs.map(r => r.needs[reading].met))
+    const partial = sum(runs.map(r => r.needs[reading].partial))
+    return { met, partial, unmet: must - met - partial }
+  }
+  const unmet = stories.flatMap(r =>
+    mustVerdicts(r).flatMap(({ id, verdict }) => {
+      const coverage = coverageOf(verdict, 'together')
+      return coverage === 'met' ? [] : [{ slug: r.slug, run: r.run, need: id, coverage, mainPoint: verdict?.mainPoint ?? '', why: verdict?.why ?? '' }]
+    }),
+  )
   return {
     runs,
     bars,
-    needsApart: {
-      article: spread(runs.map(r => ratio(r.needs.article, r.needs.must))),
-      cards: spread(runs.map(r => ratio(r.needs.cards, r.needs.must))),
-    },
+    needsBy: { must, together: by('together'), article: by('article'), cards: by('cards') },
     listed: {
       unsupported: stories
         .flatMap(r =>
           (r.items ?? []).filter(i => i.supported === false).map(i => ({ slug: r.slug, run: r.run, label: i.label, text: i.text, problem: i.problem })),
         )
         .slice(0, MAX_LISTED),
-      unmet: stories.flatMap(r => storyScore(r).needs.unmet.map(need => ({ slug: r.slug, run: r.run, need }))).slice(0, MAX_LISTED),
+      unmet: unmet.slice(0, MAX_LISTED),
       wasted: stories.flatMap(r => wastedSearches(r.result).map(s => ({ slug: r.slug, run: r.run, slot: s.slot, query: s.query }))).slice(0, MAX_LISTED),
     },
   }

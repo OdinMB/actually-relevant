@@ -97,8 +97,16 @@ describe('contextLines', () => {
       { searches: [search('response', 'peat moratorium', ['https://a.example/1']), search('next', 'next | step', ['https://b.example/2'])] },
     ),
     needs: [
-      { id: 'record', article: false, cards: n === 1, factIds: [], why: '' },
-      { id: 'response', article: true, cards: true, factIds: ['S1F1'], why: '' },
+      {
+        id: 'record',
+        article: 'unmet',
+        cards: n === 1 ? 'met' : 'partial',
+        together: n === 1 ? 'met' : 'partial',
+        factIds: [],
+        mainPoint: 'the record',
+        why: 'the card gives last year only',
+      },
+      { id: 'response', article: 'met', cards: 'met', together: 'met', factIds: ['S1F1'], mainPoint: 'the program', why: '' },
     ],
     items: [{ label: 'Box 1 sentence 1', text: 'A sentence.', supported: n === 1, problem: n === 1 ? '' : 'not stated' }],
     notes: [
@@ -144,9 +152,11 @@ describe('contextLines', () => {
     expect(md).toContain('- Not run: late#2: budget')
     expect(md).toContain('**Strong judge:** 8 calls (8 uncached) ≈ $0.4000.')
     expect(md).toContain(
-      "| Must needs the story doesn't state, met beside it: by the article the cards sit beside or a kept card | at least 60.0% | 75.0% | 50.0% to 100.0%, SD 35.4% | met |",
+      "| Must needs the story doesn't state whose main point the article the cards sit beside and the kept cards cover together | at least 60.0% | 75.0% | 50.0% to 100.0%, SD 35.4% | met |",
     )
-    expect(md).toContain('by the article alone 50.0% (50.0% to 50.0%), by the kept cards alone 75.0% (50.0% to 100.0%)')
+    expect(md).toContain('| The article and the kept cards together (the bar) | 3 of 4 (75.0%) | 1 (25.0%) | 0 (0.0%) |')
+    expect(md).toContain('| The article alone | 2 of 4 (50.0%) | 0 (0.0%) | 2 (50.0%) |')
+    expect(md).toContain('| The kept cards alone | 3 of 4 (75.0%) | 1 (25.0%) | 0 (0.0%) |')
     expect(md).toContain('| Wasted searches per story, the response searches apart | at most 1 | 1.00 | 1.00 to 1.00, SD 0.00 | met |')
     expect(md).toContain('| Box items the strong judge finds their cited facts do not support | none | 0.5 | 0.0 to 1.0, SD 0.7 | not met |')
     expect(md).toContain('| Notes `model` places beside a paragraph or point that add to it | at least 85.0% | 100.0% |')
@@ -157,12 +167,14 @@ describe('contextLines', () => {
   it('shows each run, the fields, the hindsight and the items for a read', () => {
     const md = contextLines(report()).join('\n')
     expect(md).toContain('| Run | Stories | Failed | Must needs met | Searches (wasted; not needed) | Response searches that found a cited fact |')
-    expect(md).toContain('| 2 | 1 | 0 | 1 of 2 (article 1; cards 1) | 2 (1; 1) | 1 of 1 (100.0%) | 1 of 1 | 1 (1; 0) | 100.0% of 1 / 0.0% of 1 | $0.0260 |')
+    expect(md).toContain(
+      '| 2 | 1 | 0 | 1 of 2, 1 partial (article 1, 0 partial; cards 1, 1 partial) | 2 (1; 1) | 1 of 1 (100.0%) | 1 of 1 | 1 (1; 0) | 100.0% of 1 / 0.0% of 1 | $0.0260 |',
+    )
     expect(md).toContain('Wrong by field: value 0, unit 0, counted 0, place 1, asOf 0, credited 0.')
     expect(md).toContain('4 results, 1 of them undated (25.0%) and 1 dated after the story')
     expect(md).toContain('#### Box items found unsupported (1)')
     expect(md).toContain('- story-a#2, Box 1 sentence 1: "A sentence.": not stated')
-    expect(md).toContain('- story-a#2: record')
+    expect(md).toContain('- story-a#2, record (partial): main point "the record": the card gives last year only')
     expect(md).toContain('- story-a#1, next: "next / step"')
     expect(md).toContain('- story-a#1:S1F1 (supported): place: the place is the province')
   })
