@@ -2,7 +2,17 @@ import { describe, it, expect } from 'vitest'
 import type { JudgeAnswer } from '../schemas/researchPass.js'
 import type { ResearchedStory } from './researchedStory.js'
 import type { ArticleText } from './researchPipeline.js'
-import { checkNote, demotions, fallbackNote, rewriteTargets, versionChanges, type RuleFact } from './researchPassUpdate.js'
+import {
+  checkNote,
+  demotions,
+  fallbackNote,
+  noteFacts,
+  OTHER_DETAILS,
+  rewriteTargets,
+  servedNote,
+  versionChanges,
+  type RuleFact,
+} from './researchPassUpdate.js'
 
 const article = (): ArticleText => ({
   titleLabel: 'Peat fires',
@@ -211,6 +221,58 @@ describe('checkNote', () => {
       'cites no fact found since the story was written or shown wrong by one',
     ])
     expect(checkNote({ text: 'Something changed.', factIds: [] }, facts)).toEqual(['cites no fact'])
+  })
+})
+
+describe('noteFacts', () => {
+  const none = { founding: [], before: [], demoted: new Map<string, string[]>(), superseded: [] }
+
+  it('offers the facts the changed sections cite now, the demoted facts the rewrites rest on and those a rewritten section cited before, each once', () => {
+    const offered = noteFacts({
+      ...none,
+      after: ['S5F2', 'S0F1'],
+      founding: ['S5F2', 'S1F1', 'S0F9'],
+      before: ['S0F1', 'S1F1', 'S1F2'],
+      demoted: new Map([['S1F1', ['S5F2']]]),
+    })
+    // A founding fact is offered for itself only when demoted: a fresh one is cited by the rewrite it founds
+    expect(offered.map(f => f.ref)).toEqual(['S5F2', 'S0F1', 'S1F1', 'S1F2'])
+  })
+
+  it('links a correction to the fact it shows wrong, both ways', () => {
+    const offered = noteFacts({ ...none, after: ['S5F2'], founding: ['S1F1'], demoted: new Map([['S1F1', ['S5F2', 'S6F1']]]) })
+    expect(offered).toEqual([
+      { ref: 'S5F2', contradicted: false, corrects: ['S1F1'], newerThan: [] },
+      { ref: 'S1F1', contradicted: true, corrects: [], newerThan: [] },
+    ])
+  })
+
+  it('links a newer value to the fact it supersedes, offering that one too when no section cites it now', () => {
+    const offered = noteFacts({
+      ...none,
+      after: ['S5F1'],
+      superseded: [
+        { ref: 'S0F1', by: ['S5F1'] },
+        { ref: 'S0F7', by: ['S8F1'] },
+      ],
+    })
+    expect(offered).toEqual([
+      { ref: 'S5F1', contradicted: false, corrects: [], newerThan: ['S0F1'] },
+      { ref: 'S0F1', contradicted: false, corrects: [], newerThan: [] },
+    ])
+  })
+})
+
+describe('servedNote', () => {
+  it('adds the fixed sentence after a note that names not every change', () => {
+    expect(servedNote('Officials counted 12 closed schools.', false)).toBe(`Officials counted 12 closed schools. ${OTHER_DETAILS}`)
+    expect(servedNote('Officials counted 12 closed schools.', true)).toBe('Officials counted 12 closed schools.')
+  })
+
+  it('never adds it twice', () => {
+    expect(servedNote(`Officials counted 12 closed schools. ${OTHER_DETAILS.toLowerCase()}`, false)).toBe(
+      `Officials counted 12 closed schools. ${OTHER_DETAILS.toLowerCase()}`,
+    )
   })
 })
 

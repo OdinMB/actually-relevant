@@ -3,8 +3,9 @@
  * which old facts the newer ones demote, and which pairs are only a newer value (`demotions`); which
  * sections are rewritten and why, a section citing a demoted fact always, one the judge flags only on
  * a fact found since (`rewriteTargets`, the `unfounded` rule); what changed between two versions and
- * which sections stay as readers saw them (`versionChanges`); the Update note's code checks
- * (`checkNote`) and its fixed-line fallback (`fallbackNote`). No I/O and no model call:
+ * which sections stay as readers saw them (`versionChanges`); the facts the Update note is offered
+ * and how they relate (`noteFacts`), its code checks (`checkNote`), the closing sentence code serves
+ * after it (`servedNote`) and its fixed-line fallback (`fallbackNote`). No I/O and no model call:
  * `researchPassLater.ts` composes them with the judge, the rewrite and the note.
  */
 import type { JudgeAnswer, SectionVerdict } from '../schemas/researchPass.js'
@@ -262,6 +263,59 @@ export function checkNote(
     problems.push('cites no fact found since the story was written or shown wrong by one')
   }
   return problems
+}
+
+/** A fact the Update note is offered, and how code relates it to the others (`noteFacts`). */
+export interface NoteFactLink {
+  ref: string
+  /** Shown wrong about its own moment by newer reporting: demoted. */
+  contradicted: boolean
+  /** The contradicted facts it gives another value for, for the same moment or event. */
+  corrects: string[]
+  /** The facts it gives a later value of the same measure for: superseded, not demoted. */
+  newerThan: string[]
+}
+
+/**
+ * The facts the Update note is offered, in order, each once: those the changed sections cite now
+ * (`after`), the demoted facts the rewrites rest on (`founding`), and those a rewritten section cited
+ * before (`before`), so the note can state and cite what a figure was; then each older fact a newer
+ * offered one supersedes. Each says what code knows of it: whether it was shown wrong, the facts it
+ * corrects (it contradicted them) and those it is a newer value for (`demotions`' superseded pairs).
+ * So the note can tell a correction for the same moment from a later value, which its wording and
+ * figures alone do not show.
+ */
+export function noteFacts(o: {
+  after: string[]
+  founding: string[]
+  before: string[]
+  /** Every demoted fact of the pool, with the facts that contradicted it. */
+  demoted: ReadonlyMap<string, readonly string[]>
+  superseded: Demotions['superseded']
+}): NoteFactLink[] {
+  const offered = [...new Set([...o.after, ...o.founding.filter(ref => o.demoted.has(ref)), ...o.before])]
+  const set = new Set(offered)
+  for (const s of o.superseded) {
+    if (!set.has(s.ref) && s.by.some(id => set.has(id))) {
+      offered.push(s.ref)
+      set.add(s.ref)
+    }
+  }
+  return offered.map(ref => ({
+    ref,
+    contradicted: o.demoted.has(ref),
+    corrects: offered.filter(d => o.demoted.get(d)?.includes(ref)),
+    newerThan: o.superseded.filter(s => s.by.includes(ref) && set.has(s.ref)).map(s => s.ref),
+  }))
+}
+
+/** The sentence code serves after an Update note that names not every change (the note's `namesEveryChange`). */
+export const OTHER_DETAILS = 'Other details were brought up to date.'
+
+/** The note as readers get it: its text, with `OTHER_DETAILS` after it when it names not every change and does not end with it already. */
+export function servedNote(text: string, namesEveryChange: boolean): string {
+  if (namesEveryChange || text.toLowerCase().endsWith(OTHER_DETAILS.toLowerCase())) return text
+  return `${text} ${OTHER_DETAILS}`
 }
 
 const listed = (items: string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)

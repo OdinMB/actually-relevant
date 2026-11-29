@@ -138,7 +138,8 @@ function answer(schemaName: string, prompt: string): unknown {
   if (schemaName.startsWith('research-fact-check')) {
     return { items: items(prompt).map(i => ({ number: i.number, supported: true, problem: '', key: false, copiedSentence: '', followsSource: '' })) }
   }
-  if (schemaName.startsWith('pass-note')) return { text: 'A wire report put the number displaced at 6,000 rather than 4,000.', factIds: ['S2F1'] }
+  if (schemaName.startsWith('pass-note'))
+    return { text: 'A wire report put the number displaced at 6,000 rather than 4,000.', factIds: ['S2F1'], namesEveryChange: true }
   if (schemaName.startsWith('overview-update-note')) return { accurate: true, complete: true, problem: '' }
   return null
 }
@@ -219,6 +220,15 @@ describe('runUpdateStep', () => {
     expect(runs[0]!.noteFacts).toEqual(['S2F1'])
     expect(judged).toContain('<FACT id="S2F1" outlet="Wire report" date="2026-10-03" cited="true">Floods displaced 6,000 people, as of October 1, 2026.')
     expect(judged).toContain('<SENTENCE>Floods displaced 6,000 people.</SENTENCE>')
+  })
+
+  it('knows the facts a served note cites when code added the fixed sentence after it', async () => {
+    const leavesOut = (schemaName: string, prompt: string): unknown =>
+      schemaName.startsWith('pass-note') ? { ...(answer(schemaName, prompt) as object), namesEveryChange: false } : answer(schemaName, prompt)
+    const ctx = fakeEvalContext(leavesOut)
+    const { runs } = await runUpdateStep(options({ ctx }))
+    expect(runs[0]!.result.record.note?.text).toMatch(/brought up to date\.$/)
+    expect(runs[0]!.noteFacts).toEqual(['S2F1'])
   })
 
   it('leaves the notes unjudged when the judge cannot call, and runs k ≥ 2 under their own keys', async () => {

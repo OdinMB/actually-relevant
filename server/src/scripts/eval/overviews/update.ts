@@ -14,6 +14,7 @@
 import { noteSchema, type NoteAnswer } from '../../../schemas/researchPass.js'
 import { draftItems, withoutInlineIds } from '../../../services/researchChecks.js'
 import { updateArticle, type LaterCall, type UpdateResult } from '../../../services/researchPassLater.js'
+import { servedNote } from '../../../services/researchPassUpdate.js'
 import { versionedSchemaName } from '../models.js'
 import { runNumbers } from '../repeats.js'
 import { passCall } from '../research/pipeline.js'
@@ -140,11 +141,11 @@ export function noteJudgeInput(r: UpdateRun): NoteJudgeInput | null {
   }
 }
 
-/** The fact ids the served note cites, from the note calls' answers; absent for a fixed line, or a note no answer gave. */
+/** The fact ids the served note cites, from the note calls' answers (served as `servedNote` serves them); absent for a fixed line, or a note no answer gave. */
 function servedNoteFacts(result: UpdateResult, answers: NoteAnswer[]): string[] | undefined {
   const note = result.record.note
   if (!note || note.fallback) return undefined
-  const answer = answers.find(a => withoutInlineIds(a.text).trim() === note.text)
+  const answer = answers.find(a => servedNote(withoutInlineIds(a.text).trim(), a.namesEveryChange) === note.text)
   return answer ? [...new Set(answer.factIds)] : undefined
 }
 

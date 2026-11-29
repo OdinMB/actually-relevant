@@ -142,7 +142,7 @@ function fakeDeps() {
     },
     update: () => ({ items: [{ label: 'Story paragraph 2', text: REWRITE, factIds: [fresh] }], quote: '', quoteAttribution: '', quoteSourceId: '' }),
     'fact-check': supported,
-    note: () => ({ text: NOTE, factIds: [fresh] }),
+    note: () => ({ text: NOTE, factIds: [fresh], namesEveryChange: true }),
     'cards-write': () => ({ boxes: [] }),
   }
   const deps: PassDeps = {

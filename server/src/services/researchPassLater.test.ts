@@ -5,6 +5,7 @@ import type { FactCheck, Repair } from '../schemas/research.js'
 import type { JudgeAnswer, NoteAnswer } from '../schemas/researchPass.js'
 import { buildResearchedStory } from './researchedStory.js'
 import { updateArticle, type LaterStep, type UpdateDeps, type UpdateInput } from './researchPassLater.js'
+import { OTHER_DETAILS } from './researchPassUpdate.js'
 import type { StepName } from './researchPipeline.js'
 import { researchView, type Article, type ArticleVersionData, type PoolFact, type PoolSource } from './researchPool.js'
 
@@ -140,7 +141,7 @@ const repairing =
 const noting =
   (text: string, factIds: string[]): Answer =>
   () =>
-    ({ text, factIds }) satisfies NoteAnswer
+    ({ text, factIds, namesEveryChange: true }) satisfies NoteAnswer
 
 const schoolsWrong = judging({
   sections: [{ label: 'Story paragraph 2', verdict: 'wrong', factIds: ['S5F2'], reason: 'Only 12 schools closed.' }],
@@ -217,6 +218,47 @@ describe('updateArticle', () => {
     expect(update).not.toContain('<FACT id="S1F1">')
     expect(fake.calls.filter(c => c.step === 'fact-check').map(c => items(c.prompt).map(i => i.label))).toEqual([['Story paragraph 2'], ['Update note']])
     expect(r.record.calls.map(c => c.step)).toEqual(['judge', 'update', 'note'])
+  })
+
+  it('shows the note each fact with its as-of and which fact it corrects, and the facts the rewritten section cited before', async () => {
+    const dated = (asOf: string) => ({
+      value: null,
+      valueHigh: null,
+      unit: '',
+      approx: 'exact' as const,
+      provisional: false,
+      counted: '',
+      place: '',
+      asOf,
+      credited: '',
+      creditedKind: null,
+      validity: 'fast' as const,
+      by: { model: 'm', promptVersion: 'v' },
+    })
+    const withDates = facts.map(f => (f.ref === 'S1F1' || f.ref === 'S5F2' ? { ...f, structured: dated('2026-11-13') } : f))
+    const fake = fakeDeps(defaults)
+    await updateArticle(input({ pool: { sources, facts: withDates } }), fake.deps)
+    const note = fake.calls.find(c => c.step === 'note')!.prompt
+    const factsBlock = note.slice(note.lastIndexOf('<FACTS>'))
+    expect(factsBlock).toContain('<FACT id="S5F2" outlet="Agency" date="2026-11-20" as_of="2026-11-13" corrects="S1F1">')
+    expect(factsBlock).toContain('<FACT id="S1F1" outlet="Member" date="2026-11-14" as_of="2026-11-13" status="CONTRADICTED">')
+  })
+
+  it('offers the note the facts a rewritten section cited before, and serves the fixed sentence after a note that names not every change', async () => {
+    const fake = fakeDeps({
+      ...defaults,
+      judge: judging({ sections: [{ label: 'Story paragraph 1', verdict: 'substantially_different', factIds: ['S5F1'], reason: 'Now 3.1 million.' }] }),
+      update: repairing({ label: 'Story paragraph 1', text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] }),
+      note: () =>
+        ({ text: 'The agency put the burned area at 3.1 million hectares.', factIds: ['S5F1', 'S0F1'], namesEveryChange: false }) satisfies NoteAnswer,
+    })
+    const r = await updateArticle(input(), fake.deps)
+    expect(r.outcome).toBe('updated')
+    const note = fake.calls.find(c => c.step === 'note')!.prompt
+    // The opening paragraph cited S0F1 before its rewrite, which no longer does: the note may still cite it for the earlier figure
+    expect(note.slice(note.lastIndexOf('<FACTS>'))).toContain('<FACT id="S0F1" outlet="News" date="2026-11-14" as_of="unknown">')
+    expect(r.next!.note.text).toBe(`The agency put the burned area at 3.1 million hectares. ${OTHER_DETAILS}`)
+    expect(r.record.note).toMatchObject({ text: r.next!.note.text, fallback: false })
   })
 
   it("cites the note's sources under the ids the projection gives them where the version before gave a pool id to another source", async () => {

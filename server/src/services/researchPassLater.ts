@@ -47,7 +47,9 @@ import {
   demotions,
   fallbackNote,
   NOTE_LABEL,
+  noteFacts,
   rewriteTargets,
+  servedNote,
   versionChanges,
   type Demotion,
   type Demotions,
@@ -252,7 +254,26 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const { changes, frozen } = versionChanges({ article, research: input.version.research }, { article: final, research: built }, dropped)
   if (changes.length === 0) return done('unchanged')
 
-  const written = await writeNote({ article: final, changes, plan: plan.judgments, fresh: freshRefs, demoted, demotedNow, pool, ctx, call, research }, record)
+  const contradictors = new Map(
+    pool.facts.filter(f => f.status === 'demoted').map(f => [f.ref, demotedNow.get(f.ref)?.contradictedBy ?? f.drop?.contradictedBy ?? []]),
+  )
+  const written = await writeNote(
+    {
+      before: article,
+      article: final,
+      changes,
+      plan: plan.judgments,
+      fresh: freshRefs,
+      contradictors,
+      demotedNow,
+      superseded: d.superseded,
+      pool,
+      ctx,
+      call,
+      research,
+    },
+    record,
+  )
   // The note cites by the pool's ids, as the rebuilt sections do: both take the same new ids where the
   // version before gave one to another source, and the version lists the note's sources with its own
   const next = { ...built, sources: [...built.sources, ...written.sources.filter(s => !built.sources.some(b => b.id === s.id))] }
@@ -268,12 +289,16 @@ interface CitedNote {
 }
 
 interface NoteContext {
+  /** The article before this update, whose rewritten sections' facts the note may cite for what changed. */
+  before: Article
   article: Article
   changes: VersionChange[]
   plan: SectionJudgment[]
   fresh: ReadonlySet<string>
-  demoted: ReadonlyMap<string, string>
+  /** Every demoted fact of the pool, with the facts that contradicted it. */
+  contradictors: ReadonlyMap<string, readonly string[]>
   demotedNow: ReadonlyMap<string, Demotion>
+  superseded: Demotions['superseded']
   pool: Pick<Pool, 'sources' | 'facts'>
   ctx: CheckContext
   call: LaterCall
@@ -281,36 +306,50 @@ interface NoteContext {
 }
 
 /**
- * The Update note: what changed and why, from the changes and the facts they rest on (those the
- * changed sections cite now, and the demoted facts they cited), checked in code (`checkNote`), by
- * research's fact check and by both copying checks, with one repair round; a note that still fails,
- * or that the budget or a failed call leaves unwritten, is the fixed line (`fallbackNote`).
+ * The Update note: what changed and why, from the changes and the facts they rest on (`noteFacts`:
+ * those the changed sections cite now and the rewritten ones cited before, the demoted facts they
+ * cited and the older facts a newer one supersedes, each with its as-of and code's links), checked in
+ * code (`checkNote`), by research's fact check and by both copying checks, with one repair round; a
+ * note that still fails, or that the budget or a failed call leaves unwritten, is the fixed line
+ * (`fallbackNote`). A note that names not every change is served with code's closing sentence
+ * (`servedNote`), which no check reads.
  */
 async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNote> {
-  const items = new Map(draftItems(n.article).map(i => [i.label, i]))
-  const after = n.changes.filter(c => c.after !== null).flatMap(c => items.get(c.section)?.factIds ?? [])
+  const now = new Map(draftItems(n.article).map(i => [i.label, i]))
+  const was = new Map(draftItems(n.before).map(i => [i.label, i]))
+  const rewritten = n.changes.filter(c => c.after !== null)
   const founding = n.plan.flatMap(j => j.founding)
-  const offered = [...new Set([...after, ...founding.filter(ref => n.demoted.has(ref))])]
+  const links = noteFacts({
+    after: rewritten.flatMap(c => now.get(c.section)?.factIds ?? []),
+    founding,
+    before: rewritten.flatMap(c => was.get(c.from)?.factIds ?? []),
+    demoted: n.contradictors,
+    superseded: n.superseded,
+  })
+  const offered = links.map(l => l.ref)
   const byRef = new Map(n.pool.facts.map(f => [f.ref, f]))
   const sources = new Map(n.pool.sources.map(s => [s.ref, s]))
-  const facts: NoteInput['facts'] = offered.flatMap(ref => {
-    const f = byRef.get(ref)
+  const facts: NoteInput['facts'] = links.flatMap(l => {
+    const f = byRef.get(l.ref)
     const s = f && sources.get(f.sourceRef)
     if (!f || !s) return []
     return [
       {
-        id: ref,
+        id: l.ref,
         statement: f.statement,
         measures: f.measures,
         supportingSentence: f.supportingSentence,
         outlet: s.outlet,
         date: s.date,
-        contradicted: n.demoted.has(ref),
+        asOf: f.structured?.asOf ?? null,
+        contradicted: l.contradicted,
+        corrects: l.corrects,
+        newerThan: l.newerThan,
       },
     ]
   })
   // The note may cite the demoted facts it is offered, so its checks read them beside the usable ones
-  const view = researchView(n.pool, f => usable(f) || n.demoted.has(f.ref))
+  const view = researchView(n.pool, f => usable(f) || n.contradictors.has(f.ref))
   const checkFacts = citableFacts(view.sources, view.earlier)
   const known = new Set(facts.map(f => f.id))
   const changes = n.changes.map(c => ({ label: c.section, before: c.before?.text ?? '', after: c.after?.text ?? null }))
@@ -326,7 +365,7 @@ async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNot
     if (res.parsed === null) break
     const text = withoutInlineIds(res.parsed.text).trim()
     const factIds = [...new Set(res.parsed.factIds)]
-    const coded = checkNote({ text, factIds }, { known, fresh: n.fresh, demoted: new Set(n.demoted.keys()) })
+    const coded = checkNote({ text, factIds }, { known, fresh: n.fresh, demoted: new Set(n.contradictors.keys()) })
     const found = coded.length > 0 ? null : await checkedNote({ text, factIds }, checkFacts, n.ctx, n.research)
     if (found === 'skipped') break
     if (found) {
@@ -336,19 +375,20 @@ async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNot
     }
     const problems = found ? found.problems.map(p => p.problem) : coded
     if (problems.length === 0) {
-      record.note = { text, fallback: false, problems: [], ...counts }
-      return cite(text, factIds)
+      const served = servedNote(text, res.parsed.namesEveryChange)
+      record.note = { text: served, fallback: false, problems: [], ...counts }
+      return cite(served, factIds)
     }
     previous = { text, problems }
     record.note = { text, fallback: true, problems, ...counts }
   }
 
   // The fixed line, citing the new or demoted facts the changed sections rest on, and naming their outlets
-  const newer = offered.filter(ref => n.fresh.has(ref) || n.demoted.has(ref))
+  const newer = offered.filter(ref => n.fresh.has(ref) || n.contradictors.has(ref))
   const outletRefs = [...newer, ...founding.flatMap(ref => (n.fresh.has(ref) ? [ref] : (n.demotedNow.get(ref)?.contradictedBy ?? [])))]
   const outlets = outletRefs.flatMap(ref => {
     const f = byRef.get(ref)
-    return f && !n.demoted.has(ref) ? [sources.get(f.sourceRef)?.outlet ?? ''] : []
+    return f && !n.contradictors.has(ref) ? [sources.get(f.sourceRef)?.outlet ?? ''] : []
   })
   const text = fallbackNote(n.changes, outlets)
   record.note = { text, fallback: true, problems: record.note?.problems ?? [], ...counts }

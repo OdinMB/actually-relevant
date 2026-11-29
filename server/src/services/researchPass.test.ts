@@ -757,7 +757,7 @@ describe('runResearchPass, a later pass', () => {
         quoteAttribution: '',
         quoteSourceId: '',
       }),
-      note: () => ({ text: 'Grid demand fell as rooftop panels spread, Reuters reported.', factIds: ['S2F2'] }),
+      note: () => ({ text: 'Grid demand fell as rooftop panels spread, Reuters reported.', factIds: ['S2F2'], namesEveryChange: true }),
       'cards-write': laterCards,
     })
     const result = await runResearchPass(later(), fake.deps)

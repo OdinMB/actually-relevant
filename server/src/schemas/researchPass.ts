@@ -51,6 +51,11 @@ export const noteSchema = z.object({
   factIds: z
     .array(z.string())
     .describe('Ids of every fact in <FACTS> the Update states, e.g. ["S7F2"]: at least one of the facts the changed sections now rest on.'),
+  namesEveryChange: z
+    .boolean()
+    .describe(
+      'True when the text names every change in <CHANGES>: each section rewritten, each one REMOVED and each detail added. False when it leaves one out; code then adds its own closing sentence.',
+    ),
 })
 
 export type JudgeAnswer = z.infer<typeof judgeSchema>
