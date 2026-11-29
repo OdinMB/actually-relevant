@@ -51,22 +51,27 @@ describe('judgeRecords', () => {
     expect(order).toEqual(asked.flatMap(a => [`start ${a[0]}`, `end ${a[0]}`]))
   })
 
-  it("shows each fact's credit and place as recorded and its source's words, the passage before the sentence; never the statement", async () => {
+  it("shows each fact's credit and place as recorded, its statement and its source's words, the passage before the sentence", async () => {
     const { ask, calls } = fakeAsk()
     await judgeRecords(
       [
-        contextFact('S1F1', { credited: ' the agency ', place: '' }),
-        contextFact('S2F1', { origin: 'search', passage: 'Before. Floods hit Riau. After.', supportingSentence: 'Floods hit Riau.', place: 'Riau' }),
+        contextFact('S1F1', { credited: ' the agency ', place: '', statement: ' The agency counts 12 fires. ' }),
+        contextFact('S2F1', {
+          origin: 'search',
+          passage: 'Before. Floods hit Riau. After.',
+          supportingSentence: 'Floods hit Riau.',
+          place: 'Riau',
+          statement: 'Floods hit Riau.',
+        }),
       ],
       ask,
     )
     expect(calls).toEqual([
       [
-        { id: 'S1F1', credited: 'the agency', place: '', source: 'Sentence of S1F1.' },
-        { id: 'S2F1', credited: '', place: 'Riau', source: 'Before. Floods hit Riau. After.' },
+        { id: 'S1F1', credited: 'the agency', place: '', statement: 'The agency counts 12 fires.', source: 'Sentence of S1F1.' },
+        { id: 'S2F1', credited: '', place: 'Riau', statement: 'Floods hit Riau.', source: 'Before. Floods hit Riau. After.' },
       ],
     ])
-    expect(JSON.stringify(calls)).not.toContain('Statement of')
   })
 
   it('keeps a field its source states, and blanks it for every other answer, the fact kept with everything else', async () => {

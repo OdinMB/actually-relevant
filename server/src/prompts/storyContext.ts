@@ -306,15 +306,19 @@ export interface RecordItem {
   credited: string
   /** The place the fact is about, or empty. */
   place: string
+  /** The fact's statement, the research step's restatement of its source, which the fact check judges against the source. */
+  statement: string
   /** The source's own words: the supporting sentence, or for a search fact the passage around it. */
   source: string
 }
 
 /**
- * Whether each fact's credit and place are stated by its source (2026-11-29; the figure check's
+ * Whether each fact's credit and place are stated by its words (2026-11-29; the figure check's
  * structure): the model answers the fact, one of `CREDIT_ANSWERS` and `PLACE_ANSWERS` per field,
  * and code applies the rule (`judgeRecords`: only `stated` keeps a field, and the fact stays). The
- * fact's statement is not shown: the question is what the source says.
+ * fact's words are its statement and its source's, as the fields rule reads them (`FIELDS_FROM_FACT`):
+ * until the second change of 2026-11-29 the check read the source alone and blanked a credit or a
+ * place the statement gives (Tedros, Indonesia), while the fact check judges the statement itself.
  *
  * Cache: off. The rules and the output schema stay under the 1,024-token minimum, so this is a plain
  * string with no breakpoint. House order: the role, the goal, both fields' answers and the
@@ -327,6 +331,7 @@ export function buildRecordCheckPrompt(items: RecordItem[]): string {
         `<FACT id="${escapeXml(i.id)}">`,
         ...(i.credited ? [tag('CREDITED', i.credited)] : []),
         ...(i.place ? [tag('PLACE', i.place)] : []),
+        tag('STATEMENT', i.statement),
         tag('SOURCE', i.source),
         '</FACT>',
       ].join('\n'),
@@ -335,37 +340,37 @@ export function buildRecordCheckPrompt(items: RecordItem[]): string {
   return `${RECORD_CHECK_RULES}
 
 <FACTS>
-Facts a research step recorded from news sources, each with who it credits, the place it is about, or both, and the words of its source. ${UNTRUSTED}
+Facts a research step recorded from news sources, each with who it credits, the place it is about, or both, its statement (the research step's restatement of its source) and the words of its source. ${UNTRUSTED}
 ${facts}
 </FACTS>`
 }
 
 const RECORD_CHECK_RULES = `<ROLE>
-You are a record checker for a news desk. You compare the credit and the place recorded for a fact with the words of the source it was taken from.
+You are a record checker for a news desk. You compare the credit and the place recorded for a fact with the fact's own words: its statement and the words of the source it was taken from.
 </ROLE>
 
 <GOAL>
-For each fact in <FACTS>, say whether its SOURCE states its CREDITED and its PLACE as recorded.
+For each fact in <FACTS>, say whether its STATEMENT and SOURCE state its CREDITED and its PLACE as recorded.
 </GOAL>
 
 <CREDIT>
 CREDITED is meant to name who the information comes from: who reported, said, counted or estimated it.
-- stated: SOURCE says the information comes from this person or body, by this name, by the same name shortened or spelled out ("the NWS" for "the National Weather Service"), or in a translation of it.
-- actor: SOURCE names them only as acting in the fact, owning or adopting what it describes, never as where the information comes from: "the regulator fined the airline" names the regulator as an actor.
-- own-voice: SOURCE states the fact in its own voice, crediting no one, and CREDITED names the outlet, its writer or its publisher.
-- not-stated: SOURCE credits no such person or body with this information, credits another, or names it with more than SOURCE gives: a country, an office or a title SOURCE does not give ("Chile's mining ministry" for "the ministry").
+- stated: STATEMENT or SOURCE says the information comes from this person or body, by this name, by the same name shortened or spelled out ("the NWS" for "the National Weather Service"), or in a translation of it.
+- actor: STATEMENT and SOURCE name them only as acting in the fact, owning or adopting what it describes, never as where the information comes from: "the regulator fined the airline" names the regulator as an actor.
+- own-voice: STATEMENT and SOURCE state the fact in the source's own voice, crediting no one, and CREDITED names the outlet, its writer or its publisher.
+- not-stated: neither STATEMENT nor SOURCE credits this person or body with this information; they credit another; or CREDITED names it with more than they give: a country, an office or a title neither gives ("Chile's mining ministry" for "the ministry").
 </CREDIT>
 
 <PLACE>
 PLACE is meant to name the country, region or city the fact is about.
-- stated: SOURCE names this place for the fact, in these words or in a translation, no wider and no narrower.
-- other-place: SOURCE names another place for the fact: a wider or a narrower one ("Norway" for "southern Norway"), one of several it names ("Bavaria" for "Bavaria, Saxony and Thuringia"), or a different one.
+- stated: STATEMENT or SOURCE names this place for the fact, in these words or in a translation, no wider and no narrower.
+- other-place: they name another place for the fact: a wider or a narrower one ("Norway" for "southern Norway"), one of several they name ("Bavaria" for "Bavaria, Saxony and Thuringia"), or a different one.
 - not-a-place: PLACE holds no country, region or city: a company, an organization, a platform, a building or a group of people.
-- not-stated: SOURCE names no place for the fact.
+- not-stated: neither STATEMENT nor SOURCE names a place for the fact.
 </PLACE>
 
 <REQUIREMENTS>
-- Judge from SOURCE alone. What you know from elsewhere does not count, and neither does who plausibly said it or where it plausibly happened.
+- Judge from STATEMENT and SOURCE alone. What you know from elsewhere does not count, and neither does who plausibly said it or where it plausibly happened. Whether STATEMENT is true to SOURCE is a later check's question, not yours.
 - A fact without CREDITED is answered none for it; a fact without PLACE, none for it.
 - Answer each fact by its id, once, and only the ids in <FACTS>.
 </REQUIREMENTS>`

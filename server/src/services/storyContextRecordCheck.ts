@@ -36,13 +36,14 @@ export interface BlankedField {
 
 /**
  * A fact's credit and place as the check is shown them, null for a fact with neither: each field as
- * `fieldText` reads it (a filler is no field), and its source's words, never its statement.
+ * `fieldText` reads it (a filler is no field), its statement and its source's words: a credit or a
+ * place the statement gives is stated, as the fields rule reads both (`FIELDS_FROM_FACT`).
  */
 export function recordItemOf(fact: ContextFactData): RecordItem | null {
   const credited = fieldText(fact.credited)
   const place = fieldText(fact.place)
   if (!credited && !place) return null
-  return { id: fact.ref, credited, place, source: sourceWords(fact) }
+  return { id: fact.ref, credited, place, statement: fact.statement.trim(), source: sourceWords(fact) }
 }
 
 /** The answer for each fact asked, by its id: answers for ids not asked ignored, the first for an id counting. */

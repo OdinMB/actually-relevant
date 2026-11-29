@@ -276,7 +276,10 @@ export const CONTEXT_PROMPT_VERSIONS: Record<ContextStep, string> = {
     contextExtractionSchema,
   ),
   'figure-check': versionOf(buildFigureCheckPrompt([{ id: 'S1F1', number: '1 unit', counts: 'Thing.', source: 'Sentence.' }]), figureCheckSchema),
-  'record-check': versionOf(buildRecordCheckPrompt([{ id: 'S1F1', credited: 'Body', place: 'Place', source: 'Sentence.' }]), recordCheckSchema),
+  'record-check': versionOf(
+    buildRecordCheckPrompt([{ id: 'S1F1', credited: 'Body', place: 'Place', statement: 'Fact.', source: 'Sentence.' }]),
+    recordCheckSchema,
+  ),
   'fact-check': versionOf(buildFactCheckPrompt([CANONICAL_ITEM], [], []), factCheckSchema),
   write: versionOf(
     buildBoxesPrompt({
