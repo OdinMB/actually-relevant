@@ -102,7 +102,9 @@ function pipelineAnswers(schemaName: string, prompt: string): unknown {
 function judgeAnswers(schemaName: string, prompt: string): unknown {
   const numbers = (tag: string) => [...prompt.matchAll(new RegExp(`<${tag} number="(\\d+)"`, 'g'))].map(m => Number(m[1]))
   if (schemaName.startsWith('overview-context-needs'))
-    return { needs: [...prompt.matchAll(/<NEED id="([^"]+)"/g)].map(m => ({ id: m[1], met: true, factIds: ['S1F1'], why: 'the card says it' })) }
+    return {
+      needs: [...prompt.matchAll(/<NEED id="([^"]+)"/g)].map(m => ({ id: m[1], article: false, cards: true, factIds: ['S1F1'], why: 'the card says it' })),
+    }
   if (schemaName.startsWith('overview-box-support')) return supportedItems(prompt)
   if (schemaName.startsWith('overview-context-placement')) return { notes: numbers('NOTE').map(number => ({ number, adds: true, why: 'adds' })) }
   return null
@@ -161,8 +163,8 @@ describe('runPipeline', () => {
     expect(first!.result.facts.find(f => f.ref === 'S1F1')).toMatchObject({ origin: 'search', verdict: 'supported', slot: 'response' })
     // The whole pass's cost: research's calls and the card steps'
     expect(first!.result.modelUsd).toBeGreaterThan(first!.result.record.calls.reduce((sum, c) => sum + c.costUsd, 0))
-    // No article kept, so the cards were placed on the story's own text
-    expect(first!.input).toMatchObject({ storyId: 'a', title: 'Peat fires return to Sumatra', storyDay: '2026-11-14' })
+    // No article kept, so the cards were placed on the story's own text, and the needs judge reads that
+    expect(first!.input).toMatchObject({ storyId: 'a', title: 'Peat fires return to Sumatra', storyDay: '2026-11-14', article: 'published' })
     expect(out.searches.map(s => [s.slug, s.run, s.endDate])).toEqual(
       expect.arrayContaining([
         ['a', 1, '2026-11-14'],

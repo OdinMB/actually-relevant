@@ -83,9 +83,9 @@ describe('storyScore', () => {
       key,
       result,
       needs: [
-        { id: 'record', met: true, factIds: ['S0F1'], why: '' },
-        { id: 'response', met: false, factIds: [], why: '' },
-        { id: 'term', met: true, factIds: [], why: '' },
+        { id: 'record', article: false, cards: true, factIds: ['S0F1'], why: '' },
+        { id: 'response', article: false, cards: false, factIds: [], why: '' },
+        { id: 'term', article: true, cards: true, factIds: [], why: '' },
       ],
       items: [
         { label: 'Box 1 sentence 1', text: 'A sentence.', supported: true, problem: '' },
@@ -97,7 +97,7 @@ describe('storyScore', () => {
       ],
     }
     const s = storyScore(run)
-    expect(s.needs).toEqual({ must: 2, met: 1, unmet: ['response'] })
+    expect(s.needs).toEqual({ must: 2, met: 1, article: 0, cards: 1, unmet: ['response'] })
     expect(s.searches).toEqual({ total: 2, wasted: 1, notNeeded: 0, response: { total: 1, hit: 0 } })
     expect(s.response).toEqual({ findable: true, card: true })
     expect(s.boxes).toEqual({ judged: 2, unsupported: 1, unjudged: 0 })
@@ -123,8 +123,18 @@ describe('storyScore', () => {
     })
     expect(s.searches.notNeeded).toBe(1)
     expect(s.response).toEqual({ findable: false, card: false })
-    expect(s.needs).toEqual({ must: 2, met: 0, unmet: ['record', 'response'] })
+    expect(s.needs).toEqual({ must: 2, met: 0, article: 0, cards: 0, unmet: ['record', 'response'] })
     expect(s.boxes).toEqual({ judged: 0, unsupported: 0, unjudged: 0 })
+  })
+
+  it('counts a must need met when the article beside the cards or a kept card meets it, and the two apart, a need both meet in each', () => {
+    const needs = (record: [boolean, boolean], response: [boolean, boolean]) => [
+      { id: 'record', article: record[0], cards: record[1], factIds: [], why: '' },
+      { id: 'response', article: response[0], cards: response[1], factIds: [], why: '' },
+    ]
+    const score = (n: StoryRun['needs']) => storyScore({ slug: 'story-a', run: 1, key, result, needs: n, items: null, notes: null }).needs
+    expect(score(needs([true, false], [true, true]))).toEqual({ must: 2, met: 2, article: 2, cards: 1, unmet: [] })
+    expect(score(needs([false, false], [true, false]))).toEqual({ must: 2, met: 1, article: 1, cards: 0, unmet: ['record'] })
   })
 
   it('does not count a response need the story itself states as findable', () => {
@@ -143,8 +153,8 @@ describe('scoreContext', () => {
       { searches: Array.from({ length: wasted }, () => search('compared', [])) },
     ),
     needs: [
-      { id: 'record', met, factIds: [], why: '' },
-      { id: 'response', met, factIds: [], why: '' },
+      { id: 'record', article: met, cards: false, factIds: [], why: '' },
+      { id: 'response', article: false, cards: met, factIds: [], why: '' },
     ],
     items: [{ label: 'Box 1 sentence 1', text: 't', supported: true, problem: '' }],
     notes: [{ mode: 'model', box: 0, place: 'P1', adds: met, why: '' }],
@@ -161,6 +171,10 @@ describe('scoreContext', () => {
     expect(bar('needs').value).toBeCloseTo(0.5)
     expect(bar('needs').met).toBe(false)
     expect(bar('needs').spread?.n).toBe(2)
+    // Apart: run 1, 2 of 4 by the article and 2 of 4 by the cards; run 2, none
+    expect(score.runs[0]!.needs).toEqual({ must: 4, met: 4, article: 2, cards: 2, recall: 1 })
+    expect(score.needsApart.article?.mean).toBeCloseTo(0.25)
+    expect(score.needsApart.cards?.mean).toBeCloseTo(0.25)
     // Run 1: 1 wasted over 2 stories; run 2: 2 over 1
     expect(bar('wasted').value).toBeCloseTo((0.5 + 2) / 2)
     expect(bar('wasted').met).toBe(false)

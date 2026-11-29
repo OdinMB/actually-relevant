@@ -1,7 +1,7 @@
 /**
  * The `context` step's scores (`.context/model-eval.md`, "Overview evals"; plan
  * `.plans/2026-11-16_story-context.md`, "Eval gate before switching on"): per story and run, what
- * the kept output meets of the gap key, the wasted searches (the response searches apart, with their
+ * of the gap key the article the cards sit beside or a kept card meets (and each apart), the wasted searches (the response searches apart, with their
  * own hit rate), the response card, the box items the
  * strong judge found unsupported, the notes beside the text that add to them, and the cost; then
  * each measure per run, its mean over the runs with the spread, held against the design's first
@@ -47,13 +47,21 @@ const MAX_LISTED = 30
 // One story's run
 // ---------------------------------------------------------------------------
 
-/** The strong judge on one key need: whether the kept output meets its `accepts`, citing fact ids. */
+/**
+ * The strong judge on one key need, against its `accepts`: whether the article the cards sit beside
+ * meets it (version 1 when the pass kept one, else the published story), and whether a kept card
+ * does, citing the cards' fact ids. The need is met when either does.
+ */
 export interface NeedVerdict {
   id: string
-  met: boolean
+  article: boolean
+  cards: boolean
+  /** The kept cards' fact ids that meet it; empty unless `cards`. */
   factIds: string[]
   why: string
 }
+
+const needMet = (v: NeedVerdict) => v.article || v.cards
 
 /** The strong judge on one kept box item (a sentence, tile or chart) against its cited facts. Null: no verdict. */
 export interface ItemVerdict {
@@ -126,7 +134,8 @@ const counts = <T>(list: T[] | null, isYes: (t: T) => boolean | null) => ({
 })
 
 export interface StoryScore {
-  needs: { must: number; met: number; unmet: string[] }
+  /** `met` by the article or a card; `article` and `cards` each alone, so a need both meet counts in each. */
+  needs: { must: number; met: number; article: number; cards: number; unmet: string[] }
   searches: { total: number; wasted: number; notNeeded: number; response: { total: number; hit: number } }
   response: { findable: boolean; card: boolean }
   boxes: { judged: number; unsupported: number; unjudged: number }
@@ -136,7 +145,10 @@ export interface StoryScore {
 }
 
 export function storyScore(r: StoryRun): StoryScore {
-  const met = new Set((r.needs ?? []).filter(v => v.met).map(v => v.id))
+  const ids = (yes: (v: NeedVerdict) => boolean) => new Set((r.needs ?? []).filter(yes).map(v => v.id))
+  const met = ids(needMet)
+  const byArticle = ids(v => v.article)
+  const byCards = ids(v => v.cards)
   const must = openMustNeeds(r.key)
   const notNeeded = new Set(r.key.notNeeded.map(n => n.slot))
   const items = counts(r.items, v => v.supported)
@@ -148,7 +160,13 @@ export function storyScore(r: StoryRun): StoryScore {
     return { notes: c.yes + c.no + c.none, adds: c.yes, unjudged: c.none }
   }
   return {
-    needs: { must: must.length, met: must.filter(n => met.has(n.id)).length, unmet: must.filter(n => !met.has(n.id)).map(n => n.id) },
+    needs: {
+      must: must.length,
+      met: must.filter(n => met.has(n.id)).length,
+      article: must.filter(n => byArticle.has(n.id)).length,
+      cards: must.filter(n => byCards.has(n.id)).length,
+      unmet: must.filter(n => !met.has(n.id)).map(n => n.id),
+    },
     searches: {
       total: r.result.record.searches.length,
       wasted: wastedSearches(r.result).length,
@@ -171,7 +189,8 @@ export interface RunScore {
   stories: number
   /** Runs that ended as a technical failure: they count, with nothing kept. */
   failed: number
-  needs: { must: number; met: number; recall: number | null }
+  /** `recall` is `met` (by the article or a card) of `must`; `article` and `cards` count each alone. */
+  needs: { must: number; met: number; article: number; cards: number; recall: number | null }
   /** `wasted` leaves the `response` searches out; `response` is how many of them found a fact a kept box cites. */
   searches: { total: number; wasted: number; perStory: number | null; notNeeded: number; response: { total: number; hit: number; share: number | null } }
   response: { findable: number; withCard: number; share: number | null }
@@ -201,7 +220,7 @@ function runScore(run: number, stories: StoryRun[]): RunScore {
     run,
     stories: stories.length,
     failed: stories.filter(r => r.result.status === 'failed').length,
-    needs: { must, met, recall: ratio(met, must) },
+    needs: { must, met, article: sum(s.map(x => x.needs.article)), cards: sum(s.map(x => x.needs.cards)), recall: ratio(met, must) },
     searches: {
       total: sum(s.map(x => x.searches.total)),
       wasted,
@@ -246,6 +265,8 @@ const BAR_RULES: { name: BarName; of: (r: RunScore) => number | null; ok: (v: nu
 export interface ContextScore {
   runs: RunScore[]
   bars: Bar[]
+  /** The needs bar's two halves over the runs, each alone: by the article, by the kept cards. */
+  needsApart: { article: Spread | null; cards: Spread | null }
   /** For a read: the box items found unsupported, the open must needs not met, the wasted searches; each capped. */
   listed: {
     unsupported: { slug: string; run: number; label: string; text: string; problem: string }[]
@@ -269,6 +290,10 @@ export function scoreContext(stories: StoryRun[]): ContextScore {
   return {
     runs,
     bars,
+    needsApart: {
+      article: spread(runs.map(r => ratio(r.needs.article, r.needs.must))),
+      cards: spread(runs.map(r => ratio(r.needs.cards, r.needs.must))),
+    },
     listed: {
       unsupported: stories
         .flatMap(r =>
