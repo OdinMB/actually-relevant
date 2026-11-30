@@ -4,6 +4,33 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Research passes' gate on a larger sample, with story-level intervals, 2026-11-30
+
+The owner's larger measurement, since run-to-run noise exceeded the changes' effects. Production code and prompts at d2f9a572 (as 8dc54306 below); the harness at 004db37a, which lets `pass-pool` research a spread sample of the must entries `update` reads (`--pool-stories update`, `model-eval.md`) and reports each measure pooled with a 95% interval from resampling whole stories. Against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `pass-large-2026-11-30` ($12; $9.90 spent). Summary: `DOCS/2026-11-30_large-gate/2026-11-30_large-measurement-summary.md`.
+
+- Update gate: `eval:overviews -- --out ../DOCS/2026-11-30_large-gate --steps pass-pool,update --pool-stories update --half judge --repeat 3 --limit 100 --budget 19.9 --cap pass-large-2026-11-30`, in a copy of `DOCS/2026-11-30_lines-gate`'s caches. 100 of the judged half's 178 must entries researched, 69 with a kept first draft: 178 cases (42 key, 58 wrong-number, 9 wrong-year, 69 benign), against 14 stories and 36 cases before.
+- Research: `eval:research -- --out ../DOCS/2026-11-30_large-research --size 60 --budget 6.1 --cap pass-large-2026-11-30`, in a copy of `DOCS/2026-11-30_research-eval-3`'s caches (its 30 stories answered from the cache, the next 30 newest paid).
+
+| Measure | Bar | Pooled | 95% interval (stories resampled) | Runs | Verdict |
+|---|---|---|---|---|---|
+| Expected changes flagged | ≥ 90% | 84.4% (319/378) | 77.6–90.5% | 84.1–84.9% | probably missed |
+| … turning points alone | | about 63% (31–32 of 50 a run) | | | the whole shortfall; section changes about 99% |
+| False rewrites | ≤ 10% | 4.2% | 2.5–6.1% | 4.1–4.4% | clearly met |
+| Unchanged sections identical | 100% | 100% | | | met |
+| Planted contradictions demoted | ≥ 90% | 96.5% (194/201) | 92.2–100% | 95.5–97.0% | clearly met |
+| False demotions | ≤ 5% | 0.6% | 0.0–1.8% | 0.6% | clearly met |
+| Notes accurate and complete | ≥ 90% | 86.1% (199/231) | 79.7–91.8% | 82.7–90.7% | can't tell, more likely below |
+| Served notes with an unsupported line | none | 0 of 231 | | 0 | met |
+| Notes' copying share less the sections' | ≤ 0 | −21.3 points | | −31.5 to −10.5 | clearly met |
+| Served notes that are the fixed line only | report only | 60.6% (140/231) | 51.9–69.9% | 57.3–64.0% | |
+| `eval:research` fallbacks | owner's read | 22 of 60 (36.7%) | Wilson 25.6–49.3% | old 30: 12, new 30: 10 | |
+
+- **Notes judged short (32):** a correction written as the body revising itself ("Israel Katz put … at about 8 to 23%; Katz had reported about 8 to 15%"), 10; a line about another fact than the main change (Bulu's "1; had reported 1" where an age changed), 10; the counted phrase dropping "forecast" (Lake Powell), 3; fixed lines crediting the wrong outlet or naming an unchanged section, 5; other, 4. Code-line notes alone: 64 of 91 good (70%); fixed lines are judged on accuracy alone.
+- **Flagged:** 56 of the 59 misses are turning points no section takes up (eastern Congo's three every run, the Pacific-warming stories, Iran's yuan payments); the other 3 the 1981 → 1980 wrong-year plant.
+- **Research fallbacks by cause:** a non-droppable item failed after repair 11 (Story paragraph 1: 8), a key claim failed 5, no usable source 5, no caveat 1; the failing items' causes name copying 12 times (judge close rendering 6, code statement run 4, code wording run 2) and the judge's fact verdict 9.
+- **What the data says about the day's changes:** the code-composed note lines are what took unsupported served notes to 0 and show no regression on the notes bar against the model-written notes' 90.6% (14 stories, inside this interval); the one-clause copying line cannot be told from the plain-clause line (its 5 of 30 sits at the bottom of this interval) without a paired run; the turning-point rule shows no false-rewrite cost.
+- **Cost:** $8.02 the gate (first passes $4.26 in the ledger; failed connections settled $1.64, one strong-judge reset $1.30 of it), $0.39 its 8-story pilot, $1.49 the research run.
+
 ## Research passes' `update` gate: notes made of code's lines, and the one-clause copying line, 2026-11-30
 
 Run in a cloud session on branch `claude/project-thread-egeer5` at 8dc54306, after three changes the owner approved that day:
