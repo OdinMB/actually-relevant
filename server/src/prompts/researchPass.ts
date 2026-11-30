@@ -15,7 +15,7 @@ import { promptVersionOf } from './promptVersion.js'
 import { CITATIONS, FACTS_INTRO, factsBlock, LATEST_STATE, OWN_WORDS, repairItem, tag, UNTRUSTED, WRITING_GUIDELINES, type RepairInput } from './research.js'
 import { escapeXml } from './shared.js'
 
-/** A fact as the judge and the note read it: its statement and evidence, its source and that source's day. */
+/** A fact as the judge and the note read it: its statement and evidence, its source and that source's day, and the moment its value stood. */
 export interface PassFactBrief {
   id: string
   statement: string
@@ -24,10 +24,12 @@ export interface PassFactBrief {
   outlet: string
   /** `YYYY-MM-DD`, or null when unknown. */
   date: string | null
+  /** The structured as-of (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`), or null when the fact gives none. */
+  asOf: string | null
 }
 
 const fact = (f: PassFactBrief, extra = '') =>
-  `<FACT id="${f.id}" outlet="${escapeXml(f.outlet)}" date="${f.date ?? 'unknown'}"${extra}>${escapeXml(f.statement)}${f.measures ? `\n${tag('MEASURES', f.measures)}` : ''}\n${tag('SENTENCE', f.supportingSentence)}</FACT>`
+  `<FACT id="${f.id}" outlet="${escapeXml(f.outlet)}" date="${f.date ?? 'unknown'}" as_of="${f.asOf ?? 'unknown'}"${extra}>${escapeXml(f.statement)}${f.measures ? `\n${tag('MEASURES', f.measures)}` : ''}\n${tag('SENTENCE', f.supportingSentence)}</FACT>`
 
 // ---------------------------------------------------------------------------
 // The judge
@@ -64,7 +66,7 @@ ${input.sections.map(section).join('\n')}
 </STORY>
 
 <CITED_FACTS>
-The facts the sections rest on, each with the outlet that states it, the day that outlet published it, and the sentence that states it. ${UNTRUSTED}
+The facts the sections rest on, each with the outlet that states it, the day that outlet published it, its as_of (the day, month or year its figure or state stood, or unknown) and the sentence that states it. ${UNTRUSTED}
 ${input.cited.map(f => fact(f)).join('\n')}
 </CITED_FACTS>
 
@@ -94,13 +96,14 @@ For each section in <STORY>, judge whether the facts in <NEW_FACTS> make it wron
 <RULES>
 <SUBSTANTIALLY_DIFFERENT>
 A section is substantially different when a reader who read it would now hold a materially false or outdated belief about the development: a figure revised beyond rounding, a decision taken or reversed, a plan dropped or narrowed, an outcome now known, the main claim now disputed by a later credible report. This holds for a figure the section dates too ('180 deaths by November 10'), since the story gives the development's latest state.
-A section that new facts only add to is unchanged: more detail, context, a reaction, or a further step that leaves what it says true and current. That detail belongs elsewhere, never in a rewrite.
+A turning point since the story makes the section that says where the development stands outdated, most often the opening paragraph: the development escalated or eased (fighting reached a new city, a ceasefire took hold or broke), spread to a new country or region, or a government or body decided or announced what it will do (a ban adopted, a deployment ordered). Flag that section, naming the new facts that report the turning point.
+A section that new facts only add to is unchanged: more detail, context, a reaction, a warning or an appeal, or a further step of the same kind that leaves the development where the section says it stands (another meeting, another shipment). That detail belongs elsewhere, never in a rewrite.
 </SUBSTANTIALLY_DIFFERENT>
 - A section is wrong when a fact in <NEW_FACTS> shows that what it states was never true: a corrected figure, a claim given to the wrong party, an event that did not happen as stated.
 - Every flag rests on facts in <NEW_FACTS>, named in its entry. A section you would flag on your own knowledge, or on <CITED_FACTS> alone, is unchanged.
 - A difference of scope or period is no change: a figure for one province does not revise a national total, and a figure for another year does not revise this one.
 <CONTRADICTED>
-A fact in <CITED_FACTS> is contradicted when a fact in <NEW_FACTS> states the opposite about the same moment or event: a corrected figure for the same date, a denial of what it reports, a disproof. A newer value for a later moment, such as a death toll that has risen since, supersedes it without contradicting it, and is not listed. A section citing a contradicted fact is wrong.
+A fact in <CITED_FACTS> is contradicted when a fact in <NEW_FACTS> states the opposite about the same moment or event: a corrected figure for the same date, a denial of what it reports, a disproof. A fact's moment is its as_of, else what its statement or SENTENCE dates it to, else the day its outlet published it. A newer value for a later moment, such as a death toll that has risen since, supersedes it without contradicting it, and is not listed. A section citing a contradicted fact is wrong.
 </CONTRADICTED>
 - Each section is judged on its own text, against the facts in <CITED_FACTS> and <NEW_FACTS> alone; what you know from elsewhere does not count.
 </RULES>`
@@ -179,8 +182,6 @@ ${WRITING_GUIDELINES}`
  * apart from a later value.
  */
 export interface NoteFact extends PassFactBrief {
-  /** The structured as-of (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`), or null when the fact gives none. */
-  asOf: string | null
   /** Shown wrong about its own moment by newer reporting. */
   contradicted: boolean
   /** The contradicted facts it gives another value for, for the same moment or event. */
@@ -201,10 +202,9 @@ export interface NoteInput {
 const change = (c: NoteInput['changes'][number]) =>
   [`<CHANGE section="${escapeXml(c.label)}">`, tag('BEFORE', c.before), c.after === null ? '<REMOVED/>' : tag('AFTER', c.after), '</CHANGE>'].join('\n')
 
-/** The note's own attributes on a fact: its as-of, then what code knows of it. */
+/** The note's own attributes on a fact, after its as-of: what code knows of it. */
 const noteFactAttributes = (f: NoteFact) =>
   [
-    ` as_of="${f.asOf ?? 'unknown'}"`,
     f.contradicted ? ' status="CONTRADICTED"' : '',
     f.corrects.length > 0 ? ` corrects="${f.corrects.join(', ')}"` : '',
     f.newerThan.length > 0 ? ` newer_than="${f.newerThan.join(', ')}"` : '',
@@ -243,8 +243,8 @@ Write the Update for the changes in <CHANGES>: what is different now and what ne
 - It is published as written beside the story, so it is about the development, never about the story, its sources or its versions: it does not mention the article, the story, the sources, the facts or an earlier version.
   Bad: 'This story was updated because new sources were found.' Good: 'The regional council counted 420 homes destroyed by the March 3 floods, according to the Valley Courier.'
 <CORRECTION_OR_NEWER>
-- A fact whose corrects names a CONTRADICTED fact gives another value for the same moment or event: the earlier value was wrong, not out of date. The Update gives the value now reported for that moment and the earlier one as what had been reported, and cites both facts. It never calls the difference a rise, a fall, an increase, a raised or lowered estimate, or a revision by the body behind the figure.
-  Bad: 'Flood damage rose to 420 homes from 280, according to the regional council.' Good: 'The regional council counted 420 homes destroyed by the March 3 floods; 280 had been reported for that day.'
+- A fact whose corrects names a CONTRADICTED fact gives another value for the same moment or event: the earlier value was wrong, not out of date. The Update gives the value now reported for that moment, and the earlier value as what its outlet had reported, with no moment of its own, and cites both facts: 'for that day', 'for the same period' or a date beside the earlier value says what its fact may not state. It never calls the difference a rise, a fall, an increase, a raised or lowered estimate, or a revision by the body behind the figure.
+  Bad: 'Flood damage rose to 420 homes from 280, according to the regional council.' Bad: 'The regional council counted 420 homes destroyed by the March 3 floods; 280 had been reported for that day.' Good: 'The regional council counted 420 homes destroyed by the March 3 floods; the Valley Courier had reported 280.'
 - A fact whose newer_than names another gives a later value of the same measure: the Update says how the figure changed between the two moments their as_of gives, and cites both: 'Displaced people numbered 40,000 on November 18, up from 25,000 on November 11, according to the UN refugee agency.'
 </CORRECTION_OR_NEWER>
 - Each claim is credited to the body its fact's SENTENCE credits it to, else to the outlet that published that fact. A comparison or conclusion that only the changed text draws from several facts is credited to no one.
@@ -269,7 +269,15 @@ ${input.facts.map(f => fact(f, noteFactAttributes(f))).join('\n')}
 // Prompt versions
 // ---------------------------------------------------------------------------
 
-const CANONICAL_FACT: PassFactBrief = { id: 'S1F1', statement: 'Fact.', measures: '', supportingSentence: 'Sentence.', outlet: 'Outlet', date: '2026-01-01' }
+const CANONICAL_FACT: PassFactBrief = {
+  id: 'S1F1',
+  statement: 'Fact.',
+  measures: '',
+  supportingSentence: 'Sentence.',
+  outlet: 'Outlet',
+  date: '2026-01-01',
+  asOf: null,
+}
 
 /** The later pass's prompt versions, computed once at load. */
 export const PASS_PROMPT_VERSIONS = {
@@ -294,7 +302,7 @@ export const PASS_PROMPT_VERSIONS = {
   note: promptVersionOf(
     buildNotePrompt({
       changes: [{ label: 'Story paragraph 1', before: 'Before.', after: 'After.' }],
-      facts: [{ ...CANONICAL_FACT, asOf: null, contradicted: false, corrects: [], newerThan: [] }],
+      facts: [{ ...CANONICAL_FACT, contradicted: false, corrects: [], newerThan: [] }],
     }),
     noteSchema,
   ),

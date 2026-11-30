@@ -155,7 +155,15 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const sources = new Map(input.pool.sources.map(s => [s.ref, s]))
   const brief = (f: PoolFact): PassFactBrief => {
     const s = sources.get(f.sourceRef)
-    return { id: f.ref, statement: f.statement, measures: f.measures, supportingSentence: f.supportingSentence, outlet: s?.outlet ?? '', date: s?.date ?? null }
+    return {
+      id: f.ref,
+      statement: f.statement,
+      measures: f.measures,
+      supportingSentence: f.supportingSentence,
+      outlet: s?.outlet ?? '',
+      date: s?.date ?? null,
+      asOf: f.structured?.asOf ?? null,
+    }
   }
   const rule = (fs: PoolFact[]) => new Map<string, RuleFact>(fs.map(f => [f.ref, { measures: f.measures, asOf: f.structured?.asOf ?? null }]))
   const fresh = input.pool.facts.filter(f => input.fresh.has(f.ref) && usable(f) && sources.get(f.sourceRef)?.origin !== 'earlier')

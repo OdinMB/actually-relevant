@@ -242,6 +242,11 @@ describe('updateArticle', () => {
     const factsBlock = note.slice(note.lastIndexOf('<FACTS>'))
     expect(factsBlock).toContain('<FACT id="S5F2" outlet="Agency" date="2026-11-20" as_of="2026-11-13" corrects="S1F1">')
     expect(factsBlock).toContain('<FACT id="S1F1" outlet="Member" date="2026-11-14" as_of="2026-11-13" status="CONTRADICTED">')
+    // The judge reads each fact's as-of too, so a different count for a later moment reads as a newer value
+    const judge = fake.calls.find(c => c.step === 'judge')!.prompt
+    expect(judge).toContain('<FACT id="S5F2" outlet="Agency" date="2026-11-20" as_of="2026-11-13">')
+    expect(judge).toContain('<FACT id="S1F1" outlet="Member" date="2026-11-14" as_of="2026-11-13">')
+    expect(judge).toMatch(/<FACT id="S0F1" outlet="News" date="2026-11-14" as_of="unknown">/)
   })
 
   it('offers the note the facts a rewritten section cited before, and serves the fixed sentence after a note that names not every change', async () => {
