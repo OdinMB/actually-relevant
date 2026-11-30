@@ -4,6 +4,62 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Research passes' `update` gate: notes made of code's lines, and the one-clause copying line, 2026-11-30
+
+Run in a cloud session on branch `claude/project-thread-egeer5` at 8dc54306, after three changes the owner approved that day:
+- The fact check's plain-clause allowance covers one clause only (82a640e0).
+- The Update note is made of lines code writes from each fact's record, of which the model only chooses (10d476e6).
+- A flagged line is dropped rather than failing the note, and a line code's own copying check refuses is not offered (8dc54306).
+
+Against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `pass-final-2026-11-30`, in a copy of `DOCS/2026-11-30_misses-gate-3`. Its first passes were paid again, since the fact check's prompt changed. Command: `eval:overviews -- --out ../DOCS/2026-11-30_lines-gate --steps pass-pool,update --half judge --repeat 3 --budget 12.2 --cap pass-final-2026-11-30`. Cases: 6 key, 13 wrong-number, 3 wrong-year, 14 benign from 14 stories (60 plants refused). **The unsupported bar's definition changed with the owner's approval of dropping a flagged line**: it counts served notes with a line the fact check found unsupported (what readers get). The measure before it, notes written with such a line, is reported beside it.
+
+| Measure | Bar | Before (c30a47bf) | Now (8dc54306) | Verdict |
+|---|---|---|---|---|
+| Expected changes flagged on the right section | ≥ 90% | 93.3% | 85.7% (85.7–85.7%) | missed |
+| … without turning points met on their own report's figures | report only | 83.3% | 78.6% | |
+| False rewrites | ≤ 10% | 3.1% | 4.4% (4.3–4.7%) | met |
+| Unchanged sections byte-identical | 100% | 100% | 100% | met |
+| Planted contradictions demoted | ≥ 90% | 93.3% | 100% (16 of 16 each run) | met |
+| False demotions | ≤ 5% | 0.0% | 0.9% (0–2.8%) | met |
+| Notes accurate and complete | ≥ 90% | 90.6% (88.9–94.1%) | 85.2% (73.3–93.3%) | missed |
+| Served notes with an unsupported line (the bar since 2026-11-30) | none | n/a | 0 (0–0) | met |
+| … notes written with one before the drop (the measure before) | report only | 3.0 a run | 0.7 a run (0–1) | |
+| Notes' copying share less the sections' | ≤ 0 | −18.5 points | −23.0 points (−36.0 to −2.9) | met |
+
+- **Note lines:** 16 were chosen over the runs and 5 were dropped (report only). Of those, 2 were unsupported: a bound read as "a minimum of 1,200,000 displaced" that the evidence did not state. The other 3 were copying: a turning point's headline repeated as its statement ("4,665 cases and 2,184 deaths reported in six provinces", "people uprooted at 800,000" against a headline). Fixed lines were served in 72–80% of notes a run, mostly where a change rests on statement facts. The tune half (`DOCS/2026-11-30_lines-tune`, one run) showed that a statement line of 12 words or more is always flagged by the 12-word statement check: copying share +21.2 points before 8dc54306 stopped offering such lines, +4.5 after, the rest headline turning points.
+- **Notes judged short, 7 over the runs:**
+  - The structure step's counted phrase drops "forecast": Lake Powell's "spring water flow as a percentage of its normal flow at 20%", 3.
+  - An earlier value credited "the agency", which the judge read as the planted outlet's: "U.S. Bureau of Reclamation put duration of the Bureau of Reclamation proposal at 15 years; the agency had reported 10 years.", 2. The line follows the record; the counted phrase reads awkwardly.
+  - A correction written as "…at 4,800; the government had reported 3,200." where the judge wanted "corrected" said, 1.
+  - A fixed line crediting the wrong outlet, 1.
+  - Run 1 (73.3%) holds most of them. Before (c30a47bf) the misses were notes that stated more than their facts.
+- **The flagged miss is the first passes, not the notes.** Eastern Congo's key case (3 turning points, every run) is judged with no section rewritten: its new first draft gives no case or death totals for the later reports to outdate, where the earlier one did. The UN fossil-fuel warning is missed as before. Read as a first-pass change, this needs a judged rerun on other first passes, or the owner's call on whether a turning point must outdate a draft that states no figure.
+- **Examples, before → now:**
+  - "By Aug. 16, Northfield Courier reported 4,665 confirmed Ebola cases…; Africanews had reported 3,802 cases… as of Aug. 4." (a Tuesday dated) → code writes the earlier value with no date its sentence lacks.
+  - "Bayline Press said Lebanon's Health Ministry tallied 62 deaths…" (the outlet credited) → the body's credit, in code's form for that case (its unit test; the report lists only notes judged short): "Lebanon's Health Ministry put deaths in Nabi Chit at 62 as of March 8; it had reported 41."
+  - Multi-claim Philippine notes → one line a change, the rest "Other details were brought up to date."
+- **Cost:** $1.79 against the cap for the gate (1,105 model calls, 57 searches; the first passes about $1, the note judge 48 calls ≈ $0.34). The tune runs cost $1.02, the legacy-path tune $0.04.
+
+## `eval:research`, 2026-11-30, the one-clause copying line
+
+The same 30 stories (a copy of `DOCS/2026-11-30_research-eval-2`, every call paid again since the fact check's prompt changed), one run at 8dc54306. Command: `eval:research -- --out ../DOCS/2026-11-30_research-eval-3 --budget 3.6 --cap pass-final-2026-11-30`.
+
+| Measure | e17789a6 | 0e450313 (plain clause) | Now (one clause only) |
+|---|---|---|---|
+| Kept | 14 | 17 | 15 |
+| research-rating | 5 | 8 | 3 |
+| Fallbacks | 11 | 5 | 12 |
+| … copying named | 7 | 1 | 7 (code statement 3, close rendering 3, wording 1) |
+| … fact check (judge) | | | 5 |
+| … other | | | no usable source 2, no caveat 1 |
+| First-draft flags: close rendering / follows / statement / wording | 38 / 15 / 19 / 11 | 27 / 8 / 12 / 9 | 33 / 11 / 18 / 12 |
+
+- **The two lead paragraphs:**
+  - The electrification draft is flagged again. "The draft endorses electrification across different power sources but also calls for faster growth in clean power" renders S2F3 closely, and its story falls back: the lead also renders a two-clause campaigners' sentence closely.
+  - The chemicals story falls back on its lead paragraph, but on the code's 13-word run (a conference's name), not on the coalition sentence. That sentence ("The United States, Argentina, Russia and Saudi Arabia blocked agreement and opposed gender wording; rejecting a formal contact group sent talks into informal, closed-door discussions") is still a two-clause rendering of its source that the judge did not flag.
+  - The drafts differ from run to run, and the runs before ranged from 5 to 11 fallbacks, so one run does not separate the line from the drafts' noise.
+- **Cost:** $2.22 against the cap (495 model calls, 48 Tavily requests, about $0.023 a story); $3.25 in the folder.
+
 ## Research passes' `update` gate: the owner's decisions and the plants, 2026-11-30
 
 Run in a cloud session on branch `claude/project-thread-egeer5` at c30a47bf: the owner's two decisions of that day (a turning point met by a rewrite on its own report's figures counts as flagged; a wrong-year plant states its date), plants whose source words state their moment too, refuse bounds ("more than 2,400") and clock times ("2000 GMT") and name a weekday-dated moment by its date, the added facts from made-up outlets ("Northfield Courier", "Bayline Press") instead of "Actually Relevant" and "Wire report" (`model-eval.md`, "`update`"), the judge's running-total rule (`research-passes.md`, "The later pass", 1), and the note's wording of e17789a6. Against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `pass-misses-2026-11-30`, in a copy of `DOCS/2026-11-30_update-gate` (its first passes answered from the cache; the judge, rewrite and note calls paid). Command: `eval:overviews -- --out ../DOCS/2026-11-30_misses-gate-3 --steps pass-pool,update --half judge --repeat 3 --budget 8.9 --cap pass-misses-2026-11-30` (`--budget` covers the copied ledger). Cases: 6 key, 12 wrong-number, 3 wrong-year, 14 benign from 14 stories (44 plants refused, 5 of them bounds). Replaces the table of the section below.
