@@ -111,13 +111,13 @@ describe('ResearchRunView', () => {
     expect(screen.getByRole('heading', { name: "Research's rating: 6 (recorded; the story keeps its own)" })).toBeInTheDocument()
   })
 
-  it("shows the emotion tag research gave its text beside the story's single-source one, and none for a run stored before research tagged it", () => {
-    const { unmount } = render(<ResearchRunView run={run()} singleSourceEmotion="frustrating" />)
-    expect(screen.getByRole('heading', { name: "Research's emotion: uplifting (single-source: frustrating)" })).toBeInTheDocument()
+  it("shows the emotion tag research gave its text as recorded only, beside the story's own, and none for a run stored before research tagged it", () => {
+    const { unmount } = render(<ResearchRunView run={run()} storyEmotion="frustrating" />)
+    expect(screen.getByRole('heading', { name: "Research's emotion: uplifting (recorded; the story keeps its own: frustrating)" })).toBeInTheDocument()
     unmount()
 
     const { emotionTag: _none, ...older } = result().draft!
-    render(<ResearchRunView run={run({ result: { ...result(), draft: older } })} singleSourceEmotion="frustrating" />)
+    render(<ResearchRunView run={run({ result: { ...result(), draft: older } })} storyEmotion="frustrating" />)
     expect(screen.queryByRole('heading', { name: /Research's emotion/ })).toBeNull()
   })
 

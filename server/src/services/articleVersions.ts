@@ -197,7 +197,11 @@ export function withFrozen(next: ResearchedStory, old: ResearchedStory, frozen: 
   }
 }
 
-/** The columns a version writes into the story: the article's, keeping the version before's emotion tag when the article has none. */
+/**
+ * A version's columns from its article: those it writes into the story, and the emotion tag it
+ * records for the admin only (the article's, else the version before's), which never reaches the
+ * story (owner decision 2026-11-30, `versionValues`).
+ */
 function fieldsOf(article: Article, emotionTag: string | null): VersionFields {
   const v = researchedValues(article)
   return {
@@ -209,7 +213,7 @@ function fieldsOf(article: Article, emotionTag: string | null): VersionFields {
     quoteAttribution: v.quoteAttribution,
     relevanceReasons: v.relevanceReasons,
     antifactors: v.antifactors,
-    emotionTag: v.emotionTag ?? emotionTag,
+    emotionTag: article.emotionTag ?? emotionTag,
   }
 }
 
@@ -309,9 +313,8 @@ export function undoPlan<V extends Pick<ArticleVersionData, 'number' | 'kind' | 
   return { current, previous }
 }
 
-/** The story columns a version writes back, as an apply writes them; a version without a known emotion tag leaves the story's. */
+/** The story columns a version writes, as an apply writes them: never the emotion tag the version records, which stays the story's own. */
 export function versionValues(v: VersionFields): SwappedValues {
-  const tag = emotionTagOf(v.emotionTag)
   return {
     title: v.title,
     titleLabel: v.titleLabel,
@@ -322,6 +325,5 @@ export function versionValues(v: VersionFields): SwappedValues {
     relevanceReasons: v.relevanceReasons,
     relevanceSummary: null,
     antifactors: v.antifactors,
-    ...(tag !== undefined && { emotionTag: tag }),
   }
 }

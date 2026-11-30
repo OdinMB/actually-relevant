@@ -72,7 +72,7 @@ const recordedRows = () =>
     also?: (tx: Prisma.TransactionClient) => Promise<void>
   }[]
 
-/** A row's fence while the story had no research snapshot when it was read. */
+/** A re-assessment's fence while the story had no research snapshot when it was read. */
 const NO_SNAPSHOT = { preResearch: { equals: Prisma.AnyNull } }
 
 const { preAssessStories, reclassifyStories, tagEmotionOnly, assessStory, selectStories } = await import('./analysis.js')
@@ -125,17 +125,18 @@ describe('preAssessStories', () => {
       'preassess',
       'pipeline',
       [
-        { id: 'story-1', data: { issueId: issue.id, relevancePre: 4, emotionTag: 'calm' }, where: NO_SNAPSHOT },
-        { id: 'story-2', data: { issueId: issue.id, relevancePre: 2, emotionTag: 'calm' }, where: NO_SNAPSHOT },
+        { id: 'story-1', data: { issueId: issue.id, relevancePre: 4, emotionTag: 'calm' } },
+        { id: 'story-2', data: { issueId: issue.id, relevancePre: 2, emotionTag: 'calm' } },
       ],
       expect.any(Map),
     )
   })
 
-  it("writes a researched story's tag into its snapshot and leaves research's tag in the column, while the snapshot is the one read", async () => {
-    const snapshot = { title: 'Single-source headline', emotionTag: 'frustrating' }
+  it("writes a researched story's tag into its column, as a single-source story's: research never decides the tag", async () => {
     mockPrisma.issue.findMany.mockResolvedValue([sampleIssue()])
-    mockPrisma.story.findMany.mockResolvedValue([storyWithRelations({ id: 'story-1', emotionTag: 'uplifting', preResearch: snapshot })])
+    mockPrisma.story.findMany.mockResolvedValue([
+      storyWithRelations({ id: 'story-1', emotionTag: 'uplifting', preResearch: { title: 'Single-source headline' } }),
+    ])
     mockGetMediumLLM.mockReturnValue({
       withStructuredOutput: () => ({
         invoke: vi.fn().mockResolvedValue({ articles: [{ articleId: 'story-1', issueSlug: 'ai-technology', rating: 6, emotionTag: 'scary' }] }),
@@ -144,13 +145,7 @@ describe('preAssessStories', () => {
 
     await preAssessStories(['story-1'])
 
-    expect(recordedRows()).toEqual([
-      {
-        id: 'story-1',
-        data: { issueId: 'issue-1', relevancePre: 6, preResearch: { ...snapshot, emotionTag: 'scary' } },
-        where: { preResearch: { equals: snapshot } },
-      },
-    ])
+    expect(recordedRows()).toEqual([{ id: 'story-1', data: { issueId: 'issue-1', relevancePre: 6, emotionTag: 'scary' } }])
   })
 
   it('falls back to feed issueId for invalid slugs', async () => {
@@ -174,7 +169,7 @@ describe('preAssessStories', () => {
 
     expect(results).toHaveLength(1)
     // Falls back to feed's issueId
-    expect(recordedRows()).toEqual([{ id: 'story-1', data: { issueId: story.feed.issue.id, relevancePre: 5, emotionTag: 'calm' }, where: NO_SNAPSHOT }])
+    expect(recordedRows()).toEqual([{ id: 'story-1', data: { issueId: story.feed.issue.id, relevancePre: 5, emotionTag: 'calm' } }])
   })
 })
 
@@ -207,7 +202,7 @@ describe('reclassifyStories', () => {
 
     // Should update issueId and emotionTag only — no relevancePre, no status
     expect(mockPrisma.story.updateMany).toHaveBeenCalledWith({
-      where: { ...NO_SNAPSHOT, id: 'story-1' },
+      where: { id: 'story-1' },
       data: { issueId: issue.id, emotionTag: 'uplifting' },
     })
   })
@@ -232,15 +227,13 @@ describe('reclassifyStories', () => {
     await reclassifyStories(['story-1'])
 
     expect(mockPrisma.story.updateMany).toHaveBeenCalledWith({
-      where: { ...NO_SNAPSHOT, id: 'story-1' },
+      where: { id: 'story-1' },
       data: { issueId: story.feed.issue.id, emotionTag: 'calm' },
     })
   })
 })
 
 describe('reclassification and emotion-only tagging', () => {
-  const snapshot = { title: 'Single-source headline', emotionTag: 'frustrating' }
-
   beforeEach(() => {
     vi.clearAllMocks()
     mockPrisma.issue.findMany.mockResolvedValue([sampleIssue()])
@@ -257,23 +250,15 @@ describe('reclassification and emotion-only tagging', () => {
     ['emotion-only tagging', () => tagEmotionOnly(['story-1']), {}],
   ] as const
 
-  it.each(runs)("%s writes a researched story's tag into its snapshot and leaves research's tag in the column", async (_name, run, fields) => {
-    mockPrisma.story.findMany.mockResolvedValue([storyWithRelations({ id: 'story-1', emotionTag: 'uplifting', preResearch: snapshot })])
+  it.each(runs)("%s writes the story's tag into its column, researched or not, and never touches its snapshot", async (_name, run, fields) => {
+    for (const preResearch of [{ title: 'Single-source headline', emotionTag: 'frustrating' }, null]) {
+      mockPrisma.story.updateMany.mockClear()
+      mockPrisma.story.findMany.mockResolvedValue([storyWithRelations({ id: 'story-1', emotionTag: 'uplifting', preResearch })])
 
-    await run()
+      await run()
 
-    expect(mockPrisma.story.updateMany).toHaveBeenCalledWith({
-      where: { preResearch: { equals: snapshot }, id: 'story-1' },
-      data: { ...fields, preResearch: { ...snapshot, emotionTag: 'scary' } },
-    })
-  })
-
-  it.each(runs)("%s writes a single-source story's tag into its column, while it still has no snapshot", async (_name, run, fields) => {
-    mockPrisma.story.findMany.mockResolvedValue([storyWithRelations({ id: 'story-1', emotionTag: 'uplifting', preResearch: null })])
-
-    await run()
-
-    expect(mockPrisma.story.updateMany).toHaveBeenCalledWith({ where: { ...NO_SNAPSHOT, id: 'story-1' }, data: { ...fields, emotionTag: 'scary' } })
+      expect(mockPrisma.story.updateMany).toHaveBeenCalledWith({ where: { id: 'story-1' }, data: { ...fields, emotionTag: 'scary' } })
+    }
   })
 })
 
@@ -426,19 +411,14 @@ describe('assessStory', () => {
       return { data: recordedRows()[0]!.data, prompt }
     }
 
-    it('gives the fresh single-source analysis the tag its snapshot keeps, in the prompt and in the write', async () => {
-      // Research tagged its text uplifting; the single-source analysis was frustrating
-      const { data, prompt } = await assessed({ emotionTag: 'uplifting', preResearch: { title: 'Single-source headline', emotionTag: 'frustrating' } })
-      expect(data).toMatchObject({ emotionTag: 'frustrating', preResearch: Prisma.DbNull })
-      expect(prompt).not.toContain('<TONE>')
-    })
-
-    it("keeps the story's own tag without a snapshot, or with one stored before the tag was swapped", async () => {
-      for (const preResearch of [null, { title: 'Single-source headline' }]) {
+    it("follows the story's own tag in the prompt's tone and writes none, researched or not, whatever a stale snapshot still holds", async () => {
+      for (const preResearch of [null, { title: 'Single-source headline' }, { title: 'Single-source headline', emotionTag: 'frustrating' }]) {
         const { data, prompt } = await assessed({ emotionTag: 'uplifting', preResearch })
         expect(data).not.toHaveProperty('emotionTag')
         expect(prompt).toContain('<TONE>')
       }
+      const { prompt } = await assessed({ emotionTag: 'frustrating', preResearch: { title: 'Single-source headline', emotionTag: 'uplifting' } })
+      expect(prompt).not.toContain('<TONE>')
     })
 
     describe('the write is fenced on the snapshot it read', () => {
@@ -457,12 +437,12 @@ describe('assessStory', () => {
         )
       })
 
-      it("skips when a first apply lands during the model call, so research's version and tag stay", async () => {
+      it("skips when a first apply lands during the model call, so research's version, which the editor chose, stays", async () => {
         stored.preResearch = null
         mockPrisma.story.findUnique.mockResolvedValue(storyWithRelations({ id: 'story-1', status: 'published', emotionTag: 'frustrating', preResearch: null }))
         mockGenerateEmbeddingForContent.mockResolvedValue({ embedding: [0.1], hash: 'h1' })
         invoke.mockImplementation(async () => {
-          stored.preResearch = { title: 'Single-source headline', emotionTag: 'frustrating' }
+          stored.preResearch = { title: 'Single-source headline' }
           return answer
         })
         mockGetMediumLLM.mockReturnValue({ withStructuredOutput: () => ({ invoke }) })
@@ -472,7 +452,7 @@ describe('assessStory', () => {
       })
 
       it('writes over a researched version whose snapshot is unchanged, and over a single-source story still without one', async () => {
-        for (const preResearch of [{ title: 'Single-source headline', emotionTag: 'frustrating' }, null]) {
+        for (const preResearch of [{ title: 'Single-source headline' }, null]) {
           stored.preResearch = preResearch
           await assessed({ emotionTag: 'uplifting', preResearch })
           expect(await mockRecordAnalysis.mock.results.at(-1)!.value).toEqual(new Map([['story-1', 'refreshed']]))

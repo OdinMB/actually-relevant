@@ -83,17 +83,16 @@ export async function updateStory(id: string, input: StoryUpdate): Promise<Story
 
 /**
  * While a research run is applied (`pre_research` set), the swapped columns hold its researched
- * version: an edit of one would drift from the cited story and be lost on a revert. The edit form
- * sends every field, so only a changed value is refused. Unknown stories pass, to answer 404 below.
+ * version: an edit of one would drift from the cited story and be lost on a revert. The rating and
+ * the emotion tag are the story's own, never swapped, so they stay editable. The edit form sends every
+ * field, so only a changed value is refused. Unknown stories pass, to answer 404 below.
  */
 async function refuseResearchedEdits(id: string, input: StoryUpdate): Promise<void> {
   if (!SWAPPED_FIELDS.some(field => input[field] !== undefined)) return
   const story = await prisma.story.findUnique({ where: { id }, select: { preResearch: true, ...SWAPPED_SELECT } })
   if (story?.preResearch == null) return
   if (swappedEdits(input, story).length > 0) {
-    throw new ConflictError(
-      "Revert to single-source first: this story's headline, label, summary, quote, blurb, analysis and emotion tag are its researched version",
-    )
+    throw new ConflictError("Revert to single-source first: this story's headline, label, summary, quote, blurb and analysis are its researched version")
   }
 }
 

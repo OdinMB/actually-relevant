@@ -94,7 +94,6 @@ export function AssessmentFields({ form, set, lock, issues, errors }: FieldsProp
           value={form.emotionTag}
           onChange={e => set('emotionTag', e.target.value)}
           options={EMOTION_TAGS.map(e => ({ value: e, label: e.charAt(0).toUpperCase() + e.slice(1) }))}
-          {...lock}
         />
         <Select
           id="edit-issue"

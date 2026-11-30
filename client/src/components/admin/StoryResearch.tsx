@@ -1,15 +1,5 @@
 import { useState } from 'react'
-import type {
-  EmotionTag,
-  PassUsage,
-  ResearchFallbackCategory,
-  ResearchPass,
-  ResearchRun,
-  ResearchUsage,
-  Story,
-  StoryPasses as StoryPassesView,
-} from '@shared/types'
-import { EMOTION_TAGS } from '@shared/constants'
+import type { PassUsage, ResearchFallbackCategory, ResearchPass, ResearchRun, ResearchUsage, Story, StoryPasses as StoryPassesView } from '@shared/types'
 import { Select } from '../ui/Select'
 import { useResearchRuns, useResearchUsage } from '../../hooks/useResearch'
 import { usePasses, usePassUsage } from '../../hooks/useResearchPass'
@@ -28,19 +18,6 @@ function runLabel(run: ResearchRun): string {
   const verdict = run.status === 'completed' && run.verdict ? (run.result ? verdictLabel(run.result.verdict) : verdictName(run.verdict)) : null
   const by = run.trigger === 'pipeline' ? 'pipeline' : 'editor'
   return `${formatDateWithTime(run.startedAt)} · ${by} · ${verdict ?? run.status} · $${run.costUsd.toFixed(3)}`
-}
-
-const isEmotionTag = (value: unknown): value is EmotionTag => EMOTION_TAGS.some(tag => tag === value)
-
-/**
- * The story's single-source emotion tag: on a researched story the one its snapshot keeps, since an
- * apply gives the story research's tag; else its own (a single-source story's, or that of one
- * researched before research tagged its text, 2026-11-14, whose apply kept it).
- */
-export function singleSourceEmotion(story: Pick<Story, 'emotionTag' | 'preResearch'>): EmotionTag | null {
-  const kept = story.preResearch?.emotionTag
-  if (kept === undefined) return story.emotionTag
-  return isEmotionTag(kept) ? kept : null
 }
 
 /** This month's fallbacks by category, for the owner's count; the unrecorded ones (runs from before categories) only when there are any. */
@@ -84,7 +61,6 @@ function StoryPasses({ story, usage, view }: { story: ResearchStory; usage: Pass
   ]
   const idOf = (c: Chosen) => (c.kind === 'pass' ? `pass:${c.pass.id}` : `run:${c.run.id}`)
   const chosen = options.find(c => idOf(c) === chosenId) ?? options[0]
-  const emotion = singleSourceEmotion(story)
 
   return (
     <section aria-labelledby={`research-${story.id}`} className={`${EDITOR_SECTION} space-y-3`}>
@@ -114,9 +90,9 @@ function StoryPasses({ story, usage, view }: { story: ResearchStory; usage: Pass
             options={options.map(c => ({ value: idOf(c), label: c.kind === 'pass' ? passLabel(c.pass) : `Research run · ${runLabel(c.run)}` }))}
           />
           {chosen.kind === 'pass' ? (
-            <ResearchPassView pass={chosen.pass} view={view} singleSourceEmotion={emotion} />
+            <ResearchPassView pass={chosen.pass} view={view} storyEmotion={story.emotionTag} />
           ) : (
-            <ResearchRunView run={chosen.run} singleSourceEmotion={emotion} />
+            <ResearchRunView run={chosen.run} storyEmotion={story.emotionTag} />
           )}
         </>
       )}
@@ -173,7 +149,7 @@ function RunsSection({ story, usage }: { story: ResearchStory; usage: ReturnType
           />
           {/* An older backend sends no applyRefusal; it then answers an apply itself */}
           {canUseVersion(chosen) && <UseRunVersion story={story} run={chosen} closed={usage.data?.applyRefusal ?? null} />}
-          <ResearchRunView run={chosen} singleSourceEmotion={singleSourceEmotion(story)} />
+          <ResearchRunView run={chosen} storyEmotion={story.emotionTag} />
         </>
       )}
       {runs.isSuccess && list.length === 0 && <p className="text-sm text-neutral-500">No research runs yet.</p>}

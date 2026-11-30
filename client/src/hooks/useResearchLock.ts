@@ -4,7 +4,7 @@ import { isResearched } from '../components/admin/ResearchVersion'
 
 /**
  * The edit form's fields a researched version writes: the title label, title, summary, quote and
- * its attribution, blurb, the analysis and the emotion tag, never the rating or its calculation
+ * its attribution, blurb and the analysis, never the rating, its calculation or the emotion tag
  * (server: `SWAPPED_FIELDS` in services/researchSwap.ts, which refuses an edit to them with 409).
  */
 export const SWAPPED_FORM_FIELDS = [
@@ -17,7 +17,6 @@ export const SWAPPED_FORM_FIELDS = [
   'relevanceReasons',
   'relevanceSummary',
   'antifactors',
-  'emotionTag',
 ] as const
 type SwappedFormField = (typeof SWAPPED_FORM_FIELDS)[number]
 

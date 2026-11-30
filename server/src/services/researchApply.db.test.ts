@@ -1,10 +1,14 @@
 /**
  * Applying a research run to its story, on PostgreSQL: the swapped columns, both versions, the
  * snapshot rules, the status fence and what the public story serves afterwards, a revert of what was
- * applied included (the revert on its own is researchWrites.db.test.ts's). The embedding call and the
- * favicon fetch are mocked; every refusal's order is researchApply.test.ts's.
+ * applied included (the revert on its own is researchWrites.db.test.ts's), and the migration that
+ * gave researched stories their single-source emotion tag back. The embedding call and the favicon
+ * fetch are mocked; every refusal's order is researchApply.test.ts's.
  */
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { it, expect, vi, beforeEach } from 'vitest'
 import type { Prisma } from '@prisma/client'
 import prisma from '../lib/prisma.js'
@@ -40,8 +44,9 @@ vi.mock('./researchPassGate.js', () => ({
 
 const { applyResearchRun, applyRefusal, applyVerdict } = await import('./researchApply.js')
 const { revertResearch } = await import('./researchWrites.js')
-const { getPublishedStoryBySlug, updateStoryStatus } = await import('./story.js')
+const { getPublishedStoryBySlug, updateStory, updateStoryStatus } = await import('./story.js')
 
+/** The swapped columns before research: what the snapshot holds and a revert writes back. */
 const SINGLE_SOURCE = {
   title: 'Single-source headline',
   titleLabel: 'Single label',
@@ -52,10 +57,9 @@ const SINGLE_SOURCE = {
   relevanceReasons: '- **Reason:** single',
   relevanceSummary: 'Why it matters, from one source.',
   antifactors: '- **Limit:** single',
-  emotionTag: 'frustrating' as const,
 }
-/** The story's own rating; the drafts rate it 5, and research never writes it. */
-const RATING = { relevance: 6, relevanceCalculation: '- **Scale:** 6' }
+/** The story's own rating and emotion tag; the drafts rate it 5 and tag it uplifting, and research writes neither. */
+const RATING = { relevance: 6, relevanceCalculation: '- **Scale:** 6', emotionTag: 'frustrating' as const }
 
 function source(id: string, origin: ResearchSource['origin'] = 'search'): ResearchSource {
   return {
@@ -191,7 +195,7 @@ describeDb('applying and reverting research (PostgreSQL)', () => {
     expect(await applyRefusal()).toBeNull()
   })
 
-  it('writes the researched texts and emotion tag, the cited version and the snapshot; the relevance summary is null after it and kept in the snapshot; the rating stays the story’s', async () => {
+  it('writes the researched texts, the cited version and the snapshot; the relevance summary is null after it and kept in the snapshot; the rating and the emotion tag stay the story’s', async () => {
     const s = await story()
     await setEmbedding(s.id, 1)
 
@@ -205,7 +209,6 @@ describeDb('applying and reverting research (PostgreSQL)', () => {
       marketingBlurb: 'Researched blurb 1.',
       relevanceReasons: '- It matters.',
       relevanceSummary: null,
-      emotionTag: 'uplifting',
       ...RATING,
     })
     expect(after.preResearch).toEqual(SINGLE_SOURCE)
@@ -311,22 +314,67 @@ describeDb('applying and reverting research (PostgreSQL)', () => {
 
     expect(await applyResearchRun(s.id, runId)).toBe('applied')
     const after = await stored(s.id)
-    expect(after).toMatchObject({ status: 'selected', title: 'Researched headline 1', emotionTag: 'uplifting' })
+    // The editor's tag stays: research's is recorded in the run only
+    expect(after).toMatchObject({ status: 'selected', title: 'Researched headline 1', emotionTag: 'calm' })
     // The snapshot holds the edited version, which a revert brings back
-    expect(after.preResearch).toMatchObject({ summary: 'Edited during the run.', emotionTag: 'calm' })
+    expect(after.preResearch).toMatchObject({ summary: 'Edited during the run.' })
   })
 
-  it('a run stored before research tagged its text keeps the story’s emotion tag, and the snapshot holds it for the revert', async () => {
-    const s = await story()
-    const { emotionTag: _none, ...untagged } = result(s.id, 1).draft!
-    await applyResearchRun(s.id, await run(s.id, 1, { result: result(s.id, 1, { draft: untagged as StoredResearch['draft'] }) }))
+  it("the migration gives each story its snapshot's single-source tag back and takes the tag out of every snapshot", async () => {
+    const migration = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'prisma', 'migrations', '20261130120000_story_keeps_emotion_tag', 'migration.sql'),
+      'utf8',
+    )
+    const updates = migration
+      .replace(/--[^\n]*/g, '')
+      .split(';')
+      .map(s => s.trim())
+      .filter(Boolean)
+    expect(updates.every(s => /^UPDATE\b/i.test(s))).toBe(true)
 
-    const after = await stored(s.id)
-    expect(after).toMatchObject({ title: 'Researched headline 1', emotionTag: SINGLE_SOURCE.emotionTag })
-    expect(after.preResearch).toEqual(SINGLE_SOURCE)
+    // Research's tag on the column, the single-source one in the snapshot, as applies left them
+    const swapped = await story()
+    const reclassified = await story()
+    const sameTag = await story()
+    const untaggedSource = await story()
+    const olderSnapshot = await story()
+    const untagged = await story()
+    const singleSource = await story()
+    const snapshot = (emotionTag: unknown) => ({ ...SINGLE_SOURCE, ...(emotionTag !== undefined && { emotionTag }) }) as Prisma.InputJsonObject
+    const set = (id: string, emotionTag: 'uplifting' | 'calm' | null, preResearch: Prisma.InputJsonObject | null) =>
+      prisma.story.update({ where: { id }, data: { emotionTag, ...(preResearch && { preResearch }) } })
+    await set(swapped.id, 'calm', snapshot('uplifting'))
+    await set(reclassified.id, null, snapshot('scary'))
+    await set(sameTag.id, 'calm', snapshot('calm'))
+    // Research tagged a story the single-source analysis had left untagged: the column keeps research's
+    await set(untaggedSource.id, 'calm', snapshot(null))
+    // Applied before applies swapped the tag: the column is the single-source tag already
+    await set(olderSnapshot.id, 'uplifting', snapshot(undefined))
+    // No tag the enum knows: left as it is, never a failed cast
+    await set(untagged.id, 'calm', snapshot('surprising'))
+    await set(singleSource.id, 'uplifting', null)
+
+    for (const sql of updates) await prisma.$executeRawUnsafe(sql)
+
+    const after = async (id: string) => prisma.story.findUniqueOrThrow({ where: { id }, select: { emotionTag: true, preResearch: true } })
+    expect(await after(swapped.id)).toEqual({ emotionTag: 'uplifting', preResearch: SINGLE_SOURCE })
+    expect(await after(reclassified.id)).toEqual({ emotionTag: 'scary', preResearch: SINGLE_SOURCE })
+    expect(await after(sameTag.id)).toEqual({ emotionTag: 'calm', preResearch: SINGLE_SOURCE })
+    expect(await after(untaggedSource.id)).toEqual({ emotionTag: 'calm', preResearch: SINGLE_SOURCE })
+    expect(await after(olderSnapshot.id)).toEqual({ emotionTag: 'uplifting', preResearch: SINGLE_SOURCE })
+    expect(await after(untagged.id)).toEqual({ emotionTag: 'calm', preResearch: SINGLE_SOURCE })
+    expect(await after(singleSource.id)).toEqual({ emotionTag: 'uplifting', preResearch: null })
+  })
+
+  it("an editor changes a researched story's emotion tag, and the tag stays through a revert", async () => {
+    const s = await story()
+    await applyResearchRun(s.id, await run(s.id, 1))
+
+    await updateStory(s.id, { emotionTag: 'scary' })
+    expect(await stored(s.id)).toMatchObject({ title: 'Researched headline 1', emotionTag: 'scary' })
 
     await revertResearch(s.id)
-    expect(await stored(s.id)).toMatchObject({ ...SINGLE_SOURCE, preResearch: null })
+    expect(await stored(s.id)).toMatchObject({ ...SINGLE_SOURCE, emotionTag: 'scary', preResearch: null })
   })
 
   it("a version an editor applied during the run is kept: the step's own run is not written over it", async () => {

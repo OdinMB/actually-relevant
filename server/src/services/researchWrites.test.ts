@@ -34,17 +34,14 @@ const singleSource = {
   relevanceReasons: '- **Reason:** single',
   relevanceSummary: 'Why it matters, single-source.',
   antifactors: '- **Limit:** single',
-  emotionTag: 'frustrating',
 }
-/** A snapshot an apply stored before the emotion tag was swapped (2026-11-14). */
-const { emotionTag: _untagged, ...untaggedSnapshot } = singleSource
-/** The story's own rating, which research never writes. */
-const rating = { relevance: 6, relevanceCalculation: '- **Scale:** 6' }
+/** The story's own rating and emotion tag, which research never writes. */
+const rating = { relevance: 6, relevanceCalculation: '- **Scale:** 6', emotionTag: 'uplifting' }
 
 /** When the story was last written, as the revert read it; the write is fenced on it. */
 const READ_AT = new Date('2026-11-12T09:00:00Z')
 const storyRow = (over: Record<string, unknown> = {}) => ({ status: 'published', preResearch: null, updatedAt: READ_AT, ...singleSource, ...rating, ...over })
-const researched = () => storyRow({ title: 'Researched headline', relevanceSummary: null, emotionTag: 'uplifting', preResearch: singleSource, research: {} })
+const researched = () => storyRow({ title: 'Researched headline', relevanceSummary: null, preResearch: singleSource, research: {} })
 
 /** The rows and expected statuses of the last lifecycle write. */
 const lastWrite = () => {
@@ -62,7 +59,7 @@ beforeEach(() => {
 })
 
 describe('revertResearch', () => {
-  it('writes the snapshot back, the single-source emotion tag included, and clears both versions, with an embedding of the restored text, against the status and the last write read now', async () => {
+  it('writes the snapshot back and clears both versions, with an embedding of the restored text, against the status and the last write read now', async () => {
     await revertResearch(STORY)
 
     const { stage, actor, row, expected } = lastWrite()
@@ -87,10 +84,10 @@ describe('revertResearch', () => {
     })
   })
 
-  it('leaves the emotion tag alone on a story whose snapshot was stored before the tag was swapped', async () => {
-    mockPrisma.story.findUnique.mockResolvedValue({ ...researched(), preResearch: untaggedSnapshot })
+  it('leaves the emotion tag alone, also from a snapshot stored while applies still swapped it', async () => {
+    mockPrisma.story.findUnique.mockResolvedValue({ ...researched(), preResearch: { ...singleSource, emotionTag: 'frustrating' } })
     await revertResearch(STORY)
-    expect(lastWrite().row.data).toEqual({ ...untaggedSnapshot, research: Prisma.DbNull, preResearch: Prisma.DbNull })
+    expect(lastWrite().row.data).toEqual({ ...singleSource, research: Prisma.DbNull, preResearch: Prisma.DbNull })
   })
 
   it.each([

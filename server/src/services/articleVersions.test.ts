@@ -260,6 +260,13 @@ describe('nextVersion', () => {
     expect(v.note).toEqual(cited('The area grew.', 'S5'))
   })
 
+  it("records the emotion tag the article carries, else the version before's, for the admin only", () => {
+    const next = (emotionTag: Article['emotionTag']) =>
+      nextVersion(version({ number: 1 }), { passId: 'p2', article: { ...article(), emotionTag }, research: projection(), changes: [], note: cited('n', 'S5') })
+    expect(next('scary').emotionTag).toBe('scary')
+    expect(next(undefined).emotionTag).toBe('calm')
+  })
+
   it('keeps the article a draft carries, its fields alone', () => {
     const draft = { ...article(), rating: 6, oldNews: false, contradicted: false }
     expect(articleOf(draft)).toEqual(article())
@@ -334,8 +341,8 @@ describe('undoPlan', () => {
 })
 
 describe('versionValues', () => {
-  it("writes back a version's columns, clearing the single-source relevance summary, and leaves an unknown emotion tag alone", () => {
-    expect(versionValues(version())).toEqual({
+  it("writes back a version's columns, clearing the single-source relevance summary, and never the emotion tag the version records", () => {
+    expect(versionValues(version({ emotionTag: 'uplifting' }))).toEqual({
       title: 'Peat fires return',
       titleLabel: 'Peat fires',
       summary: 'Fires burned 2.88 million hectares.',
@@ -345,8 +352,6 @@ describe('versionValues', () => {
       relevanceReasons: '- Smoke reaches millions.',
       relevanceSummary: null,
       antifactors: '- Figures are provisional.',
-      emotionTag: 'calm',
     })
-    expect('emotionTag' in versionValues(version({ emotionTag: null }))).toBe(false)
   })
 })

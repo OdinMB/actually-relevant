@@ -16,7 +16,7 @@ import { preAssessResultSchema, reclassifyResultSchema, assessResultSchema, sele
 import { detectAndCluster } from './dedup.js'
 import { generateEmbeddingForContent } from './embedding.js'
 import { assessPromptInput, selectCount, selectPromptStory } from './promptInputs.js'
-import { classifiedTag, sameSnapshot, snapshotEmotionTag } from './researchSwap.js'
+import { sameSnapshot } from './researchSwap.js'
 import { revertAllVersions } from './researchWrites.js'
 import { NotFoundError } from '../utils/errors.js'
 import { analysisFrom, partition, recordAnalysis, transition, type Actor, type AnalysisOutcome, type AnalysisRow, type MoveResult } from './storyLifecycle.js'
@@ -36,7 +36,7 @@ interface BatchClassificationOptions<T extends { articleId: string; issueSlug: s
   schema: z.ZodType<{ articles: T[] }>
   /** A cached prompt's builder returns its split (`lib/promptCache.ts`). */
   buildPrompt: (stories: StoryForPreassess[], issues: IssueForPreassess[]) => Prompt
-  /** The fields one result writes beside its emotion tag, which the helper places itself (`classifiedTag`). */
+  /** The fields one result writes beside its emotion tag, which the helper writes into the story's column itself. */
   buildUpdate: (item: T, issueId: string | null) => Prisma.StoryUncheckedUpdateManyInput
   /**
    * Write one batch's results, each row conditional on its `where`. Default: plain field updates
@@ -56,7 +56,7 @@ async function updateFields(rows: AnalysisRow[]): Promise<void> {
   // The row's own condition first, so it can never widen the id
   const results = await prisma.$transaction(rows.map(r => prisma.story.updateMany({ where: { ...r.where, id: r.id }, data: r.data })))
   const skipped = rows.filter((_, i) => results[i]?.count === 0).map(r => r.id)
-  if (skipped.length > 0) log.info({ skipped }, 'classification results skipped: the story was researched or reverted meanwhile, or is gone')
+  if (skipped.length > 0) log.info({ skipped }, 'classification results skipped: the story is gone')
 }
 
 async function runBatchClassification<T extends { articleId: string; issueSlug: string; emotionTag: string }>(
@@ -107,7 +107,6 @@ async function runBatchClassification<T extends { articleId: string; issueSlug: 
             id: true,
             sourceTitle: true,
             sourceContent: true,
-            preResearch: true,
             feed: { select: { issueId: true } },
           },
         })
@@ -141,13 +140,9 @@ async function runBatchClassification<T extends { articleId: string; issueSlug: 
             issueId = story.feed.issueId
           }
 
-          // The tag judges the original article: a researched story's goes into its snapshot, and
-          // only while that is the snapshot read, so an apply or a revert during the call skips it
-          rows.push({
-            id: story.id,
-            data: { ...buildUpdate(item, issueId), ...classifiedTag(story.preResearch, item.emotionTag as EmotionTag) },
-            where: sameSnapshot(story.preResearch),
-          })
+          // The tag judges the original article and is the story's, researched or not: research never
+          // writes it (owner decision 2026-11-30), so no apply or revert can race this write
+          rows.push({ id: story.id, data: { ...buildUpdate(item, issueId), emotionTag: item.emotionTag as EmotionTag } })
 
           batchResults.push({
             storyId: story.id,
@@ -301,10 +296,9 @@ export async function assessStory(storyId: string, actor: Actor = 'pipeline'): P
 
   log.info({ storyId, title: story.sourceTitle?.slice(0, 80) }, 'assessing story')
 
-  // A researched story carries research's emotion tag; the single-source analysis written here takes
-  // back the tag its snapshot keeps, in its prompt's tone and in its write
-  const singleSourceTag = snapshotEmotionTag(story.preResearch)
-  const input = assessPromptInput(singleSourceTag === undefined ? story : { ...story, emotionTag: singleSourceTag })
+  // The prompt's tone follows the story's own emotion tag, its single-source analysis's whether or not
+  // it is researched; assess writes no tag of its own
+  const input = assessPromptInput(story)
   const prompt = buildAssessPromptParts(input.title, input.content, input.publisher, input.url, input.guidelines, input.emotionTag)
 
   await rateLimitDelay()
@@ -327,7 +321,6 @@ export async function assessStory(storyId: string, actor: Actor = 'pipeline'): P
     relevanceCalculation: parsed.relevanceCalculation.join('\n'),
     relevance: parsed.conservativeRating,
     // A fresh single-source analysis replaces an applied research run, and its snapshot with it
-    ...(singleSourceTag !== undefined && { emotionTag: singleSourceTag }),
     research: Prisma.DbNull,
     preResearch: Prisma.DbNull,
   }
@@ -341,9 +334,10 @@ export async function assessStory(storyId: string, actor: Actor = 'pipeline'): P
   })
 
   // Save analysis + embedding atomically, against the status and the research snapshot read before
-  // the model call: a move made meanwhile wins, and so does an apply or a revert, whose snapshot this
-  // write would otherwise clear without the single-source tag it holds. A researched story's article
-  // versions are all reverted in the same write: the researched text they hold is gone
+  // the model call: a move made meanwhile wins, and so does an apply or a revert, an editor's choice
+  // of version this write would otherwise undo unread (and, for an apply, leave its article versions
+  // current on a single-source story). A researched story's article versions are all reverted in the
+  // same write: the researched text they hold is gone
   const outcomes = await recordAnalysis(
     'assess',
     actor,

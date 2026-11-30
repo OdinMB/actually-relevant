@@ -45,7 +45,6 @@ const SINGLE_SOURCE = {
   relevanceReasons: '- single',
   relevanceSummary: 'Why it matters, from one source.',
   antifactors: '- single limit',
-  emotionTag: 'frustrating' as const,
 }
 
 const projection = (text: string): ResearchedStory => ({
@@ -70,7 +69,8 @@ const version = (number: number, status: ArticleVersionData['status']): ArticleV
   quoteAttribution: null,
   relevanceReasons: `- Point v${number}.`,
   antifactors: '- Caveat.',
-  emotionTag: 'uplifting',
+  // Recorded only: the story keeps its own tag
+  emotionTag: 'calm',
   research: projection(`Paragraph v${number}.`),
   article: null,
   changes:
@@ -191,6 +191,8 @@ describeDb("the story's research writes (PostgreSQL)", () => {
       title: 'Headline v2',
       summary: 'Summary v2.',
       relevanceReasons: '- Point v2.',
+      // Never the tag a version records
+      emotionTag: 'uplifting',
       research: projection('Paragraph v2.'),
       // The single-source snapshot stays for a revert
       preResearch: SINGLE_SOURCE,
@@ -241,16 +243,18 @@ describeDb("the story's research writes (PostgreSQL)", () => {
     expect(mockGenerate).not.toHaveBeenCalled()
   })
 
-  it('a revert restores every snapshot field, clears both versions, reverts every version, regenerates the embedding and forgets the related stories; an edited rating stays', async () => {
+  it('a revert restores every snapshot field, clears both versions, reverts every version, regenerates the embedding and forgets the related stories; the rating and the emotion tag stay as they are', async () => {
     const s = await researched([version(1, 'superseded'), version(2, 'current')])
-    // The rating is no swapped field: an editor may change it on a researched story
-    await prisma.story.update({ where: { id: s.id }, data: { relevance: 7 } })
+    // The rating is no swapped field: an editor may change it on a researched story. Nor is the tag,
+    // which a snapshot stored while applies still swapped it may hold: it is read without it
+    await prisma.story.update({ where: { id: s.id }, data: { relevance: 7, preResearch: { ...SINGLE_SOURCE, emotionTag: 'frustrating' } } })
 
     await revertResearch(s.id)
 
     expect(await prisma.story.findUniqueOrThrow({ where: { id: s.id } })).toMatchObject({
       ...SINGLE_SOURCE,
       relevance: 7,
+      emotionTag: 'uplifting',
       status: 'published',
       research: null,
       preResearch: null,

@@ -4,7 +4,6 @@ import type { Draft } from '../schemas/research.js'
 import {
   SWAPPED_FIELDS,
   appliedDraftSchema,
-  classifiedTag,
   researchedValues,
   restoredValues,
   sameSnapshot,
@@ -54,17 +53,10 @@ const singleSource: SwappedValues = {
   relevanceReasons: '- **Reason:** old',
   relevanceSummary: 'Old relevance summary.',
   antifactors: '- **Limit:** old',
-  emotionTag: 'frustrating',
-}
-
-/** A snapshot an apply stored before the emotion tag was swapped (2026-11-14). */
-function untaggedSnapshot() {
-  const { emotionTag: _none, ...older } = singleSource
-  return older
 }
 
 describe('researchedValues', () => {
-  it("writes the draft's texts and emotion tag into the swapped columns, its bullets one per line, and nulls the relevance summary", () => {
+  it("writes the draft's texts into the swapped columns, its bullets one per line, and nulls the relevance summary", () => {
     expect(researchedValues(draft())).toEqual({
       title: 'Pakistan adds 22 GW of rooftop solar in two years',
       titleLabel: 'Rooftop solar',
@@ -75,13 +67,18 @@ describe('researchedValues', () => {
       relevanceReasons: '- Millions of homes now make their own power.\n- It cuts fuel imports.',
       relevanceSummary: null,
       antifactors: '- Officials and analysts count differently.',
-      emotionTag: 'uplifting',
     })
   })
 
-  it("never swaps the rating or its calculation: the story keeps its own (owner decision 2026-11-12), and the run keeps the draft's", () => {
+  it("never swaps the rating, its calculation or the emotion tag: the story keeps its own (owner decisions 2026-11-12 and 2026-11-30), and the run keeps the draft's", () => {
     expect(SWAPPED_FIELDS).not.toContain('relevance')
     expect(SWAPPED_FIELDS).not.toContain('relevanceCalculation')
+    expect(SWAPPED_FIELDS).not.toContain('emotionTag')
+  })
+
+  it('writes no emotion tag, though the draft carries one', () => {
+    expect(draft().emotionTag).toBe('uplifting')
+    expect(researchedValues(draft())).not.toHaveProperty('emotionTag')
   })
 
   it('writes an empty text as null, as the assessment does', () => {
@@ -92,54 +89,32 @@ describe('researchedValues', () => {
   it('writes every swapped column and nothing else', () => {
     expect(Object.keys(researchedValues(draft())).sort()).toEqual([...SWAPPED_FIELDS].sort())
   })
-
-  it('writes no emotion tag from a draft stored before the write step tagged one, so the story keeps its own', () => {
-    const values = researchedValues(appliedDraftSchema.parse(untaggedDraft()))
-    expect(values).not.toHaveProperty('emotionTag')
-    expect(values.title).toBe('Pakistan adds 22 GW of rooftop solar in two years')
-  })
 })
 
 describe('appliedDraftSchema', () => {
-  it("carries the draft's emotion tag to the apply, and still takes a draft stored without one", () => {
+  it("keeps the draft's emotion tag, recorded only, and still takes a draft stored without one", () => {
     expect(appliedDraftSchema.parse(draft()).emotionTag).toBe('uplifting')
     expect(appliedDraftSchema.safeParse(untaggedDraft()).success).toBe(true)
   })
 })
 
 describe('snapshotOf', () => {
-  it("keeps exactly the swapped columns of the story's row, its emotion tag among them", () => {
-    const row = { ...singleSource, id: 'story-1', status: 'published', sourceTitle: 'Source' }
+  it("keeps exactly the swapped columns of the story's row, never its emotion tag", () => {
+    const row = { ...singleSource, emotionTag: 'frustrating', id: 'story-1', status: 'published', sourceTitle: 'Source' }
     expect(snapshotOf(row)).toEqual(singleSource)
   })
 })
 
 describe('snapshotForApply', () => {
-  const researchedRow = { ...singleSource, title: 'An earlier run’s headline', emotionTag: 'calm' as const }
+  const researchedRow = { ...singleSource, title: 'An earlier run’s headline' }
 
   it("takes the story's swapped columns on the first apply", () => {
     expect(snapshotForApply(null, singleSource)).toEqual(singleSource)
+    expect(snapshotForApply(undefined, singleSource)).toEqual(singleSource)
   })
 
   it('keeps the snapshot already there on a later apply, so a revert returns to the single-source analysis', () => {
-    expect(snapshotForApply(singleSource, researchedRow)).toEqual(singleSource)
-  })
-
-  it("gives a snapshot stored before the tag was swapped the story's tag, which an apply then never changed", () => {
-    expect(snapshotForApply(untaggedSnapshot(), { ...researchedRow, emotionTag: 'frustrating' })).toEqual(singleSource)
-    expect(snapshotForApply(untaggedSnapshot(), { ...researchedRow, emotionTag: null })).toEqual({ ...untaggedSnapshot(), emotionTag: null })
-  })
-})
-
-describe('classifiedTag', () => {
-  it("writes a single-source story's tag into its column", () => {
-    expect(classifiedTag(null, 'scary')).toEqual({ emotionTag: 'scary' })
-    expect(classifiedTag(undefined, 'scary')).toEqual({ emotionTag: 'scary' })
-  })
-
-  it("writes a researched story's tag into its snapshot, the single-source analysis, and leaves the column to research's tag", () => {
-    expect(classifiedTag(singleSource, 'scary')).toEqual({ preResearch: { ...singleSource, emotionTag: 'scary' } })
-    expect(classifiedTag(untaggedSnapshot(), 'calm')).toEqual({ preResearch: { ...untaggedSnapshot(), emotionTag: 'calm' } })
+    expect(snapshotForApply(singleSource, researchedRow)).toBe(singleSource)
   })
 })
 
@@ -155,7 +130,7 @@ describe('sameSnapshot', () => {
 })
 
 describe('restoredValues', () => {
-  it('reads a stored snapshot back, its emotion tag included', () => {
+  it('reads a stored snapshot back', () => {
     expect(restoredValues(JSON.parse(JSON.stringify(singleSource)))).toEqual(singleSource)
   })
 
@@ -163,26 +138,28 @@ describe('restoredValues', () => {
     expect(restoredValues({ ...singleSource, relevance: 6, relevanceCalculation: '- **Scale:** 6' })).toEqual(singleSource)
   })
 
-  it('reads back a snapshot stored before the emotion tag was swapped without one, so a revert leaves the tag alone', () => {
-    const restored = restoredValues(untaggedSnapshot())
-    expect(restored).toEqual(untaggedSnapshot())
-    expect(restored).not.toHaveProperty('emotionTag')
+  it('reads back a snapshot taken while applies still swapped the emotion tag without it, whatever it holds, so a revert leaves the tag alone', () => {
+    for (const emotionTag of ['calm', null, 'surprising']) {
+      const restored = restoredValues({ ...singleSource, emotionTag })
+      expect(restored).toEqual(singleSource)
+      expect(restored).not.toHaveProperty('emotionTag')
+    }
   })
 
   it('refuses a stored value that is not a whole snapshot', () => {
     const { relevanceSummary: _dropped, ...partial } = singleSource
     expect(restoredValues(partial)).toBeNull()
     expect(restoredValues({ ...singleSource, title: 6 })).toBeNull()
-    expect(restoredValues({ ...singleSource, emotionTag: 'surprising' })).toBeNull()
     expect(restoredValues(null)).toBeNull()
   })
 })
 
 describe('swappedEdits', () => {
-  const current = { ...singleSource, relevance: 6 }
+  const current = { ...singleSource, relevance: 6, emotionTag: 'calm' }
 
-  it('lists the swapped columns an edit changes, the emotion tag among them; the rating is not one', () => {
-    expect(swappedEdits({ title: 'New headline', relevance: 3, emotionTag: 'scary' }, current)).toEqual(['title', 'emotionTag'])
+  it('lists the swapped columns an edit changes; the rating and the emotion tag are not among them', () => {
+    expect(swappedEdits({ title: 'New headline', relevance: 3, emotionTag: 'scary' }, current)).toEqual(['title'])
+    expect(swappedEdits({ emotionTag: null }, current)).toEqual([])
   })
 
   it('lets an edit through that sends the swapped columns unchanged, as the edit form does', () => {
@@ -191,6 +168,5 @@ describe('swappedEdits', () => {
 
   it('counts clearing a column as a change', () => {
     expect(swappedEdits({ quote: null }, current)).toEqual(['quote'])
-    expect(swappedEdits({ emotionTag: null }, current)).toEqual(['emotionTag'])
   })
 })
