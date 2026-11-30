@@ -9,6 +9,7 @@ import type { Spread } from '../repeats.js'
 import type { ContextStepReport } from './context.js'
 import { MAX_FIELD_FACTS } from './contextJudge.js'
 import {
+  BACKGROUND_SLOTS,
   COST_BAR_USD,
   FIELDS_BAR,
   LABELED_FIELDS,
@@ -21,8 +22,10 @@ import {
   type BarName,
   type FieldScore,
   type NeedReading,
+  type NeedsBy,
   type ResultDates,
   type RunScore,
+  type UnmetNeed,
 } from './contextScore.js'
 import { GAP_SAMPLE_SIZE, GAP_WINDOW_MONTHS, type GapDraftReport } from './gapDraft.js'
 import type { GapKeyResult } from './gapKeyCheck.js'
@@ -99,7 +102,8 @@ export function gapDraftLines(r: GapDraftReport): string[] {
 
 const BAR_TEXT: Record<BarName, { measure: string; bar: string; show: (v: number) => string }> = {
   needs: {
-    measure: "Must needs the story doesn't state whose main point the article the cards sit beside and the kept cards cover together",
+    measure:
+      "Background must needs the story doesn't state (comparisons and key terms) whose main point the article the cards sit beside and the kept cards cover together",
     bar: `at least ${pct(NEEDS_BAR)}`,
     show: pct,
   },
@@ -131,23 +135,34 @@ const READING_TEXT: Record<NeedReading, string> = {
   cards: 'The kept cards alone',
 }
 
-function needsByLines(r: ContextStepReport): string[] {
-  const { must, ...by } = r.score.needsBy
-  const share = (n: number) => pct(must === 0 ? null : n / must)
+const coverageRows = (by: NeedsBy, text: (reading: NeedReading) => string) => {
+  const share = (n: number) => pct(by.must === 0 ? null : n / by.must)
   return [
-    `**Must needs by coverage**, summed over the runs (${must} judged): met covers the need's main point, partial another part of it but not the main point, unmet nothing it asks for. The article is version 1 of the pass's own article when it kept one, else the published story, which by the key states none of these needs; a need both meet counts in each and once in the bar.`,
-    '',
     '| Read | Met | Partial | Unmet |',
     '|---|---|---|---|',
     ...NEED_READINGS.map(reading => {
       const c = by[reading]
-      return `| ${READING_TEXT[reading]} | ${c.met} of ${must} (${share(c.met)}) | ${c.partial} (${share(c.partial)}) | ${c.unmet} (${share(c.unmet)}) |`
+      return `| ${text(reading)} | ${c.met} of ${by.must} (${share(c.met)}) | ${c.partial} (${share(c.partial)}) | ${c.unmet} (${share(c.unmet)}) |`
     }),
   ]
 }
 
+function needsByLines(r: ContextStepReport): string[] {
+  const { excluded, ...background } = r.score.needsBy
+  const slots = excluded.bySlot.map(s => `${s.slot} ${s.must} (${s.met} met, ${s.partial} partial)`).join(', ')
+  return [
+    `**Background must needs by coverage**, summed over the runs (${background.must} judged; slots ${BACKGROUND_SLOTS.join(' and ')}): met covers the need's main point, partial another part of it but not the main point, unmet nothing it asks for. The article is version 1 of the pass's own article when it kept one, else the published story, which by the key states none of these needs; a need both meet counts in each and once in the bar.`,
+    '',
+    ...coverageRows(background, reading => READING_TEXT[reading]),
+    '',
+    `**Must needs the bar leaves out** (the owner, 2026-11-30: why now, who is affected, the build-up, the response and what comes next are the article's job, not a card's), judged and counted the same way (${excluded.must}). By slot: ${slots || 'none'}.`,
+    '',
+    ...coverageRows(excluded, reading => (reading === 'together' ? 'The article and the kept cards together' : READING_TEXT[reading])),
+  ]
+}
+
 const runRow = (r: RunScore) =>
-  `| ${r.run} | ${r.stories} | ${r.failed} | ${r.needs.together.met} of ${r.needs.must}, ${r.needs.together.partial} partial (article ${r.needs.article.met}, ${r.needs.article.partial} partial; cards ${r.needs.cards.met}, ${r.needs.cards.partial} partial) | ${r.searches.total} (${r.searches.wasted}; ${r.searches.notNeeded}) | ${r.searches.response.hit} of ${r.searches.response.total} (${pct(r.searches.response.share)}) | ${r.response.withCard} of ${r.response.findable} | ${r.boxes.judged} (${r.boxes.unsupported ?? 'n/a'}; ${r.boxes.unjudged}) | ${pct(r.placement.model.share)} of ${r.placement.model.notes} / ${pct(r.placement.random.share)} of ${r.placement.random.notes} | ${usd(r.costUsd)} |`
+  `| ${r.run} | ${r.stories} | ${r.failed} | ${r.needs.together.met} of ${r.needs.must}, ${r.needs.together.partial} partial (article ${r.needs.article.met}, ${r.needs.article.partial} partial; cards ${r.needs.cards.met}, ${r.needs.cards.partial} partial) | ${r.excluded.together.met} of ${r.excluded.must}, ${r.excluded.together.partial} partial | ${r.searches.total} (${r.searches.wasted}; ${r.searches.notNeeded}) | ${r.searches.response.hit} of ${r.searches.response.total} (${pct(r.searches.response.share)}) | ${r.response.withCard} of ${r.response.findable} | ${r.boxes.judged} (${r.boxes.unsupported ?? 'n/a'}; ${r.boxes.unjudged}) | ${pct(r.placement.model.share)} of ${r.placement.model.notes} / ${pct(r.placement.random.share)} of ${r.placement.random.notes} | ${usd(r.costUsd)} |`
 
 function hindsightLines(d: ResultDates): string[] {
   const share = (n: number) => pct(d.results === 0 ? null : n / d.results)
@@ -164,19 +179,17 @@ function fieldLines(f: FieldScore): string[] {
 }
 
 function listedLines(r: ContextStepReport): string[] {
-  const { unsupported, unmet, wasted } = r.score.listed
+  const { unsupported, unmet, unmetExcluded, wasted } = r.score.listed
   const section = (title: string, lines: string[]) => [`#### ${title} (${lines.length})`, '', ...(lines.length > 0 ? lines : ['None.']), '']
+  const unmetLine = (u: UnmetNeed) =>
+    `- ${u.slug}#${u.run}, ${u.need}, ${u.slot} (${u.coverage})${u.mainPoint ? `: main point ${quoted(u.mainPoint)}` : ''}${u.why ? `: ${cell(u.why)}` : ''}`
   return [
     ...section(
       'Box items found unsupported',
       unsupported.map(u => `- ${u.slug}#${u.run}, ${cell(u.label)}: ${quoted(u.text)}: ${cell(u.problem) || 'no reason given'}`),
     ),
-    ...section(
-      "Must needs the story doesn't state, met neither by the article nor by a card",
-      unmet.map(
-        u => `- ${u.slug}#${u.run}, ${u.need} (${u.coverage})${u.mainPoint ? `: main point ${quoted(u.mainPoint)}` : ''}${u.why ? `: ${cell(u.why)}` : ''}`,
-      ),
-    ),
+    ...section("Background must needs the story doesn't state, met neither by the article nor by a card", unmet.map(unmetLine)),
+    ...section('Must needs the bar leaves out, met neither by the article nor by a card', unmetExcluded.map(unmetLine)),
     ...section(
       'Wasted searches',
       wasted.map(w => `- ${w.slug}#${w.run}, ${w.slot}: ${quoted(w.query)}`),
@@ -221,8 +234,8 @@ export function contextLines(r: ContextStepReport): string[] {
     '',
     'Must needs met show the partial ones beside them, and those the article and the cards cover, each alone. Searches show the wasted ones and those for a slot the key marks not needed. The `response` searches are never wasted, since the step always makes them; their own column counts those that found a fact a kept box cites. Box items show the unsupported and those without a verdict. Placement is `model` against `random` on the same stories.',
     '',
-    '| Run | Stories | Failed | Must needs met | Searches (wasted; not needed) | Response searches that found a cited fact | Response cards where findable | Box items (unsupported; unjudged) | Placement model / random | Cost per story |',
-    '|---|---|---|---|---|---|---|---|---|---|',
+    '| Run | Stories | Failed | Background must needs met | Left out of the bar, met | Searches (wasted; not needed) | Response searches that found a cited fact | Response cards where findable | Box items (unsupported; unjudged) | Placement model / random | Cost per story |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.score.runs.map(runRow),
     '',
     ...fieldLines(r.fields),

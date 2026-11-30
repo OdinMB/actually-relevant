@@ -4,6 +4,22 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Context cards: the needs bar on background needs, 2026-11-30
+
+The owner's decision of 2026-11-30 (`model-eval.md`, "What the needs bar counts"): the bar counts only the open must needs of the slots a card is for, `compared` and `key_term`; the others are reported apart. The sharper-questions run below scored again at the commit that made the change, from its folder's caches with no call (`--cache-only`, $0), in a copy of it, in a cloud session on branch `claude/project-thread-egeer5`. Command, after `npm run eval:overviews --prefix server --`: `--out ../DOCS/2026-11-30_context-background --steps context --half judge --budget 10 --cache-only --concurrency 1` (report `overview-eval-steps-context-half-judge-cache-only.md`).
+
+| Measure | Bar | All 27 open must needs (1551ca7f) | The 14 background needs | Verdict |
+|---|---|---|---|---|
+| Must needs met by the article and the kept cards together | ≥ 60% | 11.1% (3 of 27) | 7.1% (1 of 14) | missed |
+| … partial / unmet | report only | 6 / 18 | 5 / 8 | |
+| By the article alone: met / partial | report only | 2 / 4 | 0 / 3 | |
+| By the kept cards alone: met / partial | report only | 1 / 2 | 1 / 2 | |
+
+- **Left out: 13 needs**, why now 6, who is affected 5, build-up 1, response 1; together 2 met (both why now, both by the article: the California suit's incident and the chip rule's diversion case), 1 partial. Every other bar is as below.
+- **The one background need met** is the drug-resistance explainer, by a card. The five partial: HPV's explainer, NATO's guarantees, and three comparisons whose figure the article gives without the named source or the baseline `accepts` asks for (the land-recognition gap, Indonesia's 2015 fires, funded AMR plans). The other eight have nothing beside the story: four stories kept no card, and the comparisons' searches found no dated baseline (`BACKLOG.md`, the card gate's (1)).
+- **Read by slot**, one judged need sits where its wording would not put it: `shutdown-rationale` (`why_now`) asks for the administration's stated reason, a rationale the owner's list counts as background; unmet either way, so it moves no number here.
+- **Cards are parked** after this: no further card tuning until research passes are done (`BACKLOG.md`).
+
 ## Context cards: the needs bar on main points, and sharper questions, 2026-11-29
 
 Two runs on the 13 judged gap keys, one run each, under the task cap `context-questions-2026-11-29`, against the 11-month stories-only eval copy exported 2026-11-27, in a cloud session on branch `claude/project-thread-egeer5`.
