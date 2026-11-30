@@ -849,7 +849,7 @@ describe('runResearchPass, a later pass', () => {
         quoteAttribution: '',
         quoteSourceId: '',
       }),
-      note: () => ({ text: 'Grid demand fell as rooftop panels spread, Reuters reported.', factIds: ['S2F2'], namesEveryChange: true }),
+      note: () => ({ lines: ['L1'], namesEveryChange: true }),
       'card-draft': laterCards,
     })
     const result = await runResearchPass(later(), fake.deps)
@@ -858,7 +858,8 @@ describe('runResearchPass, a later pass', () => {
     expect(result.version).toMatchObject({ number: 2, kind: 'update', passId: 'pass-2', relevanceReasons: '- Rooftop panels cut grid demand.' })
     expect(result.version!.changes.map(c => c.section)).toEqual(['Why This Matters 1'])
     expect(result.version!.research.paragraphs[0]).toEqual(v1.research.paragraphs[0])
-    expect(result.version!.note?.text).toBe('Grid demand fell as rooftop panels spread, Reuters reported.')
+    // Code's line from the fact's statement and credit; the model only chose it
+    expect(result.version!.note?.text).toBe('The boom cut grid demand, according to Reuters.')
     expect(result.pool.facts.find(f => f.ref === 'S1F1')).toMatchObject({
       status: 'demoted',
       drop: { passId: 'pass-2', reason: 'contradicted', contradictedBy: ['S2F1'] },

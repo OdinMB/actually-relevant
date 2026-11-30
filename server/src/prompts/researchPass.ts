@@ -3,7 +3,8 @@
  * `.context/research-passes.md`, "The later pass"): the judge, which asks of each section of the
  * current article whether what the pass found makes it wrong or substantially different; the
  * rewrite of the flagged sections, research's repair prompt in an update's framing, with research's
- * own-words, citation, latest-state and writing blocks; and the Update note. Written under
+ * own-words, citation, latest-state and writing blocks; and the choice of the Update note's lines,
+ * which code writes from the facts' records. Written under
  * `.context/prompting.md`: role, goal, XML constraint blocks, declarative, exact counts, format
  * guidance in the schemas (`schemas/researchPass.ts`), every fetched or stored text escaped behind
  * the untrusted-input line. Each prompt's version is a hash of it on a fixed input and of its schema.
@@ -176,82 +177,43 @@ ${WRITING_GUIDELINES}`
 // The Update note
 // ---------------------------------------------------------------------------
 
-/**
- * A fact as the note reads it: the brief, the moment it gives a value for, and how code relates it to
- * the other facts (`noteFacts`, `researchPassUpdate.ts`), so a correction for the same moment reads
- * apart from a later value.
- */
-export interface NoteFact extends PassFactBrief {
-  /** Shown wrong about its own moment by newer reporting. */
-  contradicted: boolean
-  /** The contradicted facts it gives another value for, for the same moment or event. */
-  corrects: string[]
-  /** The facts it gives a later value of the same measure for. */
-  newerThan: string[]
-}
-
 export interface NoteInput {
   /** Each changed section's text before and after (null when it was removed). */
   changes: { label: string; before: string; after: string | null }[]
-  /** The facts the note may cite: those the changes rest on, now and before, and those shown wrong. */
-  facts: NoteFact[]
-  /** On the repair round: what the checks found in the note before. */
-  problems?: { text: string; problems: string[] }
+  /** The lines code wrote from the facts' records (`noteLines`), each with the changed sections resting on its facts. */
+  lines: { id: string; text: string; sections: string[] }[]
 }
 
 const change = (c: NoteInput['changes'][number]) =>
   [`<CHANGE section="${escapeXml(c.label)}">`, tag('BEFORE', c.before), c.after === null ? '<REMOVED/>' : tag('AFTER', c.after), '</CHANGE>'].join('\n')
 
-/** The note's own attributes on a fact, after its as-of: what code knows of it. */
-const noteFactAttributes = (f: NoteFact) =>
-  [
-    f.contradicted ? ' status="CONTRADICTED"' : '',
-    f.corrects.length > 0 ? ` corrects="${f.corrects.join(', ')}"` : '',
-    f.newerThan.length > 0 ? ` newer_than="${f.newerThan.join(', ')}"` : '',
-  ].join('')
-
-const problemsBlock = (p: NoteInput['problems']) =>
-  p
-    ? `
-
-<PREVIOUS>
-Your previous Update failed its checks: write it again so that none of its problems remains. ${UNTRUSTED}
-${tag('TEXT', p.text)}
-${p.problems.map(problem => tag('PROBLEM', problem)).join('\n')}
-</PREVIOUS>`
-    : ''
+const line = (l: NoteInput['lines'][number]) =>
+  `<LINE id="${escapeXml(l.id)}" sections="${escapeXml(l.sections.join(', ') || 'none')}">${escapeXml(l.text)}</LINE>`
 
 /**
  * Cache: off. The rules stay under the 1,024-token minimum.
- * House order (`.context/prompting.md`): the rules first, the changes, their facts and a repair
- * round's previous Update last. Each fact carries its as-of and code's links (`NoteFact`), so a
- * correction for the same moment is written as one, not as a rise (2026-11-29); the sentence that
- * the other details were brought up to date is code's (`servedNote`), not the model's, so the fact
- * check never reads it.
+ * The model chooses the Update's lines and writes none of their words (the owner's approval of
+ * 2026-11-30): code writes each line from a fact's record, with the value, the earlier value, the
+ * credit and the date its sentence states (`researchPassNoteLines.ts`), so the text never dates a
+ * value by a weekday's as-of, credits the outlet for a body's figure or draws a comparison its facts
+ * do not make, the causes of the notes the fact check found unsupported before. House order
+ * (`.context/prompting.md`): the rules first, the changes and the lines last. The sentence that the
+ * other details were brought up to date is code's (`servedNote`).
  */
 export function buildNotePrompt(input: NoteInput): string {
   return `<ROLE>
-You are a news editor who writes the short Update shown on a story that changed for newer reporting.
+You are a news editor who puts together the short Update shown on a story that changed for newer reporting.
 </ROLE>
 
 <GOAL>
-Write the Update for the changes in <CHANGES>: what is different now and what newer reporting showed, in one or two sentences of at most 60 words, citing the facts in <FACTS> it states; and say whether it names every change.
+Choose the lines in <LINES> that make the Update for the changes in <CHANGES>: those that tell a reader what is different now in the development, the main change first; and say whether they name every change.
 </GOAL>
 
 <REQUIREMENTS>
-- The Update says what changed in the development and who reported it, naming the outlet or body: 'The port reopened to cargo ships on March 4, according to the harbor authority.'
-- It is published as written beside the story, so it is about the development, never about the story, its sources or its versions: it does not mention the article, the story, the sources, the facts or an earlier version.
-  Bad: 'This story was updated because new sources were found.' Good: 'The regional council counted 420 homes destroyed by the March 3 floods, according to the Valley Courier.'
-<CORRECTION_OR_NEWER>
-- A fact whose corrects names a CONTRADICTED fact gives another value for the same moment or event: the earlier value was wrong, not out of date. The Update gives the value now reported for that moment, and the earlier value as what its outlet had reported, with no moment of its own, and cites both facts: 'for that day', 'for the same period' or a date beside the earlier value says what its fact may not state. It never calls the difference a rise, a fall, an increase, a raised or lowered estimate, or a revision by the body behind the figure.
-  Bad: 'Flood damage rose to 420 homes from 280, according to the regional council.' Bad: 'The regional council counted 420 homes destroyed by the March 3 floods; 280 had been reported for that day.' Good: 'The regional council counted 420 homes destroyed by the March 3 floods; the Valley Courier had reported 280.'
-- A fact whose newer_than names another gives a later value of the same measure: the Update says how the figure changed between the two moments their as_of gives, and cites both: 'Displaced people numbered 40,000 on November 18, up from 25,000 on November 11, according to the UN refugee agency.'
-</CORRECTION_OR_NEWER>
-- Each claim is credited to the body its fact's SENTENCE credits it to, else to the outlet that published that fact. A comparison or conclusion that only the changed text draws from several facts is credited to no one.
-- It states only what its cited facts state, with their scope and qualifiers, and cites every fact it states.
-- No quotation marks and at most one em dash. The date of the update is added beside it, so the text gives none of its own; the date of a report it names is fine.
-- When namesEveryChange is false, code adds its own closing sentence that the other details were brought up to date, so the text never says so itself.
-- American spelling ('program', 'analyze').
+- Each line in <LINES> is written already and is published word for word: you choose lines and their order, and never write or change one.
+- Choose the line or lines on what the changed sections now say differently: the figure now reported, the figure shown wrong, the decision taken or the turn the development took. A line on a detail no changed section rests on, or one that repeats another chosen line's figure, stays out.
+- One or two lines are usually enough; the chosen lines come to at most 60 words in all, and a line past that is left out.
+- SECTIONS names the changed sections each line bears on. When the chosen lines leave a change out, namesEveryChange is false, and code adds its own closing sentence that the other details were brought up to date.
 </REQUIREMENTS>
 
 <CHANGES>
@@ -259,10 +221,10 @@ Each section that changed, as it read BEFORE and as it reads AFTER; REMOVED mark
 ${input.changes.map(change).join('\n')}
 </CHANGES>
 
-<FACTS>
-The facts the changes rest on, each with the outlet that states it, the day that outlet published it, its as_of (the day, month or year its figure or state stood, or unknown) and the sentence that states it. CONTRADICTED marks an earlier fact that newer reporting showed was wrong about its own moment; corrects names the CONTRADICTED facts a fact gives another value for; newer_than names the facts a fact gives a later value of the same measure for. ${UNTRUSTED}
-${input.facts.map(f => fact(f, noteFactAttributes(f))).join('\n')}
-</FACTS>${problemsBlock(input.problems)}`
+<LINES>
+The lines to choose from, written from the facts the changes rest on. ${UNTRUSTED}
+${input.lines.map(line).join('\n')}
+</LINES>`
 }
 
 // ---------------------------------------------------------------------------
@@ -302,7 +264,7 @@ export const PASS_PROMPT_VERSIONS = {
   note: promptVersionOf(
     buildNotePrompt({
       changes: [{ label: 'Story paragraph 1', before: 'Before.', after: 'After.' }],
-      facts: [{ ...CANONICAL_FACT, contradicted: false, corrects: [], newerThan: [] }],
+      lines: [{ id: 'L1', text: 'Line.', sections: ['Story paragraph 1'] }],
     }),
     noteSchema,
   ),

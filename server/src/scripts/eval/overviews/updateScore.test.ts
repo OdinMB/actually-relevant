@@ -328,7 +328,18 @@ describe('scoreUpdates', () => {
       run(planted, updated({ note: { text: 'Better.', fallback: false, problems: [], checked: 2, copied: 0, unsupported: 1 } }), good),
     ])
     const r = s.runs[0]!
-    expect(r.notes).toEqual({ hit: 1, of: 2, share: 0.5, served: 3, fallback: { hit: 1, of: 3, share: 1 / 3 }, written: 5, unsupported: 1 })
+    // Records stored before the lines: the bar reads every note written, as it did then
+    expect(r.notes).toEqual({
+      hit: 1,
+      of: 2,
+      share: 0.5,
+      served: 3,
+      fallback: { hit: 1, of: 3, share: 1 / 3 },
+      written: 5,
+      unsupported: 1,
+      flagged: 1,
+      lines: { written: 0, dropped: 0, droppedUnsupported: 0 },
+    })
     expect(r.copying).toEqual({ notes: { hit: 2, of: 5, share: 0.4 }, paragraphs: { hit: 1, of: 2, share: 0.5 } })
     expect(bar(s, 'unsupported')).toMatchObject({ value: 1, met: false })
     expect(bar(s, 'copying').value).toBeCloseTo(-0.1, 10)
@@ -357,7 +368,40 @@ describe('scoreUpdates', () => {
     ])
   })
 
-  it('fails the unsupported bar on a run of fixed lines served after notes the fact check found unsupported', () => {
+  it('reads the unsupported bar on what readers get once a note is made of lines: a flagged line dropped counts as a cost, not a miss', () => {
+    const line = (served: boolean, kind?: 'fact' | 'copying') => ({ text: 't', factIds: ['S2F1'], served, problems: kind ? [{ problem: 'p', kind }] : [] })
+    const dropped = updated({
+      note: {
+        text: 'One.',
+        fallback: false,
+        problems: ['p'],
+        checked: 1,
+        copied: 1,
+        unsupported: 1,
+        lines: [line(true), line(false, 'fact'), line(false, 'copying')],
+      },
+    })
+    const allDropped = updated({
+      note: {
+        text: 'Updated: Story paragraph 1 rewritten.',
+        fallback: true,
+        problems: ['p'],
+        checked: 1,
+        copied: 0,
+        unsupported: 1,
+        lines: [line(false, 'fact')],
+      },
+    })
+    const s = scoreUpdates([run(planted, dropped, good), run(planted, allDropped, good)])
+    expect(s.runs[0]!.notes).toMatchObject({ written: 2, unsupported: 0, flagged: 2, lines: { written: 4, dropped: 3, droppedUnsupported: 2 } })
+    expect(bar(s, 'unsupported')).toMatchObject({ value: 0, met: true })
+
+    // A line served though the fact check flagged it would reach readers: the bar fails
+    const served = updated({ note: { text: 'One.', fallback: false, problems: [], checked: 1, copied: 0, unsupported: 1, lines: [line(true, 'fact')] } })
+    expect(bar(scoreUpdates([run(planted, served, good)]), 'unsupported')).toMatchObject({ value: 1, met: false })
+  })
+
+  it('fails the unsupported bar on a record stored before the lines with fixed lines served after notes the fact check found unsupported', () => {
     const fixedAfterUnsupported = updated({
       note: { text: 'Updated: Story paragraph 1 rewritten.', fallback: true, problems: ['fails the fact check'], checked: 2, copied: 0, unsupported: 2 },
     })

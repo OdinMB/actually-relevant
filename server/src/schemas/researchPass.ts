@@ -1,7 +1,7 @@
 /**
  * Structured outputs of a research pass's later-pass prompts (`prompts/researchPass.ts`;
  * `.context/research-passes.md`, "The later pass"): the judge of each section against what the pass
- * found, and the Update note. The rewrite answers in research's repair shape (`repairSchema`). Format
+ * found, and the choice of the Update note's lines (code writes them). The rewrite answers in research's repair shape (`repairSchema`). Format
  * guidance lives in the `.describe()`s (`.context/prompting.md`, "Schema carries format guidance"),
  * and each schema is part of its prompt's version (`PASS_PROMPT_VERSIONS`).
  */
@@ -43,18 +43,15 @@ export const judgeSchema = z.object({
 })
 
 export const noteSchema = z.object({
-  text: z
-    .string()
-    .describe(
-      'The Update in plain text: one or two sentences, at most 60 words, no Markdown, no fact ids, no quotation marks, at most one em dash, no date of the update itself.',
-    ),
-  factIds: z
+  lines: z
     .array(z.string())
-    .describe('Ids of every fact in <FACTS> the Update states, e.g. ["S7F2"]: at least one of the facts the changed sections now rest on.'),
+    .describe(
+      'The ids of the lines in <LINES> that make the Update, in the order a reader reads them, the main change first, e.g. ["L2", "L1"]. At least one.',
+    ),
   namesEveryChange: z
     .boolean()
     .describe(
-      'True when the text names every change in <CHANGES>: each section rewritten, each one REMOVED and each detail added. False when it leaves one out; code then adds its own closing sentence.',
+      'True when the chosen lines name every change in <CHANGES>: each section rewritten, each one REMOVED and each detail added. False when they leave one out; code then adds its own closing sentence.',
     ),
 })
 

@@ -83,7 +83,8 @@ const SINGLE_SOURCE = {
 
 const CORRECTION = 'Panel imports rose by a third, not doubled.'
 const REWRITE = 'Panel imports rose by about a third, a later report found.'
-const NOTE = 'A later report put the rise in panel imports at a third rather than a doubling.'
+/** The note: code's line from the correcting fact's statement, credited to its outlet (the feed's name); the model only chose it. */
+const NOTE = expect.stringMatching(/^Panel imports rose by a third, not doubled, according to .+\.$/)
 
 const fields = {
   value: null,
@@ -138,7 +139,7 @@ function fakeDeps() {
     },
     update: () => ({ items: [{ label: 'Story paragraph 2', text: REWRITE, factIds: [fresh] }], quote: '', quoteAttribution: '', quoteSourceId: '' }),
     'fact-check': supported,
-    note: () => ({ text: NOTE, factIds: [fresh], namesEveryChange: true }),
+    note: () => ({ lines: ['L1'], namesEveryChange: true }),
   }
   const deps: PassDeps = {
     async call(step, _schema, prompt) {

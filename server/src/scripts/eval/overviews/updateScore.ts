@@ -16,9 +16,11 @@
  * - `false-demotions`: of the cases, the share demoting a fact they do not expect; at most 5%.
  * - `notes`: of the served notes the strong judge read, the share accurate and complete; at least 90%.
  *   A fixed line counts on its accuracy alone: its words name the sections, never what changed in them.
- * - `unsupported`: of the notes written, every round the fact check read counted (one a repair
- *   round replaced, and one the fixed line was served after), how many it found unsupported; none.
- *   The fixed lines' share of the served notes is reported beside it.
+ * - `unsupported`: the served notes (fixed lines aside) with a line production's fact check found
+ *   unsupported; none. Since 2026-11-30, with the owner's approval of dropping a flagged line rather
+ *   than failing the note, this measures what readers get; before, every note written counted, each
+ *   repair round's and one the fixed line was served after (reported beside it as `flagged`, with
+ *   the lines written and dropped). The fixed lines' share of the served notes is reported too.
  * - `copying`: the share of written notes a copying check flagged, against the rewritten sections'
  *   share; no higher.
  *
@@ -110,9 +112,20 @@ export interface UpdateRunScore {
   falseDemotions: Count
   /**
    * The strong judge's verdicts (`hit` good of `of` judged); the notes served, the fixed lines among
-   * them and their share; the notes the fact check read (`written`) and those it found unsupported.
+   * them and their share; the notes the fact check read (`written`); the served notes with a line it
+   * found unsupported (`unsupported`, the bar: what readers get, since the owner approved dropping a
+   * flagged line on 2026-11-30); the notes written with such a line before the drop (`flagged`, the
+   * bar's measure before, report only); and the lines written, dropped for any check, and dropped as
+   * unsupported (report only: the cost of the drop).
    */
-  notes: Count & { served: number; fallback: Count; written: number; unsupported: number }
+  notes: Count & {
+    served: number
+    fallback: Count
+    written: number
+    unsupported: number
+    flagged: number
+    lines: { written: number; dropped: number; droppedUnsupported: number }
+  }
   copying: { notes: Count; paragraphs: Count }
 }
 
@@ -164,7 +177,7 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
     tally[k][0] += hit
     tally[k][1] += of
   }
-  const notes = { served: 0, fallback: 0, unsupported: 0, judged: 0, good: 0, written: 0, copied: 0 }
+  const notes = { served: 0, fallback: 0, unsupported: 0, flagged: 0, lines: 0, dropped: 0, droppedUnsupported: 0, judged: 0, good: 0, written: 0, copied: 0 }
   const turning = { of: 0, own: 0, newer: 0, report: 0 }
   let reportOnly = 0
   for (const r of measured) {
@@ -202,7 +215,16 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
       }
       notes.written += note.checked
       notes.copied += note.copied
-      notes.unsupported += note.unsupported ?? 0
+      notes.flagged += note.unsupported ?? 0
+      // What readers get: a served line the fact check found unsupported (a record before the lines: the note as written)
+      notes.unsupported += note.lines
+        ? note.fallback || !note.lines.some(l => l.served && l.problems.some(p => p.kind === 'fact'))
+          ? 0
+          : 1
+        : (note.unsupported ?? 0)
+      notes.lines += note.lines?.length ?? 0
+      notes.dropped += note.lines?.filter(l => !l.served).length ?? 0
+      notes.droppedUnsupported += note.lines?.filter(l => !l.served && l.problems.some(p => p.kind === 'fact')).length ?? 0
     }
   }
   const c = (k: keyof typeof tally) => count(...tally[k])
@@ -223,6 +245,8 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
       fallback: count(notes.fallback, notes.served),
       written: notes.written,
       unsupported: notes.unsupported,
+      flagged: notes.flagged,
+      lines: { written: notes.lines, dropped: notes.dropped, droppedUnsupported: notes.droppedUnsupported },
     },
     copying: { notes: count(notes.copied, notes.written), paragraphs: c('paragraphs') },
   }
@@ -253,7 +277,7 @@ const BAR_RULES: { name: UpdateBarName; of: (s: UpdateRunScore) => number | null
   { name: 'demoted', of: s => s.demoted.share, ok: v => v >= DEMOTED_BAR },
   { name: 'false-demotions', of: s => s.falseDemotions.share, ok: v => v <= FALSE_DEMOTION_BAR },
   { name: 'notes', of: s => s.notes.share, ok: v => v >= NOTE_BAR },
-  // Unmeasured only when the fact check read no note: a run of fixed lines after unsupported notes fails
+  // Unmeasured only when the fact check read no note; a fixed line served after dropped lines shows in the fallback share and the lines dropped
   { name: 'unsupported', of: s => (s.notes.written === 0 ? null : s.notes.unsupported), ok: v => v === 0 },
   { name: 'copying', of: copyingGap, ok: v => v <= 0 },
 ]

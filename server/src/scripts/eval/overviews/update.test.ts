@@ -5,7 +5,7 @@ import type { UpdateResult } from '../../../services/researchPassLater.js'
 import { fakeEvalContext } from '../../../test/fakeEvalContext.js'
 import { LABEL_DEVELOPMENTS } from './developmentHalves.js'
 import type { KeyFile } from './keyFiles.js'
-import { isNoteCheck, noteJudgeInput, runUpdateStep, unsupportedProblem, type UpdateSource, type UpdateStepOptions } from './update.js'
+import { noteJudgeInput, runUpdateStep, type UpdateSource, type UpdateStepOptions } from './update.js'
 import type { UpdateFixture, UpdateStory } from './updateFixtures.js'
 
 const source: PoolSource = {
@@ -138,8 +138,26 @@ function answer(schemaName: string, prompt: string): unknown {
   if (schemaName.startsWith('research-fact-check')) {
     return { items: items(prompt).map(i => ({ number: i.number, supported: true, problem: '', key: false, copiedSentence: '', followsSource: '' })) }
   }
-  if (schemaName.startsWith('pass-note'))
-    return { text: 'A wire report put the number displaced at 6,000 rather than 4,000.', factIds: ['S2F1'], namesEveryChange: true }
+  if (schemaName.startsWith('pass-note')) return { lines: ['L1'], namesEveryChange: true }
+  // Production's structure step on the facts the case added: a figure, credited to nobody, with an as-of the fixture overrides
+  if (schemaName.includes('structure')) {
+    return {
+      facts: [...prompt.matchAll(/<FACT id="([^"]+)"/g)].map(m => ({
+        id: m[1],
+        value: 6000,
+        valueHigh: 6000,
+        unit: 'people',
+        approx: 'exact',
+        provisional: false,
+        counted: 'people displaced by the floods',
+        place: '',
+        asOf: '2026-12-31',
+        credited: '',
+        creditedKind: 'none',
+        validity: 'fast',
+      })),
+    }
+  }
   if (schemaName.startsWith('overview-update-note')) return { accurate: true, complete: true, problem: '' }
   return null
 }
@@ -216,7 +234,11 @@ describe('runUpdateStep', () => {
     const judged = ctx.calls.find(c => c.schemaName.startsWith('overview-update-note'))!.prompt
     expect(judged).toContain('Floods displaced 4,000 people.')
     expect(judged).toContain('<FACT id="S1F2" outlet="News" date="2026-10-01" contradicted="true">')
-    // The facts the note cites, as its call answered
+    // The note: code's line from the added fact as production's structure step read it, its as-of the fixture's (none)
+    expect(runs[0]!.result.record.note?.text).toBe('Bayline Press put people displaced by the floods at 6,000.')
+    expect(runs[0]!.result.record.calls.map(c => c.step)).toEqual(['judge', 'update', 'note'])
+    expect(ctx.calls.filter(c => c.schemaName.includes('structure'))).toHaveLength(2)
+    // The facts the note cites, as its record gives them
     expect(runs[0]!.noteFacts).toEqual(['S2F1'])
     expect(judged).toContain('<FACT id="S2F1" outlet="Bayline Press" date="2026-10-03" cited="true">Floods displaced 6,000 people, as of October 1, 2026.')
     expect(judged).toContain('<SENTENCE>Floods displaced 6,000 people, as of October 1, 2026.</SENTENCE>')
@@ -241,14 +263,20 @@ describe('runUpdateStep', () => {
   })
 })
 
-describe('the note fact check, read for the list of unsupported notes', () => {
-  it("knows a fact check of the note by its item's label, and reads its one item's problem when unsupported", () => {
-    expect(isNoteCheck('<ITEM number="1" label="Update note">')).toBe(true)
-    expect(isNoteCheck('<ITEM number="1" label="Story paragraph 1">')).toBe(false)
-    const item = { number: 1, key: false, copiedSentence: '', followsSource: '' }
-    expect(unsupportedProblem({ items: [{ ...item, supported: false, problem: 'No date.' }] })).toBe('No date.')
-    expect(unsupportedProblem({ items: [{ ...item, supported: true, problem: '' }] })).toBeNull()
-    expect(unsupportedProblem(null)).toBeNull()
+describe('the note lines the fact check found unsupported', () => {
+  it('lists each from the record, a dropped one marked, and counts no served note unsupported', async () => {
+    const flagsNote = (schemaName: string, prompt: string): unknown => {
+      if (!schemaName.startsWith('research-fact-check') || !prompt.includes('label="Update note 1"')) return answer(schemaName, prompt)
+      return {
+        items: items(prompt).map(i => ({ number: i.number, supported: false, problem: 'No such count.', key: false, copiedSentence: '', followsSource: '' })),
+      }
+    }
+    const { report, runs } = await runUpdateStep(options({ ctx: fakeEvalContext(flagsNote) }))
+    expect(runs[0]!.unsupported).toEqual([
+      { text: 'Bayline Press put people displaced by the floods at 6,000. (dropped)', problem: expect.stringContaining('No such count.') },
+    ])
+    expect(runs[0]!.result.record.note).toMatchObject({ fallback: true })
+    expect(report.score.runs[0]!.notes).toMatchObject({ unsupported: 0, flagged: 1, lines: { written: 1, dropped: 1, droppedUnsupported: 1 } })
   })
 })
 

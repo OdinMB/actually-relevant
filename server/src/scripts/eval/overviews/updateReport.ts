@@ -37,7 +37,7 @@ const BAR_TEXT: Record<UpdateBarName, { measure: string; bar: string; show: (v: 
   'false-demotions': { measure: 'Cases demoting a fact they do not expect', bar: `at most ${pct(FALSE_DEMOTION_BAR)}`, show: pct },
   notes: { measure: 'Served notes the strong judge finds accurate and complete (a fixed line: accurate)', bar: `at least ${pct(NOTE_BAR)}`, show: pct },
   unsupported: {
-    measure: "Notes written that production's fact check found unsupported (each round, a replaced note and one before a fixed line too)",
+    measure: "Served notes with a line production's fact check found unsupported (what readers get: a flagged line is dropped; a fixed line is none)",
     bar: 'none',
     show: v => num(v, 1),
   },
@@ -68,7 +68,7 @@ export function updateEstimateLine(r: UpdateStepReport): string {
 }
 
 const runRow = (s: UpdateRunScore) =>
-  `| ${s.run} | ${s.cases} | ${s.outcomes.updated} / ${s.outcomes.unchanged} / ${s.outcomes.update_failed} / ${s.outcomes.budget + s.outcomes.technical} | ${share(s.flagged)} | ${s.turning.own} / ${s.turning.newer} / ${s.turning.report} / ${s.turning.of} | ${share(s.flaggedWithoutReport)} | ${share(s.falseRewrites)} | ${share(s.identical)} | ${share(s.demoted)} | ${share(s.falseDemotions)} | ${share(s.notes)} | ${share(s.notes.fallback)} | ${s.notes.unsupported} / ${s.notes.written} | ${share(s.copying.notes)} vs ${share(s.copying.paragraphs)} |`
+  `| ${s.run} | ${s.cases} | ${s.outcomes.updated} / ${s.outcomes.unchanged} / ${s.outcomes.update_failed} / ${s.outcomes.budget + s.outcomes.technical} | ${share(s.flagged)} | ${s.turning.own} / ${s.turning.newer} / ${s.turning.report} / ${s.turning.of} | ${share(s.flaggedWithoutReport)} | ${share(s.falseRewrites)} | ${share(s.identical)} | ${share(s.demoted)} | ${share(s.falseDemotions)} | ${share(s.notes)} | ${share(s.notes.fallback)} | ${s.notes.unsupported} / ${s.notes.flagged} / ${s.notes.written} | ${s.notes.lines.dropped} (${s.notes.lines.droppedUnsupported}) / ${s.notes.lines.written} | ${share(s.copying.notes)} vs ${share(s.copying.paragraphs)} |`
 
 /**
  * Flagged again without the turning points a rewrite met only on its own report's figures (the same
@@ -81,6 +81,24 @@ function withoutReportLines(r: UpdateStepReport): string[] {
   const met = r.score.runs.reduce((n, x) => n + x.turning.report, 0)
   return [
     `**Flagged without the turning points met only on their own report's figures** (report only; the bar's measure before 2026-11-30): ${spreadText(s)}, ${met} such turning points over the runs.`,
+    '',
+  ]
+}
+
+/**
+ * What dropping a flagged note line costs (report only, the owner's approval of 2026-11-30): the
+ * lines chosen and dropped over the runs, those dropped as unsupported, and the notes written with
+ * an unsupported line before the drop (the unsupported bar's measure before that day).
+ */
+function droppedLines(r: UpdateStepReport): string[] {
+  const runs = r.score.runs
+  const chosen = runs.reduce((n, x) => n + x.notes.lines.written, 0)
+  if (chosen === 0) return []
+  const dropped = runs.reduce((n, x) => n + x.notes.lines.dropped, 0)
+  const unsupported = runs.reduce((n, x) => n + x.notes.lines.droppedUnsupported, 0)
+  const flagged = spread(runs.map(x => (x.notes.written === 0 ? null : x.notes.flagged)))
+  return [
+    `**Note lines dropped** (report only): ${dropped} of ${chosen} chosen lines over the runs, ${unsupported} of them as unsupported, the rest for copying or a failed check. Notes written with an unsupported line before the drop (the bar's measure before 2026-11-30): ${flagged ? `${num(flagged.mean, 1)} a run (${num(flagged.min, 0)} to ${num(flagged.max, 0)})` : 'n/a'}.`,
     '',
   ]
 }
@@ -127,10 +145,11 @@ export function updateLines(r: UpdateStepReport): string[] {
     ...r.score.bars.map(barRow),
     '',
     ...withoutReportLines(r),
+    ...droppedLines(r),
     '### Per run',
     '',
-    '| Run | Cases | Updated / unchanged / failed / stopped | Flagged | Turning points: own / newer / report / of | Flagged without report | False rewrites | Identical | Demoted | False demotions | Notes good | Fixed lines served | Notes unsupported / written | Copying: notes vs sections |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| Run | Cases | Updated / unchanged / failed / stopped | Flagged | Turning points: own / newer / report / of | Flagged without report | False rewrites | Identical | Demoted | False demotions | Notes good | Fixed lines served | Notes unsupported: served / written with one / written | Note lines dropped (unsupported) / chosen | Copying: notes vs sections |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.score.runs.map(runRow),
     '',
     '### For a read',
@@ -146,7 +165,12 @@ export function updateLines(r: UpdateStepReport): string[] {
       : []),
     ...(l.notes.length > 0 ? ['**Notes judged short:**', '', ...l.notes.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`), ''] : []),
     ...(l.unsupported.length > 0
-      ? ['**Notes the fact check found unsupported:**', '', ...l.unsupported.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`), '']
+      ? [
+          '**Note lines the fact check found unsupported** (a dropped one marked):',
+          '',
+          ...l.unsupported.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`),
+          '',
+        ]
       : []),
     ...(l.undemoted.length > 0
       ? [

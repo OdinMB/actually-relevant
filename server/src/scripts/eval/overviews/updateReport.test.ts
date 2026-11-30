@@ -49,12 +49,16 @@ describe('updateLines', () => {
       identical: c(4, 4),
       demoted: c(1, 1),
       falseDemotions: c(0, 2),
-      notes: { ...c(1, 2), served: 2, fallback: c(1, 2), written: 3, unsupported: 2 },
+      notes: { ...c(1, 2), served: 2, fallback: c(1, 2), written: 3, unsupported: 0, flagged: 2, lines: { written: 5, dropped: 2, droppedUnsupported: 1 } },
       copying: { notes: c(0, 3), paragraphs: c(0, 2) },
     }
     const text = updateLines(report({ score: { ...scoreUpdates([]), runs: [run] } })).join('\n')
-    expect(text).toContain('| Notes good | Fixed lines served | Notes unsupported / written |')
-    expect(text).toContain('| 1 / 2 (50.0%) | 1 / 2 (50.0%) | 2 / 3 |')
+    expect(text).toContain(
+      '| Notes good | Fixed lines served | Notes unsupported: served / written with one / written | Note lines dropped (unsupported) / chosen |',
+    )
+    expect(text).toContain('| 1 / 2 (50.0%) | 1 / 2 (50.0%) | 0 / 2 / 3 | 2 (1) / 5 |')
+    // Report only: what dropping a flagged line cost
+    expect(text).toContain('**Note lines dropped** (report only): 2 of 5 chosen lines over the runs, 1 of them as unsupported')
     // How each run met its turning points: on their own facts, on a newer one of the window, or on their report's figures
     expect(text).toContain('| Flagged | Turning points: own / newer / report / of | Flagged without report |')
     expect(text).toContain('| 2 / 2 (100.0%) | 1 / 1 / 1 / 3 | 1 / 2 (50.0%) |')
@@ -74,7 +78,7 @@ describe('updateLines', () => {
       },
     }
     const text = updateLines(report({ score })).join('\n')
-    expect(text).toContain('**Notes the fact check found unsupported:**')
+    expect(text).toContain('**Note lines the fact check found unsupported** (a dropped one marked):')
     expect(text).toContain('- floods-a:key (run 2): "Cases rose.": No rise stated.')
     expect(text).toContain('**Planted contradictions not demoted:**')
     expect(text).toContain('- floods-a:wrong-year (run 1): S1F2 "It began in 2026." against "It began in 2025." (judged: Story paragraph 1: unchanged)')
