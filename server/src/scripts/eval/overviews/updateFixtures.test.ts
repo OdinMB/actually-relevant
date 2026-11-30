@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildResearchedStory } from '../../../services/researchedStory.js'
 import { researchView, type Article, type ArticleVersionData, type PoolFact, type PoolSource } from '../../../services/researchPool.js'
 import type { AnswerKey } from './keySchema.js'
-import { updateCaseCeiling, updateFixtures, updateSlugs, type UpdateStory } from './updateFixtures.js'
+import { EVAL_OUTLETS, updateCaseCeiling, updateFixtures, updateSlugs, type UpdateStory } from './updateFixtures.js'
 
 const source = (ref: string): PoolSource => ({
   id: `src-${ref}`,
@@ -214,7 +214,7 @@ describe('updateFixtures', () => {
     const planted = n.input.pool.facts.find(f => n.input.fresh.has(f.ref))!
     expect(planted).toMatchObject({
       statement: 'Floods displaced 6,000 people in 2026, as of October 1, 2026.',
-      supportingSentence: 'Floods displaced 6,000 people in 2026. (source)',
+      supportingSentence: 'Floods displaced 6,000 people in 2026. (source), as of October 1, 2026.',
       measures: 'people displaced',
     })
     // The old fact's as-of, for the demotion rule; it has none here
@@ -264,7 +264,8 @@ describe('updateFixtures', () => {
 
   it("moves an event's year back, never a year that dates a figure", () => {
     const y = of('wrong-year')
-    expect(y.input.pool.facts.find(f => f.ref === 'S2F1')!.statement).toBe('Aid groups sent tents in 2025.')
+    expect(y.input.pool.facts.find(f => f.ref === 'S2F1')!.statement).toBe('Aid groups sent tents in 2025, as of October 1, 2026.')
+    expect(y.input.pool.sources.find(s => s.ref === 'S2')!.outlet).toBe(EVAL_OUTLETS.correction)
     expect(y.expected).toEqual({
       sections: [{ label: 'Story paragraph 2', why: 'S1F2 corrected: 2026 → 2025' }],
       facts: [],

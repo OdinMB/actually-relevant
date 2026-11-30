@@ -22,7 +22,8 @@ const estimateText = (e: CallEstimate) => `${e.calls} calls (${e.uncached} uncac
 
 const BAR_TEXT: Record<UpdateBarName, { measure: string; bar: string; show: (v: number) => string }> = {
   flagged: {
-    measure: 'Expected changes flagged on the right section (a turning point: some rewrite rests on it, or on a newer fact of its window)',
+    measure:
+      "Expected changes flagged on the right section (a turning point: some rewrite rests on it, on a newer fact of its window or on its own report's figures)",
     bar: `at least ${pct(FLAGGED_BAR)}`,
     show: pct,
   },
@@ -67,18 +68,19 @@ export function updateEstimateLine(r: UpdateStepReport): string {
 }
 
 const runRow = (s: UpdateRunScore) =>
-  `| ${s.run} | ${s.cases} | ${s.outcomes.updated} / ${s.outcomes.unchanged} / ${s.outcomes.update_failed} / ${s.outcomes.budget + s.outcomes.technical} | ${share(s.flagged)} | ${s.turning.own} / ${s.turning.newer} / ${s.turning.of}; ${s.turning.report} | ${share(s.flaggedWithReport)} | ${share(s.falseRewrites)} | ${share(s.identical)} | ${share(s.demoted)} | ${share(s.falseDemotions)} | ${share(s.notes)} | ${share(s.notes.fallback)} | ${s.notes.unsupported} / ${s.notes.written} | ${share(s.copying.notes)} vs ${share(s.copying.paragraphs)} |`
+  `| ${s.run} | ${s.cases} | ${s.outcomes.updated} / ${s.outcomes.unchanged} / ${s.outcomes.update_failed} / ${s.outcomes.budget + s.outcomes.technical} | ${share(s.flagged)} | ${s.turning.own} / ${s.turning.newer} / ${s.turning.report} / ${s.turning.of} | ${share(s.flaggedWithoutReport)} | ${share(s.falseRewrites)} | ${share(s.identical)} | ${share(s.demoted)} | ${share(s.falseDemotions)} | ${share(s.notes)} | ${share(s.notes.fallback)} | ${s.notes.unsupported} / ${s.notes.written} | ${share(s.copying.notes)} vs ${share(s.copying.paragraphs)} |`
 
 /**
- * Flagged again, counting a turning point that a rewrite met only on its own report's figures (the
- * same entry's values, not its event): report only, beside the bar, which does not count them.
+ * Flagged again without the turning points a rewrite met only on its own report's figures (the same
+ * entry's values, not its event), which the bar counts since the owner's decision of 2026-11-30:
+ * report only, the measure before that day, so earlier baselines compare.
  */
-function withReportLines(r: UpdateStepReport): string[] {
-  const s = spread(r.score.runs.map(x => x.flaggedWithReport.share))
+function withoutReportLines(r: UpdateStepReport): string[] {
+  const s = spread(r.score.runs.map(x => x.flaggedWithoutReport.share))
   if (!s) return []
   const met = r.score.runs.reduce((n, x) => n + x.turning.report, 0)
   return [
-    `**Flagged, counting a turning point met only on its own report's figures** (report only; the bar above does not count them): ${spreadText(s)}, ${met} such turning points over the runs.`,
+    `**Flagged without the turning points met only on their own report's figures** (report only; the bar's measure before 2026-11-30): ${spreadText(s)}, ${met} such turning points over the runs.`,
     '',
   ]
 }
@@ -124,10 +126,10 @@ export function updateLines(r: UpdateStepReport): string[] {
     '|---|---|---|---|---|',
     ...r.score.bars.map(barRow),
     '',
-    ...withReportLines(r),
+    ...withoutReportLines(r),
     '### Per run',
     '',
-    '| Run | Cases | Updated / unchanged / failed / stopped | Flagged | Turning points: own / newer / of; on their report | Flagged with those | False rewrites | Identical | Demoted | False demotions | Notes good | Fixed lines served | Notes unsupported / written | Copying: notes vs sections |',
+    '| Run | Cases | Updated / unchanged / failed / stopped | Flagged | Turning points: own / newer / report / of | Flagged without report | False rewrites | Identical | Demoted | False demotions | Notes good | Fixed lines served | Notes unsupported / written | Copying: notes vs sections |',
     '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.score.runs.map(runRow),
     '',
@@ -143,6 +145,19 @@ export function updateLines(r: UpdateStepReport): string[] {
       ? ['**False demotions:**', '', ...l.falseDemotions.map(f => `- ${f.id} (run ${f.run}): ${f.ref}: ${quoted(f.reason)}`), '']
       : []),
     ...(l.notes.length > 0 ? ['**Notes judged short:**', '', ...l.notes.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`), ''] : []),
+    ...(l.unsupported.length > 0
+      ? ['**Notes the fact check found unsupported:**', '', ...l.unsupported.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`), '']
+      : []),
+    ...(l.undemoted.length > 0
+      ? [
+          '**Planted contradictions not demoted:**',
+          '',
+          ...l.undemoted.map(
+            u => `- ${u.id} (run ${u.run}): ${u.ref} ${quoted(u.old)} against ${quoted(u.planted)} (judged: ${cell(u.seen || 'no section cites it')})`,
+          ),
+          '',
+        ]
+      : []),
     ...(r.stated.length > 0 ? ['**Turning points the story already states (left out):**', '', ...r.stated.map(s => `- ${s.id}: ${cell(s.what)}`), ''] : []),
     ...(r.refused.length > 0
       ? [

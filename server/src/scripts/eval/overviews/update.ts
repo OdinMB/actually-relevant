@@ -11,10 +11,12 @@
  * fixtures'. Cases start only while the budget covers one more (`runStories`); the judge runs only
  * when its planned calls fit what is left (`callBudget.ts`), with plain schema names.
  */
+import { promptText, type Prompt } from '../../../lib/promptCache.js'
+import { factCheckSchema } from '../../../schemas/research.js'
 import { noteSchema, type NoteAnswer } from '../../../schemas/researchPass.js'
 import { draftItems, withoutInlineIds } from '../../../services/researchChecks.js'
 import { updateArticle, type LaterCall, type UpdateResult } from '../../../services/researchPassLater.js'
-import { servedNote } from '../../../services/researchPassUpdate.js'
+import { NOTE_LABEL, servedNote } from '../../../services/researchPassUpdate.js'
 import { versionedSchemaName } from '../models.js'
 import { runNumbers } from '../repeats.js'
 import { passCall } from '../research/pipeline.js'
@@ -37,7 +39,7 @@ import {
   type UpdateFixtures,
   type UpdateStory,
 } from './updateFixtures.js'
-import { scoreUpdates, type NoteVerdict, type UpdateRun, type UpdateScore } from './updateScore.js'
+import { scoreUpdates, type NoteVerdict, type UnsupportedNote, type UpdateRun, type UpdateScore } from './updateScore.js'
 
 /** What one case may cost, reserved while it runs: the article step's judge, rewrite, checks, rounds and note, with room. */
 export const UPDATE_RESERVE_USD = 0.1
@@ -149,6 +151,16 @@ function servedNoteFacts(result: UpdateResult, answers: NoteAnswer[]): string[] 
   return answer ? [...new Set(answer.factIds)] : undefined
 }
 
+/** Whether a fact-check prompt reads the Update note (its one item carries the note's label). */
+export const isNoteCheck = (prompt: Prompt) => promptText(prompt).includes(`label="${NOTE_LABEL}"`)
+
+/** The fact check's problem on its one item when it found it unsupported, else null. */
+export function unsupportedProblem(parsed: unknown): string | null {
+  const answer = factCheckSchema.safeParse(parsed)
+  const item = answer.success ? answer.data.items[0] : undefined
+  return item && !item.supported ? item.problem : null
+}
+
 /** Why a must entry the pass-pool step researched has no version. */
 const POOL_MISSING = 'no version from pass-pool: its first pass kept no draft, had no input or was stopped by the budget (its section says which)'
 
@@ -228,15 +240,24 @@ export async function runUpdateStep(o: UpdateStepOptions): Promise<{ report: Upd
           const call = passCall(o.ctx, run)
           // The note's own answers, so the judge knows which facts the served note cites (the record keeps its text only)
           const answers: NoteAnswer[] = []
+          const unsupported: UnsupportedNote[] = []
           const later: LaterCall = async (step, schema, prompt) => {
             const res = await call(step, schema, prompt)
             const answer = step === 'note' ? noteSchema.safeParse(res.parsed) : null
             if (answer?.success) answers.push(answer.data)
             return res
           }
-          const result = await updateArticle(fixture.input, { call: later, research: call })
+          // The note's fact check comes right after the note it reads, so its unsupported verdicts name that note
+          const research: typeof call = async (step, schema, prompt) => {
+            const res = await call(step, schema, prompt)
+            const problem = step === 'fact-check' && isNoteCheck(prompt) ? unsupportedProblem(res.parsed) : null
+            const last = answers.at(-1)
+            if (problem !== null && last) unsupported.push({ text: withoutInlineIds(last.text).trim(), problem })
+            return res
+          }
+          const result = await updateArticle(fixture.input, { call: later, research })
           const noteFacts = servedNoteFacts(result, answers)
-          return { fixture, run, result, note: null, ...(noteFacts ? { noteFacts } : {}) }
+          return { fixture, run, result, note: null, ...(noteFacts ? { noteFacts } : {}), ...(unsupported.length > 0 ? { unsupported } : {}) }
         },
         onDone: (_item, r) => o.onDone?.(r),
       },

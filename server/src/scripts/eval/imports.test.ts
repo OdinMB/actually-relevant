@@ -85,7 +85,7 @@ const ALLOWED_SERVICE_IMPORTS: Record<string, string[] | '*'> = {
   // A later pass's article step, so the `update` step runs what a later pass runs; held below to doing no I/O of its own.
   'services/researchPassLater.js': '*',
   // The Update note as readers get it (pure): the `update` step finds the answer behind a served note.
-  'services/researchPassUpdate.js': ['servedNote'],
+  'services/researchPassUpdate.js': ['servedNote', 'NOTE_LABEL'],
   // A version's article and its sections as readers see them (pure): the `update` step's fixtures and its identity bar.
   'services/articleVersions.js': ['versionArticle', 'sectionTexts'],
   // What the legacy import makes of a story's runs, read with SELECTs through the client it is given (held below), never written.

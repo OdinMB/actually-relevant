@@ -5,8 +5,9 @@
  *
  * - `flagged`: of the expected changes (a section a changed figure or a planted correction makes
  *   wrong, a turning point some rewrite rests on, or rests on a fact of a later entry that supersedes
- *   it), the share the judge flagged on the right section; at least 90%. Each run says how its
- *   turning points were met, on their own facts or on newer ones.
+ *   it or on a figure value of its own report), the share the judge flagged on the right section; at
+ *   least 90%. Each run says how its turning points were met, on their own facts, on newer ones or on
+ *   their report's figures.
  * - `false-rewrites`: of the sections a case expects unchanged (its strict cases only; a section a
  *   planted fact frees is neither), the share rewritten; at most 10%.
  * - `identical`: of the sections no change names, in an updated version, the share byte-identical
@@ -25,6 +26,7 @@
  * bar. Pure.
  */
 import { sectionTexts, versionArticle } from '../../../services/articleVersions.js'
+import { draftItems } from '../../../services/researchChecks.js'
 import type { UpdateOutcome, UpdateRecord, UpdateResult } from '../../../services/researchPassLater.js'
 import { spread, type Spread } from '../repeats.js'
 import type { UpdateCaseKind, UpdateExpected, UpdateFixture } from './updateFixtures.js'
@@ -53,6 +55,14 @@ export interface UpdateRun {
   note: NoteVerdict | null
   /** The facts the served note cites, as its call answered; absent for a fixed line or when not known. */
   noteFacts?: string[]
+  /** Each note the fact check found unsupported, any round, with its problem; absent for none. */
+  unsupported?: UnsupportedNote[]
+}
+
+/** A written note the fact check found unsupported, and the problem it named. */
+export interface UnsupportedNote {
+  text: string
+  problem: string
 }
 
 const REWRITTEN = new Set(['rewrite', 'demoted-fact'])
@@ -61,10 +71,15 @@ const share = (part: number, whole: number) => (whole === 0 ? null : part / whol
 const partOf = (label: string) => label.replace(/\s+\d+$/, '')
 const isPlanted = (kind: UpdateCaseKind) => kind === 'wrong-number' || kind === 'wrong-year'
 
-/** How a turning point was met: a rewrite rests on its own fact, on a newer fact of its window, or none does. */
-function turningMet(f: UpdateExpected['facts'][number], rewritten: UpdateRecord['judgments']): 'own' | 'newer' | null {
+/**
+ * How a turning point was met: a rewrite rests on its own fact, on a newer fact of its window, or on
+ * a figure value of its own report (the owner, 2026-11-30: that rewrite brings the story to the
+ * turning point's report), or none does.
+ */
+function turningMet(f: UpdateExpected['facts'][number], rewritten: UpdateRecord['judgments']): 'own' | 'newer' | 'report' | null {
   if (rewritten.some(j => j.founding.includes(f.ref))) return 'own'
-  return rewritten.some(j => j.founding.some(ref => f.supersededBy.includes(ref))) ? 'newer' : null
+  if (rewritten.some(j => j.founding.some(ref => f.supersededBy.includes(ref)))) return 'newer'
+  return rewritten.some(j => j.founding.some(ref => f.sameReport?.includes(ref))) ? 'report' : null
 }
 
 /** Whether the judge's verdict makes a served note good: accurate and complete, a fixed line accurate. */
@@ -83,12 +98,12 @@ export interface UpdateRunScore {
   outcomes: Record<UpdateOutcome, number>
   flagged: Count
   /**
-   * The turning points expected, and those met on their own fact or on a newer one of their window
-   * (both count in `flagged`); `report`, those met only on their own report's figures, which
-   * `flagged` does not count and `flaggedWithReport` does (report only).
+   * The turning points expected, and those met on their own fact, on a newer one of their window, or
+   * only on their own report's figures (all three count in `flagged` since 2026-11-30);
+   * `flaggedWithoutReport` leaves the last out, the bar's measure before that day (report only).
    */
   turning: { of: number; own: number; newer: number; report: number }
-  flaggedWithReport: Count
+  flaggedWithoutReport: Count
   falseRewrites: Count
   identical: Count
   demoted: Count
@@ -160,12 +175,10 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
     add('flagged', expected.sections.filter(s => rewrittenLabels.has(s.label)).length, expected.sections.length)
     for (const f of expected.facts) {
       const met = turningMet(f, rewritten)
-      const onReport = !met && rewritten.some(j => j.founding.some(ref => f.sameReport?.includes(ref)))
       turning.of++
       if (met) turning[met]++
-      if (onReport) turning.report++
       add('flagged', met ? 1 : 0, 1)
-      reportOnly += onReport ? 1 : 0
+      reportOnly += met === 'report' ? 1 : 0
     }
     if (expected.strict) {
       const wanted = new Set([...expected.sections.map(s => s.label), ...expected.free])
@@ -199,7 +212,7 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
     outcomes,
     flagged: c('flagged'),
     turning,
-    flaggedWithReport: count(tally.flagged[0] + reportOnly, tally.flagged[1]),
+    flaggedWithoutReport: count(tally.flagged[0] - reportOnly, tally.flagged[1]),
     falseRewrites: c('falseRewrites'),
     identical: c('identical'),
     demoted: c('demoted'),
@@ -251,6 +264,10 @@ export interface UpdateListed {
   falseRewrites: { id: string; run: number; label: string; reason: string }[]
   falseDemotions: { id: string; run: number; ref: string; reason: string }[]
   notes: { id: string; run: number; note: string; problem: string }[]
+  /** Every note the fact check found unsupported, each round's. */
+  unsupported: { id: string; run: number; note: string; problem: string }[]
+  /** Planted contradictions whose old fact stayed: both statements, and how the judge read the sections citing it. */
+  undemoted: { id: string; run: number; ref: string; old: string; planted: string; seen: string }[]
 }
 
 export interface UpdateScore {
@@ -260,9 +277,9 @@ export interface UpdateScore {
 }
 
 function listed(runs: UpdateRun[]): UpdateListed {
-  const out: UpdateListed = { missed: [], falseRewrites: [], falseDemotions: [], notes: [] }
+  const out: UpdateListed = { missed: [], falseRewrites: [], falseDemotions: [], notes: [], unsupported: [], undemoted: [] }
   for (const r of runs.filter(MEASURED)) {
-    const { id, expected } = r.fixture
+    const { id, expected, input } = r.fixture
     const judgments = r.result.record.judgments
     const rewritten = judgments.filter(j => REWRITTEN.has(j.outcome))
     const sectionSeen = (label: string) => {
@@ -282,12 +299,26 @@ function listed(runs: UpdateRun[]): UpdateListed {
     }
     for (const d of r.result.demoted) if (!expected.demote.includes(d.ref)) out.falseDemotions.push({ id, run: r.run, ref: d.ref, reason: d.reason })
     if (r.note && !goodNote(r)) out.notes.push({ id, run: r.run, note: r.result.record.note?.text ?? '', problem: r.note.problem })
+    for (const u of r.unsupported ?? []) out.unsupported.push({ id, run: r.run, note: u.text, problem: u.problem })
+    const demoted = new Set(r.result.demoted.map(d => d.ref))
+    const statement = new Map(input.pool.facts.map(f => [f.ref, f.statement]))
+    const planted = [...input.fresh].map(ref => statement.get(ref) ?? ref).join(' / ')
+    const citing = draftItems(versionArticle(input.version, input.pool)).filter(i => i.cited)
+    for (const ref of expected.demote.filter(x => !demoted.has(x))) {
+      const seen = citing
+        .filter(i => i.factIds.includes(ref))
+        .map(i => `${i.label}: ${judgments.find(j => j.label === i.label)?.outcome ?? 'not judged'}`)
+        .join('; ')
+      out.undemoted.push({ id, run: r.run, ref, old: statement.get(ref) ?? '', planted, seen })
+    }
   }
   return {
     missed: out.missed.slice(0, MAX_LISTED),
     falseRewrites: out.falseRewrites.slice(0, MAX_LISTED),
     falseDemotions: out.falseDemotions.slice(0, MAX_LISTED),
     notes: out.notes.slice(0, MAX_LISTED),
+    unsupported: out.unsupported.slice(0, MAX_LISTED),
+    undemoted: out.undemoted.slice(0, MAX_LISTED),
   }
 }
 

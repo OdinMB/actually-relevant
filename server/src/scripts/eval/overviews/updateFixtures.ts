@@ -105,6 +105,16 @@ const plusDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:0
 const storyUrl = (slug: string) => `https://actuallyrelevant.news/stories/${slug}`
 const APPROX_WORDS = { exact: '', at_least: 'at least ', about: 'about ', under: 'under ' } as const
 
+/**
+ * The made-up outlets of the facts the cases add, each a plain news outlet's name as a later pass's
+ * search pages give one: the key's later entries and near misses (our own stories' figures and
+ * headlines) and the planted corrections. Until 2026-11-30 they were "Actually Relevant", a name
+ * production never credits for a fact a pass found (our earlier stories are never fresh facts), and
+ * "Wire report", which reads as a document rather than a body; the Update note credits the outlet,
+ * and its fact check found those credits unsupported where no real outlet's would be.
+ */
+export const EVAL_OUTLETS = { later: 'Northfield Courier', correction: 'Bayline Press' } as const
+
 /** The slugs the step loads: every must entry of the keys in the half, once. */
 export function updateSlugs(keys: AnswerKey[], half: Half | 'all'): string[] {
   return [...new Set(keys.flatMap(k => k.entries.filter(e => e.join === 'must' && inHalf(e.slug, half)).map(e => e.slug)))]
@@ -282,7 +292,7 @@ export function laterFacts(key: AnswerKey, index: number): { later: AnswerKey['e
   const add: NewFact[] = []
   const turning: { at: number; why: string }[] = []
   for (const e of later) {
-    const base = { url: storyUrl(e.slug), title: e.title, outlet: 'Actually Relevant', date: e.date, relation: 'same-development' }
+    const base = { url: storyUrl(e.slug), title: e.title, outlet: EVAL_OUTLETS.later, date: e.date, relation: 'same-development' }
     for (const v of e.values.filter(v => v.matches)) {
       const f = figures.get(v.figure)
       if (!f) continue
@@ -393,7 +403,7 @@ function storyCases(key: AnswerKey, index: number, story: UpdateStory): { fixtur
           {
             url: `https://wire.example/correction/${encodeURIComponent(story.slug)}/${kind}`,
             title: 'Correction',
-            outlet: 'Wire report',
+            outlet: EVAL_OUTLETS.correction,
             date: plusDays(story.storyDay, 2),
             relation: 'same-development',
             statement: c.statement,
@@ -424,7 +434,7 @@ function storyCases(key: AnswerKey, index: number, story: UpdateStory): { fixtur
           {
             url: storyUrl(near.slug),
             title: near.title,
-            outlet: 'Actually Relevant',
+            outlet: EVAL_OUTLETS.later,
             date: near.date,
             relation: 'background',
             statement: near.title,

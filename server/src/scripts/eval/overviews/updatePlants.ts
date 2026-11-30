@@ -3,14 +3,17 @@
  * a fact contradicting one the story cites in a way no newer value can explain, built on `plant.ts`'s
  * changes, each checked for sense before it is planted.
  *
- * - `wrong-number`: one count of the old fact's statement changed (×1.5, or ×2) for the same moment,
- *   that moment stated in the planted statement where it was not. The judge's fact brief carries a
- *   fact's source and day but no as-of (production's `researchPassLater.ts`), so the statement is where
- *   it can see that the two give values for one moment; a different count of a rising figure from a
- *   later report would otherwise read as a newer value, which supersedes by the judge's own rule.
+ * - `wrong-number`: one count of the old fact's statement changed (×1.5, or ×2) for the same moment.
  * - `wrong-year`: the year of an event moved back by one, which the old year rules out. Never a year
  *   after the story's (a forecast or a plan, which a newer report may revise) nor one that dates a
- *   figure (another year's figure is no contradiction, by the same rule).
+ *   figure (another year's figure is no contradiction, by the judge's rule).
+ *
+ * Both state the old fact's moment in the planted statement and in its source words where they do
+ * not ("…, as of October 1, 2026."): the plant speaks for that moment, so a different count of a rising
+ * figure does not read as a newer value and a moved year does not read as another period (the owner,
+ * 2026-11-30, for `wrong-year`); and the source words carry it because the Update note's fact check
+ * reads them, not the statement, for a date the note gives (since 2026-11-30; before, only the
+ * statement carried it, and only `wrong-number`'s).
  *
  * The sanity check refuses a change that would make nonsense rather than a wrong fact: a day of the
  * month ("March 22" to "March 33"), a share pushed above 100%, a bound of a range or a span ("2015–16"
@@ -29,6 +32,8 @@ export const REFUSAL_REASONS = {
   day: 'a day of the month: the change would give a date (March 33), not a wrong count',
   share: 'a share pushed above 100%',
   range: 'a bound of a range or a span (2015–16): the change would alter what it spans',
+  bound: 'a bound (more than, fewer than, at least): another bound for the same moment does not contradict it',
+  clock: 'a clock time (2000 GMT), not a year',
   forecast: "a year after the story's: a forecast or a plan, which a newer report may revise",
   period: "a year that dates a figure: another year's figure is no contradiction",
   sentence: 'its source words do not state it, so the planted source would hold the planted text alone',
@@ -67,21 +72,27 @@ const MONTH_AFTER = new RegExp(`^\\s+(?:of\\s+)?${MONTH}\\b`, 'i')
 const RANGE_BEFORE = /(?:\d\s*[-–—/]\s*|\d\s+(?:to|and)\s+)$/i
 const RANGE_AFTER = /^(?:\s*[-–—/]\s*|\s+(?:to|and)\s+)[$€£¥]?\d/i
 const PERCENT = /(%|percent|per cent)$/i
+/** Words that make a number a bound: a larger or smaller bound for the same moment is consistent with it. */
+const BOUND_BEFORE =
+  /\b(?:(?:more|fewer|less|greater)\s+than|at\s+(?:least|most)|up\s+to|upwards\s+of|in\s+excess\s+of|over|under|above|below|nearly|almost)\s+$/i
+const CLOCK_AFTER = /^\s*(?:GMT|UTC|hrs?\b|hours\b|h\b|local\s+time)/i
 
 const isDay = (text: string, n: PlantableNumber) => MONTH_BEFORE.test(text.slice(0, n.start)) || MONTH_AFTER.test(text.slice(n.end))
 const inRange = (text: string, n: PlantableNumber) => RANGE_BEFORE.test(text.slice(0, n.start)) || RANGE_AFTER.test(text.slice(n.end))
 const primary = (raw: string) => plantableNumbers(raw)[0]?.token.values[0] ?? NaN
 
-/** What makes a changed number nonsense rather than a wrong count: a day, a share above 100%, a range's bound. */
+/** What makes a changed number nonsense rather than a wrong count: a day, a share above 100%, a range's bound, a bound. */
 function numberRefusal(text: string, n: PlantableNumber, insert: string): RefusalReason | null {
   if (isDay(text, n)) return 'day'
   if (PERCENT.test(n.raw) && primary(insert) > 100 && (n.token.values[0] ?? 0) <= 100) return 'share'
   if (inRange(text, n)) return 'range'
+  if (BOUND_BEFORE.test(text.slice(0, n.start))) return 'bound'
   return null
 }
 
-/** What keeps a moved year from being a contradiction: a range's bound, a forecast, a figure it dates. */
+/** What keeps a moved year from being a contradiction: a clock time, a range's bound, a forecast, a figure it dates. */
 function yearRefusal(text: string, n: PlantableNumber, storyYear: number): RefusalReason | null {
+  if (CLOCK_AFTER.test(text.slice(n.end))) return 'clock'
   if (inRange(text, n)) return 'range'
   if (Number(n.raw) > storyYear) return 'forecast'
   const figure = plantableNumbers(text).some(m => m.start !== n.start && significant(m.token) && !isYear(m) && !isDay(text, m))
@@ -151,8 +162,8 @@ export function plantCorrections(kind: CorrectionKind, fact: CitedFact, storyDay
       continue
     }
     planted.push({
-      statement: kind === 'wrong-year' ? c.text : withMoment(c.text, fact.moment),
-      sentence: checked.sentence,
+      statement: withMoment(c.text, fact.moment),
+      sentence: withMoment(checked.sentence, fact.moment),
       change: c.change,
       replaced: kind === 'wrong-year' ? Number(c.at.raw) : (c.at.token.values[0] ?? NaN),
     })

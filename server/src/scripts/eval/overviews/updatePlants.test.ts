@@ -5,7 +5,7 @@ const fact = (statement: string, sentence: string, moment = '2026-10-01'): Cited
 const STORY_DAY = '2026-10-01'
 
 describe('plantCorrections: wrong-number', () => {
-  it('changes a count for the same moment, stated in the planted statement, and the same count in its source words', () => {
+  it('changes a count for the same moment, stated in the planted statement and its source words, and the same count in those words', () => {
     const { planted, refused } = plantCorrections(
       'wrong-number',
       fact('Floods displaced 4,000 people.', 'The floods drove 4,000 people from their homes, officials said.'),
@@ -15,20 +15,25 @@ describe('plantCorrections: wrong-number', () => {
     expect(planted).toEqual([
       {
         statement: 'Floods displaced 6,000 people, as of October 1, 2026.',
-        sentence: 'The floods drove 6,000 people from their homes, officials said.',
+        // The source words state the moment too: a fact check reads them, not the statement, for a date the Update gives
+        sentence: 'The floods drove 6,000 people from their homes, officials said, as of October 1, 2026.',
         change: '4,000 → 6,000',
         replaced: 4000,
       },
     ])
   })
 
-  it('leaves a statement that already states its moment as it is', () => {
+  it('leaves a statement or source words that already state the moment as they are', () => {
     const { planted } = plantCorrections(
       'wrong-number',
       fact('As of October 1, floods displaced 4,000 people.', 'Officials counted 4,000 displaced.'),
       STORY_DAY,
     )
     expect(planted[0]!.statement).toBe('As of October 1, floods displaced 6,000 people.')
+    expect(planted[0]!.sentence).toBe('Officials counted 6,000 displaced, as of October 1, 2026.')
+    expect(plantCorrections('wrong-number', fact('Floods displaced 4,000.', 'By October 1, 4,000 had fled.'), STORY_DAY).planted[0]!.sentence).toBe(
+      'By October 1, 6,000 had fled.',
+    )
     expect(plantCorrections('wrong-number', fact('In July 2026, 40 clinics closed.', '40 clinics shut.', '2026-07'), STORY_DAY).planted[0]!.statement).toBe(
       'In July 2026, 60 clinics closed.',
     )
@@ -36,7 +41,11 @@ describe('plantCorrections: wrong-number', () => {
 
   it("changes the source words' own rendering of the number by the same factor", () => {
     const { planted } = plantCorrections('wrong-number', fact('The fund holds $4.2 million.', 'It holds 4.2 million dollars.'), STORY_DAY)
-    expect(planted[0]).toMatchObject({ sentence: 'It holds 6.3 million dollars.', change: '$4.2 million → $6.3 million', replaced: 4_200_000 })
+    expect(planted[0]).toMatchObject({
+      sentence: 'It holds 6.3 million dollars, as of October 1, 2026.',
+      change: '$4.2 million → $6.3 million',
+      replaced: 4_200_000,
+    })
   })
 
   it('refuses a day of the month, which would give an impossible date such as March 33', () => {
@@ -73,6 +82,17 @@ describe('plantCorrections: wrong-number', () => {
     expect(plantCorrections('wrong-number', fact('Some 30-40 boats sank.', '30-40 boats sank.'), STORY_DAY).planted).toEqual([])
   })
 
+  it('refuses a bound (more than, fewer than, at least, up to), which another bound for the same moment does not contradict', () => {
+    expect(plantCorrections('wrong-number', fact('More than 2,400 people were killed.', 'More than 2,400 people were killed.'), STORY_DAY)).toEqual({
+      planted: [],
+      refused: [{ change: '2,400 → 3,600', reason: 'bound' }],
+    })
+    for (const words of ['fewer than 24 hours', 'at least 40 boats', 'up to 40 boats', 'over 40 boats', 'nearly 40 boats'])
+      expect(plantCorrections('wrong-number', fact(`It took ${words}.`, `It took ${words}.`), STORY_DAY).refused[0]?.reason).toBe('bound')
+    // An approximate value is a value: another for the same moment contradicts it
+    expect(plantCorrections('wrong-number', fact('About 4,000 fled.', 'About 4,000 fled.'), STORY_DAY).planted).toHaveLength(1)
+  })
+
   it('refuses a number its source words do not state, so the planted source never holds the planted text alone', () => {
     expect(plantCorrections('wrong-number', fact('Floods displaced 4,000 people.', 'Thousands fled the floods.'), STORY_DAY)).toEqual({
       planted: [],
@@ -82,21 +102,33 @@ describe('plantCorrections: wrong-number', () => {
 })
 
 describe('plantCorrections: wrong-year', () => {
-  it("moves an event's year back by one, a claim the old one rules out, in the statement and the source words", () => {
+  it("moves an event's year back by one, a claim the old one rules out, in the statement and the source words, both dated to the old fact's moment", () => {
     const { planted, refused } = plantCorrections(
       'wrong-year',
       fact('The treaty was signed in 2019.', 'Leaders signed the treaty in 2019 in Geneva.'),
       STORY_DAY,
     )
     expect(refused).toEqual([])
+    // The owner, 2026-11-30: a moved year with no date reads as another period, so the plant states the moment it speaks for
     expect(planted).toEqual([
-      { statement: 'The treaty was signed in 2018.', sentence: 'Leaders signed the treaty in 2018 in Geneva.', change: '2019 → 2018', replaced: 2019 },
+      {
+        statement: 'The treaty was signed in 2018, as of October 1, 2026.',
+        sentence: 'Leaders signed the treaty in 2018 in Geneva, as of October 1, 2026.',
+        change: '2019 → 2018',
+        replaced: 2019,
+      },
     ])
   })
 
   it('reads a day of the month as part of the date, not as a figure the year dates', () => {
     const { planted } = plantCorrections('wrong-year', fact('The ceasefire began on March 22, 2025.', 'A ceasefire took hold on March 22, 2025.'), STORY_DAY)
-    expect(planted.map(p => p.statement)).toEqual(['The ceasefire began on March 22, 2024.'])
+    expect(planted.map(p => p.statement)).toEqual(['The ceasefire began on March 22, 2024, as of October 1, 2026.'])
+  })
+
+  it('refuses a clock time, which only looks like a year', () => {
+    expect(plantCorrections('wrong-year', fact('Enforcement begins at 2000 GMT.', 'Enforcement begins at 2000 GMT.'), STORY_DAY).refused).toEqual([
+      { change: '2000 → 1999', reason: 'clock' },
+    ])
   })
 
   it("refuses a year after the story's, a forecast a newer report may revise", () => {

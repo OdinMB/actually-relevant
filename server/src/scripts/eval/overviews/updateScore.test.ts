@@ -261,13 +261,15 @@ describe('scoreUpdates', () => {
       ),
     ])
     const r = s.runs[0]!
-    // A rewrite on the turning point's own report's figures counts apart, outside the bar
-    expect(r.flagged).toEqual({ hit: 2, of: 3, share: 2 / 3 })
+    // A rewrite on the turning point's own report's figures meets it (the owner, 2026-11-30), and the bar's old measure is kept apart
+    expect(r.flagged).toEqual({ hit: 3, of: 3, share: 1 })
     expect(r.turning).toEqual({ of: 3, own: 1, newer: 1, report: 1 })
-    expect(r.flaggedWithReport).toEqual({ hit: 3, of: 3, share: 1 })
-    expect(s.listed.missed.map(m => m.what)).toEqual(['S2F2'])
+    expect(r.flaggedWithoutReport).toEqual({ hit: 2, of: 3, share: 2 / 3 })
+    expect(s.listed.missed).toEqual([])
     // A missed turning point says what the rewrites rest on instead, or that none was made
-    expect(s.listed.missed[0]!.seen).toBe('rewrites rest on S3F1, S2F3, S4F1')
+    const other = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'rewrite', ['S3F1'])]))])
+    expect(other.listed.missed.map(m => m.what)).toEqual(['S2F2', 'S2F3'])
+    expect(other.listed.missed[0]!.seen).toBe('rewrites rest on S3F1')
     const none = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'unchanged')]))])
     expect(none.listed.missed[0]!.seen).toBe('no section rewritten')
   })
@@ -332,6 +334,27 @@ describe('scoreUpdates', () => {
     expect(bar(s, 'copying').value).toBeCloseTo(-0.1, 10)
     expect(bar(s, 'copying').met).toBe(true)
     expect(s.listed.notes).toEqual([{ id: 'floods:wrong-number', run: 1, note: 'The count is now 6,000.', problem: 'Says nothing of why.' }])
+  })
+
+  it('lists each note the fact check found unsupported with its problem, and each planted contradiction left standing with both facts', () => {
+    const missed = fixture('wrong-number', strict({ sections: [{ label: 'Story paragraph 1', why: 'S1F1 corrected' }], demote: ['S1F1'] }))
+    const s = scoreUpdates([
+      {
+        ...run(missed, unchanged([judgment('Story paragraph 1', 'rewrite', ['S2F1'])])),
+        unsupported: [{ text: 'The count was 6,000 on May 2.', problem: 'No date given.' }],
+      },
+    ])
+    expect(s.listed.unsupported).toEqual([{ id: 'floods:wrong-number', run: 1, note: 'The count was 6,000 on May 2.', problem: 'No date given.' }])
+    expect(s.listed.undemoted).toEqual([
+      {
+        id: 'floods:wrong-number',
+        run: 1,
+        ref: 'S1F1',
+        old: 'Floods displaced 4,000.',
+        planted: 'Floods displaced 6,000.',
+        seen: 'Story paragraph 1: rewrite',
+      },
+    ])
   })
 
   it('fails the unsupported bar on a run of fixed lines served after notes the fact check found unsupported', () => {

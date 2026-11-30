@@ -31,7 +31,7 @@ describe('updateLines', () => {
     expect(text).toContain('- 1 changed figure values have a quote no section holds')
     expect(text).toContain('**Strong judge on the notes:** 12 calls (12 uncached)')
     expect(text).toContain(
-      '| Expected changes flagged on the right section (a turning point: some rewrite rests on it, or on a newer fact of its window) | at least 90.0% | n/a | n/a | no verdicts |',
+      "| Expected changes flagged on the right section (a turning point: some rewrite rests on it, on a newer fact of its window or on its own report's figures) | at least 90.0% | n/a | n/a | no verdicts |",
     )
     expect(text).toContain('| Cases demoting a fact they do not expect | at most 5.0% |')
   })
@@ -44,7 +44,7 @@ describe('updateLines', () => {
       outcomes: { updated: 2, unchanged: 0, update_failed: 0, budget: 0, technical: 0 },
       flagged: c(2, 2),
       turning: { of: 3, own: 1, newer: 1, report: 1 },
-      flaggedWithReport: c(2, 2),
+      flaggedWithoutReport: c(1, 2),
       falseRewrites: c(0, 1),
       identical: c(4, 4),
       demoted: c(1, 1),
@@ -55,11 +55,29 @@ describe('updateLines', () => {
     const text = updateLines(report({ score: { ...scoreUpdates([]), runs: [run] } })).join('\n')
     expect(text).toContain('| Notes good | Fixed lines served | Notes unsupported / written |')
     expect(text).toContain('| 1 / 2 (50.0%) | 1 / 2 (50.0%) | 2 / 3 |')
-    // How each run met its turning points: on their own facts, or on a newer one of the window
-    expect(text).toContain('| Flagged | Turning points: own / newer / of; on their report | Flagged with those |')
-    expect(text).toContain('| 2 / 2 (100.0%) | 1 / 1 / 3; 1 | 2 / 2 (100.0%) |')
-    // Beside the bar, report only: the share counting turning points met on their own report's figures
-    expect(text).toContain("**Flagged, counting a turning point met only on its own report's figures** (report only")
+    // How each run met its turning points: on their own facts, on a newer one of the window, or on their report's figures
+    expect(text).toContain('| Flagged | Turning points: own / newer / report / of | Flagged without report |')
+    expect(text).toContain('| 2 / 2 (100.0%) | 1 / 1 / 1 / 3 | 1 / 2 (50.0%) |')
+    // Beside the bar, report only: the share as measured before 2026-11-30
+    expect(text).toContain("**Flagged without the turning points met only on their own report's figures** (report only")
+  })
+
+  it('lists the notes the fact check found unsupported and the planted contradictions left standing', () => {
+    const score = {
+      ...scoreUpdates([]),
+      listed: {
+        ...scoreUpdates([]).listed,
+        unsupported: [{ id: 'floods-a:key', run: 2, note: 'Cases rose.', problem: 'No rise stated.' }],
+        undemoted: [
+          { id: 'floods-a:wrong-year', run: 1, ref: 'S1F2', old: 'It began in 2026.', planted: 'It began in 2025.', seen: 'Story paragraph 1: unchanged' },
+        ],
+      },
+    }
+    const text = updateLines(report({ score })).join('\n')
+    expect(text).toContain('**Notes the fact check found unsupported:**')
+    expect(text).toContain('- floods-a:key (run 2): "Cases rose.": No rise stated.')
+    expect(text).toContain('**Planted contradictions not demoted:**')
+    expect(text).toContain('- floods-a:wrong-year (run 1): S1F2 "It began in 2026." against "It began in 2025." (judged: Story paragraph 1: unchanged)')
   })
 
   it('lists the turning points left out as already stated and the plants the sanity check refused', () => {

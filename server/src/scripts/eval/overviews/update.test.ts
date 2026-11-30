@@ -5,7 +5,7 @@ import type { UpdateResult } from '../../../services/researchPassLater.js'
 import { fakeEvalContext } from '../../../test/fakeEvalContext.js'
 import { LABEL_DEVELOPMENTS } from './developmentHalves.js'
 import type { KeyFile } from './keyFiles.js'
-import { noteJudgeInput, runUpdateStep, type UpdateSource, type UpdateStepOptions } from './update.js'
+import { isNoteCheck, noteJudgeInput, runUpdateStep, unsupportedProblem, type UpdateSource, type UpdateStepOptions } from './update.js'
 import type { UpdateFixture, UpdateStory } from './updateFixtures.js'
 
 const source: PoolSource = {
@@ -218,8 +218,8 @@ describe('runUpdateStep', () => {
     expect(judged).toContain('<FACT id="S1F2" outlet="News" date="2026-10-01" contradicted="true">')
     // The facts the note cites, as its call answered
     expect(runs[0]!.noteFacts).toEqual(['S2F1'])
-    expect(judged).toContain('<FACT id="S2F1" outlet="Wire report" date="2026-10-03" cited="true">Floods displaced 6,000 people, as of October 1, 2026.')
-    expect(judged).toContain('<SENTENCE>Floods displaced 6,000 people.</SENTENCE>')
+    expect(judged).toContain('<FACT id="S2F1" outlet="Bayline Press" date="2026-10-03" cited="true">Floods displaced 6,000 people, as of October 1, 2026.')
+    expect(judged).toContain('<SENTENCE>Floods displaced 6,000 people, as of October 1, 2026.</SENTENCE>')
   })
 
   it('knows the facts a served note cites when code added the fixed sentence after it', async () => {
@@ -238,6 +238,17 @@ describe('runUpdateStep', () => {
     expect(runs.every(r => r.note === null)).toBe(true)
     expect(ctx.calls.some(c => c.schemaName.startsWith('pass-judge') && c.schemaName.endsWith('~run2'))).toBe(true)
     expect(report.score.runs).toHaveLength(2)
+  })
+})
+
+describe('the note fact check, read for the list of unsupported notes', () => {
+  it("knows a fact check of the note by its item's label, and reads its one item's problem when unsupported", () => {
+    expect(isNoteCheck('<ITEM number="1" label="Update note">')).toBe(true)
+    expect(isNoteCheck('<ITEM number="1" label="Story paragraph 1">')).toBe(false)
+    const item = { number: 1, key: false, copiedSentence: '', followsSource: '' }
+    expect(unsupportedProblem({ items: [{ ...item, supported: false, problem: 'No date.' }] })).toBe('No date.')
+    expect(unsupportedProblem({ items: [{ ...item, supported: true, problem: '' }] })).toBeNull()
+    expect(unsupportedProblem(null)).toBeNull()
   })
 })
 
