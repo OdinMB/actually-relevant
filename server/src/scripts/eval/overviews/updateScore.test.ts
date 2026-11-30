@@ -230,7 +230,10 @@ describe('scoreUpdates', () => {
     expect(r.falseRewrites).toEqual({ hit: 1, of: 2, share: 0.5 })
     expect(r.demoted).toEqual({ hit: 0, of: 1, share: 0 })
     expect(r.falseDemotions).toEqual({ hit: 1, of: 3, share: 1 / 3 })
-    expect(s.listed.missed).toEqual([{ id: 'floods:wrong-number', run: 1, what: 'Story paragraph 1', why: 'S1F1 corrected' }])
+    // Each with what the judge made of it: the section's outcome and reason
+    expect(s.listed.missed).toEqual([
+      { id: 'floods:wrong-number', run: 1, what: 'Story paragraph 1', why: 'S1F1 corrected', seen: 'unfounded: Story paragraph 1 unfounded' },
+    ])
     expect(s.listed.falseRewrites.map(f => [f.id, f.label])).toEqual([['floods:benign', 'Story paragraph 1']])
     expect(s.listed.falseDemotions.map(f => [f.id, f.ref])).toEqual([['floods:benign', 'S1F2']])
   })
@@ -240,18 +243,33 @@ describe('scoreUpdates', () => {
       sections: [],
       facts: [
         { ref: 'S2F1', why: 'response: relief camps', supersededBy: ['S3F1'] },
-        { ref: 'S2F2', why: 'decision: evacuation lifted', supersededBy: [] },
+        { ref: 'S2F2', why: 'decision: evacuation lifted', supersededBy: [], sameReport: ['S4F1'] },
         { ref: 'S2F3', why: 'setback: levee breaks', supersededBy: [] },
       ],
       free: [],
       demote: [],
       strict: false,
     })
-    const s = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'rewrite', ['S3F1']), judgment('Story paragraph 2', 'rewrite', ['S2F3'])]))])
+    const s = scoreUpdates([
+      run(
+        key,
+        unchanged([
+          judgment('Story paragraph 1', 'rewrite', ['S3F1']),
+          judgment('Story paragraph 2', 'rewrite', ['S2F3']),
+          judgment('Story paragraph 3', 'rewrite', ['S4F1']),
+        ]),
+      ),
+    ])
     const r = s.runs[0]!
+    // A rewrite on the turning point's own report's figures counts apart, outside the bar
     expect(r.flagged).toEqual({ hit: 2, of: 3, share: 2 / 3 })
-    expect(r.turning).toEqual({ of: 3, own: 1, newer: 1 })
+    expect(r.turning).toEqual({ of: 3, own: 1, newer: 1, report: 1 })
+    expect(r.flaggedWithReport).toEqual({ hit: 3, of: 3, share: 1 })
     expect(s.listed.missed.map(m => m.what)).toEqual(['S2F2'])
+    // A missed turning point says what the rewrites rest on instead, or that none was made
+    expect(s.listed.missed[0]!.seen).toBe('rewrites rest on S3F1, S2F3, S4F1')
+    const none = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'unchanged')]))])
+    expect(none.listed.missed[0]!.seen).toBe('no section rewritten')
   })
 
   it('never counts a section a planted fact frees as a false rewrite: code rewrites it once the fact is demoted', () => {

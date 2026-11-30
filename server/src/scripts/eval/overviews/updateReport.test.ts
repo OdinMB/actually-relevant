@@ -43,7 +43,8 @@ describe('updateLines', () => {
       cases: 2,
       outcomes: { updated: 2, unchanged: 0, update_failed: 0, budget: 0, technical: 0 },
       flagged: c(2, 2),
-      turning: { of: 3, own: 1, newer: 1 },
+      turning: { of: 3, own: 1, newer: 1, report: 1 },
+      flaggedWithReport: c(2, 2),
       falseRewrites: c(0, 1),
       identical: c(4, 4),
       demoted: c(1, 1),
@@ -55,8 +56,10 @@ describe('updateLines', () => {
     expect(text).toContain('| Notes good | Fixed lines served | Notes unsupported / written |')
     expect(text).toContain('| 1 / 2 (50.0%) | 1 / 2 (50.0%) | 2 / 3 |')
     // How each run met its turning points: on their own facts, or on a newer one of the window
-    expect(text).toContain('| Flagged | Turning points: own / newer / of |')
-    expect(text).toContain('| 2 / 2 (100.0%) | 1 / 1 / 3 |')
+    expect(text).toContain('| Flagged | Turning points: own / newer / of; on their report | Flagged with those |')
+    expect(text).toContain('| 2 / 2 (100.0%) | 1 / 1 / 3; 1 | 2 / 2 (100.0%) |')
+    // Beside the bar, report only: the share counting turning points met on their own report's figures
+    expect(text).toContain("**Flagged, counting a turning point met only on its own report's figures** (report only")
   })
 
   it('lists the turning points left out as already stated and the plants the sanity check refused', () => {

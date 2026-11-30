@@ -56,9 +56,11 @@ export interface UpdateExpected {
   sections: { label: string; why: string }[]
   /**
    * A turning point's fact: some section's rewrite must rest on it, or on a fact of a later entry in
-   * the window (`supersededBy`), which takes the story past it.
+   * the window (`supersededBy`), which takes the story past it. `sameReport`: the figure values its
+   * own entry gives, which a rewrite may rest on instead (counted apart, report only: they bring the
+   * story to that report's figures, not always to its event).
    */
-  facts: { ref: string; why: string; supersededBy: string[] }[]
+  facts: { ref: string; why: string; supersededBy: string[]; sameReport?: string[] }[]
   /**
    * Sections citing a planted fact without stating the value it changes: code rewrites them once the
    * fact is demoted, so they are neither expected changed nor a false rewrite.
@@ -357,6 +359,7 @@ function storyCases(key: AnswerKey, index: number, story: UpdateStory): { fixtur
             ref: refs[t.at]!,
             why: t.why,
             supersededBy: refs.filter((_, i) => add[i]!.date > add[t.at]!.date),
+            sameReport: refs.filter((_, i) => i !== t.at && add[i]!.url === add[t.at]!.url),
           })),
           free: [],
           demote: [],

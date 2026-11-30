@@ -1,5 +1,6 @@
 /** The overview report's `update` section: the later pass's article step against the bars (`update.ts`, `updateScore.ts`). Pure. */
 import { num, pct } from '../checks.js'
+import { spread } from '../repeats.js'
 import type { CallEstimate } from './callBudget.js'
 import { cell, metText, quoted, spreadText, usd } from './reportText.js'
 import type { UpdateStepReport } from './update.js'
@@ -66,7 +67,21 @@ export function updateEstimateLine(r: UpdateStepReport): string {
 }
 
 const runRow = (s: UpdateRunScore) =>
-  `| ${s.run} | ${s.cases} | ${s.outcomes.updated} / ${s.outcomes.unchanged} / ${s.outcomes.update_failed} / ${s.outcomes.budget + s.outcomes.technical} | ${share(s.flagged)} | ${s.turning.own} / ${s.turning.newer} / ${s.turning.of} | ${share(s.falseRewrites)} | ${share(s.identical)} | ${share(s.demoted)} | ${share(s.falseDemotions)} | ${share(s.notes)} | ${share(s.notes.fallback)} | ${s.notes.unsupported} / ${s.notes.written} | ${share(s.copying.notes)} vs ${share(s.copying.paragraphs)} |`
+  `| ${s.run} | ${s.cases} | ${s.outcomes.updated} / ${s.outcomes.unchanged} / ${s.outcomes.update_failed} / ${s.outcomes.budget + s.outcomes.technical} | ${share(s.flagged)} | ${s.turning.own} / ${s.turning.newer} / ${s.turning.of}; ${s.turning.report} | ${share(s.flaggedWithReport)} | ${share(s.falseRewrites)} | ${share(s.identical)} | ${share(s.demoted)} | ${share(s.falseDemotions)} | ${share(s.notes)} | ${share(s.notes.fallback)} | ${s.notes.unsupported} / ${s.notes.written} | ${share(s.copying.notes)} vs ${share(s.copying.paragraphs)} |`
+
+/**
+ * Flagged again, counting a turning point that a rewrite met only on its own report's figures (the
+ * same entry's values, not its event): report only, beside the bar, which does not count them.
+ */
+function withReportLines(r: UpdateStepReport): string[] {
+  const s = spread(r.score.runs.map(x => x.flaggedWithReport.share))
+  if (!s) return []
+  const met = r.score.runs.reduce((n, x) => n + x.turning.report, 0)
+  return [
+    `**Flagged, counting a turning point met only on its own report's figures** (report only; the bar above does not count them): ${spreadText(s)}, ${met} such turning points over the runs.`,
+    '',
+  ]
+}
 
 /** The refusals counted by reason, in the order the checks run: `day 2, share 1`. */
 const refusalCounts = (refused: UpdateStepReport['refused']) =>
@@ -109,15 +124,18 @@ export function updateLines(r: UpdateStepReport): string[] {
     '|---|---|---|---|---|',
     ...r.score.bars.map(barRow),
     '',
+    ...withReportLines(r),
     '### Per run',
     '',
-    '| Run | Cases | Updated / unchanged / failed / stopped | Flagged | Turning points: own / newer / of | False rewrites | Identical | Demoted | False demotions | Notes good | Fixed lines served | Notes unsupported / written | Copying: notes vs sections |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    '| Run | Cases | Updated / unchanged / failed / stopped | Flagged | Turning points: own / newer / of; on their report | Flagged with those | False rewrites | Identical | Demoted | False demotions | Notes good | Fixed lines served | Notes unsupported / written | Copying: notes vs sections |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
     ...r.score.runs.map(runRow),
     '',
     '### For a read',
     '',
-    ...(l.missed.length > 0 ? ['**Expected changes not flagged:**', '', ...l.missed.map(m => `- ${m.id} (run ${m.run}): ${m.what}: ${cell(m.why)}`), ''] : []),
+    ...(l.missed.length > 0
+      ? ['**Expected changes not flagged:**', '', ...l.missed.map(m => `- ${m.id} (run ${m.run}): ${m.what}: ${cell(m.why)} (judged: ${cell(m.seen)})`), '']
+      : []),
     ...(l.falseRewrites.length > 0
       ? ['**False rewrites:**', '', ...l.falseRewrites.map(f => `- ${f.id} (run ${f.run}): ${f.label}: ${quoted(f.reason)}`), '']
       : []),

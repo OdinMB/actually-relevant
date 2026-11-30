@@ -160,7 +160,8 @@ describe('updateFixtures', () => {
     // A changed figure is expected flagged where the story states it; the turning point on any section
     expect(k.expected).toEqual({
       sections: [{ label: 'Story paragraph 1', why: 'displaced: 4000 as of 2026-10-01 → 9000 as of 2026-10-05' }],
-      facts: [{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: [] }],
+      // The relief camps' own entry gives the 9,000: a rewrite on it meets the turning point on its report's figures
+      facts: [{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: [], sameReport: ['S2F1'] }],
       free: [],
       demote: [],
       strict: false,
@@ -181,7 +182,7 @@ describe('updateFixtures', () => {
       ['S4F1', 'S4'],
     ])
     // The relief camps' own entry gives the 9,000 on its day: that is no newer fact than the turning point
-    expect(k.expected.facts).toEqual([{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: ['S4F1'] }])
+    expect(k.expected.facts).toEqual([{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: ['S4F1'], sameReport: ['S2F1'] }])
   })
 
   it('leaves out a turning point the story already states, and expects the rest unchanged when it was the only one', () => {

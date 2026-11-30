@@ -82,8 +82,13 @@ export interface UpdateRunScore {
   cases: number
   outcomes: Record<UpdateOutcome, number>
   flagged: Count
-  /** The turning points expected, and those met on their own fact or on a newer one of their window (both count in `flagged`). */
-  turning: { of: number; own: number; newer: number }
+  /**
+   * The turning points expected, and those met on their own fact or on a newer one of their window
+   * (both count in `flagged`); `report`, those met only on their own report's figures, which
+   * `flagged` does not count and `flaggedWithReport` does (report only).
+   */
+  turning: { of: number; own: number; newer: number; report: number }
+  flaggedWithReport: Count
   falseRewrites: Count
   identical: Count
   demoted: Count
@@ -145,7 +150,8 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
     tally[k][1] += of
   }
   const notes = { served: 0, fallback: 0, unsupported: 0, judged: 0, good: 0, written: 0, copied: 0 }
-  const turning = { of: 0, own: 0, newer: 0 }
+  const turning = { of: 0, own: 0, newer: 0, report: 0 }
+  let reportOnly = 0
   for (const r of measured) {
     const { expected, kind } = r.fixture
     const judgments = r.result.record.judgments
@@ -154,9 +160,12 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
     add('flagged', expected.sections.filter(s => rewrittenLabels.has(s.label)).length, expected.sections.length)
     for (const f of expected.facts) {
       const met = turningMet(f, rewritten)
+      const onReport = !met && rewritten.some(j => j.founding.some(ref => f.sameReport?.includes(ref)))
       turning.of++
       if (met) turning[met]++
+      if (onReport) turning.report++
       add('flagged', met ? 1 : 0, 1)
+      reportOnly += onReport ? 1 : 0
     }
     if (expected.strict) {
       const wanted = new Set([...expected.sections.map(s => s.label), ...expected.free])
@@ -190,6 +199,7 @@ function runScore(run: number, runs: UpdateRun[]): UpdateRunScore {
     outcomes,
     flagged: c('flagged'),
     turning,
+    flaggedWithReport: count(tally.flagged[0] + reportOnly, tally.flagged[1]),
     falseRewrites: c('falseRewrites'),
     identical: c('identical'),
     demoted: c('demoted'),
@@ -236,7 +246,8 @@ const BAR_RULES: { name: UpdateBarName; of: (s: UpdateRunScore) => number | null
 ]
 
 export interface UpdateListed {
-  missed: { id: string; run: number; what: string; why: string }[]
+  /** `seen`: what the judge made of it, the section's outcome and reason, or for a turning point what the rewrites rest on instead. */
+  missed: { id: string; run: number; what: string; why: string; seen: string }[]
   falseRewrites: { id: string; run: number; label: string; reason: string }[]
   falseDemotions: { id: string; run: number; ref: string; reason: string }[]
   notes: { id: string; run: number; note: string; problem: string }[]
@@ -252,9 +263,17 @@ function listed(runs: UpdateRun[]): UpdateListed {
   const out: UpdateListed = { missed: [], falseRewrites: [], falseDemotions: [], notes: [] }
   for (const r of runs.filter(MEASURED)) {
     const { id, expected } = r.fixture
-    const rewritten = r.result.record.judgments.filter(j => REWRITTEN.has(j.outcome))
-    for (const s of expected.sections) if (!rewritten.some(j => j.label === s.label)) out.missed.push({ id, run: r.run, what: s.label, why: s.why })
-    for (const f of expected.facts) if (!turningMet(f, rewritten)) out.missed.push({ id, run: r.run, what: f.ref, why: f.why })
+    const judgments = r.result.record.judgments
+    const rewritten = judgments.filter(j => REWRITTEN.has(j.outcome))
+    const sectionSeen = (label: string) => {
+      const j = judgments.find(x => x.label === label)
+      return j ? `${j.outcome}${j.reason ? `: ${j.reason}` : ''}` : 'not judged'
+    }
+    const founding = [...new Set(rewritten.flatMap(j => j.founding))]
+    const turningSeen = founding.length > 0 ? `rewrites rest on ${founding.join(', ')}` : 'no section rewritten'
+    for (const s of expected.sections)
+      if (!rewritten.some(j => j.label === s.label)) out.missed.push({ id, run: r.run, what: s.label, why: s.why, seen: sectionSeen(s.label) })
+    for (const f of expected.facts) if (!turningMet(f, rewritten)) out.missed.push({ id, run: r.run, what: f.ref, why: f.why, seen: turningSeen })
     if (expected.strict) {
       for (const j of rewritten) {
         if (!expected.sections.some(s => s.label === j.label) && !expected.free.includes(j.label))
