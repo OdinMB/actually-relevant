@@ -114,6 +114,7 @@ function changedSentence(kind: CorrectionKind, sentence: string, c: NumberChange
 }
 
 const MOMENT = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/
+const RELATIVE_DAY = /\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|today|yesterday)\b/i
 
 /** A moment in words at its own precision: `July 2, 2026`, `July 2026`, `2026`; null when it is no such date. */
 export function momentWords(moment: string): string | null {
@@ -142,6 +143,8 @@ function statesMoment(text: string, moment: string): boolean {
 function withMoment(text: string, moment: string): string {
   const words = momentWords(moment)
   if (!words || statesMoment(text, moment)) return text
+  // A weekday or "today" names a day moment relatively: name it by its date, so the text states one moment
+  if (MOMENT.exec(moment)?.[3] !== undefined && RELATIVE_DAY.test(text)) return text.replace(RELATIVE_DAY, words)
   return `${text.replace(/[\s.]+$/, '')}, as of ${words}.`
 }
 

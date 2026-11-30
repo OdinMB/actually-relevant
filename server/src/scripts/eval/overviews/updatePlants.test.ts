@@ -34,6 +34,10 @@ describe('plantCorrections: wrong-number', () => {
     expect(plantCorrections('wrong-number', fact('Floods displaced 4,000.', 'By October 1, 4,000 had fled.'), STORY_DAY).planted[0]!.sentence).toBe(
       'By October 1, 6,000 had fled.',
     )
+    // A weekday or "today" is the moment named relatively: the plant names it by its date instead, so it states one moment, not two
+    expect(
+      plantCorrections('wrong-number', fact('Officials counted 4,000 displaced as of Tuesday.', 'As of Tuesday, 4,000 were displaced.'), STORY_DAY).planted[0],
+    ).toMatchObject({ statement: 'Officials counted 6,000 displaced as of October 1, 2026.', sentence: 'As of October 1, 2026, 6,000 were displaced.' })
     expect(plantCorrections('wrong-number', fact('In July 2026, 40 clinics closed.', '40 clinics shut.', '2026-07'), STORY_DAY).planted[0]!.statement).toBe(
       'In July 2026, 60 clinics closed.',
     )
