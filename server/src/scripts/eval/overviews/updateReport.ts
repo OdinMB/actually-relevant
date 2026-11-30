@@ -166,7 +166,7 @@ export function updateLines(r: UpdateStepReport): string[] {
     ...(l.notes.length > 0 ? ['**Notes judged short:**', '', ...l.notes.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`), ''] : []),
     ...(l.unsupported.length > 0
       ? [
-          '**Note lines the fact check found unsupported** (a dropped one marked):',
+          '**Note lines a check flagged** (unsupported as the fact check found it, else the check named; a dropped one marked):',
           '',
           ...l.unsupported.map(n => `- ${n.id} (run ${n.run}): ${quoted(n.note)}: ${cell(n.problem)}`),
           '',

@@ -147,10 +147,13 @@ const servedNoteFacts = (result: UpdateResult): string[] | undefined => {
   return note && !note.fallback && note.factIds ? note.factIds : undefined
 }
 
-/** Each note line the fact check found unsupported, with its problem, from the record (served or dropped). */
+/**
+ * Each note line a check flagged, with its problem, from the record (served or dropped): what the fact
+ * check found unsupported as it stands, a copying flag or a failed call named as such.
+ */
 const unsupportedLines = (result: UpdateResult): UnsupportedNote[] =>
   (result.record.note?.lines ?? []).flatMap(l =>
-    l.problems.filter(p => p.kind === 'fact').map(p => ({ text: `${l.text}${l.served ? '' : ' (dropped)'}`, problem: p.problem })),
+    l.problems.map(p => ({ text: `${l.text}${l.served ? '' : ' (dropped)'}`, problem: p.kind === 'fact' ? p.problem : `${p.kind}: ${p.problem}` })),
   )
 
 /**

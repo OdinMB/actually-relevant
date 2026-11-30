@@ -276,6 +276,31 @@ describe('updateArticle', () => {
     expect(r.record.note).toMatchObject({ text: r.next!.note.text, fallback: false, factIds: ['S5F1'] })
   })
 
+  it("offers no line code's copying check refuses: a long statement repeats its own fact's words", async () => {
+    const long = 'Officials said the smoke closed schools across three provinces and kept thousands of children at home for a week.'
+    const withLong = [...facts, fact('S5F3', long)]
+    const fake = fakeDeps({
+      ...defaults,
+      update: repairing({ label: 'Story paragraph 2', text: 'Smoke closed 12 schools.', factIds: ['S5F2', 'S5F3'] }),
+    })
+    const r = await updateArticle(input({ pool: { sources, facts: withLong }, fresh: new Set(['S5F1', 'S5F2', 'S5F3']) }), fake.deps)
+    const note = fake.calls.find(c => c.step === 'note')!.prompt
+    expect(Object.values(offeredLines(note)).map(l => l.text)).toEqual([CORRECTION])
+    expect(r.record.note).toMatchObject({ text: CORRECTION, fallback: false })
+    expect(r.record.note!.problems.length).toBeGreaterThan(0)
+    expect(r.record.note!.problems.every(p => /^not offered: "Officials said .*" repeats \d+ words in a row/.test(p))).toBe(true)
+
+    // Only such lines: the fixed line, no call for the note
+    const only = fakeDeps({
+      ...defaults,
+      judge: judging({ sections: [{ label: 'Story paragraph 2', verdict: 'substantially_different', factIds: ['S5F3'], reason: 'Wider.' }] }),
+      update: repairing({ label: 'Story paragraph 2', text: 'Smoke closed 12 schools.', factIds: ['S5F3'] }),
+    })
+    const none = await updateArticle(input({ pool: { sources, facts: withLong }, fresh: new Set(['S5F3']) }), only.deps)
+    expect(only.steps()).not.toContain('note')
+    expect(none.record.note).toMatchObject({ fallback: true })
+  })
+
   it('drops a line the fact check flags and serves the rest, and serves the fixed line only when none is left', async () => {
     const two = {
       ...defaults,

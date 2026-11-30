@@ -78,7 +78,7 @@ describe('updateLines', () => {
       },
     }
     const text = updateLines(report({ score })).join('\n')
-    expect(text).toContain('**Note lines the fact check found unsupported** (a dropped one marked):')
+    expect(text).toContain('**Note lines a check flagged** (unsupported as the fact check found it, else the check named; a dropped one marked):')
     expect(text).toContain('- floods-a:key (run 2): "Cases rose.": No rise stated.')
     expect(text).toContain('**Planted contradictions not demoted:**')
     expect(text).toContain('- floods-a:wrong-year (run 1): S1F2 "It began in 2026." against "It began in 2025." (judged: Story paragraph 1: unchanged)')

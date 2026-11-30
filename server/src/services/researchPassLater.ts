@@ -380,7 +380,14 @@ async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNot
     ]
     for (const ref of refs) resting.set(ref, (resting.get(ref) ?? new Set()).add(c.section))
   }
-  const lines = noteLines(facts, ref => [...(resting.get(ref) ?? [])])
+  // A line code's own copying check refuses (a long statement repeats its fact's words) is not offered: it could only be dropped
+  const refused: string[] = []
+  const lines = noteLines(facts, ref => [...(resting.get(ref) ?? [])]).filter(l => {
+    const item: DraftItem = { part: 'note', label: NOTE_LABEL, text: l.text, cited: true, factIds: l.factIds }
+    const found = checkCopying([item], n.ctx.sources, config.research.copiedRunWords).problems
+    refused.push(...found.map(p => `not offered: "${l.text}" ${p.problem}`))
+    return found.length === 0
+  })
   // The note may cite the demoted facts it is offered, so its checks read them beside the usable ones
   const view = researchView(n.pool, f => usable(f) || n.contradictors.has(f.ref))
   const checkFacts = citableFacts(view.sources, view.earlier)
@@ -401,7 +408,7 @@ async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNot
       return f && !n.contradictors.has(ref) ? [sources.get(f.sourceRef)?.outlet ?? ''] : []
     })
     const text = fallbackNote(n.changes, outlets)
-    record.note = { text, fallback: true, problems, ...counts, lines: checked }
+    record.note = { text, fallback: true, problems: [...refused, ...problems], ...counts, lines: checked }
     return cite(text, newer)
   }
 
@@ -431,7 +438,7 @@ async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNot
   const every =
     res.parsed.namesEveryChange && !fit.trimmed && kept.length === fit.kept.length && n.changes.every(c => !isPageSection(c.section) || covered.has(c.section))
   const served = servedNote(text, every)
-  record.note = { text: served, fallback: false, problems, ...counts, factIds, lines: checked }
+  record.note = { text: served, fallback: false, problems: [...refused, ...problems], ...counts, factIds, lines: checked }
   return cite(served, factIds)
 }
 
