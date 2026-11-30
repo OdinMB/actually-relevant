@@ -24,10 +24,10 @@ export function buildGuidelinesXml(g: Guidelines): string {
  * caveat is uplifting, not calm (owner, 2026-11-30; `.context/llm-analysis.md`, "Emotion tags").
  */
 export const EMOTION_TAGS_PROMPT_BLOCK = `<EMOTION TAGS>
-- uplifting: The main development is progress: something improved, was achieved, or took a credible step toward getting better. Remaining obstacles, unfinished goals or open questions don't change that; the tag judges the main development, not what is still left to do. A story that can be read as progress or as shortfall is uplifting when the progress is real. Not for outcomes whose goodness depends on a political side, such as who won an election.
+- uplifting: The main development is progress: something improved, was achieved, or took a credible step toward getting better. Remaining obstacles, unfinished goals or open questions don't change that; the tag judges the main development, not what is still left to do. A story that can be read as progress or as shortfall is uplifting when the progress is real. An election result, a party's or team's win, or a new government is never uplifting, whatever it may lead to.
 - frustrating: Negative, disappointing, or angering.
 - scary: Frightening (e.g. increased existential risks, wars, threats).
-- calm: Neutral, or mixed where the main development is not progress (a report published, a plan debated, gains and losses roughly balanced).
+- calm: Neutral, or mixed where the main development is not progress (a report published, a plan debated, routine product or business updates, gains and losses roughly balanced).
 </EMOTION TAGS>`
 
 /**
@@ -35,10 +35,10 @@ export const EMOTION_TAGS_PROMPT_BLOCK = `<EMOTION TAGS>
  * an emotion tag shares them, so its guidance stays consistent with the prompt block.
  */
 export const EMOTION_TAG_DEFINITIONS =
-  "uplifting: the main development is progress (something improved, was achieved, or took a credible step toward getting better); remaining obstacles, unfinished goals or open questions don't change that, since the tag judges the main development, not what is still left to do. A story that can be read as progress or as shortfall is uplifting when the progress is real. Not for outcomes whose goodness depends on a political side, such as who won an election. " +
+  "uplifting: the main development is progress (something improved, was achieved, or took a credible step toward getting better); remaining obstacles, unfinished goals or open questions don't change that, since the tag judges the main development, not what is still left to do. A story that can be read as progress or as shortfall is uplifting when the progress is real. An election result, a party's or team's win, or a new government is never uplifting, whatever it may lead to. " +
   'frustrating: negative, disappointing, or angering. ' +
   'scary: frightening (e.g. increased existential risks, wars, threats). ' +
-  'calm: neutral, or mixed where the main development is not progress (a report published, a plan debated, gains and losses roughly balanced).'
+  'calm: neutral, or mixed where the main development is not progress (a report published, a plan debated, routine product or business updates, gains and losses roughly balanced).'
 
 /** The emotion tag of an article, as pre-assessment and reclassification ask for it. */
 export const EMOTION_TAG_SCHEMA_DESCRIPTION = 'Emotion tag based on how the article affects readers. ' + EMOTION_TAG_DEFINITIONS
