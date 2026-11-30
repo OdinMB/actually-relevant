@@ -38,8 +38,8 @@ export const FALSE_REWRITE_BAR = 0.1
 export const DEMOTED_BAR = 0.9
 export const FALSE_DEMOTION_BAR = 0.05
 export const NOTE_BAR = 0.9
-/** Misses, false rewrites and demotions, and notes judged short, listed for a read. */
-export const MAX_LISTED = 30
+/** Misses, false rewrites and demotions, and notes judged short, listed for a read (30 until the larger sample of 2026-11-30). */
+export const MAX_LISTED = 120
 
 export interface NoteVerdict {
   accurate: boolean
@@ -344,6 +344,122 @@ function listed(runs: UpdateRun[]): UpdateListed {
     unsupported: out.unsupported.slice(0, MAX_LISTED),
     undemoted: out.undemoted.slice(0, MAX_LISTED),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Intervals at the story level (report only, 2026-11-30)
+// ---------------------------------------------------------------------------
+
+/** Bootstrap resamples of the stories; fixed, as the seed is, so a rerun prints the same interval. */
+export const BOOTSTRAP_SAMPLES = 4000
+const BOOTSTRAP_SEED = 20261130
+
+/** mulberry32: a small seeded generator, so the intervals are deterministic. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** A pooled share with its 95% interval. */
+export interface StoryShare {
+  hit: number
+  of: number
+  share: number | null
+  low: number | null
+  high: number | null
+  /** Stories that measured it (`of` above 0): the unit resampled. */
+  stories: number
+}
+
+/**
+ * The pooled share over the stories (each story's runs summed), and its 95% percentile interval from
+ * resampling whole stories with replacement: a story's cases and runs move together, so the interval
+ * holds the story-to-story spread and the run-to-run noise within each, and never treats a story's
+ * repeats as independent. Pure and deterministic.
+ */
+export function bootstrapShare(perStory: readonly { hit: number; of: number }[], samples: number = BOOTSTRAP_SAMPLES): StoryShare {
+  const measured = perStory.filter(s => s.of > 0)
+  const hit = measured.reduce((n, s) => n + s.hit, 0)
+  const of = measured.reduce((n, s) => n + s.of, 0)
+  if (measured.length === 0) return { hit, of, share: null, low: null, high: null, stories: 0 }
+  const next = seeded(BOOTSTRAP_SEED)
+  const shares: number[] = []
+  for (let b = 0; b < samples; b++) {
+    let h = 0
+    let o = 0
+    for (let i = 0; i < measured.length; i++) {
+      const s = measured[Math.floor(next() * measured.length)]!
+      h += s.hit
+      o += s.of
+    }
+    shares.push(h / o)
+  }
+  shares.sort((a, b) => a - b)
+  const at = (q: number) => shares[Math.min(shares.length - 1, Math.max(0, Math.floor(q * shares.length)))]!
+  return { hit, of, share: hit / of, low: at(0.025), high: at(0.975), stories: measured.length }
+}
+
+export const STORY_MEASURES = ['flagged', 'false-rewrites', 'demoted', 'false-demotions', 'notes', 'unsupported', 'fixed-lines'] as const
+export type StoryMeasure = (typeof STORY_MEASURES)[number]
+
+/** One story's tallies over all its cases and runs. */
+export interface StoryRow {
+  slug: string
+  /** Case runs. */
+  cases: number
+  flagged: { hit: number; of: number }
+  notes: { hit: number; of: number }
+  fixed: { hit: number; of: number }
+}
+
+const tallyOf = (s: UpdateRunScore): Record<StoryMeasure, { hit: number; of: number }> => ({
+  flagged: s.flagged,
+  'false-rewrites': s.falseRewrites,
+  demoted: s.demoted,
+  'false-demotions': s.falseDemotions,
+  notes: s.notes,
+  // Served notes with a line the fact check found unsupported, of the notes served
+  unsupported: { hit: s.notes.unsupported, of: s.notes.served },
+  'fixed-lines': s.notes.fallback,
+})
+
+/** Each story's runs scored together, in the order the stories first appear. */
+function byStory(runs: UpdateRun[]): { slug: string; score: UpdateRunScore }[] {
+  const slugs = [...new Set(runs.map(r => r.fixture.slug))]
+  return slugs.map(slug => ({
+    slug,
+    score: runScore(
+      0,
+      runs.filter(r => r.fixture.slug === slug),
+    ),
+  }))
+}
+
+/** Each story's tallies over its cases and runs, for the report's per-story table. Pure. */
+export function storyRows(runs: UpdateRun[]): StoryRow[] {
+  return byStory(runs).map(({ slug, score }) => ({
+    slug,
+    cases: score.cases,
+    flagged: { hit: score.flagged.hit, of: score.flagged.of },
+    notes: { hit: score.notes.hit, of: score.notes.of },
+    fixed: { hit: score.notes.fallback.hit, of: score.notes.fallback.of },
+  }))
+}
+
+/**
+ * Each measure pooled over all runs with its story-level 95% interval (`bootstrapShare`); the
+ * fixed lines' share of the served notes and the served notes with an unsupported line among them.
+ * Report only: the bars are still read on the mean over the runs. Pure.
+ */
+export function storyIntervals(runs: UpdateRun[]): ({ name: StoryMeasure } & StoryShare)[] {
+  const stories = byStory(runs).map(s => tallyOf(s.score))
+  return STORY_MEASURES.map(name => ({ name, ...bootstrapShare(stories.map(s => s[name])) }))
 }
 
 export function scoreUpdates(runs: UpdateRun[]): UpdateScore {

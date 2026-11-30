@@ -345,6 +345,15 @@ export type RenderedFactSource = {
 }[OverviewFactSource]
 const isFactSource = (s: string): s is OverviewFactSource => Object.hasOwn(OVERVIEW_FACT_SOURCES, s)
 export const isRenderedSource = (s: OverviewFactSource): s is RenderedFactSource => OVERVIEW_FACT_SOURCES[s].rendered
+/**
+ * Which stories `pass-pool` researches (`--pool-stories`, `overviews/passPool.ts`'s
+ * `passPoolStories`): the stands' checkpoint stories of the half's developments (`checkpoints`, the
+ * default, what `stands` and `replay` read), or every must entry the `update` step reads in the half
+ * (`update`: by the slug's half, of every development key but the label keys), so `update` gets its
+ * cases from each of them instead of from the few checkpoint stories in its half.
+ */
+export const POOL_STORY_SCOPES = ['checkpoints', 'update'] as const
+export type PoolStoryScope = (typeof POOL_STORY_SCOPES)[number]
 const OVERVIEW_HALVES = ['tune', 'judge', 'all'] as const
 export type OverviewHalf = (typeof OVERVIEW_HALVES)[number]
 export const OVERVIEW_DEFAULT_BUDGET_USD = 3
@@ -390,6 +399,12 @@ export interface OverviewOptions {
   facts: OverviewFactSource
   /** The gap keys the `context` step runs on, and the answer keys' stories the `update` and linking steps run on: prompts are tuned on `tune`, the gate is read on `judge`. */
   half: OverviewHalf
+  /**
+   * Which stories `pass-pool` researches (`POOL_STORY_SCOPES`, `overviews/passPool.ts`): the stands'
+   * checkpoint stories (default), or every must entry `update` reads in the half, which only a run of
+   * `pass-pool` and `update` alone takes.
+   */
+  poolStories: PoolStoryScope
   /** As in `EvalOptions`. */
   cap?: string
 }
@@ -426,6 +441,7 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
       'refresh-fixtures': { type: 'boolean', default: false },
       facts: { type: 'string' },
       half: { type: 'string' },
+      'pool-stories': { type: 'string' },
       ...CAP_OPTION,
     },
   })
@@ -461,6 +477,13 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
   }
   const half = OVERVIEW_HALVES.find(h => h === (values.half ?? 'all'))
   if (!half) throw new Error(`--half must be one of ${OVERVIEW_HALVES.join(', ')}`)
+  const poolStories = POOL_STORY_SCOPES.find(s => s === (values['pool-stories'] ?? 'checkpoints'))
+  if (!poolStories) throw new Error(`--pool-stories must be one of ${POOL_STORY_SCOPES.join(', ')}`)
+  if (poolStories === 'update' && !(steps.length === 2 && steps.includes('pass-pool') && steps.includes('update'))) {
+    throw new Error(
+      "--pool-stories update researches the update step's stories instead of the stands' checkpoints: --steps takes pass-pool,update alone with it",
+    )
+  }
   return {
     out: values.out,
     steps,
@@ -476,6 +499,7 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
     refreshFixtures: values['refresh-fixtures'] ?? false,
     facts,
     half,
+    poolStories,
     cap: capOf(values.cap),
   }
 }

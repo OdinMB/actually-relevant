@@ -505,8 +505,10 @@ describe('the upkeep report sections', () => {
       left: [],
       costUsd: 4.5,
     }).join('\n')
-    expect(pool).toContain("on 38 of the half's 121 must entries")
+    expect(pool).toContain("on 38 of the half's 121 must entries (the newest 3 at each stands checkpoint)")
     expect(pool).toContain('Spend this run $4.50, $0.1500 a story')
+    const forUpdate = passPoolLines({ mustEntries: 178, stories: 60, withFacts: 58, facts: 900, skipped: [], left: [], costUsd: 3, scope: 'update' }).join('\n')
+    expect(forUpdate).toContain("on 60 of the half's 178 must entries the update step reads (`--pool-stories update`)")
     const review = reviewLines({ half: 'all', repeat: 1, keys: ['ebola'], cases: [], score: scoreReviews([]), costUsd: 0 }).join('\n')
     expect(review).toContain('| planted errors caught | at least 90% | n/a | no data |')
     const replay = replayLines({

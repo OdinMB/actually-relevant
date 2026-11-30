@@ -36,6 +36,29 @@ describe('updateLines', () => {
     expect(text).toContain('| Cases demoting a fact they do not expect | at most 5.0% |')
   })
 
+  it('gives each measure pooled with its story-level interval, and a row a story', () => {
+    const text = updateLines(
+      report({
+        intervals: [{ name: 'notes', hit: 45, of: 50, share: 0.9, low: 0.82, high: 0.96, stories: 20 }],
+        storyRows: [{ slug: 'floods-a', cases: 9, flagged: { hit: 2, of: 3 }, notes: { hit: 3, of: 3 }, fixed: { hit: 1, of: 3 } }],
+      }),
+    ).join('\n')
+    expect(text).toContain('### Story-level intervals')
+    expect(text).toContain('| Notes accurate and complete (a fixed line: accurate) | 45 / 50 (90.0%) | 82.0% to 96.0% | 20 | at least 90.0% |')
+    expect(text).toContain('| floods-a | 9 | 2 / 3 | 3 / 3 | 1 / 3 |')
+  })
+
+  it("says where pass-pool's stories came from: the checkpoints, every must entry, or a spread sample of them", () => {
+    const checkpoints = updateLines(report({ source: { kind: 'pool', covered: 17, mustEntries: 178 } })).join('\n')
+    expect(checkpoints).toContain("pass-pool researches 17 of the half's 178 must entries (the stands' checkpoint stories)")
+    const every = updateLines(report({ source: { kind: 'pool', covered: 178, mustEntries: 178, scope: 'update' } })).join('\n')
+    expect(every).toContain("pass-pool researches every one of the half's 178 must entries (`--pool-stories update`)")
+    const sample = updateLines(report({ limit: 60, source: { kind: 'pool', covered: 60, mustEntries: 178, scope: 'update' } })).join('\n')
+    expect(sample).toContain("pass-pool researches 60 of the half's 178 must entries, a spread sample (`--pool-stories update` with `--limit 60`")
+    expect(sample).not.toContain('smoke run')
+    expect(updateLines(report({ limit: 3 })).join('\n')).toContain('a smoke run, not evidence')
+  })
+
   it('gives each run its fixed lines served and its notes the fact check found unsupported', () => {
     const c = (hit: number, of: number) => ({ hit, of, share: of === 0 ? null : hit / of })
     const run = {

@@ -8,7 +8,10 @@ import type { PoolFact, PoolSource } from '../../../services/researchPool.js'
 import type { AnswerKey } from './keySchema.js'
 import { linkKeys } from './linkScore.js'
 import { createSandbox, type Sandbox, type SandboxDecision, type SandboxEntry, type SandboxOverview } from './overviewSandbox.js'
-import { checkpointStories, poolMemberFacts } from './passPool.js'
+import { halfOf } from './contextScore.js'
+import { LABEL_DEVELOPMENTS } from './developmentHalves.js'
+import type { KeyFile } from './keyFiles.js'
+import { checkpointStories, passPoolStories, poolMemberFacts } from './passPool.js'
 import { recentersOf } from './replay.js'
 import { PLANTED_JOINS, plantedCase } from './review.js'
 import { keyRole, standsFactFixtures } from './stands.js'
@@ -157,21 +160,21 @@ describe('plantedCase', () => {
   })
 })
 
-describe('checkpointStories', () => {
-  const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-05-${String(i + 1).padStart(2, '0')}`)
-  const key = (id: string, entries: Entry[]): AnswerKey => ({
-    schemaVersion: 1,
-    id,
-    title: id,
-    charter: { in: 'In.', out: [], endEvent: 'End.' },
-    figures: [],
-    entries,
-    nearMisses: [],
-    responses: [],
-    centers: [],
-    notes: '',
-  })
+const days = (n: number) => Array.from({ length: n }, (_, i) => `2026-05-${String(i + 1).padStart(2, '0')}`)
+const key = (id: string, entries: Entry[]): AnswerKey => ({
+  schemaVersion: 1,
+  id,
+  title: id,
+  charter: { in: 'In.', out: [], endEvent: 'End.' },
+  figures: [],
+  entries,
+  nearMisses: [],
+  responses: [],
+  centers: [],
+  notes: '',
+})
 
+describe('checkpointStories', () => {
   it('takes the newest must entries on or before each checkpoint, once each, in key order', () => {
     // Checkpoints at e4, e8 and e12; e1, e5 and e9 are read by none and never researched
     const k = key(
@@ -221,6 +224,45 @@ describe('checkpointStories', () => {
       days(4).map((d, i) => entry(`p${i + 1}`, d)),
     )
     expect(checkpointStories(k)).toEqual(['p1', 'p2', 'p3', 'p4'])
+  })
+})
+
+describe('passPoolStories', () => {
+  const file = (k: AnswerKey): KeyFile => ({ file: `${k.id}.json`, key: k, errors: [] })
+  // A judged development, a tuned one and a label key, each with must entries of both slug halves and an optional one
+  const slugs = days(12).map((_d, i) => `story-${i + 1}`)
+  const judged = key('ebola-drc-2026', [...slugs.slice(0, 6).map((s, i) => entry(s, days(6)[i]!)), entry('opt-1', '2026-05-07', { join: 'optional' })])
+  const tuned = key(
+    'iran-war-2026',
+    slugs.slice(6).map((s, i) => entry(s, days(6)[i]!)),
+  )
+  const label = key(LABEL_DEVELOPMENTS[0]!, [entry('label-1', '2026-05-01'), entry(slugs[0]!, '2026-05-01')])
+  const files = [file(judged), file(tuned), file(label)]
+
+  it("researches the judged developments' checkpoint stories by default", () => {
+    expect(passPoolStories(files, 'judge')).toEqual({ slugs: checkpointStories(judged), mustEntries: 6 })
+  })
+
+  it("researches every must entry the update step reads in the half, by the slug's half, the label keys left out", () => {
+    const expected = slugs.filter(s => halfOf(s) === 'judge')
+    expect(expected.length).toBeGreaterThan(1)
+    expect(expected.length).toBeLessThan(slugs.length)
+    const all = passPoolStories(files, 'judge', undefined, 'update')
+    expect([...all.slugs].sort()).toEqual([...expected].sort())
+    expect(all.mustEntries).toBe(expected.length)
+    expect([...passPoolStories(files, 'tune', undefined, 'update').slugs].sort()).toEqual(slugs.filter(s => halfOf(s) === 'tune').sort())
+  })
+
+  it('orders them in turn from each development, in a fixed hash order within each, so a --limit takes a spread sample', () => {
+    const { slugs: order } = passPoolStories(files, 'all', undefined, 'update')
+    const devOf = (s: string) => (slugs.indexOf(s) < 6 ? 'ebola' : 'iran')
+    // Alternating developments while both have stories left
+    expect(order.slice(0, 2).map(devOf).sort()).toEqual(['ebola', 'iran'])
+    expect(order.slice(2, 4).map(devOf).sort()).toEqual(['ebola', 'iran'])
+    // Not the key's date order, and the same every time
+    expect(order.filter(s => devOf(s) === 'ebola')).not.toEqual(slugs.slice(0, 6))
+    expect(passPoolStories(files, 'all', undefined, 'update').slugs).toEqual(order)
+    expect(passPoolStories(files, 'all', 3, 'update')).toEqual({ slugs: order.slice(0, 3), mustEntries: 12 })
   })
 })
 

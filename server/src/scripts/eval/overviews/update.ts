@@ -15,6 +15,7 @@ import { draftItems } from '../../../services/researchChecks.js'
 import { updateArticle, type LaterCall, type UpdateResult } from '../../../services/researchPassLater.js'
 import { CONTEXT_PROMPT_VERSIONS, structureFacts, type ContextStepCall } from '../../../services/storyContextPipeline.js'
 import { versionedSchemaName } from '../models.js'
+import type { PoolStoryScope } from '../options.js'
 import { runNumbers } from '../repeats.js'
 import { passCall } from '../research/pipeline.js'
 import { runStories, type SkippedStory } from '../research/storyQueue.js'
@@ -37,7 +38,18 @@ import {
   type UpdateFixtures,
   type UpdateStory,
 } from './updateFixtures.js'
-import { scoreUpdates, type NoteVerdict, type UnsupportedNote, type UpdateRun, type UpdateScore } from './updateScore.js'
+import {
+  scoreUpdates,
+  storyIntervals,
+  storyRows,
+  type NoteVerdict,
+  type StoryMeasure,
+  type StoryRow,
+  type StoryShare,
+  type UnsupportedNote,
+  type UpdateRun,
+  type UpdateScore,
+} from './updateScore.js'
 
 /** What one case may cost, reserved while it runs: the article step's judge, rewrite, checks, rounds and note, with room. */
 export const UPDATE_RESERVE_USD = 0.1
@@ -56,7 +68,13 @@ const NOTE_SCHEMA = versionedSchemaName('overview-update-note', noteJudgeSchema)
  */
 export type UpdateSource =
   | { kind: 'legacy'; stories(slugs: string[]): Promise<Map<string, UpdateStory | null>> }
-  | { kind: 'pool'; slugs: readonly string[]; stories: ReadonlyMap<string, UpdateStory | null> | null }
+  | {
+      kind: 'pool'
+      slugs: readonly string[]
+      stories: ReadonlyMap<string, UpdateStory | null> | null
+      /** Which stories pass-pool researched (`--pool-stories`); the stands' checkpoint stories when absent. */
+      scope?: PoolStoryScope
+    }
 
 export interface UpdateStepOptions {
   ctx: SuiteContext & Ledger
@@ -91,7 +109,7 @@ export interface UpdateStepReport {
   /** The changes the sanity check refused before each correction case planted one (`updatePlants.ts`). */
   refused: RefusedPlant[]
   /** Where the stories came from; for pass-pool's first passes, how many of the half's must entries (`updateSlugs`) they researched. */
-  source: { kind: 'legacy' } | { kind: 'pool'; covered: number; mustEntries: number }
+  source: { kind: 'legacy' } | { kind: 'pool'; covered: number; mustEntries: number; scope?: PoolStoryScope }
   /** Whether `stories` and `cases` are upper bounds (`updateCaseCeiling`): a dry run before pass-pool's passes ran. */
   ceiling: boolean
   /** Dry run: the desk estimate of the cases and the judge; null once the step ran. */
@@ -99,6 +117,9 @@ export interface UpdateStepReport {
   skipped: SkippedStory[]
   judge: { estimate: CallEstimate; stopped: string | null } | null
   score: UpdateScore
+  /** Each measure pooled over the runs with its story-level interval (`storyIntervals`), and each story's tallies; report only. */
+  intervals?: ({ name: StoryMeasure } & StoryShare)[]
+  storyRows?: StoryRow[]
 }
 
 /**
@@ -219,7 +240,7 @@ async function sourcedFixtures(
   }
   const researched = new Set(o.source.slugs)
   const only = new Set(all.filter(s => researched.has(s)))
-  const source = { kind: 'pool' as const, covered: only.size, mustEntries: all.length }
+  const source = { kind: 'pool' as const, covered: only.size, mustEntries: all.length, ...(o.source.scope ? { scope: o.source.scope } : {}) }
   if (o.source.stories === null) {
     if (!o.dryRun) throw new Error("update: the pass-pool step's first passes are missing: run pass-pool before update")
     return { fixtures: [], left: [], refused: [], source, ceiling: updateCaseCeiling(keys, { half: o.half, ...limit, only }) }
@@ -302,5 +323,16 @@ export async function runUpdateStep(o: UpdateStepOptions): Promise<{ report: Upd
     return rec.outcome === 'ok' ? rec.parsed : null
   }
   const judged = stopped ? runs : await Promise.all(asks.map(async a => (a.input ? { ...a.r, note: await ask(a.input) } : a.r)))
-  return { report: { ...base, deskUsd: null, skipped, judge: { estimate, stopped }, score: scoreUpdates(judged) }, runs: judged }
+  return {
+    report: {
+      ...base,
+      deskUsd: null,
+      skipped,
+      judge: { estimate, stopped },
+      score: scoreUpdates(judged),
+      intervals: storyIntervals(judged),
+      storyRows: storyRows(judged),
+    },
+    runs: judged,
+  }
 }

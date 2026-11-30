@@ -5,7 +5,7 @@ import type { UpdateRecord, UpdateResult } from '../../../services/researchPassL
 import type { SectionJudgment } from '../../../services/researchPassUpdate.js'
 import { researchView, type Article, type ArticleVersionData, type PoolFact, type PoolSource } from '../../../services/researchPool.js'
 import type { UpdateExpected, UpdateFixture } from './updateFixtures.js'
-import { scoreUpdates, type NoteVerdict, type UpdateRun } from './updateScore.js'
+import { bootstrapShare, scoreUpdates, storyIntervals, storyRows, type NoteVerdict, type UpdateRun } from './updateScore.js'
 
 const source = (ref: string): PoolSource => ({
   id: null,
@@ -424,5 +424,53 @@ describe('scoreUpdates', () => {
     ])
     expect(bar(s, 'flagged')).toMatchObject({ value: 0.5, met: false, spread: { n: 2 } })
     expect(scoreUpdates([]).bars.every(b => b.value === null && b.met === null)).toBe(true)
+  })
+})
+
+describe('bootstrapShare', () => {
+  it('resamples whole stories, the same way every time, around the pooled share', () => {
+    const stories = [
+      { hit: 3, of: 3 },
+      { hit: 2, of: 3 },
+      { hit: 0, of: 3 },
+      { hit: 3, of: 3 },
+      { hit: 3, of: 3 },
+    ]
+    const i = bootstrapShare(stories)
+    expect(i).toEqual(bootstrapShare(stories))
+    expect(i.share).toBeCloseTo(11 / 15)
+    expect(i.low).toBeLessThan(i.share!)
+    expect(i.high).toBeGreaterThan(i.share!)
+    expect(i.high).toBeLessThanOrEqual(1)
+    expect(i.stories).toBe(5)
+  })
+
+  it('has no width when every story agrees, and no share without a measured story', () => {
+    expect(
+      bootstrapShare([
+        { hit: 2, of: 2 },
+        { hit: 1, of: 1 },
+      ]),
+    ).toMatchObject({ share: 1, low: 1, high: 1, stories: 2 })
+    expect(bootstrapShare([{ hit: 0, of: 0 }])).toMatchObject({ share: null, low: null, high: null, stories: 0 })
+  })
+})
+
+describe('storyIntervals', () => {
+  const planted = fixture('wrong-number', strict({ sections: [{ label: 'Story paragraph 1', why: 'S1F1 corrected' }], demote: ['S1F1'] }))
+  const other = { ...planted, id: 'drought:wrong-number', slug: 'drought' }
+
+  it("pools each story's runs, then gives each bar's share over the stories with its interval, and the fixed lines' share", () => {
+    const fixed = updated({ note: { text: 'Other details were brought up to date.', fallback: true, problems: [], checked: 0, copied: 0, unsupported: 0 } })
+    const runs = [run(planted, updated(), good, 1), run(planted, updated(), good, 2), run(other, unchanged(), null, 1), run(other, fixed, good, 2)]
+    const by = new Map(storyIntervals(runs).map(i => [i.name, i]))
+    expect(by.get('flagged')).toMatchObject({ hit: 3, of: 4, stories: 2 })
+    expect(by.get('notes')).toMatchObject({ hit: 3, of: 3, share: 1, low: 1, high: 1 })
+    expect(by.get('fixed-lines')).toMatchObject({ hit: 1, of: 3 })
+    expect(by.get('demoted')).toMatchObject({ hit: 3, of: 4 })
+    expect(storyRows(runs).map(r => [r.slug, r.cases, r.flagged])).toEqual([
+      ['floods', 2, { hit: 2, of: 2 }],
+      ['drought', 2, { hit: 1, of: 2 }],
+    ])
   })
 })

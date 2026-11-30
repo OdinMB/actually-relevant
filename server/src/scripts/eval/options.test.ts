@@ -195,6 +195,7 @@ describe('parseOverviewOptions', () => {
       refreshFixtures: false,
       facts: 'research',
       half: 'all',
+      poolStories: 'checkpoints',
     })
     expect(OVERVIEW_DEFAULT_STEPS).toEqual(OVERVIEW_STEPS.filter(s => OVERVIEW_DEFAULT_STEPS.includes(s)))
   })
@@ -268,6 +269,16 @@ describe('parseOverviewOptions', () => {
     expect(parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,fact-check', '--facts', 'pool', '--half', 'judge']).facts).toBe('pool')
     expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'fact-check', '--facts', 'pool'])).toThrow(/name both pass-pool and fact-check/)
     expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool', '--facts', 'pool'])).toThrow(/--facts pool/)
+  })
+
+  it('takes --pool-stories update only with pass-pool and update alone: pass-pool then researches every must entry update reads', () => {
+    expect(parseOverviewOptions(['--out', 'x']).poolStories).toBe('checkpoints')
+    expect(parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update', '--pool-stories', 'update', '--half', 'judge']).poolStories).toBe('update')
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update', '--pool-stories', 'all'])).toThrow(
+      /--pool-stories must be one of checkpoints, update/,
+    )
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool', '--pool-stories', 'update'])).toThrow(/--pool-stories update/)
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update,stands', '--pool-stories', 'update'])).toThrow(/--pool-stories update/)
   })
 
   it('runs figure-check only when named, right after fact-check', () => {

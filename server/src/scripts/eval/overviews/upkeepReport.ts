@@ -22,7 +22,7 @@ const table = ['| Measure | Bar | Mean | Verdict |', '|---|---|---|---|']
 export function passPoolLines(r: PassPoolReport): string[] {
   const ran = r.stories - r.skipped.length
   return [
-    `Production's first pass, in memory, on ${r.stories} of the half's ${r.mustEntries} must entries (the newest ${MEMBERS_PER_CHECKPOINT} at each stands checkpoint): ${r.withFacts} gave offerable facts, ${r.facts} facts in all. Spend this run ${usd(r.costUsd)}${ran > 0 ? `, ${usd(r.costUsd / ran)} a story (a story the cache answered costs nothing)` : ''}.`,
+    `Production's first pass, in memory, on ${r.stories} of the half's ${r.mustEntries} must entries ${r.scope === 'update' ? 'the update step reads (`--pool-stories update`)' : `(the newest ${MEMBERS_PER_CHECKPOINT} at each stands checkpoint)`}: ${r.withFacts} gave offerable facts, ${r.facts} facts in all. Spend this run ${usd(r.costUsd)}${ran > 0 ? `, ${usd(r.costUsd / ran)} a story (a story the cache answered costs nothing)` : ''}.`,
     ...r.skipped.map(s => `- Not run: ${s.storyId}: ${cell(s.reason)}`),
     ...r.left.map(x => `- Left out: ${x.what}: ${cell(x.reason)}`),
   ]

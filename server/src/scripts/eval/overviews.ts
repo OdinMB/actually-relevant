@@ -288,7 +288,7 @@ async function main(): Promise<void> {
     /** The `update` step's stories: the `pass-pool` step's first passes whenever it runs beside it (null before they ran), else the legacy import. */
     const updateSource = (pooled: ReadonlyMap<string, UpdateStory | null> | null): UpdateSource =>
       runs('pass-pool')
-        ? { kind: 'pool', slugs: passPoolStories(keyFiles, opts.half, opts.limit).slugs, stories: pooled }
+        ? { kind: 'pool', slugs: passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories).slugs, stories: pooled, scope: opts.poolStories }
         : { kind: 'legacy', stories: updateStories }
     const updateOptions = (dryRun: boolean, source: UpdateSource): UpdateStepOptions => ({
       ctx,
@@ -343,9 +343,13 @@ async function main(): Promise<void> {
         )
       }
       if (runs('pass-pool')) {
-        const { slugs, mustEntries } = passPoolStories(keyFiles, opts.half, opts.limit)
+        const { slugs, mustEntries } = passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories)
+        const which =
+          opts.poolStories === 'update'
+            ? `the must entries the update step reads${opts.limit !== undefined ? ', a spread sample in turn from each development' : ''}`
+            : `the newest ${MEMBERS_PER_CHECKPOINT} at each stands checkpoint`
         console.log(
-          `pass-pool: ${slugs.length} of the half's ${mustEntries} must entries (the newest ${MEMBERS_PER_CHECKPOINT} at each stands checkpoint), one first pass each; at most ${usd(slugs.length * FIRST_PASS_RESERVE_USD)} at a first pass's ceiling`,
+          `pass-pool: ${slugs.length} of the half's ${mustEntries} must entries (${which}), one first pass each; at most ${usd(slugs.length * FIRST_PASS_RESERVE_USD)} at a first pass's ceiling`,
         )
       }
       if (runs('update')) {
@@ -505,6 +509,7 @@ async function main(): Promise<void> {
             tavily,
             files: keyFiles,
             half: opts.half,
+            scope: opts.poolStories,
             ...limit,
             inputs: passInputs,
             relevanceMin: config.selection.relevanceMin,
