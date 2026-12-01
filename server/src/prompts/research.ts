@@ -531,7 +531,6 @@ Write each item in <REPAIRS> again so that none of its problems remains, with th
 <REPAIR>
 - A claim no fact supports is left out, or the item cites a fact in <FACTS> that states it.
 - An item flagged for copying keeps its facts and says them in our own words, not in the source's phrasing, sentence structure or order, and not lightly reworded; a story paragraph may merge them with another source's facts.
-- New words never change a claim. The word a fact uses for a group, a place or a scope stays that word ('the lowest-income households' never becomes 'low-income families', 'coastal provinces' never 'seaside regions'), and so do its qualifiers and its dates; what changes is the sentence around them.
 - A key quote flagged here is taken again from a VOICE's QUOTE or a SENTENCE of the SOURCE it names, the same or another, keeping its words and the speaker that source gives them to.
 - The title, the summary and the blurb cite nothing. The summary keeps 40-70 words; the blurb keeps 25-30 words, never more than 230 characters, and opens with the development itself.
 </REPAIR>
@@ -615,7 +614,7 @@ Write the opening paragraph of the story in <STORY>: what happened, who did it, 
 <REQUIREMENTS>
 - Every claim is stated by a fact in <FACTS>, and the paragraph cites each fact it states. A qualifier a fact gives ('more than', 'nearly', 'proposed', 'since 2019') stays, and so does the word a fact uses for a group, a place or a scope ('the lowest-income households', 'coastal provinces').
 - A date is the day the facts give for the event. The day a source was published dates only what that source reports as happening that day or "today".
-- Say the facts in words of our own: never a statement's sentence lightly reworded, and never its order of points with words swapped for synonyms. Names, figures, units and technical terms stay as they are.
+- A statement is our record of a fact, not text to reuse: a code check fails the paragraph when it shares 12 words in a row with any statement, names and figures aside. Build each sentence anew: open it with another element than the statement does (the result, the place, the people affected), join facts the statements keep apart, and never reuse a statement's clause with words swapped for synonyms. Names, figures, units and technical terms stay as they are.
 - No quotation marks and no fact ids appear in the text.
 </REQUIREMENTS>
 
