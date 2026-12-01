@@ -100,14 +100,18 @@ export function afterRecheck(previous: CitationProblem[], pass: { problems: Cita
 /** The derived fields, by label, with the draft field each is. */
 const DERIVED = { Title: 'title', Summary: 'summary', Blurb: 'marketingBlurb' } as const satisfies Record<string, keyof Derived>
 
+/** The derived fields written again whatever they failed on (owner, 2026-12-01, ADR-0058): the rest only for copying. */
+const DERIVED_ON_ANY_FAILURE: ReadonlySet<string> = new Set(['Summary', 'Blurb'])
+
 /**
- * The title, summary and blurb still failing on copying alone after the repair rounds: these may be
- * written again from the kept story. One with a fact problem may not, and ends the run as before.
+ * The title, summary and blurb still failing after the repair rounds that may be written again from
+ * the kept story: a summary or blurb for any reason, a fact included (the kept paragraphs passed
+ * the fact check); a title only on copying alone, since one with a fact problem ends the run as before.
  */
 export function derivableLabels(problems: CitationProblem[]): string[] {
   return Object.keys(DERIVED).filter(label => {
     const own = problems.filter(p => p.label === label)
-    return own.length > 0 && own.every(p => p.kind === 'copying')
+    return own.length > 0 && (DERIVED_ON_ANY_FAILURE.has(label) || own.every(p => p.kind === 'copying'))
   })
 }
 

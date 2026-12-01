@@ -181,8 +181,8 @@ the rules below; the agent placed those marked.
   item's are against its evidence.
 - **A failure is a fact problem on an item the draft cannot do without**: it goes through the
   repair rounds as any failing item and, still failing after them, the run falls back
-  (`draft_failed_check`). It is never written again from the kept story, which only a copying
-  failure is (ADR-0058).
+  (`draft_failed_check`). A title failing so is never written again from the kept story; since
+  2026-12-01 a summary or blurb is, whatever it failed on (ADR-0058, second amendment).
 - **A bullet that cites nothing keeps its rule**: it has no evidence and is judged for support only
   once it carries a number hint. The key quote's handling is unchanged, and the title label, a topic
   of 1-3 words that states no claim, stays outside the checks (the agent's reading).

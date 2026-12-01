@@ -640,7 +640,7 @@ describe('researchStory', () => {
       const both = (p: string): FactCheck => ({
         items: allSupported(p).items.map(v => {
           const label = judgedLabels(p)[v.number - 1]
-          if (label === 'Summary') return { ...v, supported: false, problem: 'no source says it' }
+          if (label === 'Title') return { ...v, supported: false, problem: 'no source says it' }
           return label === 'Story paragraph 1' ? { ...v, copiedSentence: 'S0F1' } : v
         }),
       })
@@ -704,7 +704,7 @@ describe('researchStory', () => {
       const both = (p: string): FactCheck => ({
         items: allSupported(p).items.map(v => {
           const label = judgedLabels(p)[v.number - 1]
-          if (label === 'Summary') return { ...v, supported: false, problem: 'no source says it happened' }
+          if (label === 'Title') return { ...v, supported: false, problem: 'no source says it happened' }
           return label === 'Blurb' ? { ...v, copiedSentence: 'S1F2' } : v
         }),
       })
@@ -713,6 +713,33 @@ describe('researchStory', () => {
       })
       const r = await researchStory(story(), d)
       expect(fake.steps).not.toContain('derive')
+      expect(r.failedOn).toBe('Title')
+    })
+  })
+
+  describe('a summary or blurb still failing on a fact after the rounds (owner, 2026-12-01)', () => {
+    const derived = { title: 'A title not asked for', summary: 'Homes on solar need less from the grid.', marketingBlurb: 'A blurb not asked for' }
+    const overstated = judging('Summary', { supported: false, problem: 'no fact says demand fell by half' })
+
+    it('is written again from the kept story, checked once more, and kept when it passes', async () => {
+      const judge = (p: string) => (p.includes(derived.summary) ? allSupported(p) : overstated(p))
+      const { deps: d, fake } = deps({
+        responders: baseResponders({ write: twoParagraphs, 'fact-check': judge, rewrite: () => repair({}), derive: () => derived }),
+      })
+      const r = await researchStory(story(), d)
+      expect(r.verdict).toEqual({ kind: 'keep' })
+      expect(r.draft).toMatchObject({ title: twoParagraphs().title, summary: derived.summary, marketingBlurb: twoParagraphs().marketingBlurb })
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(r.checks.at(-1)?.rechecked).toEqual(['Summary'])
+    })
+
+    it('ends the run as before when the field written again still fails', async () => {
+      const { deps: d, fake } = deps({
+        responders: baseResponders({ write: twoParagraphs, 'fact-check': overstated, rewrite: () => repair({}), derive: () => derived }),
+      })
+      const r = await researchStory(story(), d)
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(r.verdict).toMatchObject({ kind: 'fallback', category: 'draft_failed_check' })
       expect(r.failedOn).toBe('Summary')
     })
   })

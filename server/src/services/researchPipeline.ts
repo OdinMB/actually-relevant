@@ -611,9 +611,10 @@ export async function recheck<D extends ArticleText>(draft: D, rewritten: string
 }
 
 /**
- * A title, summary or blurb still failing on copying alone after the rounds, written again from the
- * kept story paragraphs alone, which hold no source's words, and checked once more; only when
- * nothing else ends the run. The draft as last checked.
+ * A summary or blurb still failing after the rounds, for any reason, or a title still failing on
+ * copying alone (`derivableLabels`), written again from the kept story paragraphs alone, which hold
+ * no source's words and passed the fact check, and checked once more; only when nothing else ends
+ * the run. The draft as last checked.
  */
 async function deriveFields<D extends ArticleText>(draft: D, ctx: CheckContext, r: CheckState<D>): Promise<D> {
   const labels = derivableLabels(r.problems)
