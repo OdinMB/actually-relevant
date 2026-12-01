@@ -59,6 +59,14 @@ describe('updateLines', () => {
     expect(updateLines(report({ limit: 3 })).join('\n')).toContain('a smoke run, not evidence')
   })
 
+  it('says when the first passes were replayed from another folder, with the limit they were researched under', () => {
+    const saved = updateLines(
+      report({ source: { kind: 'pool', covered: 100, mustEntries: 178, scope: 'update', saved: { folder: '../g', limit: 100 } } }),
+    ).join('\n')
+    expect(saved).toContain("Each story's version is version 1 of a `pass-pool` first pass saved in `../g` and replayed (`--first-passes`), not run again")
+    expect(saved).toContain("pass-pool researches 100 of the half's 178 must entries, a spread sample (`--pool-stories update` with `--limit 100`")
+  })
+
   it('gives each run its fixed lines served and its notes the fact check found unsupported', () => {
     const c = (hit: number, of: number) => ({ hit, of, share: of === 0 ? null : hit / of })
     const run = {

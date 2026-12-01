@@ -292,6 +292,15 @@ describe('parseOverviewOptions', () => {
     expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update,stands', '--pool-stories', 'update'])).toThrow(/--pool-stories update/)
   })
 
+  it("takes --first-passes <folder> only with update alone: update replays that folder's saved first passes instead of a legacy import", () => {
+    expect(parseOverviewOptions(['--out', 'x']).firstPasses).toBeUndefined()
+    expect(parseOverviewOptions(['--out', 'x', '--steps', 'update', '--half', 'judge', '--first-passes', '../g']).firstPasses).toBe('../g')
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update', '--first-passes', '../g'])).toThrow(
+      /--first-passes replays saved first passes instead of running pass-pool: --steps takes update alone with it/,
+    )
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'update,link', '--first-passes', '../g'])).toThrow(/--steps takes update alone/)
+  })
+
   it('runs figure-check only when named, right after fact-check', () => {
     expect(OVERVIEW_DEFAULT_STEPS).not.toContain('figure-check')
     expect(parseOverviewOptions(['--out', 'x', '--steps', 'figure-check,fact-check,pass-pool', '--facts', 'pool']).steps).toEqual([

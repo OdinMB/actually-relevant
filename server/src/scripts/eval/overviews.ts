@@ -68,6 +68,7 @@ import {
   UPDATE_INPUTS_VERSION,
 } from './overviews/contextInputs.js'
 import { estimateFactCheck } from './overviews/factCheck.js'
+import { firstPassesFile, readFirstPasses, savedFirstPasses, writeFirstPasses } from './overviews/firstPasses.js'
 import { loadFactFixtures, reusableFixtures, type FactFixtures } from './overviews/factFixtures.js'
 import { loadGapCandidates, runGapDraftStep, type GapDraftStepOptions } from './overviews/gapDraft.js'
 import { checkGapKeyFiles } from './overviews/gapKeyCheck.js'
@@ -285,11 +286,26 @@ async function main(): Promise<void> {
       budgetUsd: opts.budget,
       onDone: r => console.log(`context: ${r.slug} run ${r.run}: ${r.result.status}, ${r.result.outcome ?? 'no outcome'}, ${r.result.boxes.length} cards`),
     })
-    /** The `update` step's stories: the `pass-pool` step's first passes whenever it runs beside it (null before they ran), else the legacy import. */
-    const updateSource = (pooled: ReadonlyMap<string, UpdateStory | null> | null): UpdateSource =>
-      runs('pass-pool')
+    /**
+     * The `update` step's stories: the `pass-pool` step's first passes whenever it runs beside it (null
+     * before they ran), those another run saved (`--first-passes`), else the legacy import.
+     */
+    const updateSource = (pooled: ReadonlyMap<string, UpdateStory | null> | null): UpdateSource => {
+      if (opts.firstPasses !== undefined) {
+        const saved = readFirstPasses(opts.firstPasses, opts.half)
+        console.log(`update: replaying ${saved.slugs.length} first passes saved in ${firstPassesFile(opts.firstPasses)}`)
+        return {
+          kind: 'pool',
+          slugs: saved.slugs,
+          stories: saved.stories,
+          scope: saved.scope,
+          saved: { folder: opts.firstPasses, ...(saved.limit !== undefined ? { limit: saved.limit } : {}) },
+        }
+      }
+      return runs('pass-pool')
         ? { kind: 'pool', slugs: passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories).slugs, stories: pooled, scope: opts.poolStories }
         : { kind: 'legacy', stories: updateStories }
+    }
     const updateOptions = (dryRun: boolean, source: UpdateSource): UpdateStepOptions => ({
       ctx,
       files: keyFiles,
@@ -522,6 +538,19 @@ async function main(): Promise<void> {
           poolUpdates = p.updates
           report.passPool = p.report
           console.log(`pass-pool: ${p.report.withFacts} of ${p.report.stories} stories gave offerable facts`)
+          // Saved, so --first-passes can replay these passes when a later change makes their calls unreachable
+          const savedFile = writeFirstPasses(
+            cacheDir,
+            savedFirstPasses({
+              half: opts.half,
+              scope: opts.poolStories,
+              ...limit,
+              slugs: passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories).slugs,
+              updates: p.updates,
+              savedAt: new Date().toISOString(),
+            }),
+          )
+          console.log(`pass-pool: saved the first passes to ${savedFile}`)
         } catch (err) {
           failed('pass-pool', err)
         }

@@ -74,6 +74,8 @@ export type UpdateSource =
       stories: ReadonlyMap<string, UpdateStory | null> | null
       /** Which stories pass-pool researched (`--pool-stories`); the stands' checkpoint stories when absent. */
       scope?: PoolStoryScope
+      /** Saved first passes replayed from another run (`--first-passes`): its folder and the `--limit` it researched under. */
+      saved?: { folder: string; limit?: number }
     }
 
 export interface UpdateStepOptions {
@@ -109,7 +111,7 @@ export interface UpdateStepReport {
   /** The changes the sanity check refused before each correction case planted one (`updatePlants.ts`). */
   refused: RefusedPlant[]
   /** Where the stories came from; for pass-pool's first passes, how many of the half's must entries (`updateSlugs`) they researched. */
-  source: { kind: 'legacy' } | { kind: 'pool'; covered: number; mustEntries: number; scope?: PoolStoryScope }
+  source: { kind: 'legacy' } | { kind: 'pool'; covered: number; mustEntries: number; scope?: PoolStoryScope; saved?: { folder: string; limit?: number } }
   /** Whether `stories` and `cases` are upper bounds (`updateCaseCeiling`): a dry run before pass-pool's passes ran. */
   ceiling: boolean
   /** Dry run: the desk estimate of the cases and the judge; null once the step ran. */
@@ -240,7 +242,13 @@ async function sourcedFixtures(
   }
   const researched = new Set(o.source.slugs)
   const only = new Set(all.filter(s => researched.has(s)))
-  const source = { kind: 'pool' as const, covered: only.size, mustEntries: all.length, ...(o.source.scope ? { scope: o.source.scope } : {}) }
+  const source = {
+    kind: 'pool' as const,
+    covered: only.size,
+    mustEntries: all.length,
+    ...(o.source.scope ? { scope: o.source.scope } : {}),
+    ...(o.source.saved ? { saved: o.source.saved } : {}),
+  }
   if (o.source.stories === null) {
     if (!o.dryRun) throw new Error("update: the pass-pool step's first passes are missing: run pass-pool before update")
     return { fixtures: [], left: [], refused: [], source, ceiling: updateCaseCeiling(keys, { half: o.half, ...limit, only }) }

@@ -101,10 +101,12 @@ function poolText(s: Extract<UpdateStepReport['source'], { kind: 'pool' }>, limi
 }
 
 /** Where the stories' versions and pools came from. */
-const sourceText = (s: UpdateStepReport['source'], limit?: number) =>
-  s.kind === 'pool'
-    ? `Each story's version is version 1 of the \`pass-pool\` step's first pass in this run, and its pool that pass's, with its fact check's verdicts; ${poolText(s, limit)}`
-    : "Each story's version is the one the legacy import makes; the facts it cites count as supported."
+const sourceText = (s: UpdateStepReport['source'], limit?: number) => {
+  if (s.kind !== 'pool') return "Each story's version is the one the legacy import makes; the facts it cites count as supported."
+  if (s.saved)
+    return `Each story's version is version 1 of a \`pass-pool\` first pass saved in \`${s.saved.folder}\` and replayed (\`--first-passes\`), not run again, and its pool that pass's, with its fact check's verdicts; ${poolText(s, s.saved.limit)}`
+  return `Each story's version is version 1 of the \`pass-pool\` step's first pass in this run, and its pool that pass's, with its fact check's verdicts; ${poolText(s, limit)}`
+}
 
 /** The dry run's line: the cases, at most where the passes have yet to run, where the stories come from, and the desk estimate. */
 export function updateEstimateLine(r: UpdateStepReport): string {

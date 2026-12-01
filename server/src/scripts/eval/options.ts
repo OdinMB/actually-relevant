@@ -430,6 +430,12 @@ export interface OverviewOptions {
    * `pass-pool` and `update` alone takes.
    */
   poolStories: PoolStoryScope
+  /**
+   * A folder whose saved first passes `update` replays (`overviews/firstPasses.ts`) instead of the
+   * legacy import, with `update` alone: the later pass measured on another run's first passes, paying
+   * only for the later pass and the note judge.
+   */
+  firstPasses?: string
   /** As in `EvalOptions`. */
   cap?: string
 }
@@ -467,6 +473,7 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
       facts: { type: 'string' },
       half: { type: 'string' },
       'pool-stories': { type: 'string' },
+      'first-passes': { type: 'string' },
       ...CAP_OPTION,
     },
   })
@@ -509,6 +516,10 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
       "--pool-stories update researches the update step's stories instead of the stands' checkpoints: --steps takes pass-pool,update alone with it",
     )
   }
+  const firstPasses = values['first-passes']
+  if (firstPasses !== undefined && !(steps.length === 1 && steps[0] === 'update')) {
+    throw new Error('--first-passes replays saved first passes instead of running pass-pool: --steps takes update alone with it')
+  }
   return {
     out: values.out,
     steps,
@@ -525,6 +536,7 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
     facts,
     half,
     poolStories,
+    ...(firstPasses !== undefined ? { firstPasses } : {}),
     cap: capOf(values.cap),
   }
 }
