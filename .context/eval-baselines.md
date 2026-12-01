@@ -4,6 +4,53 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## The article's judge and the opening paragraph, 2026-12-01
+
+The owner's second brief of the day. Three changes:
+- the article's fact check gets copying rules of its own (`ARTICLE_COPYING_RULES`; the shared prompt fenced byte for byte, its cached answers valid);
+- a rule there that a plain list of figures, and what a figure counts, are facts;
+- a first paragraph still failing after repair is written once more from its facts' statements (`rewriteLead`).
+
+A repair rule against synonym swaps was tried too. Same 60 stories, the same tune and held-out halves and 3 draws each as "Opening paragraphs" below. Each arm is seeded from the ledger of the arm it is compared with, so a pair shares the first draft. Cap `judge-split-2026-12-01` ($2; $1.28 spent). Reports: `DOCS/2026-12-01_judge/`.
+
+| Arm (code) | Tune 30 × 3 | Held-out 30 × 3 | All 180 | Wilson 95%, all |
+|---|---|---|---|---|
+| Names free, before this round (ffdfba3d) | 20 (7, 5, 8) | 23 (7, 7, 9) | 43 = 23.9% | 18.2–30.6% |
+| Judge rule + repair rule (`jr-`) | 26 (10, 8, 8) | 29 (11, 9, 9) | 55 = 30.6% | 24.3–37.6% |
+| … + the lead rewrite, first prompt (`cand-`, 0df9981c) | 21 (9, 5, 7) | 26 (10, 9, 7) | 47 = 26.1% | 20.2–33.0% |
+| Judge rule, no repair rule, no lead (`j0-`) | 21 (11, 7, 3) | 26 (9, 11, 6) | 47 = 26.1% | 20.2–33.0% |
+| **Judge rule + lead rewrite, sharper prompt (`jl-`, 8116b944, kept)** | **14 (7, 4, 3)**: 15.6% (9.5–24.4%) | **22 (9, 8, 5)**: 24.4% (16.7–34.3%) | **36 = 20.0%** | **14.8–26.4%** |
+
+**What the pairs show:**
+- **The lead rewrite pays.** `j0-` and `jl-` are the same draws, with only the lead call and its recheck added, and it keeps 11 runs (7 tune, 4 held-out). Most of them were:
+  - a date taken from a source's publication day ("the evidence does not establish that COP31 took place on November 12");
+  - a lead stating more than its facts ("can reverse" written as "reversed").
+
+  The kept leads often leave out the date.
+- **The lead's first prompt reused our statements.** Code statement-run fallbacks rose from 0 to 9 ("the Trump administration formally shuttered USAID on July 1, 2025, ending most of its programs and transferring its remaining functions to the State Department", 17 words). The sharper prompt names the 12-word run and asks for each sentence built anew.
+- **The repair rule hurts.** It keeps a fact's own words for its group, place or scope, its qualifiers and dates. With it, repairs repeat our statements: code statement-run fallbacks went from 0 to 7, and opening-paragraph fallbacks from 12 to 19. Dropped.
+- **The judge rule lowers flags, not fallbacks.** On the same first drafts, close-rendering flags fall 214 → 182 and follows-a-source flags 68 → 43. With it alone, fallbacks are 47 against 43. Those are different judge draws, so this is noise or a small cost: the judge's fact flags were 431 against 411. Kept for the false flags the owner asked to remove. Reverting it would be one line (`ARTICLE_COPYING_RULES = COPYING_RULES`).
+- **Held-out is the honest read.** Held-out moves 23 → 22, tune 20 → 14. The kept arm's gain over names free is mostly on the half its prompt was tuned on.
+- **Causes left in the kept arm** (36):
+  - no usable source: 15
+  - first paragraph: 12, of which 11 failed the check after repair and 1 failed on a key claim
+  - Summary: 8
+  - Blurb: 1
+
+  By cause, a fallback counted under each cause it names: the judge's fact verdicts 11, close rendering 10, code statement runs 4, follows a source 2. The summaries and blurbs that end runs mostly state more than their facts ("monitoring has widened", "rising regional tensions"). These are the writer's errors, and the fact verdicts are right.
+
+**Cost:**
+- A fresh article check and repairs from a names-free ledger: $0.10–0.17 a draw of 30.
+- A lead-prompt change alone: under $0.01 a draw.
+- Replaying an arm with a step switched off: $0.
+- Measured: the split replays tune run 1 from the earlier ledger at $0.00 with no model call.
+
+**Commands** (from `server/`, `OPENAI_API_KEY=proxy NODE_USE_ENV_PROXY=1`). First copy the paired arm's `.cache/calls.jsonl` into the new folder, then run:
+
+```
+npm run eval:research -- --out ../DOCS/2026-12-01_judge/<arm>-<tune|ho><k> --replay ../DOCS/2026-11-30_large-research --size 60 [--skip 30] --limit 30 [--run 2|3] --budget 2 --cap judge-split-2026-12-01
+```
+
 ## Opening paragraphs, 2026-12-01
 
 The owner's brief: lower the first pass's fallbacks (22 of 60 at d2f9a572) without weakening copy protection. The same 60 stories as `DOCS/2026-11-30_large-research`, the older 30 to tune (`--limit 30`) and the newer 30 held out (`--skip 30 --limit 30`), each replayed with `--replay` (`model-eval.md`), which pays only the article's write, checks and repair. Each arm had 3 draws: run 1 is the original article (cached), and runs 2 and 3 are fresh writes (`--run 2`, `--run 3`). A names-free run 2 or 3 starts from a copy of the baseline run's ledger, so it shares the baseline's first draft and first verdicts, and only what follows a changed code flag is paid. Baseline at e2bc5030 (production at d2f9a572); names-free at ffdfba3d. Cap `opening-2026-12-01` ($3; $2.25 spent). Reports: `DOCS/2026-12-01_opening/`.
