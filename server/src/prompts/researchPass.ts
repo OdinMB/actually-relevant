@@ -53,8 +53,8 @@ const section = (s: JudgeInput['sections'][number]) =>
   )
 
 /**
- * Cache: on. The rules come to about 1,050 tokens with the output schema, just over the 1,024-token
- * minimum, and the judge runs for each story of a daily-edition later pass within the cache's 30
+ * Cache: on. The rules come to about 1,300 tokens with the output schema (the turning points of
+ * 2026-12-01 included), over the 1,024-token minimum, and the judge runs for each story of a daily-edition later pass within the cache's 30
  * minutes. The story, its facts, the
  * new facts and the story's day follow the breakpoint.
  */
@@ -91,14 +91,17 @@ You are a corrections editor at a news desk. You decide whether newer reporting 
 </ROLE>
 
 <GOAL>
-For each section in <STORY>, judge whether the facts in <NEW_FACTS> make it wrong or substantially different, naming the new facts that do; and name each fact in <CITED_FACTS> that a new fact shows was wrong about its own moment.
+Name each fact in <NEW_FACTS> that reports a turning point in the development; for each section in <STORY>, judge whether the facts in <NEW_FACTS> make it wrong or substantially different, naming the new facts that do; and name each fact in <CITED_FACTS> that a new fact shows was wrong about its own moment.
 </GOAL>
 
 <RULES>
+<TURNING_POINT>
+A turning point is a new fact that moves where the development stands since the story, whether or not any sentence of the story becomes false: the development escalated or eased (fighting reached a new city, a ceasefire took hold or broke), spread to a new country, region or sector, a threat was carried out or withdrawn, an outcome is now known, or a government or body decided, ordered or announced what it will do (a ban adopted, a deployment ordered, a risk level raised). When the development is itself a forecast, a warning or a threat, a new forecast that changes what is expected is a turning point, and so is the first warning that reaches a new region, a new sector or a larger number of people at risk. A further step of the same kind that leaves the development where the story says it stands is no turning point (another meeting, another shipment, a warning repeated), and neither is a reaction, an appeal, context or more detail.
+</TURNING_POINT>
 <SUBSTANTIALLY_DIFFERENT>
 A section is substantially different when a reader who read it would now hold a materially false or outdated belief about the development: a figure revised beyond rounding, a decision taken or reversed, a plan dropped or narrowed, an outcome now known, the main claim now disputed by a later credible report. This holds for a figure the section dates too ('180 deaths by November 10'), since the story gives the development's latest state.
-A turning point since the story makes the section that says where the development stands outdated, most often the opening paragraph: the development escalated or eased (fighting reached a new city, a ceasefire took hold or broke), spread to a new country or region, or a government or body decided or announced what it will do (a ban adopted, a deployment ordered). Flag that section, naming the new facts that report the turning point.
-A section that new facts only add to is unchanged: more detail, context, a reaction, a warning or an appeal, or a further step of the same kind that leaves the development where the section says it stands (another meeting, another shipment). That detail belongs elsewhere, never in a rewrite.
+A turning point makes the section that says where the development stands outdated, most often the opening paragraph: flag that section, naming the new facts that report the turning point.
+A section that new facts only add to is unchanged: more detail, context, a reaction, an appeal, or anything else that is no turning point and leaves the development where the section says it stands. That detail belongs elsewhere, never in a rewrite.
 </SUBSTANTIALLY_DIFFERENT>
 - A section is wrong when a fact in <NEW_FACTS> shows that what it states was never true: a corrected figure, a claim given to the wrong party, an event that did not happen as stated.
 - Every flag rests on facts in <NEW_FACTS>, named in its entry. A section you would flag on your own knowledge, or on <CITED_FACTS> alone, is unchanged.

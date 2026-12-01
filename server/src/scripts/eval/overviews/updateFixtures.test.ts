@@ -198,6 +198,57 @@ describe('updateFixtures', () => {
     expect(k.expected).toEqual({ sections: [], facts: [], free: [], demote: [], strict: true })
   })
 
+  it("leaves out a turning point whose headline is a figure the first pass's draft does not state: that is the first pass's miss, not the later pass's", () => {
+    const lacking: AnswerKey = {
+      ...key,
+      entries: [
+        // The story's own value is in no section: the draft lost the figure
+        entry('floods-a', '2026-10-01', { values: [value(3800, '2026-10-01', '3,800 displaced')] }),
+        entry('floods-b', '2026-10-04', {
+          role: 'turning_point',
+          kind: 'spread',
+          title: 'Displaced top 9,000 as rains go on',
+          values: [value(9100, '2026-10-04', 'some 9,100')],
+        }),
+      ],
+    }
+    const k = updateFixtures([lacking], stories, { half: 'all' }).fixtures.find(f => f.kind === 'key')!
+    expect(k.lacking).toEqual(['spread: Displaced top 9,000 as rains go on'])
+    // Not strict: a rewrite it founds is neither expected nor a false one
+    expect(k.expected).toEqual({ sections: [], facts: [], free: [], demote: [], strict: false })
+  })
+
+  it('keeps a turning point whose figure the draft states, or whose headline gives no figure of its report', () => {
+    const states: AnswerKey = {
+      ...key,
+      entries: [
+        entry('floods-a', '2026-10-01', { values: [value(4000, '2026-10-01', 'displaced 4,000 people')] }),
+        entry('floods-b', '2026-10-04', {
+          role: 'turning_point',
+          kind: 'spread',
+          title: 'Displaced top 9,000',
+          values: [value(9100, '2026-10-04', 'some 9,100')],
+        }),
+      ],
+    }
+    const noFigure: AnswerKey = {
+      ...key,
+      entries: [
+        entry('floods-a', '2026-10-01', { values: [value(3800, '2026-10-01', '3,800 displaced')] }),
+        entry('floods-b', '2026-10-04', {
+          role: 'turning_point',
+          kind: 'response',
+          title: 'Army opens 12 relief camps',
+          values: [value(9100, '2026-10-04', 'some 9,100')],
+        }),
+      ],
+    }
+    for (const k of [states, noFigure].map(x => updateFixtures([x], stories, { half: 'all' }).fixtures.find(f => f.kind === 'key')!)) {
+      expect(k.lacking).toEqual([])
+      expect(k.expected.facts).toHaveLength(1)
+    }
+  })
+
   it("counts the version's cited facts supported, as the pass's check would leave them, and no other", () => {
     const facts = new Map(of('key').input.pool.facts.map(f => [f.ref, f.verdict]))
     expect([facts.get('S1F1'), facts.get('S1F2'), facts.get('S1F3')]).toEqual(['supported', 'supported', 'unjudged'])

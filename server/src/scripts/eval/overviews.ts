@@ -195,6 +195,8 @@ async function main(): Promise<void> {
     // A rescore makes no call: its end-event judge is answered from the cache, or not at all
     cacheOnly: opts.cacheOnly || opts.rescore,
     externalSpendUsd: () => tavily.creditsRecorded() * TAVILY_USD_PER_CREDIT,
+    // Replaying saved first passes, a later-pass call or a note verdict that folder already made answers from its cache, read only
+    ...(opts.firstPasses !== undefined ? { baseCacheFile: join(resolve(opts.firstPasses), '.cache', 'calls.jsonl') } : {}),
   })
   const session = lazySession()
   const skipped: { step: string; reason: string }[] = []

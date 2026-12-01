@@ -11,6 +11,14 @@ export const SECTION_VERDICTS = ['unchanged', 'wrong', 'substantially_different'
 export type SectionVerdict = (typeof SECTION_VERDICTS)[number]
 
 export const judgeSchema = z.object({
+  turningPoints: z
+    .array(
+      z.object({
+        factId: z.string().describe('The id of a fact in <NEW_FACTS> that reports a turning point, as <TURNING_POINT> defines it, e.g. "S7F2".'),
+        reason: z.string().describe('In one sentence, what turned: where the development stood in <STORY> and where this fact puts it now.'),
+      }),
+    )
+    .describe('Each fact in <NEW_FACTS> that reports a turning point in the development since the story. Empty when none does.'),
   sections: z
     .array(
       z.object({

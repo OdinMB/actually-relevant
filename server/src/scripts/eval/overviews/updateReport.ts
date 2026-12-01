@@ -178,6 +178,11 @@ export function updateLines(r: UpdateStepReport): string[] {
     ...(r.stated.length > 0
       ? [`- ${r.stated.length} turning point${r.stated.length === 1 ? '' : 's'} the story already states: left out of the expectations.`]
       : []),
+    ...((r.lacking ?? []).length > 0
+      ? [
+          `- ${r.lacking!.length} turning point${r.lacking!.length === 1 ? '' : 's'} on a figure the first pass's draft does not state: left out of the expectations (the first pass's miss).`,
+        ]
+      : []),
     ...(r.refused.length > 0
       ? [
           `- ${r.refused.length} planted values refused by the sanity check (${refusalCounts(r.refused)}); each correction case planted the next change that made sense, on the first cited fact a section states where one did.`,
@@ -238,6 +243,9 @@ export function updateLines(r: UpdateStepReport): string[] {
         ]
       : []),
     ...(r.stated.length > 0 ? ['**Turning points the story already states (left out):**', '', ...r.stated.map(s => `- ${s.id}: ${cell(s.what)}`), ''] : []),
+    ...((r.lacking ?? []).length > 0
+      ? ["**Turning points on a figure the first pass's draft does not state (left out):**", '', ...r.lacking!.map(s => `- ${s.id}: ${cell(s.what)}`), '']
+      : []),
     ...(r.refused.length > 0
       ? [
           '**Planted values the sanity check refused:**',

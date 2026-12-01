@@ -114,32 +114,78 @@ const ANY_MONTH = `(?:${MONTHS.map((_, m) => monthWord(m)).join('|')})`
 const MONTH_BEFORE = new RegExp(`${ANY_MONTH}\\s+$`)
 const MONTH_AFTER = new RegExp(`^(?:st|nd|rd|th)?\\s+(?:of\\s+)?${ANY_MONTH}`)
 
-/** The figures a statement gives: its numbers, less a year and a day of a month. */
-function figuresIn(statement: string): number {
-  let n = 0
+const SCALE: Record<string, number> = { million: 1e6, billion: 1e9, bn: 1e9 }
+
+/** The figures a statement gives in digits, scaled by a "million" or "billion" after them: its numbers, less a year and a day of a month. */
+function figuresIn(text: string): number[] {
+  // A date in digits ("2026-10-01", "10/01/2026") gives no figure
+  const statement = text.replace(/\b\d{4}-\d{1,2}(?:-\d{1,2})?\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g, ' ')
+  const out: number[] = []
   for (const m of statement.matchAll(/\d[\d,]*(?:\.\d+)?/g)) {
     const token = m[0].replace(/[,.]$/, '')
     const year = /^(?:19|20)\d{2}$/.test(token)
-    const day = /^\d{1,2}$/.test(token) && (MONTH_BEFORE.test(statement.slice(0, m.index)) || MONTH_AFTER.test(statement.slice(m.index + m[0].length)))
-    if (!year && !day) n++
+    const after = statement.slice(m.index + m[0].length)
+    const day = /^\d{1,2}$/.test(token) && (MONTH_BEFORE.test(statement.slice(0, m.index)) || MONTH_AFTER.test(after))
+    if (year || day) continue
+    const scale = /^\s*(million|billion|bn)\b/i.exec(after)?.[1]?.toLowerCase()
+    out.push(Number(token.replace(/,/g, '')) * (scale ? SCALE[scale]! : 1))
   }
-  return n
+  return out
 }
 
-/** A fact a figure line can give whole: a value and what it counts, and a statement with no other figure the record would leave out. */
-const isFigure = (f: LineFact | undefined): f is LineFact =>
-  !!f?.record && f.record.value !== null && f.record.counted.trim() !== '' && figuresIn(f.statement) <= (f.record.valueHigh !== null ? 2 : 1)
+const near = (a: number, b: number) => Math.abs(a - b) <= Math.abs(b) * 0.005
+
+/**
+ * A fact a figure line can give whole: a value and what it counts, and a statement whose every number
+ * in digits is that value (or the top of its range). A statement with another figure ("101 health
+ * zones and a ratio of 48.7%"), or whose digits are not the record's value (the record took "three
+ * million" where the statement's digits give "8.3 million" for another region), is written from its
+ * statement, so the line never keeps the one figure the record took and drops what changed.
+ */
+const isFigure = (f: LineFact | undefined): f is LineFact => {
+  const r = f?.record
+  if (!r || r.value === null || r.counted.trim() === '') return false
+  const values = [r.value, ...(r.valueHigh !== null ? [r.valueHigh] : [])]
+  return figuresIn(f.statement).every(n => values.some(v => near(n, v)))
+}
+
+/** Whether two figures give different values, so a line can say what changed between them. */
+const differs = (a: LineFact, b: LineFact) => !near(a.record!.value!, b.record!.value!) || (a.record!.valueHigh ?? null) !== (b.record!.valueHigh ?? null)
 const creditOf = (f: LineFact) => f.record?.credited.trim() || f.outlet
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const withDate = (d: string | null) => (d ? ` ${d}` : '')
 
-/** A figure, or a figure and the earlier one it corrects (no moment of its own) or follows (with its own date). */
+const FORECAST = /\bforecast(?:s|ed|ing)?\b/i
+const NAMES_OUTLOOK = /\b(?:forecasts?|projected|projections?|predicted|expected|outlook|chance|probability|could|may|might|would|will)\b/i
+
+/**
+ * What a line says the value counts: the record's counted thing, with "the forecast of" before it
+ * where the fact is a forecast its counted thing does not say it is ("Lake Powell's spring flow" of a
+ * forecast flow), so a forecast is never written as a measured value.
+ */
+function countedText(f: LineFact): string {
+  const counted = f.record!.counted.trim()
+  return FORECAST.test(`${f.statement} ${f.support}`) && !NAMES_OUTLOOK.test(counted) ? `the forecast of ${counted}` : counted
+}
+
+/**
+ * A figure, or a figure and the earlier one it follows (with its own date) or corrects. A correction
+ * says that newer reporting corrects the story's earlier figure ("Newer reporting from Bayline Press
+ * says the UN put … at 75 million, correcting this story's earlier figure of 50 million"), since a
+ * line that has the body report both values reads as the body revising itself.
+ */
 function figureLine(f: LineFact, earlier: { fact: LineFact; correction: boolean } | null): string {
   const counted = f.record!.counted.trim()
+  const what = countedText(f)
   const credit = creditOf(f)
-  const head = `${cap(credit)} put ${counted} at ${amount(f, counted)}${withDate(sentenceDate(f.record!.asOf, f.support, counted))}`
+  const value = `${what} at ${amount(f, counted)}${withDate(sentenceDate(f.record!.asOf, f.support, counted))}`
+  const head = `${cap(credit)} put ${value}`
   if (!earlier) return `${head}.`
   const e = earlier.fact
+  if (earlier.correction) {
+    const own = credit.toLowerCase() === f.outlet.toLowerCase()
+    return `Newer reporting from ${f.outlet} ${own ? 'puts' : `says ${credit.replace(/^The\b/, 'the')} put`} ${value}, correcting this story's earlier figure of ${amount(e, counted)}.`
+  }
   const same = creditOf(e).toLowerCase() === credit.toLowerCase()
   const then = earlier.correction ? null : sentenceDate(e.record!.asOf, e.support, counted)
   const dated = !earlier.correction && then !== null && sentenceDate(f.record!.asOf, f.support, counted) !== null
@@ -193,8 +239,9 @@ export function noteLines(facts: LineFact[], sectionsOf: (ref: string) => string
   for (const f of facts.filter(x => x.fresh)) {
     let text: string | null
     let factIds = [f.ref]
-    if (isFigure(f)) {
-      const corrected = f.corrects.map(r => byRef.get(r)).find(isFigure)
+    // A correction whose record does not hold what changed (no earlier figure, or the same value) is written from its statement
+    const corrected = isFigure(f) ? f.corrects.map(r => byRef.get(r)).find(e => isFigure(e) && differs(f, e)) : undefined
+    if (isFigure(f) && (f.corrects.length === 0 || corrected)) {
       const older = corrected ? undefined : f.newerThan.map(r => byRef.get(r)).find(isFigure)
       const e = corrected ?? older
       text = figureLine(f, e ? { fact: e, correction: corrected !== undefined } : null)

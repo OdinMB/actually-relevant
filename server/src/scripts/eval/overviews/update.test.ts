@@ -50,6 +50,8 @@ const fact = (ref: string, statement: string): PoolFact => ({
 
 const pool = { sources: [source], facts: [fact('S1F1', 'Floods hit the valley.'), fact('S1F2', 'Floods displaced 4,000 people.')] }
 
+const NOTE_LINE = 'Floods displaced 6,000 people, as of October 1, 2026, according to Bayline Press.'
+
 const article: Article = {
   titleLabel: 'Floods',
   title: 'Floods hit the valley',
@@ -234,8 +236,8 @@ describe('runUpdateStep', () => {
     const judged = ctx.calls.find(c => c.schemaName.startsWith('overview-update-note'))!.prompt
     expect(judged).toContain('Floods displaced 4,000 people.')
     expect(judged).toContain('<FACT id="S1F2" outlet="News" date="2026-10-01" contradicted="true">')
-    // The note: code's line from the added fact as production's structure step read it, its as-of the fixture's (none)
-    expect(runs[0]!.result.record.note?.text).toBe('Bayline Press put people displaced by the floods at 6,000.')
+    // The note: code's line from the added fact's statement, since the fact it corrects has no figure record to compare
+    expect(runs[0]!.result.record.note?.text).toBe(NOTE_LINE)
     expect(runs[0]!.result.record.calls.map(c => c.step)).toEqual(['judge', 'update', 'note'])
     expect(ctx.calls.filter(c => c.schemaName.includes('structure'))).toHaveLength(2)
     // The facts the note cites, as its record gives them
@@ -272,9 +274,7 @@ describe('the note lines the fact check found unsupported', () => {
       }
     }
     const { report, runs } = await runUpdateStep(options({ ctx: fakeEvalContext(flagsNote) }))
-    expect(runs[0]!.unsupported).toEqual([
-      { text: 'Bayline Press put people displaced by the floods at 6,000. (dropped)', problem: expect.stringContaining('No such count.') },
-    ])
+    expect(runs[0]!.unsupported).toEqual([{ text: `${NOTE_LINE} (dropped)`, problem: expect.stringContaining('No such count.') }])
     expect(runs[0]!.result.record.note).toMatchObject({ fallback: true })
     expect(report.score.runs[0]!.notes).toMatchObject({ unsupported: 0, flagged: 1, lines: { written: 1, dropped: 1, droppedUnsupported: 1 } })
   })

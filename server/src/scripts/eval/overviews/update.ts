@@ -108,6 +108,8 @@ export interface UpdateStepReport {
   unplaced: number
   /** Turning points a case's story already states, left out of the expectations: the case and the turning point. */
   stated: { id: string; what: string }[]
+  /** Turning points on a figure the first pass's draft does not state, left out of the expectations (`UpdateFixture.lacking`); absent in a report made before 2026-12-01. */
+  lacking?: { id: string; what: string }[]
   /** The changes the sanity check refused before each correction case planted one (`updatePlants.ts`). */
   refused: RefusedPlant[]
   /** Where the stories came from; for pass-pool's first passes, how many of the half's must entries (`updateSlugs`) they researched. */
@@ -284,6 +286,7 @@ export async function runUpdateStep(o: UpdateStepOptions): Promise<{ report: Upd
     cases,
     unplaced: fx.fixtures.reduce((n, f) => n + f.unplaced.length, 0),
     stated: fx.fixtures.flatMap(f => f.stated.map(what => ({ id: f.id, what }))),
+    lacking: fx.fixtures.flatMap(f => f.lacking.map(what => ({ id: f.id, what }))),
     refused: fx.refused,
     source: fx.source,
     ceiling: fx.ceiling !== null,

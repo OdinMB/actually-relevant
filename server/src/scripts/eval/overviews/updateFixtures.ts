@@ -83,6 +83,13 @@ export interface UpdateFixture {
   unplaced: string[]
   /** Turning points the story already states (`storyStates`): left out of the expectations. */
   stated: string[]
+  /**
+   * Turning points whose headline is a figure the first pass's draft does not state
+   * (`onFigureTheDraftLacks`): left out of the expectations, by the owner's step principle (each step
+   * assumes the one before it worked): a draft that kept its story's figure would have it updated as a
+   * section change, and the later pass adds no running figure a story never carried.
+   */
+  lacking: string[]
 }
 
 /** A change a correction case did not plant, and why (`updatePlants.ts`). */
@@ -245,6 +252,35 @@ export function storyStates(headline: string, text: string): boolean {
   return words.length >= 3 && words.filter(w => held.has(w)).length >= Math.ceil(words.length * STATED_SHARE)
 }
 
+/** The numbers a headline gives in digits, years left out: "Cases top 4,000 in 2026" → [4000]. */
+function headlineNumbers(title: string): number[] {
+  return [...title.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map(m => Number(m[0].replace(/,/g, ''))).filter(n => !(n >= 1900 && n <= 2100 && Number.isInteger(n)))
+}
+
+/** How far a headline's round number may sit from the value it stands for ("top 4,000" for 4,053). */
+export const HEADLINE_VALUE_SHARE = 0.1
+
+/**
+ * Whether a turning point's headline is a figure the first pass's draft does not state: its
+ * headline gives, within `HEADLINE_VALUE_SHARE`, a value its own entry reports, and for each figure
+ * it so gives, the story's own entry has a value of that figure whose quote no section holds (the
+ * draft lost it) and none whose quote a section holds. A headline that gives no figure of its report
+ * ("Army opens 12 relief camps") is about its event, and stays expected. Pure.
+ */
+export function onFigureTheDraftLacks(turning: AnswerKey['entries'][number], own: AnswerKey['entries'][number], items: DraftItem[]): boolean {
+  const numbers = headlineNumbers(turning.title)
+  const given = new Set(
+    turning.values
+      .filter(v => v.matches && v.value !== 0 && numbers.some(n => Math.abs(n - v.value) <= Math.abs(v.value) * HEADLINE_VALUE_SHARE))
+      .map(v => v.figure),
+  )
+  if (given.size === 0) return false
+  return [...given].every(figure => {
+    const mine = own.values.filter(v => v.matches && v.figure === figure)
+    return mine.length > 0 && mine.every(v => sectionOf(items, v.quote) === null)
+  })
+}
+
 /** A fact's moment: its as-of, else its source's day, else the story's. */
 function momentOf(f: PoolFact, sources: ReadonlyMap<string, PoolSource>, storyDay: string): string {
   const day = /^\d{4}-\d{2}-\d{2}/.exec(sources.get(f.sourceRef)?.date ?? '')?.[0]
@@ -281,7 +317,10 @@ function pickCorrection(
  * `UPDATE_WINDOW_DAYS` (at most `MAX_LATER_ENTRIES`), the new facts their matching figure values and
  * turning points give, and each turning point's index in those facts. Pure.
  */
-export function laterFacts(key: AnswerKey, index: number): { later: AnswerKey['entries']; add: NewFact[]; turning: { at: number; why: string }[] } {
+export function laterFacts(
+  key: AnswerKey,
+  index: number,
+): { later: AnswerKey['entries']; add: NewFact[]; turning: { at: number; why: string; entry: AnswerKey['entries'][number] }[] } {
   const entry = key.entries[index]!
   const figures = new Map(key.figures.map(f => [f.key, f]))
   const until = plusDays(entry.date, UPDATE_WINDOW_DAYS)
@@ -290,7 +329,7 @@ export function laterFacts(key: AnswerKey, index: number): { later: AnswerKey['e
     .filter(e => e.join === 'must' && e.date > entry.date && e.date <= until)
     .slice(0, MAX_LATER_ENTRIES)
   const add: NewFact[] = []
-  const turning: { at: number; why: string }[] = []
+  const turning: { at: number; why: string; entry: AnswerKey['entries'][number] }[] = []
   for (const e of later) {
     const base = { url: storyUrl(e.slug), title: e.title, outlet: EVAL_OUTLETS.later, date: e.date, relation: 'same-development' }
     for (const v of e.values.filter(v => v.matches)) {
@@ -306,7 +345,7 @@ export function laterFacts(key: AnswerKey, index: number): { later: AnswerKey['e
       })
     }
     if (e.role === 'turning_point') {
-      turning.push({ at: add.length, why: `${e.kind ?? 'turning point'}: ${e.title}` })
+      turning.push({ at: add.length, why: `${e.kind ?? 'turning point'}: ${e.title}`, entry: e })
       add.push({ ...base, statement: e.title, sentence: e.title, measures: '', asOf: null })
     }
   }
@@ -329,7 +368,7 @@ function storyCases(key: AnswerKey, index: number, story: UpdateStory): { fixtur
     kind: UpdateCaseKind,
     add: NewFact[],
     expected: (refs: string[]) => UpdateExpected,
-    left: Pick<UpdateFixture, 'unplaced' | 'stated'> = { unplaced: [], stated: [] },
+    left: Pick<UpdateFixture, 'unplaced' | 'stated' | 'lacking'> = { unplaced: [], stated: [], lacking: [] },
   ): UpdateFixture => {
     const next = withNewFacts(pool, add)
     return {
@@ -358,7 +397,8 @@ function storyCases(key: AnswerKey, index: number, story: UpdateStory): { fixtur
     }
     const text = items.map(i => i.text).join('\n')
     const told = turning.filter(t => storyStates(add[t.at]!.statement, text))
-    const required = turning.filter(t => !told.includes(t))
+    const lacking = turning.filter(t => !told.includes(t) && onFigureTheDraftLacks(t.entry, entry, items))
+    const required = turning.filter(t => !told.includes(t) && !lacking.includes(t))
     out.push(
       fixture(
         'key',
@@ -373,9 +413,10 @@ function storyCases(key: AnswerKey, index: number, story: UpdateStory): { fixtur
           })),
           free: [],
           demote: [],
-          strict: required.length === 0,
+          // A turning point left out for a figure the draft lacks may still found a rewrite: neither expected nor a false one
+          strict: required.length === 0 && lacking.length === 0,
         }),
-        { unplaced, stated: told.map(t => t.why) },
+        { unplaced, stated: told.map(t => t.why), lacking: lacking.map(t => t.why) },
       ),
     )
   }

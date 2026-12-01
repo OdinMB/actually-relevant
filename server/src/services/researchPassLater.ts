@@ -184,7 +184,7 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const old = input.pool.facts.filter(f => !input.fresh.has(f.ref) && usable(f))
 
   // The judge, when the pass found anything: nothing new can make a section wrong
-  let judged: JudgeAnswer = { sections: [], contradicted: [] }
+  let judged: JudgeAnswer = { turningPoints: [], sections: [], contradicted: [] }
   if (fresh.length > 0) {
     const items = draftItems(article)
     const citedIds = new Set(items.flatMap(i => i.factIds))
@@ -213,7 +213,7 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const pool = { sources: input.pool.sources, facts: input.pool.facts.map(f => (demotedNow.has(f.ref) ? { ...f, status: 'demoted' as const } : f)) }
   const demoted = new Map(pool.facts.filter(f => f.status === 'demoted').map(f => [f.ref, demotedNow.get(f.ref)?.reason ?? earlierReason(f)]))
   const freshRefs = new Set(fresh.map(f => f.ref))
-  const plan = rewriteTargets(article, judged.sections, { fresh: freshRefs, demoted })
+  const plan = rewriteTargets(article, judged.sections, { fresh: freshRefs, demoted }, judged.turningPoints)
   record.judgments = plan.judgments
   if (plan.targets.length === 0) return done('unchanged')
 

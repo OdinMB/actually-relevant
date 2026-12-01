@@ -126,13 +126,17 @@ const FOLLOWS_OPENING = new Set(['Title', 'Summary', 'Blurb'])
  * The sections a later pass rewrites, in the article's order. A section citing a demoted fact (`demoted`:
  * this pass's and any earlier pass's) is always a target. One the judge flags is a target only when
  * the facts it names include one this pass found (`fresh`) or one demoted; otherwise it is
- * `unfounded` and stays as it is, so a rewrite always rests on a fact found since. When the first
- * paragraph is a target, the title, summary and blurb are taken up too, to be checked against it.
+ * `unfounded` and stays as it is, so a rewrite always rests on a fact found since. A turning point
+ * the judge names (`turningPoints`), a fact this pass found that no rewritten section rests on, goes
+ * to the first paragraph, the one that says where the development stands (`routeTurningPoints`).
+ * When the first paragraph is a target, the title, summary and blurb are taken up too, to be checked
+ * against it.
  */
 export function rewriteTargets(
   article: ArticleText,
   judged: JudgeAnswer['sections'],
   facts: { fresh: ReadonlySet<string>; demoted: ReadonlyMap<string, string> },
+  turningPoints: JudgeAnswer['turningPoints'] = [],
 ): RewritePlan {
   const answers = new Map<string, JudgeAnswer['sections'][number]>()
   for (const s of judged) if (!answers.has(s.label)) answers.set(s.label, s)
@@ -164,6 +168,7 @@ export function rewriteTargets(
     targets.push(problem(`${what} for newer reporting (${founding.join(', ')}): ${base.reason || 'the newer facts change what it states'}`, 'judge'))
   }
 
+  routeTurningPoints(items, judgments, targets, turningPoints, facts.fresh)
   const standing = [...targets]
   if (targets.some(t => t.label === OPENING)) {
     for (const j of judgments) {
@@ -176,6 +181,45 @@ export function rewriteTargets(
   const order = new Map(items.map((i, n) => [i.label, n]))
   targets.sort((a, b) => order.get(a.label)! - order.get(b.label)!)
   return { judgments, targets, standing }
+}
+
+const REWRITTEN: ReadonlySet<SectionOutcome> = new Set(['rewrite', 'demoted-fact'])
+
+/**
+ * The judge's turning points that no rewritten section rests on, each a fact this pass found, sent to
+ * the first paragraph: a turning point leaves where the development stands outdated even when no
+ * sentence of the story becomes false, and the judge, asked section by section, often leaves every
+ * section unchanged for one (the update eval's misses of 2026-11-30, `.context/research-passes.md`).
+ * The paragraph becomes a `rewrite` resting on them, or an existing rewrite of it takes them on too.
+ */
+function routeTurningPoints(
+  items: { label: string; text: string }[],
+  judgments: SectionJudgment[],
+  targets: CitationProblem[],
+  turningPoints: JudgeAnswer['turningPoints'],
+  fresh: ReadonlySet<string>,
+) {
+  const resting = new Set(judgments.filter(j => REWRITTEN.has(j.outcome)).flatMap(j => j.founding))
+  const routed = new Map<string, string>()
+  for (const t of turningPoints) {
+    if (!fresh.has(t.factId) || resting.has(t.factId) || routed.has(t.factId)) continue
+    routed.set(t.factId, t.reason.trim() || 'the development has moved on')
+  }
+  const opening = judgments.find(j => j.label === OPENING)
+  if (routed.size === 0 || !opening) return
+  const why = [...routed].map(([id, reason]) => `a turning point since the story (${id}): ${reason}`).join('; ')
+  const ask = `${why}; say where the development stands now`
+  if (REWRITTEN.has(opening.outcome)) {
+    opening.founding.push(...routed.keys())
+    const target = targets.find(t => t.label === OPENING)!
+    target.problem = `${target.problem}; ${ask}`
+    return
+  }
+  opening.outcome = 'rewrite'
+  opening.founding = [...routed.keys()]
+  opening.reason = why
+  const item = items.find(i => i.label === OPENING)!
+  targets.push({ label: OPENING, text: item.text, problem: ask, kind: 'fact', by: 'judge' })
 }
 
 // ---------------------------------------------------------------------------
@@ -327,13 +371,22 @@ const listed = (items: string[]) => (items.length <= 1 ? (items[0] ?? '') : `${i
  * changed, each by where it was, as the Update's earlier texts are. No new text then needs approval.
  */
 export function fallbackNote(changes: VersionChange[], outlets: string[]): string {
-  const shown = changes.filter(c => isPageSection(c.section))
-  const named = shown.length > 0 ? shown : changes
+  // A section whose text stayed the same changed its sources only: it is never called rewritten
+  const sourcesOnly = (c: VersionChange) => c.after !== null && c.after.text === c.before?.text
+  const textChanged = changes.filter(c => !sourcesOnly(c))
+  const pick = (cs: VersionChange[]) => {
+    const shown = cs.filter(c => isPageSection(c.section))
+    return shown.length > 0 ? shown : cs
+  }
+  const named = pick(textChanged)
   const rewritten = named.filter(c => c.after !== null).map(c => c.from)
   const removed = named.filter(c => c.after === null).map(c => c.from)
-  const what = [...(rewritten.length > 0 ? [`${listed(rewritten)} rewritten`] : []), ...(removed.length > 0 ? [`${listed(removed)} removed`] : [])].join(
-    ' and ',
-  )
+  const recited = textChanged.length === 0 ? pick(changes).map(c => c.from) : []
+  const what = [
+    ...(rewritten.length > 0 ? [`${listed(rewritten)} rewritten`] : []),
+    ...(removed.length > 0 ? [`${listed(removed)} removed`] : []),
+    ...(recited.length > 0 ? [`the sources of ${listed(recited)} revised`] : []),
+  ].join(' and ')
   const from = [...new Set(outlets.filter(Boolean))]
   return `Updated: ${what || 'the story revised'} after new reporting${from.length > 0 ? ` from ${listed(from)}` : ''}.`
 }

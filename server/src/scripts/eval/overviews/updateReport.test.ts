@@ -13,6 +13,7 @@ const report = (over: Partial<UpdateStepReport> = {}): UpdateStepReport => ({
   cases: { key: 3, 'wrong-number': 4, 'wrong-year': 2, benign: 4 },
   unplaced: 1,
   stated: [],
+  lacking: [],
   refused: [],
   source: { kind: 'legacy' },
   ceiling: false,
@@ -130,6 +131,13 @@ describe('updateLines', () => {
     expect(text).toContain('- 3 planted values refused by the sanity check (day 1, share 1, period 1)')
     expect(text).toContain('- floods-a:key: response: Army opens relief camps')
     expect(text).toContain('- floods-a wrong-number: 22 → 33: a day of the month')
+  })
+
+  it("lists the turning points left out as a figure the first pass's draft lacks", () => {
+    const text = updateLines(report({ lacking: [{ id: 'floods-a:key', what: 'spread: Displaced top 9,000' }] })).join('\n')
+    expect(text).toContain("- 1 turning point on a figure the first pass's draft does not state: left out of the expectations (the first pass's miss).")
+    expect(text).toContain("**Turning points on a figure the first pass's draft does not state (left out):**")
+    expect(text).toContain('- floods-a:key: spread: Displaced top 9,000')
   })
 
   it('says when the judge did not run, and gives the report its section', () => {

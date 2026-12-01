@@ -151,7 +151,7 @@ const checking =
 const judging =
   (over: Partial<JudgeAnswer> = {}): Answer =>
   () =>
-    ({ sections: [], contradicted: [], ...over }) satisfies JudgeAnswer
+    ({ turningPoints: [], sections: [], contradicted: [], ...over }) satisfies JudgeAnswer
 const repairing =
   (...repairs: Repair['items']): Answer =>
   () =>
@@ -161,11 +161,21 @@ const choosing =
   () =>
     ({ lines, namesEveryChange }) satisfies NoteAnswer
 
-/** The lines a note prompt offers, by id. */
-const offeredLines = (prompt: string) =>
-  Object.fromEntries([...prompt.matchAll(/<LINE id="(L\d+)" sections="([^"]*)">([^<]*)<\/LINE>/g)].map(m => [m[1]!, { sections: m[2]!, text: m[3]! }]))
+const unescaped = (text: string) =>
+  text
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
 
-const CORRECTION = 'The education ministry put schools closed by smoke at 12; Member had reported 40.'
+/** The lines a note prompt offers, by id, as code wrote them (the prompt escapes them). */
+const offeredLines = (prompt: string) =>
+  Object.fromEntries(
+    [...prompt.matchAll(/<LINE id="(L\d+)" sections="([^"]*)">([^<]*)<\/LINE>/g)].map(m => [m[1]!, { sections: m[2]!, text: unescaped(m[3]!) }]),
+  )
+
+const CORRECTION = "Newer reporting from Agency says the education ministry put schools closed by smoke at 12, correcting this story's earlier figure of 40."
 
 const schoolsWrong = judging({
   sections: [{ label: 'Story paragraph 2', verdict: 'wrong', factIds: ['S5F2'], reason: 'Only 12 schools closed.' }],
@@ -274,6 +284,21 @@ describe('updateArticle', () => {
     expect(offeredLines(note).L1).toEqual({ sections: 'Story paragraph 1', text: 'The agency put area burned in Sumatra at 3.1 million hectares.' })
     expect(r.next!.note.text).toBe(`The agency put area burned in Sumatra at 3.1 million hectares. ${OTHER_DETAILS}`)
     expect(r.record.note).toMatchObject({ text: r.next!.note.text, fallback: false, factIds: ['S5F1'] })
+  })
+
+  it('rewrites the opening paragraph for a turning point the judge names while it leaves every section unchanged', async () => {
+    const fake = fakeDeps({
+      ...defaults,
+      judge: judging({ turningPoints: [{ factId: 'S5F1', reason: 'The fires spread to 3.1 million hectares.' }] }),
+      update: repairing({ label: 'Story paragraph 1', text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] }),
+    })
+    const r = await updateArticle(input(), fake.deps)
+    expect(r.outcome).toBe('updated')
+    expect(r.record.judgments.find(j => j.label === 'Story paragraph 1')).toMatchObject({ outcome: 'rewrite', founding: ['S5F1'] })
+    const update = fake.calls.find(c => c.step === 'update')!.prompt
+    const repairs = update.slice(update.lastIndexOf('<REPAIRS>'), update.lastIndexOf('</REPAIRS>'))
+    expect(repairs).toContain('a turning point since the story (S5F1): The fires spread to 3.1 million hectares.; say where the development stands now')
+    expect(r.next!.article.story[0]).toEqual({ text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] })
   })
 
   it("offers no line code's copying check refuses: a long statement repeats its own fact's words", async () => {
