@@ -175,7 +175,7 @@ const offeredLines = (prompt: string) =>
     [...prompt.matchAll(/<LINE id="(L\d+)" sections="([^"]*)">([^<]*)<\/LINE>/g)].map(m => [m[1]!, { sections: m[2]!, text: unescaped(m[3]!) }]),
   )
 
-const CORRECTION = "Newer reporting from Agency says the education ministry put schools closed by smoke at 12, correcting this story's earlier figure of 40."
+const CORRECTION = "Reporting from Agency says the education ministry put schools closed by smoke at 12, correcting this story's earlier figure of 40."
 
 const schoolsWrong = judging({
   sections: [{ label: 'Story paragraph 2', verdict: 'wrong', factIds: ['S5F2'], reason: 'Only 12 schools closed.' }],

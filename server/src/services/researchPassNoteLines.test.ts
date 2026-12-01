@@ -78,7 +78,7 @@ describe('noteLines', () => {
     expect(out).toEqual([
       {
         id: 'L1',
-        text: "Newer reporting from Bayline Press says Lebanon's Health Ministry put deaths in Nabi Chit at 62 as of March 8, correcting this story's earlier figure of 41.",
+        text: "Reporting from Bayline Press says Lebanon's Health Ministry put deaths in Nabi Chit at 62 as of March 8, correcting this story's earlier figure of 41.",
         factIds: ['S6F1', 'S1F2'],
         sections: ['Story paragraph 1'],
       },
@@ -86,7 +86,7 @@ describe('noteLines', () => {
     // Credited to no body, the outlet's own figure
     const own = nabiChit(62, { ref: 'S6F1', fresh: true, outlet: 'Bayline Press', corrects: ['S1F2'], record: { ...now.record!, credited: '' } })
     expect(texts(lines([own, nabiChit(41)]))).toEqual([
-      "Newer reporting from Bayline Press puts deaths in Nabi Chit at 62 as of March 8, correcting this story's earlier figure of 41.",
+      "Reporting from Bayline Press puts deaths in Nabi Chit at 62 as of March 8, correcting this story's earlier figure of 41.",
     ])
   })
 

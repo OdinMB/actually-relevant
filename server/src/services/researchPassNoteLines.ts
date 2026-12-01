@@ -170,9 +170,10 @@ function countedText(f: LineFact): string {
 
 /**
  * A figure, or a figure and the earlier one it follows (with its own date) or corrects. A correction
- * says that newer reporting corrects the story's earlier figure ("Newer reporting from Bayline Press
- * says the UN put … at 75 million, correcting this story's earlier figure of 50 million"), since a
- * line that has the body report both values reads as the body revising itself.
+ * says that a report corrects the story's earlier figure ("Reporting from Bayline Press says the UN
+ * put … at 75 million, correcting this story's earlier figure of 50 million"), since a line that has
+ * the body report both values reads as the body revising itself. It never calls the report newer:
+ * the fact check refused that where the evidence does not date it after the corrected one.
  */
 function figureLine(f: LineFact, earlier: { fact: LineFact; correction: boolean } | null): string {
   const counted = f.record!.counted.trim()
@@ -184,7 +185,7 @@ function figureLine(f: LineFact, earlier: { fact: LineFact; correction: boolean 
   const e = earlier.fact
   if (earlier.correction) {
     const own = credit.toLowerCase() === f.outlet.toLowerCase()
-    return `Newer reporting from ${f.outlet} ${own ? 'puts' : `says ${credit.replace(/^The\b/, 'the')} put`} ${value}, correcting this story's earlier figure of ${amount(e, counted)}.`
+    return `Reporting from ${f.outlet} ${own ? 'puts' : `says ${credit.replace(/^The\b/, 'the')} put`} ${value}, correcting this story's earlier figure of ${amount(e, counted)}.`
   }
   const same = creditOf(e).toLowerCase() === credit.toLowerCase()
   const then = earlier.correction ? null : sentenceDate(e.record!.asOf, e.support, counted)
