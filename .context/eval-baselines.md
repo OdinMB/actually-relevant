@@ -4,6 +4,40 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Update bars, 2026-12-01
+
+The two `update` bars the larger measurement of 2026-11-30 missed (below), on the same 69 stories, 178 cases and 3 runs, at 1783b19d. **Only the later pass and the note judge were paid**: the first passes are the 2026-11-30 measurement's own, saved after the fact by its code (004db37a, cache-only, the save cherry-picked onto it), which reproduced its numbers exactly (flagged 319 / 378, notes 199 / 231), and replayed with `--first-passes` (`model-eval.md`, "Replaying saved first passes"). Production changed after d2f9a572 (research's prompts and checks), so the first passes could no longer be replayed from the cache; the later pass is unchanged by those changes.
+
+**What changed** (`.context/research-passes.md`, "The later pass", steps 1, 3 and 6):
+- The judge names each new fact reporting a turning point (`turningPoints`), and code sends one no rewrite rests on to the opening paragraph (`routeTurningPoints`). Causes read in the 2026-11-30 report: of the 56 turning-point misses, about a third were decisions or escalations with every section judged unchanged (WHO's risk raised, yuan payments, the escort plan, drones on Bahrain's radar, Peru's anchovy ban, the US–Iran pause); about 15–18 warnings and forecasts in the Pacific-warming development, which the rule then counted as detail; the rest rewrites resting on other facts.
+- The eval leaves out a turning point on a figure the first pass's draft does not state (`lacking`; the owner's step principle, `model-eval.md`). It left out 7 turning points (21 case runs): eastern Congo's toll milestones (4), "Death toll tops 1,300" in two stories, "Congo death toll tops 4,000", and Lebanon's "uprooting 800,000".
+- Note lines: a correction reads "Newer reporting from Bayline Press says UNICEF put … at 1.7 billion, correcting this story's earlier figure of 1.1 billion." (before: "The UN put … at 75 million; it had reported 50 million.", read as the body revising itself); a figure line needs every digit of its statement to be the record's value, and a correction whose record does not hold what changed is written from its statement (before: "Bayline Press put confirmed Ebola cases … at 1; Outbreak News Today had reported 1." where the age changed); a forecast keeps its name; the fixed line never calls a sources-only change rewritten.
+
+| Bar | Target | 2026-11-30 | Now (pooled) | 95% interval (stories) | Runs | Verdict |
+|---|---|---|---|---|---|---|
+| Expected changes flagged | ≥ 90% | 84.4% (319/378; 77.6–90.5%) | 95.8% (342/357) | 92.5–98.7% | 95.0–97.5% | met |
+| … counting the 21 left-out turning-point runs as misses | | | 90.5% (342/378) | not computed | | the exclusion is not what meets the bar, but without it the bar is barely met |
+| False rewrites | ≤ 10% | 4.2% | 4.8% (180/3750) | 3.1–6.7% | 4.5–5.1% | met |
+| Unchanged sections identical | 100% | 100% | 100% | | | met |
+| Planted contradictions demoted | ≥ 90% | 96.5% | 96.5% (194/201) | 92.2–100% | 95.5–97.0% | met |
+| False demotions | ≤ 5% | 0.6% | 0.6% (3/534) | 0.0–1.8% | 0.6% | met |
+| Notes accurate and complete (a fixed line: accurate) | ≥ 90% | 86.1% (199/231; 79.7–91.8%) | 94.8% (272/287) | 91.3–97.6% | 91.7–96.8% | met |
+| Served notes with an unsupported line | none | 0 | 0 / 287 | | | met |
+| Notes' copying share less sections' | ≤ 0 | −21.3 points | −2.6 points | | −5.5 to −1.0 | met |
+
+- **Turning points:** met 38–41 of 43 a run (on their own fact 31–34). Still missed (15 over the runs): the Pacific-warming warnings "could drive storms and wildfires", "UN warns fossil fuels intensify global heat crisis" and "Record Pacific heat threatens southern African maize" with no section rewritten, NOAA's record forecast and "Iran attacks tankers as oil tops $100" with rewrites resting on other facts, the two-shots trial once, and the 1981 → 1980 plant (a period claim) in every run.
+- **Notes:** more served (287 against 231: more updates), fixed lines 53.0% (43.8–62.7%) against 60.6%. Short (15): fixed lines crediting the wrong outlet (6, not addressed), a correction line where the earlier text gave no percentage (3, Hormuz's share), "more than 5,000" where the source says 5,000 (2), and four left a change out. 51 of 226 chosen lines were dropped, 12 as unsupported: **the fact check refuses the correction line's framing in 8 lines of 5 stories** (NOAA, the Congo ministry, UNICEF, vessels stranded, Australia's funding): the evidence does not show the report is newer (in some the outlet's day is before the corrected report's) or that it corrects the story, so those notes fall back to the fixed line. Most of the other 39 are turning points' headlines dropped for copying, as before.
+- **Tuned:** no paid first pass on the tune half (the cost rule); the tune half's saved first passes (8 stories, 16 cases) were replayed once as a regression check, every bar met ($0.07). The judge change rests on the causes read in the 2026-11-30 judged-half report, so it was not tuned apart from the half it is measured on.
+
+**Cost** (cap `update-bars-2026-12-01`, $5): $3.16 in all. Tune replay $0.07; judged half's later pass, 3 runs, $1.62 (about $0.54 a run, the judge paid again since its prompt changed); the note judge (gpt-6.1-sol, high) $1.47 for 284 notes, run again from the folder's cache after the first command's budget stopped it.
+
+**Commands** (in `server/`, `OPENAI_API_KEY`, `TAVILY_API_KEY` and `NODE_USE_ENV_PROXY=1` set):
+```
+npm run eval:overviews -- --steps update --half tune --first-passes ../DOCS/2026-11-30_lines-tune --out ../DOCS/2026-12-01_update-bars/tune --cap update-bars-2026-12-01 --budget 1
+npm run eval:overviews -- --steps update --half judge --repeat 3 --first-passes ../DOCS/2026-11-30_large-gate --out ../DOCS/2026-12-01_update-bars/judge --cap update-bars-2026-12-01 --budget 3.9
+```
+Reports: `DOCS/2026-12-01_update-bars/judge/overview-eval-steps-update-half-judge-repeat-3.md`, `…/tune/overview-eval-steps-update-half-tune.md`, and the summary `DOCS/2026-12-01_update-bars/2026-12-01_update-bars-summary.md`.
+
 ## A summary or blurb written again on a fact, 2026-12-01
 
 The owner's decision of the day (ADR-0058, second amendment): a summary or blurb still failing after the repair rounds is written again from the kept story whatever it failed on, not only for copying. The same 60 stories, halves and 3 draws as below, measured as the writing step's fallbacks.
