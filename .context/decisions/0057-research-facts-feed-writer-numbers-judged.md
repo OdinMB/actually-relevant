@@ -302,3 +302,24 @@ contradict; and before the fact check a model judges whether each figure is give
 words, a figure not given being removed while the fact stays. This decision's rule holds as written:
 a number is judged by a model against its source's words, and code fails only structure. The figure
 judgment is a second such judgment, with code only applying its answer.
+
+## Amendment 2026-12-01: names and figures do not count toward the article's run
+
+The owner's brief of 2026-12-01 asked for the first pass's fallbacks (22 of 60) to fall, with copy
+protection kept meaningful, and named the code check's handling of names and figures as a lever.
+Read item by item, several opening paragraphs had failed the 12-word run on a stretch that was
+mostly a body's or a place's name and its figures ("about 408,000 square miles of the Pacific
+Islands Heritage Marine National Monument"; "the first International Conference of the Global
+Framework on Chemicals in Geneva"): facts, which the copying standard above leaves free.
+
+- **In the article (`checkDraft`, first pass and a later pass's sections), a figure, or a word both
+  texts capitalize where at least one of them is not starting a sentence with it, still continues a
+  run but does not count toward the 12** (`namesFree`, `researchCopying.ts`). Small words ("of",
+  "the") inside a name count; a source's title is counted word for word.
+- **The 12 and the quoted-span rule are unchanged, and so is everything else that calls the check**:
+  cards, Update note lines and "Where this stands" count every word.
+- Measured with paired replays (`.context/eval-baselines.md`, "Opening paragraphs, 2026-12-01"):
+  the code's first-draft copying flags fell by about half; the fallback rate moved less than the
+  run-to-run noise, since the judge's close-rendering and fact verdicts cause most fallbacks.
+
+Rule: the article's 12-word line measures a source's own words; its names and figures are free.

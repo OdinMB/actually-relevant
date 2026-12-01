@@ -564,10 +564,12 @@ export async function checkDraft(draft: ArticleText, ctx: CheckContext, labels?:
   const inScope = (label: string) => !labels || labels.has(label)
   const quote = checkedQuote(draft, lines, sourceIds)
   const items = [...checkedItems(draft, ctx.facts), ...(quote ? [quote] : [])].filter(c => inScope(c.item.label))
+  // The article's names and figures are the facts', not a source's expression: they do not count toward a run
   const copying = checkCopying(
     items.map(({ item }) => item),
     ctx.sources,
     config.research.copiedRunWords,
+    { namesFree: true },
   )
   const prompt = () =>
     buildFactCheckPromptParts(

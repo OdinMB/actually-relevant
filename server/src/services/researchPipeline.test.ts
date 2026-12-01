@@ -986,6 +986,28 @@ describe('researchStory', () => {
     expect(r.draft?.story).toHaveLength(1)
   })
 
+  it("counts neither names nor figures toward a run of a source's words in the article", async () => {
+    const said = 'Delegates met on Tuesday at the first International Conference of the Global Framework on Chemicals in Geneva to debate 12 proposals.'
+    const withName = () => extraction({ facts: [...extraction().facts, { statement: 'Delegates met in Geneva.', supportingSentence: said, measures: '' }] })
+    // 17 words in a row with the source, 10 of them counted: at the first, of the, on, in, to debate, proposals
+    const named = (): Draft => ({
+      ...twoParagraphs(),
+      story: [
+        twoParagraphs().story[0]!,
+        {
+          text: 'Talks opened at the first International Conference of the Global Framework on Chemicals in Geneva to debate 12 proposals.',
+          factIds: ['S1F3'],
+        },
+      ],
+    })
+    const { deps: d } = deps({ responders: baseResponders({ extract: withName, write: named }) })
+    const r = await researchStory(story(), d)
+    expect(r.checks).toHaveLength(1)
+    expect(r.checks[0]?.problems).toEqual([])
+    expect(r.checks[0]?.longestRuns).toContainEqual({ label: 'Story paragraph 2', sourceId: 'S1', against: 'wording', words: 10 })
+    expect(r.verdict).toEqual({ kind: 'keep' })
+  })
+
   it("maps the judge's verdicts back to their items, and ignores a support verdict on a bullet that only judges and states no number", async () => {
     const judged = (p: string): FactCheck => {
       const unsupported = new Set(['Why This Matters 1', 'Story paragraph 2'].map(label => itemNumber(p, label)))
