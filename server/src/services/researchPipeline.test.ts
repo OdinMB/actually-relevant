@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { config } from '../config.js'
 import { promptText, type Prompt } from '../lib/promptCache.js'
 import type { TavilySearch } from '../lib/tavily.js'
+import { ARTICLE_COPYING_RULES } from '../prompts/research.js'
 import { EMOTION_TAGS_PROMPT_BLOCK } from '../prompts/shared.js'
 import type { Draft, Earlier, Extraction, FactCheck, Queries, Repair } from '../schemas/research.js'
 import type { ResearchStory } from './researchInput.js'
@@ -250,6 +251,22 @@ describe('researchStory', () => {
     })
     expect(r.calls.filter(c => c.step === 'extract').every(c => c.model === 'small-model' && c.costUsd === 0.001)).toBe(true)
     expect(r.verdict).toEqual({ kind: 'keep' })
+  })
+
+  it("judges the article with the article's own copying rules", async () => {
+    const checks: string[] = []
+    const { deps: d } = deps({
+      responders: baseResponders({
+        'fact-check': p => {
+          checks.push(p)
+          return allSupported(p)
+        },
+      }),
+    })
+    await researchStory(story(), d)
+    const article = checks.filter(p => p.includes('label="Story paragraph 1"'))
+    expect(article.length).toBeGreaterThan(0)
+    for (const p of article) expect(p).toContain(ARTICLE_COPYING_RULES)
   })
 
   it('ends the run as fallback with reason budget when a call is skipped for the budget', async () => {

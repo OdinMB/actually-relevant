@@ -582,6 +582,7 @@ export async function checkDraft(draft: ArticleText, ctx: CheckContext, labels?:
       })),
       lines,
       [...ctx.facts.values()],
+      { article: true },
     )
   const res: StepAnswer<FactCheck> = items.length === 0 ? { parsed: { items: [] }, outcome: 'ok' } : await ctx.call('fact-check', factCheckSchema, prompt())
   if (res.outcome === 'skipped') return 'skipped'

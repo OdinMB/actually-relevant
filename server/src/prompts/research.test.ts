@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
 import type { PoolFact } from '../services/researchChecks.js'
 import {
+  ARTICLE_COPYING_RULES,
+  COPYING_RULES,
   buildDerivePrompt,
   buildExtractionPromptParts,
   buildFactCheckPrompt,
@@ -147,6 +150,23 @@ describe('the fact check shows each fact once', () => {
       ['Story paragraph 2', 'S2F1, S1F1'],
       ['Title', 'pool'],
     ])
+  })
+
+  describe("the article's copying rules, apart from the shared check", () => {
+    const lines = [{ id: 'S1T', sourceId: 'S1', role: 'title' as const, text: 'Title' }]
+
+    it('leaves the shared check byte for byte as it was, so its cached answers stay valid', () => {
+      const text = buildFactCheckPrompt([], lines, [])
+      expect(createHash('sha256').update(text).digest('hex')).toBe('9e54a5c2e33626e8ad4d76bf739001bad4a7517c6e48b654cec24ac19fbcbfb8')
+    })
+
+    it('gives the article its own copying rules, and nothing else differs', () => {
+      const shared = buildFactCheckPrompt(items, lines, pool)
+      const article = buildFactCheckPrompt(items, lines, pool, { article: true })
+      expect(article).toContain(ARTICLE_COPYING_RULES)
+      expect(shared).toContain(COPYING_RULES)
+      expect(article.replace(ARTICLE_COPYING_RULES, '')).toBe(shared.replace(COPYING_RULES, ''))
+    })
   })
 
   it('refuses two different facts under one id (`factsOfItems`)', () => {

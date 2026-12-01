@@ -103,7 +103,7 @@ export function asOfWords(asOf: string): string {
 
 /**
  * The words of a fact's record as `renderFact` writes them. The prompts that describe the record quote
- * them as literals (`FACT_RECORD`, the record rule in `FACT_CHECK_RULES`), and the eval's planting
+ * them as literals (`FACT_RECORD`, the record rule in `FACT_CHECK_HEAD`), and the eval's planting
  * rules read them here.
  */
 export const RECORD_LABELS = {

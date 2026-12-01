@@ -305,6 +305,8 @@ judgment is a second such judgment, with code only applying its answer.
 
 ## Amendment 2026-12-01: names and figures do not count toward the article's run
 
+Owner-confirmed 2026-12-01, after the measurement below.
+
 The owner's brief of 2026-12-01 asked for the first pass's fallbacks (22 of 60) to fall, with copy
 protection kept meaningful, and named the code check's handling of names and figures as a lever.
 Read item by item, several opening paragraphs had failed the 12-word run on a stretch that was
