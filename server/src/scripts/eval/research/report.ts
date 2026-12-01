@@ -12,7 +12,7 @@ import { armKey } from '../models.js'
 import { deskEstimateUsd, expectedCredits, MONTHLY_STORIES, projectMonthly, summarizeCosts, type CostLine } from './costs.js'
 import type { ResearchFixtures, ResearchStory } from './fixtures.js'
 import { ownWords, ownWordsLines } from './ownWords.js'
-import { STEP_ARMS, STEP_ESTIMATES, STEPS, type DropKind, type ResearchEarlier, type ResearchSource, type StoryResearch } from './pipeline.js'
+import { ARTICLE_STEPS, STEP_ARMS, STEP_ESTIMATES, STEPS, type DropKind, type ResearchEarlier, type ResearchSource, type StoryResearch } from './pipeline.js'
 import type { SkippedStory } from './storyQueue.js'
 import { TAVILY_USD_PER_CREDIT } from './tavily.js'
 
@@ -37,9 +37,18 @@ const n = (v: number) => Math.round(v).toLocaleString('en-US')
 const pct = (part: number, whole: number) => (whole === 0 ? '—' : `${Math.round((part / whole) * 100)}%`)
 const mean = (values: number[]) => (values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length)
 
-export function researchFileNames(limit?: number): { report: string; drafts: string } {
-  const tag = limit === undefined ? '' : `-limit-${limit}`
+/** The two files' names, tagged for a run of part of the sample so it never overwrites the full report. */
+export function researchFileNames(part: { skip?: number; limit?: number } = {}): { report: string; drafts: string } {
+  const tag = `${part.skip === undefined ? '' : `-skip-${part.skip}`}${part.limit === undefined ? '' : `-limit-${part.limit}`}`
   return { report: `research-report${tag}.md`, drafts: `research-drafts${tag}.md` }
+}
+
+/** What a replay (`--replay`) ran from, and each story's steps before the article its caches did not hold. */
+export interface ReplayInfo {
+  from: string
+  /** The article's draw (`--run`); 1 unless drawn again. */
+  run?: number
+  misses: { storyId: string; steps: string[] }[]
 }
 
 /** The outlets whose facts a paragraph or bullet cites, each once, in citation order. */
@@ -109,6 +118,8 @@ export interface ReportInput {
   results: StoryResearch[]
   skipped: SkippedStory[]
   limit?: number
+  skip?: number
+  replay?: ReplayInfo
   budgetUsd: number
   /** The folder's spend: model ledger plus Tavily credits. */
   spentUsd: number
@@ -208,6 +219,28 @@ function perStoryTable(input: ReportInput): string[] {
   ]
 }
 
+function replayLines(replay: ReplayInfo | undefined): string[] {
+  if (!replay) return []
+  const counted = (steps: string[]) =>
+    [...new Set(steps)].map(step => {
+      const k = steps.filter(s => s === step).length
+      return k > 1 ? `${step} ×${k}` : step
+    })
+  return [
+    '## Replay',
+    '',
+    `Replayed from \`${replay.from}\`: its sample, and every step before the article answered from its caches (calls and searches it holds cost this run nothing; a step they lack is not sent). Only the article's steps ran (${[...ARTICLE_STEPS].join(', ')})${(replay.run ?? 1) > 1 ? `, drawn again as run ${replay.run} under their own cache keys` : ''}; the cards were not run. The costs below count replayed calls at what they cost when made.`,
+    '',
+    ...(replay.misses.length === 0
+      ? ['Every step before the article was in the replayed caches.']
+      : [
+          `Steps before the article the replayed caches did not hold, so those stories are not a replay of the same evidence (${replay.misses.length} stories):`,
+          ...replay.misses.map(m => `- ${m.storyId}: ${counted(m.steps).join(', ')}`),
+        ]),
+    '',
+  ]
+}
+
 export function renderResearchReport(input: ReportInput): string {
   const fx = input.fixtures
   const v = verdictCounts(input.results)
@@ -215,11 +248,13 @@ export function renderResearchReport(input: ReportInput): string {
   const drafts = input.results.filter(r => r.draft).length
   const searches = input.results.flatMap(r => r.searches)
   const factCheck = ownWords(input.results).factCheckInput
+  const part = [...(input.skip !== undefined ? [`--skip ${input.skip}`] : []), ...(input.limit !== undefined ? [`--limit ${input.limit}`] : [])]
   return [
     '# Research measurement (eval:research)',
     '',
-    `Generated ${input.generatedAt}. Sample: the ${fx.size} newest published stories (newest published ${fx.anchor.slice(0, 10)}), sampled ${fx.createdAt} from the ${fx.dbClass} database copy; researched ${input.results.length}${input.limit !== undefined ? ` (--limit ${input.limit})` : ''}, ${input.skipped.length} skipped for the budget.`,
+    `Generated ${input.generatedAt}. Sample: the ${fx.size} newest published stories (newest published ${fx.anchor.slice(0, 10)}), sampled ${fx.createdAt} from the ${fx.dbClass} database copy; researched ${input.results.length}${part.length > 0 ? ` (${part.join(', ')})` : ''}, ${input.skipped.length} skipped for the budget.`,
     '',
+    ...replayLines(input.replay),
     `Spend in this folder: ${usd(input.spentUsd)} of the ${usd(input.budgetUsd)} budget (model ledger plus ${n(input.creditsRecorded)} Tavily credits at ${usd(TAVILY_USD_PER_CREDIT)}, free credits counted as paid); model calls made by this run: ${usd(input.thisRunUsd)}. Cached calls and searches count at what they cost when made, so every number below is what the research of these stories costs.`,
     '',
     '## Cost per step',
@@ -318,6 +353,21 @@ function sourceList(r: StoryResearch, siteUrl: string): string[] {
   return [...r.sources.flatMap(source), ...(r.earlier.length > 0 ? ['', '**Earlier on Actually Relevant**', ...r.earlier.flatMap(ours)] : [])]
 }
 
+/**
+ * Every check pass of a draft that did not pass its first: the first draft's problems, then each
+ * recheck's (a repair round's or the derived fields') with the items it checked again, each item
+ * with its text as that pass read it. What a fallback's opening paragraph was, and what repair made of it.
+ */
+function checkPassLines(r: StoryResearch): string[] {
+  if (r.checks.length <= 1 && r.problems.length === 0) return []
+  const passLine = (pass: StoryResearch['checks'][number], i: number) => {
+    const name = i === 0 ? 'First draft' : `Recheck ${i} (${(pass.rechecked ?? []).join(', ')})`
+    if (pass.problems.length === 0) return [`- ${name}: passed`]
+    return pass.problems.map(p => `- ${name}: ${describeProblem(p)}`)
+  }
+  return ['', '**Check passes:**', ...r.checks.flatMap(passLine)]
+}
+
 export function renderDrafts(input: { stories: ResearchStory[]; results: StoryResearch[]; siteUrl: string }): string {
   const byId = new Map(input.stories.map(s => [s.id, s]))
   const sections = input.results.map((r, i) => {
@@ -349,6 +399,7 @@ export function renderDrafts(input: { stories: ResearchStory[]; results: StoryRe
       '',
       ...(r.draft ? draftLines(r.draft, r, p?.relevance ?? 0) : [`No draft: research fell back (${verdict}).`]),
       ...(r.problems.length > 0 ? ['', '**Check problems:**', ...r.problems.map(pr => `- ${describeProblem(pr)}`)] : []),
+      ...checkPassLines(r),
       ...(r.sources.length > 0 ? ['', '### Sources', '', ...sourceList(r, input.siteUrl)] : []),
       '',
     ].join('\n')

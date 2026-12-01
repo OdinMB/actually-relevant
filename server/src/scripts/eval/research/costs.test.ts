@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { costOf } from '../models.js'
 import type { CallOutcome } from '../types.js'
-import { deskEstimateUsd, projectMonthly, storyBudgetUsd, summarizeCosts } from './costs.js'
+import { deskEstimateUsd, projectMonthly, replayStoryBudgetUsd, storyBudgetUsd, summarizeCosts } from './costs.js'
 import { STEP_ESTIMATES, type StepCall, type StepName, type StoryResearch } from './pipeline.js'
 import { TAVILY_USD_PER_CREDIT } from './tavily.js'
 
@@ -100,5 +100,11 @@ describe('desk estimates', () => {
     expect(storyBudgetUsd('de')).toBeCloseTo(models + (4 + 2) * TAVILY_USD_PER_CREDIT)
     expect(steps).toContain('card-question')
     expect(steps).toContain('card-draft')
+  })
+
+  it('budgets a replayed story at its article steps alone, two repair rounds counted, and no search', () => {
+    const article = deskEstimateUsd('write') + deskEstimateUsd('fact-check') + 2 * deskEstimateUsd('rewrite') + deskEstimateUsd('derive')
+    expect(replayStoryBudgetUsd()).toBeCloseTo(article)
+    expect(replayStoryBudgetUsd()).toBeLessThan(storyBudgetUsd('en'))
   })
 })

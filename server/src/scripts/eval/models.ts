@@ -129,6 +129,11 @@ const failureLine = (rec: CallRecord) => {
 
 export interface EvalContextOptions {
   cacheFile: string
+  /**
+   * Another folder's ledger, read and never written (eval:research's `--replay`): a call it answers
+   * is a cache hit that costs this folder nothing, so `spentUsd()` counts this folder's own ledger alone.
+   */
+  baseCacheFile?: string
   budgetUsd: number
   concurrency: number
   limit?: number
@@ -160,6 +165,8 @@ function readLedger(file: string): Map<string, CallRecord> {
 export function createEvalContext(options: EvalContextOptions): EvalContext {
   mkdirSync(dirname(options.cacheFile), { recursive: true })
   const ledger = readLedger(options.cacheFile)
+  const base = options.baseCacheFile ? readLedger(options.baseCacheFile) : new Map<string, CallRecord>()
+  const cachedRecord = (key: string) => ledger.get(key) ?? base.get(key)
   const semaphore = new Semaphore(options.concurrency)
   const external = options.externalSpendUsd ?? (() => 0)
   let spent = [...ledger.values()].reduce((sum, r) => sum + r.costUsd, 0)
@@ -277,14 +284,14 @@ export function createEvalContext(options: EvalContextOptions): EvalContext {
     limit: options.limit,
     async call<T>(a: Arm, schemaName: string, schema: z.ZodType<T>, prompt: Prompt): Promise<CallRecord<T>> {
       const key = cacheKey(a, schemaName, prompt)
-      const hit = ledger.get(key)
+      const hit = cachedRecord(key)
       if (hit) return hit as CallRecord<T>
       if (options.offline) throw new Error(`offline run tried to call ${armKey(a)} (${schemaName})`)
       return semaphore.run(() => invoke(a, schemaName, schema, prompt, key))
     },
     spentUsd: () => spent + external(),
     spentThisRunUsd: () => spentThisRun,
-    isCached: call => ledger.has(cacheKey(call.arm, call.schemaName, call.prompt)),
+    isCached: call => cachedRecord(cacheKey(call.arm, call.schemaName, call.prompt)) !== undefined,
     liveCalls: () => live,
     failures: () => [...failed],
   }

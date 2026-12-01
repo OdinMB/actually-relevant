@@ -22,18 +22,26 @@ import { failedCallsSection } from './failedCalls.js'
 import { createEvalContext } from './models.js'
 import { parseResearchOptions, type ResearchOptions } from './options.js'
 import { classifyDb, openReadOnlyDb, readOnlyStatus } from './readOnlyDb.js'
-import { deskEstimateUsd, expectedCredits, storyBudgetUsd } from './research/costs.js'
+import { deskEstimateUsd, expectedCredits, replayStoryBudgetUsd, storyBudgetUsd } from './research/costs.js'
 import { loadResearchFixtures, reusableResearchFixtures, type ResearchFixtures, type ResearchStory } from './research/fixtures.js'
 import { researchStoryInEval, STEP_ESTIMATES, STEPS } from './research/pipeline.js'
 import { renderDrafts, renderResearchReport, researchFileNames } from './research/report.js'
 import { runStories } from './research/storyQueue.js'
-import { createTavilyClient, TAVILY_USD_PER_CREDIT } from './research/tavily.js'
+import { createTavilyClient, replayedSearch, TAVILY_USD_PER_CREDIT } from './research/tavily.js'
 import { installEvalCap } from './taskCap.js'
 
 const usd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`
 const presence = (value: string | undefined) => (value ? 'present' : 'missing')
 
 async function getFixtures(opts: ResearchOptions, cacheDir: string): Promise<ResearchFixtures> {
+  if (opts.replay !== undefined) {
+    // A replay takes the replayed folder's sample as it is, or nothing: its caches answer only those prompts
+    const replayed = join(resolve(opts.replay), '.cache', 'research-fixtures.json')
+    const fx = existsSync(replayed) ? reusableResearchFixtures(JSON.parse(readFileSync(replayed, 'utf8')), opts.size) : null
+    if (!fx) throw new Error(`--replay: no sample of size ${opts.size} and this version in ${replayed}`)
+    console.log(`fixtures: replayed from ${fx.createdAt} (${opts.replay})`)
+    return fx
+  }
   const file = join(cacheDir, 'research-fixtures.json')
   if (existsSync(file) && !opts.refreshFixtures) {
     const fx = reusableResearchFixtures(JSON.parse(readFileSync(file, 'utf8')), opts.size)
@@ -88,38 +96,63 @@ async function main(): Promise<void> {
   console.log(cap.line())
 
   const fx = await getFixtures(opts, cacheDir)
-  const stories = opts.limit === undefined ? fx.stories : fx.stories.slice(0, opts.limit)
-  const tavily = createTavilyClient({ cacheFile: join(cacheDir, 'tavily.jsonl'), apiKey: process.env.TAVILY_API_KEY, offline: opts.dryRun })
+  const skip = opts.skip ?? 0
+  const stories = fx.stories.slice(skip, opts.limit === undefined ? undefined : skip + opts.limit)
+  const replayCache = opts.replay === undefined ? null : join(resolve(opts.replay), '.cache')
+  const tavily = createTavilyClient({
+    cacheFile: join(cacheDir, 'tavily.jsonl'),
+    apiKey: process.env.TAVILY_API_KEY,
+    offline: opts.dryRun,
+    ...(replayCache ? { baseCacheFile: join(replayCache, 'tavily.jsonl'), cacheOnly: true } : {}),
+  })
   const ctx = createEvalContext({
     cacheFile: join(cacheDir, 'calls.jsonl'),
+    ...(replayCache ? { baseCacheFile: join(replayCache, 'calls.jsonl') } : {}),
     budgetUsd: opts.budget,
     concurrency: opts.concurrency,
     offline: opts.dryRun,
     externalSpendUsd: () => tavily.creditsRecorded() * TAVILY_USD_PER_CREDIT,
   })
   printPlan(fx, stories, ctx.spentUsd(), opts.budget)
+  if (replayCache)
+    console.log(
+      `replay of ${opts.replay}: steps before the article from its caches, the cards not run; the article's steps at most about ${usd(replayStoryBudgetUsd())} a story by the desk estimate, ${usd(replayStoryBudgetUsd() * stories.length)} for ${stories.length}`,
+    )
   if (opts.dryRun) {
     console.log('dry run: no OpenAI or Tavily call made; wrote only .cache/research-fixtures.json')
     return
   }
   if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is missing')
-  if (!process.env.TAVILY_API_KEY) throw new Error('TAVILY_API_KEY is missing')
+  // A replay sends no search: the searches come before the article
+  if (!process.env.TAVILY_API_KEY && !replayCache) throw new Error('TAVILY_API_KEY is missing')
 
   const relevanceMin = config.selection.relevanceMin
+  /** A replay's steps before the article its caches lacked, by story (a search's as `search`). */
+  const misses = new Map<string, string[]>()
+  const missed = (storyId: string, step: string) => misses.set(storyId, [...(misses.get(storyId) ?? []), step])
   const run = await runStories(stories, {
     concurrency: opts.concurrency,
     budgetUsd: opts.budget,
     spentUsd: () => ctx.spentUsd(),
-    storyUsd: s => storyBudgetUsd(s.original.language),
-    run: s => researchStoryInEval(s, { ctx, tavily, relevanceMin, latestDate: fx.createdAt }),
+    storyUsd: s => (replayCache ? replayStoryBudgetUsd() : storyBudgetUsd(s.original.language)),
+    run: s =>
+      researchStoryInEval(s, {
+        ctx,
+        tavily: replayCache ? replayedSearch(tavily, () => missed(s.id, 'search')) : tavily,
+        relevanceMin,
+        latestDate: fx.createdAt,
+        ...(opts.run !== undefined ? { run: opts.run } : {}),
+        ...(replayCache ? { replay: { isCached: c => ctx.isCached(c), onMiss: step => missed(s.id, step) } } : {}),
+      }),
     onDone: (s, r, finished) =>
       console.log(
-        `[${finished}/${stories.length}] ${s.id}: ${r.verdict.kind === 'fallback' ? `fallback (${r.verdict.reason})` : r.verdict.kind}; folder spend ${usd(ctx.spentUsd())}`,
+        `[${finished}/${stories.length}] ${s.id}: ${r.verdict.kind === 'fallback' ? `fallback (${r.verdict.reason})` : r.verdict.kind}${misses.has(s.id) ? ` (replay misses: ${misses.get(s.id)!.join(', ')})` : ''}; folder spend ${usd(ctx.spentUsd())}`,
       ),
   })
   for (const s of run.skipped) console.log(`${s.storyId}: skipped, ${s.reason}`)
+  if (misses.size > 0) console.log(`replay: ${misses.size} stories had steps before the article the replayed caches lacked (listed in the report)`)
 
-  const names = researchFileNames(opts.limit)
+  const names = researchFileNames({ ...(opts.skip !== undefined ? { skip: opts.skip } : {}), ...(opts.limit !== undefined ? { limit: opts.limit } : {}) })
   writeFileSync(
     join(out, names.report),
     renderResearchReport({
@@ -129,6 +162,16 @@ async function main(): Promise<void> {
       results: run.results,
       skipped: run.skipped,
       ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
+      ...(opts.skip !== undefined ? { skip: opts.skip } : {}),
+      ...(opts.replay !== undefined
+        ? {
+            replay: {
+              from: opts.replay,
+              run: opts.run ?? 1,
+              misses: stories.filter(s => misses.has(s.id)).map(s => ({ storyId: s.id, steps: misses.get(s.id)! })),
+            },
+          }
+        : {}),
       budgetUsd: opts.budget,
       spentUsd: ctx.spentUsd(),
       thisRunUsd: ctx.spentThisRunUsd(),

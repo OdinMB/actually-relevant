@@ -145,7 +145,8 @@ describe('verdictCounts and dropTotals', () => {
 describe('researchFileNames', () => {
   it('tags a --limit run so it never overwrites the full report', () => {
     expect(researchFileNames()).toEqual({ report: 'research-report.md', drafts: 'research-drafts.md' })
-    expect(researchFileNames(3)).toEqual({ report: 'research-report-limit-3.md', drafts: 'research-drafts-limit-3.md' })
+    expect(researchFileNames({ limit: 3 })).toEqual({ report: 'research-report-limit-3.md', drafts: 'research-drafts-limit-3.md' })
+    expect(researchFileNames({ skip: 30, limit: 30 })).toEqual({ report: 'research-report-skip-30-limit-30.md', drafts: 'research-drafts-skip-30-limit-30.md' })
   })
 })
 
@@ -158,6 +159,22 @@ describe('renderers', () => {
     expect(md).toContain('Pakistan added 22 GW of rooftop solar in two years. [Dawn; reuters.com]')
     expect(md).toContain('Imports came first. [Actually Relevant (earlier)]')
     expect(md).toContain('no usable source')
+  })
+
+  it("lists each check pass's problems in the drafts, the first draft's and each recheck's with the items it rechecked", () => {
+    const problem = (label: string, text: string, p: string) => ({ label, text, kind: 'copying' as const, by: 'judge' as const, problem: p })
+    const checked = result('a', {
+      checks: [
+        { problems: [problem('Story paragraph 1', 'First words.', 'renders S0F2 closely')], longestRuns: [], unjudged: [], numberHints: [] },
+        { problems: [], longestRuns: [], unjudged: [], numberHints: [], rechecked: ['Story paragraph 1'] },
+      ],
+    })
+    const md = renderDrafts({ stories, results: [checked], siteUrl: 'https://actuallyrelevant.news' })
+    expect(md).toContain('**Check passes:**')
+    expect(md).toContain('- First draft: Story paragraph 1 ("First words.") renders S0F2 closely')
+    expect(md).toContain('- Recheck 1 (Story paragraph 1): passed')
+    // A draft that passed its one check lists no passes
+    expect(renderDrafts({ stories, results: [result('a')], siteUrl: 'https://actuallyrelevant.news' })).not.toContain('Check passes')
   })
 
   it('renders the report for researched and skipped stories', () => {
@@ -176,5 +193,29 @@ describe('renderers', () => {
     expect(md).toContain('a published title')
     expect(md).toContain('budget: $0.0010 left')
     expect(md).toContain('## Own words')
+    expect(md).not.toContain('## Replay')
+  })
+
+  it('says what a replay ran and lists the stories whose steps before the article the replayed caches did not hold', () => {
+    const md = renderResearchReport({
+      generatedAt: '2026-12-01T10:00:00.000Z',
+      fixtures: { createdAt: '2026-11-30T09:00:00.000Z', anchor: '2026-11-18T07:00:00.000Z', size: 60, dbClass: 'local', shortfalls: [] },
+      stories,
+      results,
+      skipped: [],
+      skip: 30,
+      limit: 30,
+      replay: { from: '../DOCS/2026-11-30_large-research', run: 2, misses: [{ storyId: 'b', steps: ['extract', 'extract'] }] },
+      budgetUsd: 1,
+      spentUsd: 0.05,
+      thisRunUsd: 0.05,
+      creditsRecorded: 0,
+      relevanceMin: 5,
+    })
+    expect(md).toContain('(--skip 30, --limit 30)')
+    expect(md).toContain('## Replay')
+    expect(md).toContain('../DOCS/2026-11-30_large-research')
+    expect(md).toContain('- b: extract ×2')
+    expect(md).toContain('drawn again as run 2')
   })
 })

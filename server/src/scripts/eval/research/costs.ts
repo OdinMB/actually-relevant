@@ -6,7 +6,7 @@
 import { queryCount } from '../../../prompts/research.js'
 import { costOf } from '../models.js'
 import type { CallOutcome, TokenUsage } from '../types.js'
-import { STEP_ARMS, STEP_ESTIMATES, STEPS, type StepName, type StoryResearch } from './pipeline.js'
+import { ARTICLE_STEPS, STEP_ARMS, STEP_ESTIMATES, STEPS, type StepName, type StoryResearch } from './pipeline.js'
 import { CREDITS_PER_SEARCH, TAVILY_DEPTH, TAVILY_FREE_CREDITS_PER_MONTH, TAVILY_USD_PER_CREDIT } from './tavily.js'
 
 /** Selected stories a month that research would run on (design: ~150-330; its estimate uses 250). */
@@ -95,4 +95,9 @@ export const expectedCredits = (language: string): number => queryCount(language
  */
 export function storyBudgetUsd(language: string): number {
   return STEPS.reduce((sum, s) => sum + deskEstimateUsd(s), 0) + expectedCredits(language) * TAVILY_USD_PER_CREDIT
+}
+
+/** What one story may cost in a replay (`--replay`): the article's steps alone, two repair rounds counted; nothing before them is paid for. */
+export function replayStoryBudgetUsd(): number {
+  return [...ARTICLE_STEPS].reduce((sum, s) => sum + deskEstimateUsd(s) * (s === 'rewrite' ? 2 : 1), 0)
 }

@@ -157,6 +157,32 @@ describe('createEvalContext', () => {
     expect(ctx.spentUsd()).toBeCloseTo(1.1)
   })
 
+  it("answers from a replayed folder's ledger (--replay) without counting it to this folder's spend or writing to it", async () => {
+    const base = tempLedger()
+    const replayed: CallRecord = {
+      key: cacheKey(luna, 's', 'prompt'),
+      arm: 'gpt-6-luna@low',
+      schema: 's',
+      outcome: 'ok',
+      parsed: { ok: true },
+      content: '{"ok":true}',
+      finishReason: 'stop',
+      usage: { input: 10, cached: 0, output: 5, reasoning: 0 },
+      costUsd: 0.5,
+      latencyMs: 42,
+      at: '',
+    }
+    writeFileSync(base, JSON.stringify(replayed) + '\n')
+    const own = tempLedger()
+    const ctx = createEvalContext({ cacheFile: own, baseCacheFile: base, budgetUsd: 1, concurrency: 1, offline: true })
+    expect((await ctx.call(luna, 's', schema, 'prompt')).parsed).toEqual({ ok: true })
+    expect(ctx.isCached({ arm: luna, schemaName: 's', prompt: 'prompt', baseOutputTokens: 0 })).toBe(true)
+    expect(ctx.isCached({ arm: luna, schemaName: 's', prompt: 'other', baseOutputTokens: 0 })).toBe(false)
+    expect(ctx.spentUsd()).toBe(0)
+    expect(readFileSync(base, 'utf8')).toBe(JSON.stringify(replayed) + '\n')
+    expect(existsSync(own)).toBe(false)
+  })
+
   it('answers an uncached call skipped, with no call and no cost, in a cache-only run', async () => {
     const ctx = createEvalContext({ cacheFile: tempLedger(), budgetUsd: 10, concurrency: 1, offline: false, cacheOnly: true })
     const rec = await ctx.call(luna, 's', schema, 'prompt')

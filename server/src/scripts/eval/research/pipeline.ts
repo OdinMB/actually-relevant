@@ -32,7 +32,8 @@ import { storyLayout } from '../../../services/storyContextLayout.js'
 import { searchResultFrom, tavilyRequestFor } from '../../../services/storyContextSources.js'
 import { arm, versionedSchemaName } from '../models.js'
 import { runSchemaName } from '../repeats.js'
-import type { Arm, SuiteContext } from '../types.js'
+import { ZERO_USAGE } from '../../../lib/llmUsage.js'
+import type { Arm, PlannedCall, SuiteContext } from '../types.js'
 import type { TavilyResponse, TavilySearch } from './tavily.js'
 
 /** Every step of a first pass: research's, then the card steps. */
@@ -144,11 +145,51 @@ function schemaNameOf(step: StepName, schema: z.ZodType): string {
   return name
 }
 
-/** Production's step caller for the eval: the step's constant arm, the eval context, run k's cache key. */
-export function passCall(ctx: SuiteContext, run = 1): PassCall {
+/**
+ * The steps a replay (`--replay`) pays for: the first pass's article, its write, its fact check, the
+ * repair rounds and the derived fields. Everything before them is answered from the replayed caches.
+ */
+export const ARTICLE_STEPS: ReadonlySet<StepName> = new Set<StepName>(['write', 'fact-check', 'rewrite', 'derive'])
+
+/**
+ * The card steps that come only after the article: a replay leaves them unrun, since the article is
+ * what it measures and their questions read the new version. The card checks that judge the pool's
+ * facts before the article (`structure`, `figure-check`, `record-check`, `facts-check`) replay from the cache.
+ */
+export const CARD_WRITING_STEPS: ReadonlySet<StepName> = new Set<StepName>(['card-question', 'gap-extract', 'card-draft', 'box-check'])
+
+/** A replay's rule for the steps before the article: answered from the cache alone, a miss counted and never sent. */
+export interface Replay {
+  isCached(call: PlannedCall): boolean
+  onMiss(step: StepName): void
+}
+
+/** Why a replay left a call unmade: the cards are not run, or a step before the article was not in the replayed cache. */
+export const CARDS_NOT_RUN = 'cards not run (--replay)'
+export const NOT_REPLAYED = 'not in the replayed cache (--replay)'
+
+/**
+ * Production's step caller for the eval: the step's constant arm, the eval context, run k's cache key.
+ * In a replay, only the article's steps may reach the API (`ARTICLE_STEPS`, `Replay`).
+ */
+export function passCall(ctx: SuiteContext, run = 1, replay?: Replay): PassCall {
   return async (step, schema, prompt) => {
     const a = STEP_ARMS[step]
-    const rec = await ctx.call(a, runSchemaName(schemaNameOf(step, schema), run), schema, prompt)
+    // A replay's run k draws the article's steps again and replays every other step as run 1 made it
+    const schemaName = runSchemaName(schemaNameOf(step, schema), replay && !ARTICLE_STEPS.has(step) ? 1 : run)
+    const unmade =
+      !replay || ARTICLE_STEPS.has(step)
+        ? null
+        : CARD_WRITING_STEPS.has(step)
+          ? CARDS_NOT_RUN
+          : replay.isCached({ arm: a, schemaName, prompt, baseOutputTokens: 0 })
+            ? null
+            : NOT_REPLAYED
+    if (unmade) {
+      if (unmade === NOT_REPLAYED) replay?.onMiss(step)
+      return { parsed: null, outcome: 'skipped', usage: ZERO_USAGE, costUsd: 0, model: a.model }
+    }
+    const rec = await ctx.call(a, schemaName, schema, prompt)
     return { parsed: rec.outcome === 'ok' ? rec.parsed : null, outcome: rec.outcome, usage: rec.usage, costUsd: rec.costUsd, model: a.model }
   }
 }
@@ -217,13 +258,15 @@ export interface EvalPassDeps {
   /** Caps the coverage window's end: the fixtures' sampling time, or a replayed story's day. */
   latestDate?: string
   run?: number
+  /** A replay: only the article's steps may reach the API (`passCall`). */
+  replay?: Replay
   log?: (entry: SearchLog) => void
 }
 
 /** Production's first pass on one input through the eval context. Never throws. */
 export function passInEval(input: PassInput, d: EvalPassDeps): Promise<PassResult> {
   return runResearchPass(input, {
-    call: passCall(d.ctx, d.run),
+    call: passCall(d.ctx, d.run, d.replay),
     tavily: d.tavily,
     search: evalSearch(d.tavily, d.log),
     relevanceMin: d.relevanceMin,

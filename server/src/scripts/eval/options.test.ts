@@ -173,6 +173,17 @@ describe('parseResearchOptions', () => {
     })
     expect(() => parseResearchOptions(['--out', 'x', '--limit', '0'])).toThrow(/--limit/)
   })
+
+  it('takes a replayed folder and the stories to skip, never resampling a replay', () => {
+    expect(parseResearchOptions(['--out', 'x', '--replay', 'base', '--skip', '30', '--limit', '30'])).toMatchObject({ replay: 'base', skip: 30, limit: 30 })
+    expect(parseResearchOptions(['--out', 'x', '--skip', '0'])).not.toHaveProperty('skip')
+    expect(() => parseResearchOptions(['--out', 'x', '--skip', '-1'])).toThrow(/--skip/)
+    expect(() => parseResearchOptions(['--out', 'x', '--replay', 'base', '--refresh-fixtures'])).toThrow(/--replay/)
+    expect(() => parseResearchOptions(['--out', 'x', '--replay', 'x'])).toThrow(/--replay/)
+    expect(parseResearchOptions(['--out', 'x', '--replay', 'base', '--run', '2'])).toMatchObject({ run: 2 })
+    expect(parseResearchOptions(['--out', 'x', '--replay', 'base'])).not.toHaveProperty('run')
+    expect(() => parseResearchOptions(['--out', 'x', '--run', '2'])).toThrow(/--run/)
+  })
 })
 
 describe('parseOverviewOptions', () => {
