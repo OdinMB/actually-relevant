@@ -4,6 +4,32 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only. The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## A summary or blurb written again on a fact, 2026-12-01
+
+The owner's decision of the day (ADR-0058, second amendment): a summary or blurb still failing after the repair rounds is written again from the kept story whatever it failed on, not only for copying. The same 60 stories, halves and 3 draws as below, measured as the writing step's fallbacks.
+
+**The writing step's rate** (the owner's principle of 2026-12-01, `model-eval.md`, "Research measurement"): each eval step assumes the step before it worked. A run that ends with no usable source never reaches the write, so it is left out of both counts and reported apart. That is 5 stories in every draw of every arm, all upstream and answered from the replay's caches: on the tune half 2 (`not_confirmed`, other reports found and none kept by the extraction), on the held-out half 3 (one `no_other_coverage`, two `not_confirmed`). Each arm's denominator is then 84 tune, 81 held-out, 165 in all.
+
+**Restated, every arm of 2026-12-01** (the counts below and in "The article's judge…" and "Opening paragraphs" less the no-source runs; Wilson 95%):
+
+| Arm | Tune of 84 | Held-out of 81 | All of 165 |
+|---|---|---|---|
+| Baseline (e2bc5030) | 18: 21.4% (14.0–31.3%) | 21: 25.9% (17.6–36.4%) | 39: 23.6% (17.8–30.7%) |
+| Names free (ffdfba3d) | 14: 16.7% (10.2–26.1%) | 14: 17.3% (10.6–26.9%) | 28: 17.0% (12.0–23.4%) |
+| Judge rule + repair rule (`jr-`) | 20: 23.8% | 20: 24.7% | 40: 24.2% (18.3–31.3%) |
+| … + lead, first prompt (`cand-`) | 15: 17.9% | 17: 21.0% | 32: 19.4% (14.1–26.1%) |
+| Judge rule, repair rule, lead, sharper prompt (`lead2-`) | 17: 20.2% | 17: 21.0% | 34: 20.6% (15.1–27.4%) |
+| Judge rule only (`j0-`) | 15: 17.9% | 17: 21.0% | 32: 19.4% (14.1–26.1%) |
+| Judge rule + lead (`jl-`, 8116b944) | 8: 9.5% (4.9–17.7%) | 13: 16.0% (9.6–25.5%) | 21: 12.7% (8.5–18.7%) |
+| Control: as `jl-`, repair prompt's newline fixed (`sc-`) | 7: 8.3% (4.1–16.2%) | 17: 21.0% (13.5–31.1%) | 24: 14.5% (10.0–20.7%) |
+| **Summary or blurb derived on a fact (`sd-`, kept)** | **6: 7.1% (3.3–14.7%)** | **16: 19.8% (12.5–29.7%)** | **22: 13.3% (9.0–19.4%)** |
+
+- **Held-out on the writing step:** names free 14, the kept arm 16 against its control's 17. On the held-out half the gain since names free is within the noise; the tune half's 14 → 6 is mostly the half the lead prompt was tuned on.
+- **`jl-` against `sc-`:** the kept code of 8116b944 fixed a missing newline between two of the repair prompt's rules that `jl-` was measured with, so every repair call missed `jl-`'s cache and was drawn again. `sc-` is that redraw with the derive rule as before. The held-out half moved 13 → 17 on it, which is the repair draws' noise or a small cost of the joined line; one draw each cannot tell.
+- **The pair `sc-`/`sd-`** shares every call up to the derive (`sc-` seeded from `sd-`'s ledgers, $0): the derive on a fact kept 2 runs (both a blurb: one failing the check, one a key claim) and lost none. 15 runs fell back on a summary or blurb in `sc-`; in `sd-` 13 of them were written again and failed the recheck, about half on a claim beyond the facts (the field is judged against every fact, and joined claims can say more than the paragraphs: "may seek a Constitutional Court review" where the minister "may appeal"; a date taken from the WHO's publication day) and half on copying (the judge's "follows S1's order and wording" or "renders S0F2 closely" on a summary written from our own paragraphs, whose order follows the source's).
+- **Cost:** $0.47 of the cap for the 6 `sd-` draws ($0.06–0.09 each, almost all of it the repairs drawn again after the newline fix; the derive calls themselves under $0.01 a draw), the `sc-` control $0. Cap `judge-split-2026-12-01`: $1.76 of $2 spent, $0.24 left.
+- Commands (from `server/`, `OPENAI_API_KEY=proxy NODE_USE_ENV_PROXY=1`): as below, into `../DOCS/2026-12-01_judge/sd-<tune|ho><k>` seeded from `jl-`'s ledger, and `sc-<…>` (with `DERIVED_ON_ANY_FAILURE` empty, not committed) seeded from `sd-`'s.
+
 ## The article's judge and the opening paragraph, 2026-12-01
 
 The owner's second brief of the day. Three changes:

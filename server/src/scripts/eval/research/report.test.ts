@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { ResearchStory } from './fixtures.js'
 import type { ResearchSource, StoryResearch } from './pipeline.js'
-import { citedOutlets, dropTotals, ratingChange, renderDrafts, renderResearchReport, researchFileNames, verdictCounts } from './report.js'
+import { citedOutlets, dropTotals, ratingChange, renderDrafts, renderResearchReport, researchFileNames, verdictCounts, writingFallbacks } from './report.js'
 import type { Draft } from '../../../schemas/research.js'
 
 const src = (id: string, outlet: string, origin: ResearchSource['origin'] = 'search'): ResearchSource => ({
@@ -139,6 +139,60 @@ describe('verdictCounts and dropTotals', () => {
       fallbackReasons: [['budget', 2]],
     })
     expect(dropTotals(results)).toEqual({ syndicated: 4, cap: 1 })
+  })
+})
+
+describe('writingFallbacks', () => {
+  const noSource = { kind: 'fallback', reason: 'no usable source', category: 'no_other_coverage' } as const
+  const failedCheck = { kind: 'fallback', reason: 'a key claim failed the check after repair (Title)', category: 'draft_failed_check' } as const
+
+  const notKept = { kind: 'fallback', reason: 'no usable source', category: 'not_confirmed' } as const
+  const stopped = (id: string, verdict: StoryResearch['verdict']) => result(id, { verdict, calls: [], draft: null })
+
+  it("leaves a run that stopped before the write out of the writing step's rate, counting it apart by category (owner, 2026-12-01)", () => {
+    const results = [
+      result('a'),
+      stopped('b', noSource),
+      result('c', { verdict: failedCheck }),
+      result('d'),
+      result('e'),
+      stopped('f', notKept),
+      stopped('g', noSource),
+    ]
+    const w = writingFallbacks(results)
+    expect(w).toMatchObject({
+      runs: 4,
+      fallbacks: 1,
+      beforeWrite: [
+        ['no_other_coverage', 2],
+        ['not_confirmed', 1],
+      ],
+    })
+    // Wilson 95% for 1 of 4
+    expect(w.low).toBeCloseTo(0.0456, 3)
+    expect(w.high).toBeCloseTo(0.6994, 3)
+  })
+
+  it('gives no interval when no run reached the write', () => {
+    expect(writingFallbacks([stopped('b', noSource)])).toEqual({ runs: 0, fallbacks: 0, beforeWrite: [['no_other_coverage', 1]], low: null, high: null })
+  })
+
+  it('reports the rate and the runs stopped before the write apart', () => {
+    const results = [result('a'), stopped('b', noSource), result('c', { verdict: failedCheck })]
+    const report = renderResearchReport({
+      generatedAt: '2026-12-01T10:00:00.000Z',
+      fixtures: { createdAt: '2026-11-30T09:00:00.000Z', anchor: '2026-11-18T07:00:00.000Z', size: 60, dbClass: 'local', shortfalls: [] },
+      stories: [story('a', 6), story('b', 6), story('c', 6)],
+      results,
+      skipped: [],
+      budgetUsd: 1,
+      spentUsd: 0.05,
+      thisRunUsd: 0.05,
+      creditsRecorded: 0,
+      relevanceMin: 5,
+    })
+    expect(report).toContain('Writing-step fallbacks: 1 of 2 runs that reached the write (50.0%; Wilson 95% 9.5–90.5%).')
+    expect(report).toContain('Stopped before the write, not counted above: 1 of 3 runs (`no_other_coverage` 1).')
   })
 })
 

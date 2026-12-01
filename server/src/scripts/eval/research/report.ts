@@ -100,6 +100,55 @@ export function verdictCounts(results: StoryResearch[]): { kinds: Record<GateKin
   return { kinds, fallbackReasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]) }
 }
 
+/** Wilson 95% interval of `x` of `n`; null bounds for no runs. */
+function wilson(x: number, n: number): { low: number | null; high: number | null } {
+  if (n === 0) return { low: null, high: null }
+  const z = 1.96
+  const center = (x + (z * z) / 2) / (n + z * z)
+  const half = (z * Math.sqrt((x * (n - x)) / n + (z * z) / 4)) / (n + z * z)
+  return { low: center - half, high: center + half }
+}
+
+/** Whether the run reached the article's write: its `write` call ran. */
+const wrote = (r: StoryResearch) => r.calls.some(c => c.step === 'write' && c.outcome !== 'skipped')
+
+/**
+ * The writing step's fallbacks (owner decision 2026-12-01: each eval step assumes the previous
+ * step worked). A run that stopped before the write, most often with no other usable source (no
+ * other coverage found, `no_other_coverage`, or none of it kept by the extraction,
+ * `not_confirmed`), says nothing of the writing step: it is left out of both counts and reported
+ * apart, by category.
+ */
+export function writingFallbacks(results: StoryResearch[]): {
+  runs: number
+  fallbacks: number
+  beforeWrite: [string, number][]
+  low: number | null
+  high: number | null
+} {
+  const reached = results.filter(wrote)
+  const fallbacks = reached.filter(r => r.verdict.kind === 'fallback').length
+  const before = new Map<string, number>()
+  for (const r of results.filter(r => !wrote(r))) {
+    const key = r.verdict.kind === 'fallback' ? (r.verdict.category ?? r.verdict.reason) : r.verdict.kind
+    before.set(key, (before.get(key) ?? 0) + 1)
+  }
+  return { runs: reached.length, fallbacks, beforeWrite: [...before.entries()].sort((a, b) => b[1] - a[1]), ...wilson(fallbacks, reached.length) }
+}
+
+const share = (x: number) => (100 * x).toFixed(1)
+
+function writingLines(results: StoryResearch[]): string[] {
+  const w = writingFallbacks(results)
+  const rate =
+    w.low === null || w.high === null
+      ? `Writing-step fallbacks: none of 0 runs that reached the write.`
+      : `Writing-step fallbacks: ${w.fallbacks} of ${w.runs} runs that reached the write (${share(w.fallbacks / w.runs)}%; Wilson 95% ${share(w.low)}–${share(w.high)}%).`
+  const stopped = w.beforeWrite.reduce((sum, [, k]) => sum + k, 0)
+  const by = w.beforeWrite.map(([key, k]) => `\`${key}\` ${k}`).join(', ')
+  return [rate, `Stopped before the write, not counted above: ${stopped} of ${results.length} runs${stopped > 0 ? ` (${by})` : ''}.`]
+}
+
 export function dropTotals(results: StoryResearch[]): Partial<Record<DropKind, number>> {
   const out: Partial<Record<DropKind, number>> = {}
   for (const r of results) for (const [k, v] of Object.entries(r.drops) as [DropKind, number][]) out[k] = (out[k] ?? 0) + v
@@ -278,6 +327,8 @@ export function renderResearchReport(input: ReportInput): string {
     ...GATE_KINDS.map(k => `| ${k} | ${v.kinds[k]} |`),
     '',
     `Publish bar for \`research-rating\`: ${input.relevanceMin}. Rewrites: ${rewrites} of ${drafts} drafts.`,
+    '',
+    ...writingLines(input.results),
     ...(v.fallbackReasons.length > 0 ? ['', 'Fallback reasons:', ...v.fallbackReasons.map(([reason, k]) => `- ${reason}: ${k}`)] : []),
     '',
     '## Own words',
