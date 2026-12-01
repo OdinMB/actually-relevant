@@ -97,7 +97,7 @@ export function storyBudgetUsd(language: string): number {
   return STEPS.reduce((sum, s) => sum + deskEstimateUsd(s), 0) + expectedCredits(language) * TAVILY_USD_PER_CREDIT
 }
 
-/** What one story may cost in a replay (`--replay`): the article's steps alone, two repair rounds counted; nothing before them is paid for. */
+/** What one story may cost in a replay (`--replay`): the article's steps alone, two repair rounds and two derive calls (the opening paragraph, then the fields) counted; nothing before them is paid for. */
 export function replayStoryBudgetUsd(): number {
-  return [...ARTICLE_STEPS].reduce((sum, s) => sum + deskEstimateUsd(s) * (s === 'rewrite' ? 2 : 1), 0)
+  return [...ARTICLE_STEPS].reduce((sum, s) => sum + deskEstimateUsd(s) * (s === 'rewrite' || s === 'derive' ? 2 : 1), 0)
 }

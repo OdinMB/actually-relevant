@@ -577,6 +577,82 @@ describe('researchStory', () => {
     })
   })
 
+  describe('an opening paragraph still failing after the rounds', () => {
+    const lead = { text: 'Rooftops in Pakistan now carry 22 GW of solar, added over two years.', factIds: ['S0F1'] }
+    let round = 0
+    const stillCopying = () => repair({ 'Story paragraph 1': { text: `Pakistan has added 22GW of rooftop solar, take ${++round}.`, factIds: ['S0F1'] } })
+
+    it('is written again from its own facts and the later paragraphs, with no source words, checked once more, and kept when it passes', async () => {
+      const leads: string[] = []
+      const judge = (p: string) => (p.includes(lead.text) ? allSupported(p) : judging('Story paragraph 1', { copiedSentence: 'S0F1' })(p))
+      const { deps: d, fake } = deps({
+        responders: baseResponders({
+          write: twoParagraphs,
+          'fact-check': judge,
+          rewrite: stillCopying,
+          derive: p => {
+            leads.push(p)
+            return lead
+          },
+        }),
+      })
+      const r = await researchStory(story(), d)
+      expect(r.verdict).toEqual({ kind: 'keep' })
+      expect(r.draft?.story).toEqual([lead, twoParagraphs().story[1]])
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(leads[0]).toContain('The boom cut grid demand, Dawn reports.')
+      expect(leads[0]).toContain('<FACT id="S0F1">')
+      // The fact's statement, never its source's sentence
+      expect(leads[0]).not.toContain('Pakistan has added 22GW')
+      expect(r.checks.map(c => c.rechecked)).toEqual([undefined, ['Story paragraph 1'], ['Story paragraph 1'], ['Story paragraph 1']])
+    })
+
+    it('ends the run when the paragraph written again still fails', async () => {
+      const { deps: d, fake } = deps({
+        responders: baseResponders({
+          write: twoParagraphs,
+          'fact-check': judging('Story paragraph 1', { copiedSentence: 'S0F1' }),
+          rewrite: stillCopying,
+          derive: () => lead,
+        }),
+      })
+      const r = await researchStory(story(), d)
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(r.failedOn).toBe('Story paragraph 1')
+      // The draft as last checked
+      expect(r.draft?.story[0]?.text).toBe(lead.text)
+    })
+
+    it('keeps only the ids of its own facts, and is not kept when it cites none of them', async () => {
+      const { deps: d } = deps({
+        responders: baseResponders({
+          write: twoParagraphs,
+          'fact-check': p => (p.includes(lead.text) ? allSupported(p) : judging('Story paragraph 1', { copiedSentence: 'S0F1' })(p)),
+          rewrite: stillCopying,
+          derive: () => ({ ...lead, factIds: ['S1F2'] }),
+        }),
+      })
+      const r = await researchStory(story(), d)
+      expect(r.failedOn).toBe('Story paragraph 1')
+    })
+
+    it('is not written again when the run falls back anyway', async () => {
+      const both = (p: string): FactCheck => ({
+        items: allSupported(p).items.map(v => {
+          const label = judgedLabels(p)[v.number - 1]
+          if (label === 'Summary') return { ...v, supported: false, problem: 'no source says it' }
+          return label === 'Story paragraph 1' ? { ...v, copiedSentence: 'S0F1' } : v
+        }),
+      })
+      const { deps: d, fake } = deps({
+        responders: baseResponders({ write: twoParagraphs, 'fact-check': both, rewrite: () => repair({}), derive: () => lead }),
+      })
+      const r = await researchStory(story(), d)
+      expect(fake.steps).not.toContain('derive')
+      expect(r.verdict).toMatchObject({ kind: 'fallback' })
+    })
+  })
+
   describe('a title, summary or blurb still copying after the rounds', () => {
     let round = 0
     const copiedBlurb = () => repair({ Blurb: { text: `The boom cut grid demand, take ${++round}.`, factIds: [] } })
@@ -628,7 +704,7 @@ describe('researchStory', () => {
       const both = (p: string): FactCheck => ({
         items: allSupported(p).items.map(v => {
           const label = judgedLabels(p)[v.number - 1]
-          if (label === 'Story paragraph 1') return { ...v, supported: false, problem: 'no source says it happened' }
+          if (label === 'Summary') return { ...v, supported: false, problem: 'no source says it happened' }
           return label === 'Blurb' ? { ...v, copiedSentence: 'S1F2' } : v
         }),
       })
@@ -637,7 +713,7 @@ describe('researchStory', () => {
       })
       const r = await researchStory(story(), d)
       expect(fake.steps).not.toContain('derive')
-      expect(r.failedOn).toBe('Story paragraph 1')
+      expect(r.failedOn).toBe('Summary')
     })
   })
 

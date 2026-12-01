@@ -102,8 +102,8 @@ describe('desk estimates', () => {
     expect(steps).toContain('card-draft')
   })
 
-  it('budgets a replayed story at its article steps alone, two repair rounds counted, and no search', () => {
-    const article = deskEstimateUsd('write') + deskEstimateUsd('fact-check') + 2 * deskEstimateUsd('rewrite') + deskEstimateUsd('derive')
+  it('budgets a replayed story at its article steps alone, two repair rounds and two derive calls (the lead, then the fields) counted, and no search', () => {
+    const article = deskEstimateUsd('write') + deskEstimateUsd('fact-check') + 2 * deskEstimateUsd('rewrite') + 2 * deskEstimateUsd('derive')
     expect(replayStoryBudgetUsd()).toBeCloseTo(article)
     expect(replayStoryBudgetUsd()).toBeLessThan(storyBudgetUsd('en'))
   })

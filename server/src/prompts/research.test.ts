@@ -167,6 +167,12 @@ describe('the fact check shows each fact once', () => {
       expect(shared).toContain(COPYING_RULES)
       expect(article.replace(ARTICLE_COPYING_RULES, '')).toBe(shared.replace(COPYING_RULES, ''))
     })
+
+    it("frees the article's lists of figures and their scope words, keeping every shared rule", () => {
+      expect(ARTICLE_COPYING_RULES.startsWith(COPYING_RULES)).toBe(true)
+      expect(ARTICLE_COPYING_RULES).toContain('A list of a source')
+      expect(COPYING_RULES).not.toContain('A list of a source')
+    })
   })
 
   it('refuses two different facts under one id (`factsOfItems`)', () => {

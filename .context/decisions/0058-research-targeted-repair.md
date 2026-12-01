@@ -90,3 +90,26 @@ Rule: a repair never touches an item that passed; only a rechecked item's text r
 - **Write a failing title, summary or blurb again from the facts.** It would put the sources'
   wording back in front of the writer for the very fields that copied it; the kept story paragraphs
   have already passed the copying checks.
+
+## Amendment 2026-12-01: the opening paragraph written again
+
+The owner's brief of 2026-12-01: when the first story paragraph still fails after repair, write it
+again, as the title, summary and blurb already are, checked like the rest, instead of falling back.
+
+- **A first paragraph still failing after the rounds is written again once** (`rewriteLead`), by a
+  `derive` call of its own (`buildLeadPrompt`, `leadSchema`), before the derived fields, and only
+  when nothing but it and the derivable fields ends the run. It is checked once more like any
+  rewritten item; still failing, the run falls back as before.
+- **Its input is the facts it cited, as their statements give them, and the kept later
+  paragraphs.** It is never shown the sources' sentences, unlike a repair round. Unlike the
+  derived fields it must cite facts, so it gets its facts, and its answer keeps only their ids.
+- The agent's placement, for the owner to confirm: **it covers a paragraph failing for any
+  reason**, a fact or a key claim included, where the derived fields are written again only for
+  copying. Its input is the facts' own statements, so a claim the facts do not make has nothing to
+  stand on. A failed or unparseable answer leaves the draft as it was, with no `technical`
+  fallback, since this step is a second chance and not part of the run's path.
+- The repair prompt now keeps the word a fact uses for a group, a place or a scope, its qualifiers
+  and its dates. A synonym swapped in while rewording for copying had made repaired items fail the
+  fact check.
+
+Rule: an opening paragraph gets one more try from its own facts before the run falls back.

@@ -18,6 +18,7 @@ import {
   buildEarlierPrompt,
   buildExtractionPromptParts,
   buildFactCheckPromptParts,
+  buildLeadPrompt,
   buildQueriesPrompt,
   buildRepairPromptParts,
   buildWritePromptParts,
@@ -33,6 +34,7 @@ import {
   earlierSchema,
   extractionSchema,
   factCheckSchema,
+  leadSchema,
   queriesSchema,
   repairSchema,
   writeSchema,
@@ -48,6 +50,7 @@ import {
   decideGate,
   dropFailing,
   judgedProblems,
+  LABELS,
   publishedFact,
   supportFound,
   unjudgedLabels,
@@ -628,6 +631,38 @@ async function deriveFields<D extends ArticleText>(draft: D, ctx: CheckContext, 
 }
 
 /**
+ * The opening paragraph still failing after the rounds, for any reason, written again from the facts
+ * it cited, as their statements give them (never their sources' sentences), beside the kept later
+ * paragraphs, and checked once more (since 2026-12-01); only when nothing else ends the run, the
+ * title, summary or blurb that `deriveFields` may still write again aside. It keeps only ids of the
+ * facts it was given and must cite one; an answer that does neither, or a call that fails, leaves the
+ * draft as it was. The draft as last checked.
+ */
+async function rewriteLead<D extends ArticleText>(draft: D, ctx: CheckContext, r: CheckState<D>): Promise<D> {
+  const label = LABELS.story(0)
+  const opening = draft.story[0]
+  if (!opening || !r.problems.some(p => p.label === label)) return draft
+  const derivable = derivableLabels(r.problems)
+  const rest = dropFailing(
+    draft,
+    r.problems.filter(p => p.label !== label && !derivable.includes(p.label)),
+  )
+  if ('failed' in rest) return draft
+  const facts = opening.factIds.flatMap(id => ctx.facts.get(id) ?? [])
+  if (facts.length === 0) return draft
+  const prompt = buildLeadPrompt({ titleLabel: draft.titleLabel, facts, paragraphs: rest.draft.story.slice(1).map(p => p.text) })
+  const res = await ctx.call('derive', leadSchema, prompt)
+  if (res.outcome === 'skipped' || res.parsed === null) return draft
+  r.rewritten = true
+  const answer = withoutInlineIds(res.parsed)
+  const text = answer.text.trim()
+  const factIds = answer.factIds.filter(id => facts.some(f => f.id === id))
+  if (text === '' || factIds.length === 0) return draft
+  const next: D = { ...draft, story: [{ ...opening, text, factIds }, ...draft.story.slice(1)] }
+  return (await recheck(next, [label], ctx, r)) ? next : draft
+}
+
+/**
  * Targeted repair (owner decision 2026-11-13, ADR-0058): up to `config.research.repairRounds`
  * rounds, each rewriting only the items still failing, with their problems, and checking those
  * alone; an item that passed is frozen. A round whose answer changes nothing ends the rounds; a
@@ -654,7 +689,7 @@ export async function repairDraft<D extends ArticleText>(
     if (!(await recheck(repaired.draft, repaired.rewritten, ctx, r))) return current
     current = repaired.draft
   }
-  return deriveFields(current, ctx, r)
+  return deriveFields(await rewriteLead(current, ctx, r), ctx, r)
 }
 
 /**

@@ -271,6 +271,12 @@ export const repairSchema = z.object({
 /** The derived fields written again from the kept story alone (`.context/story-research.md`, "Repair"). */
 export const deriveSchema = writeSchema.pick({ title: true, summary: true, marketingBlurb: true })
 
+/** The opening paragraph written again from its own facts and the later paragraphs (`.context/story-research.md`, "Repair"). */
+export const leadSchema = z.object({
+  text: z.string().describe('The opening paragraph: 2-3 short sentences in plain text, no Markdown, no fact ids, no quotation marks.'),
+  factIds: z.array(z.string()).describe('Ids of every fact in <FACTS> the paragraph states, e.g. ["S1F2", "S3F1"].'),
+})
+
 export type Queries = z.infer<typeof queriesSchema>
 export type Extraction = z.infer<typeof extractionSchema>
 export type Earlier = z.infer<typeof earlierSchema>
@@ -278,3 +284,4 @@ export type Draft = z.infer<typeof writeSchema>
 export type FactCheck = z.infer<typeof factCheckSchema>
 export type Repair = z.infer<typeof repairSchema>
 export type Derived = z.infer<typeof deriveSchema>
+export type Lead = z.infer<typeof leadSchema>

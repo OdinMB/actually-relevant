@@ -14,6 +14,7 @@ import { dedupConfirmationSchema } from '../../../schemas/llm.js'
 import {
   coverageExtractionSchema,
   deriveSchema,
+  leadSchema,
   earlierSchema,
   extractionSchema,
   factCheckSchema,
@@ -124,6 +125,7 @@ const RESEARCH_SCHEMA_NAMES = {
 } satisfies Record<ResearchStep | LaterStep, string>
 
 const COVERAGE_EXTRACT_SCHEMA_NAME = versionedSchemaName('research-extract-structured', coverageExtractionSchema)
+const LEAD_SCHEMA_NAME = versionedSchemaName('research-lead', leadSchema)
 
 /** Each card step's schema name, by step and schema: a card's draft has one schema a card type. */
 const cardNames = new Map<CardStep, Map<z.ZodType, string>>()
@@ -134,6 +136,8 @@ const isCardStep = (step: StepName): step is CardStep => Object.hasOwn(CARD_STEP
 function schemaNameOf(step: StepName, schema: z.ZodType): string {
   // A pass's extraction asks for the structured fields too: its own schema, under its own name
   if (step === 'extract' && schema === coverageExtractionSchema) return COVERAGE_EXTRACT_SCHEMA_NAME
+  // The opening paragraph written again is a derive call with its own schema
+  if (step === 'derive' && schema === leadSchema) return LEAD_SCHEMA_NAME
   if (!isCardStep(step)) return RESEARCH_SCHEMA_NAMES[step]
   const names = cardNames.get(step) ?? new Map<z.ZodType, string>()
   cardNames.set(step, names)
