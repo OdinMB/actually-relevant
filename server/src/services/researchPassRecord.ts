@@ -11,8 +11,13 @@ import { CARD_STEP_OF, type PassStep } from './researchPassSteps.js'
 import type { StoryResearch } from './researchPipeline.js'
 import type { ContextRunRecord } from './storyContextPipeline.js'
 
-/** What became of the cards: written, nothing kept, a technical failure, the budget stopped them, or kept as they were (a later pass whose pool gained no supported fact and lost none). */
-export type CardsOutcome = 'written' | 'none' | 'failed' | 'budget' | 'kept'
+/**
+ * What became of the cards: written, nothing kept, a technical failure, the budget stopped them, kept
+ * as they were (a later pass whose pool gained no supported fact and lost none, and owed none), or
+ * not built because the card gate was closed (`gated`: no card call or search made, so nothing spent
+ * on them; the next pass once the gate is open writes them, `PassInput.cardsOwed`).
+ */
+export type CardsOutcome = 'written' | 'none' | 'failed' | 'budget' | 'kept' | 'gated'
 
 /** A first pass's gate outcome; a later pass's `updated`, `unchanged` or `update_failed`; either's `budget` or `technical`. */
 export type PassOutcome =

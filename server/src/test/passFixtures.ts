@@ -73,6 +73,7 @@ export function passInput(story: ResearchStory = researchStory(), extra: Partial
     lastPassDay: null,
     carried: [],
     plan: null,
+    cardsOwed: false,
     today: '2026-11-18',
     current: {
       title: p.title,

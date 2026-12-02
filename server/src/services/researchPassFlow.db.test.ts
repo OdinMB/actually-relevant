@@ -150,6 +150,7 @@ function fakeDeps() {
     tavily: { search: async () => ({ results: [], credits: 2 }) },
     search: async () => ({ results: [], credits: 1, cached: false }),
     relevanceMin: 5,
+    cardGate: null,
   }
   return { deps, steps, fresh: () => fresh }
 }

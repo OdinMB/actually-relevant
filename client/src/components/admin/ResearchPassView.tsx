@@ -332,6 +332,7 @@ const CARD_WORDS: Record<PassRecord['cards'], string> = {
   failed: 'The cards failed; the article stands.',
   budget: 'The cards were skipped: the budget had no room for them.',
   kept: 'The cards stayed as they were: the pool gained and lost no supported fact.',
+  gated: 'No cards were built: they wait for their quality checks to meet their bars, so nothing was spent on them. The first pass after that builds them.',
 }
 
 function Cards({ pass }: { pass: ResearchPass }) {

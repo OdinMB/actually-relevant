@@ -72,3 +72,10 @@ production.
   switch and "Undo this update" keep a bad night recoverable.
 - **Open the card gate with it:** the `context` bars are still missed (needs met, wasted searches),
   so readers would get cards the evals do not support.
+
+## Amendment 2026-12-02
+
+The owner, the same day: no money on cards that do not work yet. While the card gate is closed a pass
+builds no cards at all (`cards: gated`), so the decision's "a pass writes its cards" and the
+consequence that it pays for them no longer hold; it builds them again once the gate opens (ADR-0083,
+"Amendment 2026-12-02").

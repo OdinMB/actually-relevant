@@ -1,9 +1,13 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import type { PassResult } from '../../../services/researchPass.js'
 import { gapKey } from '../../../test/contextFixtures.js'
 import { fakeEvalContext } from '../../../test/fakeEvalContext.js'
 import { passInput, researchStory } from '../../../test/passFixtures.js'
+import { passInEval } from '../research/pipeline.js'
 import type { TavilyResponse, TavilySearch } from '../research/tavily.js'
+
+// The card gate closed, as production has it until the cards' bars hold: the step measures the cards all the same
+vi.mock('../../../services/cardGate.js', () => ({ CARD_EVAL_GATE: 'their evals are pending' }))
 import { cardsResult, chooseKeys, FIRST_PASS_RESERVE_USD, JUDGE_DESK_USD_PER_RUN, runContextStep, runPipeline, type ContextStepOptions } from './context.js'
 import { halfOf } from './contextScore.js'
 import type { GapKeyFile } from './keyFiles.js'
@@ -179,6 +183,15 @@ describe('runPipeline', () => {
     expect(tavily.requests.filter(r => r.topic !== 'general').every(r => r.endDate === '2026-11-14')).toBe(true)
     expect(ctx.calls.some(c => c.schemaName.startsWith('research-queries#') && c.schemaName.endsWith('~run2'))).toBe(true)
     expect(out.skipped).toEqual([])
+  })
+
+  it("builds no cards in the eval's other passes while the card gate is closed, as production builds none", async () => {
+    const pass = await passInEval(story('a').input, { ctx: fakeEvalContext(pipelineAnswers, { costUsd: 0.001 }), tavily: fakeTavily(), relevanceMin: 5 })
+    expect(pass.record.cards).toBe('gated')
+    expect(pass.boxes).toEqual([])
+    expect(pass.record.context.calls.map(c => c.step)).not.toEqual(expect.arrayContaining(['question']))
+    expect(pass.record.context.calls.map(c => c.step)).not.toEqual(expect.arrayContaining(['draft']))
+    expect(pass.pool.searches.filter(s => s.kind === 'gap')).toEqual([])
   })
 
   it('starts no story the budget cannot cover', async () => {

@@ -23,6 +23,7 @@ import {
   writeSchema,
 } from '../../../schemas/research.js'
 import { judgeSchema, noteSchema } from '../../../schemas/researchPass.js'
+import { CARD_EVAL_GATE } from '../../../services/cardGate.js'
 import type { ResearchStory } from '../../../services/researchInput.js'
 import { runResearchPass, type PassDeps, type PassInput, type PassResult } from '../../../services/researchPass.js'
 import { passCalls } from '../../../services/researchPassRecord.js'
@@ -236,6 +237,7 @@ export function firstPassInput(story: ResearchStory): PassInput {
     lastPassDay: null,
     carried: [],
     plan: null,
+    cardsOwed: false,
     // The story's own day: a first pass's window is research's, around the article
     today: story.datePublished.slice(0, 10),
     current: {
@@ -265,6 +267,11 @@ export interface EvalPassDeps {
   /** A replay: only the article's steps may reach the API (`passCall`). */
   replay?: Replay
   log?: (entry: SearchLog) => void
+  /**
+   * Why the pass builds no cards: production's card gate unless given, so the eval's passes build
+   * cards only where production's do; the `context` step, which measures the cards, passes null.
+   */
+  cardGate?: string | null
 }
 
 /** Production's first pass on one input through the eval context. Never throws. */
@@ -275,6 +282,7 @@ export function passInEval(input: PassInput, d: EvalPassDeps): Promise<PassResul
     search: evalSearch(d.tavily, d.log),
     relevanceMin: d.relevanceMin,
     latestDate: d.latestDate,
+    cardGate: d.cardGate === undefined ? CARD_EVAL_GATE : d.cardGate,
   })
 }
 

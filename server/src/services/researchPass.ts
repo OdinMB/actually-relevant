@@ -10,7 +10,8 @@
  * pool holds is not searched, read or checked again. No I/O of its own, like `researchStory`: the
  * metered call (`researchPassSteps.ts`), the searches and the opt-out policy are injected, so the eval
  * runs the same code. A card-stage failure never fails the pass; a budget skip before the cards ends
- * it as research's `fallback: budget` does. It writes nothing (`passRecords.ts` stores the result).
+ * it as research's `fallback: budget` does; while the card gate is closed (`deps.cardGate`) the cards
+ * are not built at all (`cards: gated`). It writes nothing (`passRecords.ts` stores the result).
  */
 import { config } from '../config.js'
 import { TAVILY_DEPTH } from '../lib/tavily.js'
@@ -71,6 +72,12 @@ export interface PassDeps {
   relevanceMin: number
   /** Caps the coverage window's end (the eval's sampling time). */
   latestDate?: string
+  /**
+   * Why the pass builds no cards, or null to build them: production's is the card gate
+   * (`CARD_EVAL_GATE`, owner 2026-12-02: nothing is spent on cards readers cannot see); the eval's
+   * `context` step passes null to measure them.
+   */
+  cardGate: string | null
 }
 
 export interface PassInput {
@@ -89,6 +96,11 @@ export interface PassInput {
   carried: string[]
   /** The coverage plan the story's last pass kept (`loadPassInput`), which a later pass takes step by step while each prompt is the same; null for none. */
   plan: CoveragePlan | null
+  /**
+   * The cards are owed (`loadPassInput`): the story's newest pass that settled its cards built none
+   * because the card gate was closed (`gated`), so a later pass writes them though its pool did not change.
+   */
+  cardsOwed: boolean
   /** `YYYY-MM-DD`: the pass's day, where a later pass's window ends. */
   today: string
   /** The story as readers see it before the pass, which the gap list reads. */
@@ -291,7 +303,8 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
     }
     outcome = later.outcome
     version = later.version
-    if (!later.cards) {
+    // Cards a gated pass left owed are written though the pool did not change
+    if (!later.cards && !input.cardsOwed) {
       record.cards = 'kept'
       return finish({ outcome, version })
     }
@@ -309,9 +322,14 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
   }
 
   // Step 9: the cards from the pool's supported facts, never our own stories', their questions framed
-  // against the new version when the pass made one; they never fail the pass
+  // against the new version when the pass made one; they never fail the pass. While the card gate is
+  // closed none is built: no question, search or draft, so nothing is spent on cards readers cannot see
   const settled = { version, ...(outcome ? { outcome } : {}) }
   if (!structuredOk) return finish(settled)
+  if (deps.cardGate !== null) {
+    record.cards = 'gated'
+    return finish(settled)
+  }
   const cards = await writeCards({ input, pool, version, deps, call: cardCall, context, spent, optOutChecked })
   if (cards.kind === 'error') {
     record.cards = isBudget(cards.err) ? 'budget' : 'failed'
