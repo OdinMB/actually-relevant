@@ -369,6 +369,26 @@ export interface PublicOverviewEntry {
   updates: { date: string; note: string }[]
 }
 
+/** A row of a story page's compact timeline: a story of the ongoing story, marked when it began it or is the page's own. */
+export interface PublicTimelineRow extends Omit<PublicOverviewEntry, 'summary' | 'updates'> {
+  began: boolean
+  current: boolean
+}
+
+/**
+ * `GET /api/stories/:slug/timeline` (not in the OpenAPI contract): the compact timeline of the ongoing
+ * story the story is in, null while there is none (`server/src/services/overviewCompact.ts`).
+ */
+export interface PublicStoryTimeline {
+  overview: { slug: string; title: string; stories: number; since: string }
+  /** The first story, the latest turns before this one, this one; oldest first. */
+  rows: PublicTimelineRow[]
+  /** Stories between the first one and this one the box leaves out. */
+  hidden: number
+  /** Stories published after this one. */
+  later: number
+}
+
 /** `GET /api/overviews/:slug` (not in the OpenAPI contract); 404 while switched off or not public. */
 export interface PublicOverview extends PublicOverviewHead {
   /** What a reader's report names (`overviewId`). */

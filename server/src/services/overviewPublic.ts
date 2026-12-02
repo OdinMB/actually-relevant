@@ -20,6 +20,7 @@ import prisma from '../lib/prisma.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { SOURCE_KINDS } from '../schemas/research.js'
 import { PUBLIC_OVERVIEW as PUBLIC, SHOWN_ENTRY } from './overviewPublicRule.js'
+import { compactTimeline, type CompactTimeline } from './overviewCompact.js'
 import { overviewStepOn } from './overviewQueue.js'
 import { servedStands, type ServedFact } from './overviewStands.js'
 import { OVERVIEW_STANDS_GATE } from './overviewStandsGate.js'
@@ -344,6 +345,26 @@ export function servedOverview(slug: string): Promise<PublicOverview | null> {
     () => publicOverview(slug),
     page => page !== null,
   )
+}
+
+/** The compact timeline a story's page shows (`overviewCompact.ts`), with the overview it is of. */
+export interface StoryTimeline extends CompactTimeline {
+  overview: { slug: string; title: string; stories: number; since: Date }
+}
+
+/**
+ * `GET /api/stories/:slug/timeline`: the compact timeline of the public overview the story is in, from
+ * its page as served (`servedOverview`, so the same stories in the same order); null while the step is
+ * off, for a story in none, and for one its page does not show.
+ */
+export async function storyTimeline(storySlug: string): Promise<StoryTimeline | null> {
+  const story = await prisma.story.findUnique({ where: { slug: storySlug }, select: { id: true } })
+  if (!story) return null
+  const link = (await overviewOfStories([story.id])).get(story.id)
+  const page = link ? await servedOverview(link.slug) : null
+  const compact = page ? compactTimeline(page.entries, storySlug) : null
+  if (!page || !compact) return null
+  return { overview: { slug: page.slug, title: page.title, stories: page.stories, since: page.since }, ...compact }
 }
 
 /** One public overview's page, or null when there is no such public overview. */

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import type { ContextBoxView } from '@shared/types'
-import { usePublicStory, useStoryAppearances, useStoryContext } from '../hooks/usePublicStories'
+import { usePublicStory, useStoryAppearances, useStoryContext, useStoryTimeline } from '../hooks/usePublicStories'
 import { getCategoryColor } from '../lib/category-colors'
 import { markdownToPlainText } from '../lib/plainText'
 import { getTitleLabel, getHeadline } from '../lib/title-label'
@@ -16,6 +16,7 @@ import RelatedStories from '../components/RelatedStories'
 import AlsoCoveredBy from '../components/AlsoCoveredBy'
 import { MetaSeparator, StoryMetaRow } from '../components/story/StoryMetaRow'
 import { OngoingCallout } from '../components/overview/OngoingLink'
+import { OngoingTimeline } from '../components/overview/OngoingTimeline'
 import { StoryBody } from '../components/story/StoryBody'
 import { ContextNote } from '../components/context/ContextNote'
 import { StoryContext } from '../components/context/StoryContext'
@@ -51,6 +52,9 @@ export default function StoryPage() {
   // Its context cards, alongside the story too; the skeleton waits for them so they never shift the text
   const contextQuery = useStoryContext(slug)
   const context = contextQuery.data
+  // The compact timeline of its ongoing story, alongside too, waited for like the context
+  const timelineQuery = useStoryTimeline(slug)
+  const timeline = timelineQuery.data?.timeline ?? null
   const placed = useMemo(() => (story && context ? placeContext(context.boxes, placeCounts(story, story.research ?? null)) : null), [story, context])
   const noted = placed !== null && hasNotes(placed)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -68,8 +72,8 @@ export default function StoryPage() {
     if (slug && story) markAsRead(slug)
   }, [slug, story])
 
-  // A failed context request settles too: the page then shows without context, and no error
-  if (loadState === 'loading' || (loadState === 'ready' && contextQuery.isLoading)) {
+  // A failed context or timeline request settles too: the page then shows without context, the plain callout for the timeline, and no error
+  if (loadState === 'loading' || (loadState === 'ready' && (contextQuery.isLoading || timelineQuery.isLoading))) {
     return <StoryPageSkeleton />
   }
 
@@ -186,8 +190,13 @@ export default function StoryPage() {
             {/* Also covered by — cluster sources; a researched story's Sources list takes it over */}
             {story.slug && !research && <AlsoCoveredBy slug={story.slug} />}
 
-            {/* The public ongoing story it belongs to, in its issue's color; the field is null while overviews are switched off */}
-            <OngoingCallout overview={story.overview} accent={colors.hex} className="mt-6" />
+            {/* The public ongoing story it belongs to, in its issue's color: its compact timeline, or the plain
+                callout when that could not load; both absent while overviews are switched off */}
+            {timeline ? (
+              <OngoingTimeline timeline={timeline} accent={colors.hex} className="mt-6" />
+            ) : (
+              <OngoingCallout overview={story.overview} accent={colors.hex} className="mt-6" />
+            )}
           </div>
         </header>
 

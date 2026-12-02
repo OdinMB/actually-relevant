@@ -33,7 +33,8 @@ vi.mock('../lib/publicCaches.js', async importOriginal => {
 
 const { clearPublicCaches } = await import('../lib/publicCaches.js')
 const { editorAction } = await import('./overviewLifecycle.js')
-const { publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, withOverview } = await import('./overviewPublic.js')
+const { publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, storyTimeline, withOverview } =
+  await import('./overviewPublic.js')
 const { OVERVIEW_LINK_CACHES, forgetOverviewLinks } = await import('./overviewCaches.js')
 const { overviewReport } = await import('./overviewReport.js')
 const { forgetOverviewStep } = await import('./overviewQueue.js')
@@ -219,6 +220,28 @@ describeDb('public overviews (PostgreSQL)', () => {
     await setEmbedding(d!.id, 0)
     await setEmbedding(a!.id, 1)
     expect((await getRelatedStories(d!.slug!)).find(s => s.id === a!.id)?.overview).toEqual(link)
+  })
+
+  it("serves a story's compact timeline from its overview's page: the first story, the latest turns, this story", async () => {
+    await switchOn(false)
+    const [a, b, c, d, e] = await stories(5)
+    const o = await overview([a!.id, b!.id, c!.id, d!.id, e!.id])
+    expect(await storyTimeline(d!.slug!)).toBeNull()
+
+    await switchOn(true)
+    const t = await storyTimeline(d!.slug!)
+    expect(t).toMatchObject({ overview: { slug: o.slug, title: 'Ebola in Ituri', stories: 5 }, hidden: 0, later: 1 })
+    // a is the turning point that began it; b and c, routine, fill the two recent rows
+    expect(t!.rows.map(r => [r.slug, r.began, r.current])).toEqual([
+      [a!.slug, true, false],
+      [b!.slug, false, false],
+      [c!.slug, false, false],
+      [d!.slug, false, true],
+    ])
+    expect(t!.rows[0]).toMatchObject({ title: a!.title, role: 'turning_point', roleKind: 'response' })
+    expect(await storyTimeline('no-such-story')).toBeNull()
+    const [alone] = await stories(1)
+    expect(await storyTimeline(alone!.slug!)).toBeNull()
   })
 
   it('serves the page: header, timeline newest first with summaries, roles and Updates, and the stands as served now with their sources', async () => {

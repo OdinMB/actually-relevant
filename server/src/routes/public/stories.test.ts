@@ -425,6 +425,23 @@ describe('Public Stories API', () => {
     })
   })
 
+  // What the timeline holds is overviewPublic.db.test.ts's; here, the route's answer while overviews are off
+  describe('GET /api/stories/:slug/timeline', () => {
+    it('answers 200 with no timeline while overviews are off, cached as the story is', async () => {
+      mockPrisma.story.findUnique.mockResolvedValue({ id: 'story-1' })
+      const res = await request(app).get('/api/stories/published-article/timeline')
+      expect(res.status).toBe(200)
+      expect(res.body).toEqual({ timeline: null })
+      expect(res.headers['cache-control']).toBe('public, max-age=60')
+    })
+
+    it('answers no timeline for an unknown slug', async () => {
+      mockPrisma.story.findUnique.mockResolvedValue(null)
+      const res = await request(app).get('/api/stories/no-such-story/timeline')
+      expect(res.body).toEqual({ timeline: null })
+    })
+  })
+
   describe('GET /api/stories/:id', () => {
     // What the detail select reads for a story that was never researched
     const detailRow = { ...publicStory, research: null, preResearch: null }

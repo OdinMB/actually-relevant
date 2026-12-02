@@ -2,6 +2,7 @@ import { Router } from 'express'
 import * as storyService from '../../services/story.js'
 import { getStoryAppearances } from '../../services/storyAppearances.js'
 import { getStoryContext } from '../../services/storyContextView.js'
+import { storyTimeline } from '../../services/overviewPublic.js'
 import { validateQuery } from '../../middleware/validate.js'
 import { searchLimiter } from '../../middleware/rateLimit.js'
 import { failsWith } from '../../middleware/routeErrors.js'
@@ -68,6 +69,14 @@ router.get('/:slug/context', failsWith('Failed to fetch story context'), async (
   const context = await getStoryContext(req.params.slug!)
   res.set('Cache-Control', 'public, max-age=60')
   res.json(context)
+})
+
+// The compact timeline of the ongoing story the story is in (.context/overviews.md, "Public"); a site
+// route, not in the OpenAPI contract, as the context above. 200 with null while there is none
+router.get('/:slug/timeline', failsWith('Failed to fetch story timeline'), async (req, res) => {
+  const timeline = await storyTimeline(req.params.slug!)
+  res.set('Cache-Control', 'public, max-age=60')
+  res.json({ timeline })
 })
 
 router.get('/:slug', failsWith('Failed to fetch story'), async (req, res) => {

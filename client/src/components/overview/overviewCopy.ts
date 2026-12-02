@@ -28,6 +28,18 @@ export function roleLine(entry: Pick<PublicOverviewEntry, 'role' | 'roleKind'>):
   return kind ? `Turning point · ${kind}` : 'Turning point'
 }
 
+/** A turning point's kind as the story page's compact timeline names it ("setback", "turning point" for a kind this client does not know); null for a routine story. */
+export function roleKindName(entry: Pick<PublicOverviewEntry, 'role' | 'roleKind'>): string | null {
+  if (entry.role !== 'turning_point') return null
+  return (entry.roleKind ? ROLE_KIND_NAMES[entry.roleKind as OverviewRoleKind] : undefined) ?? 'turning point'
+}
+
+/** "26 more stories", "1 more story". */
+export const moreStories = (n: number): string => `${n} more ${n === 1 ? 'story' : 'stories'}`
+
+/** "2 newer stories", "1 newer story". */
+export const newerStories = (n: number): string => `${n} newer ${n === 1 ? 'story' : 'stories'}`
+
 const MONTH_YEAR = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 

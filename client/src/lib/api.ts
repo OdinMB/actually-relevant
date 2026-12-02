@@ -12,6 +12,7 @@ import type {
   PodcastEdition,
   PublicOverview,
   PublicOverviewList,
+  PublicStoryTimeline,
 } from '@shared/types'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
@@ -129,6 +130,8 @@ export const publicApi = {
     appearances: (slug: string) => request<PublicStoryAppearances>(`/stories/${slug}/appearances`),
     /** The story's context cards, each with its place on the page; no boxes for a story without context. */
     context: (slug: string) => request<StoryContextView>(`/stories/${slug}/context`),
+    /** The compact timeline of the ongoing story the story is in; `timeline: null` when there is none or overviews are off. */
+    timeline: (slug: string) => request<{ timeline: PublicStoryTimeline | null }>(`/stories/${slug}/timeline`),
   },
 
   issues: {

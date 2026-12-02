@@ -1,0 +1,100 @@
+import { describe, it, expect } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { axe } from 'vitest-axe'
+import type { PublicStoryTimeline, PublicTimelineRow } from '@shared/types'
+import { OngoingTimeline } from './OngoingTimeline'
+
+const row = (slug: string, date: string, over: Partial<PublicTimelineRow> = {}): PublicTimelineRow => ({
+  slug,
+  title: `Headline ${slug}`,
+  titleLabel: 'Label',
+  datePublished: date,
+  role: 'routine',
+  roleKind: null,
+  began: false,
+  current: false,
+  ...over,
+})
+
+const timeline: PublicStoryTimeline = {
+  overview: { slug: 'ebola-ituri', title: 'Ebola in Ituri', stories: 30, since: '2026-05-17T08:00:00.000Z' },
+  rows: [
+    row('first', '2026-05-17T08:00:00.000Z', { began: true, role: 'turning_point', roleKind: 'decision' }),
+    row('turn-1', '2026-10-04T08:00:00.000Z', { role: 'turning_point', roleKind: 'setback' }),
+    row('turn-2', '2026-10-11T08:00:00.000Z', { role: 'turning_point', roleKind: 'spread' }),
+    row('this', '2026-11-29T08:00:00.000Z', { current: true }),
+  ],
+  hidden: 26,
+  later: 0,
+}
+
+const renderBox = (t: PublicStoryTimeline = timeline) =>
+  render(
+    <MemoryRouter>
+      <OngoingTimeline timeline={t} accent="#e11d48" />
+    </MemoryRouter>,
+  )
+
+describe('OngoingTimeline', () => {
+  it('names the ongoing story behind its AI badge, with no other AI label, and counts its stories', () => {
+    renderBox()
+    const box = screen.getByRole('region', { name: /Ebola in Ituri/ })
+    expect(box).toHaveAttribute('data-ai-generated', 'overview')
+    expect(within(box).getByRole('heading', { level: 2 })).toHaveTextContent('Ebola in Ituri')
+    expect(within(box).getAllByText('AI')).toHaveLength(1)
+    expect(box).toHaveTextContent('30 stories since May 2026')
+  })
+
+  it('lists where it began, the latest turns with their kinds, and this story, the stories between counted', () => {
+    renderBox()
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items.map(i => i.textContent)).toEqual([
+      'May 17decisionHeadline first',
+      '… 27 more stories26 more stories',
+      'Oct 4setbackHeadline turn-1',
+      'Oct 11spreadHeadline turn-2',
+      'Nov 29This story',
+    ])
+    expect(screen.getByRole('link', { name: 'Headline turn-2' })).toHaveAttribute('href', '/stories/turn-2')
+    // This story is marked, not linked
+    expect(screen.queryByRole('link', { name: /This story/ })).toBeNull()
+    expect(screen.getByText('This story')).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('leaves the older turn out on a phone and counts it there', () => {
+    renderBox()
+    expect(screen.getByRole('link', { name: 'Headline turn-1' }).closest('li')).toHaveClass('max-sm:hidden')
+    expect(screen.getByRole('link', { name: 'Headline turn-2' }).closest('li')).not.toHaveClass('max-sm:hidden')
+    expect(screen.getByText('27 more stories')).toHaveClass('sm:hidden')
+    expect(screen.getByText('26 more stories')).toHaveClass('max-sm:hidden')
+  })
+
+  it('counts the newer stories and links the full timeline', () => {
+    renderBox({ ...timeline, later: 2 })
+    expect(screen.getByText(/2 newer stories/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /See the full timeline/ })).toHaveAttribute('href', '/ongoing/ebola-ituri')
+  })
+
+  it('shows only this story when it began the development, with the year on a day of another year', () => {
+    renderBox({
+      ...timeline,
+      rows: [row('this', '2026-11-29T08:00:00.000Z', { began: true, current: true })],
+      hidden: 0,
+      later: 3,
+    })
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items.map(i => i.textContent)).toEqual(['Nov 29This story', '… 3 newer stories'])
+    renderBox({
+      ...timeline,
+      rows: [row('old', '2025-12-01T08:00:00.000Z', { began: true }), row('this', '2026-01-02T08:00:00.000Z', { current: true })],
+      hidden: 0,
+    })
+    expect(screen.getByText('Dec 1, 2025')).toBeInTheDocument()
+  })
+
+  it('has no accessibility violations', async () => {
+    const { container } = renderBox({ ...timeline, later: 1 })
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
