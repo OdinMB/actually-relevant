@@ -79,6 +79,20 @@ describe('MethodologyPage', () => {
     expect(checks).toContain('or the research fails or would exceed our monthly research budget, we publish the single-source version instead.')
   })
 
+  it('says what is written again after a failed check and how a published story is updated (owner-approved wording 2026-12-02)', () => {
+    renderPage(<MethodologyPage />)
+    const checks = (screen.getByRole('heading', { name: 'Researched Stories' }).nextElementSibling?.nextElementSibling?.textContent ?? '').replace(/\s+/g, ' ')
+    expect(checks).toContain('If the first paragraph still fails, it is written again from the facts that passed and the rest of the story.')
+    expect(checks).toContain(
+      'or a summary or blurb that does so or claims more than the facts support, is written again from the paragraphs that passed and checked again.',
+    )
+    const updates = (
+      screen.getByRole('heading', { name: 'Researched Stories' }).nextElementSibling?.nextElementSibling?.nextElementSibling?.textContent ?? ''
+    ).replace(/\s+/g, ' ')
+    expect(updates).toContain('After a story is published, AI may research it again as new reports come in.')
+    expect(updates).toContain('If an update fails its checks, the story stays as it was.')
+  })
+
   describe('ongoing stories', () => {
     afterEach(() => {
       ongoing.on = false
