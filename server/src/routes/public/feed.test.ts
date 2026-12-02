@@ -7,6 +7,8 @@ const mockIssueService = vi.hoisted(() => ({ getIssueBySlug: vi.fn() }))
 
 vi.mock('../../services/story.js', () => mockStoryService)
 vi.mock('../../services/issue.js', () => mockIssueService)
+const mockOverviews = vi.hoisted(() => ({ servedOverview: vi.fn() }))
+vi.mock('../../services/overviewPublic.js', () => mockOverviews)
 
 const { default: feedRouter } = await import('./feed.js')
 
@@ -76,6 +78,54 @@ describe('RSS feeds', () => {
     expect(channelDescription(res.text)).toBe('Planet & Climate: news that matters to humanity. Written and curated by AI.')
     // A story without a summary has no description to label
     expect(itemDescriptions(res.text)).toEqual(['[AI-generated] Issue summary.', null])
+  })
+
+  it("follows a story's summary with its sources and its ongoing story's timeline, the prefix first", async () => {
+    const outlets = ['DW', 'BBC', 'PBS'].map(name => ({ name, host: null, url: null }))
+    mockStoryService.getPublishedStories.mockResolvedValueOnce({
+      data: [
+        {
+          ...story('5', 'Summary.'),
+          feed: { title: 'Nation', issue: null },
+          sources: { count: 3, outlets },
+          overview: { slug: 'ebola', title: 'Ebola', stories: 3 },
+        },
+      ],
+    })
+    const res = await request(app).get('/api/feed?minRelevance=3')
+    const [description] = itemDescriptions(res.text)
+    expect(description).toMatch(
+      /^\[AI-generated\] Summary\.\n\nSources: Nation, DW, BBC and 1 more\.\n\nPart of an ongoing story\. See the timeline: \S+\/ongoing\/ebola$/,
+    )
+    // The ongoing story's AI title is not repeated in the item
+    expect(description).not.toContain('Ebola')
+  })
+
+  describe('ongoing story feed', () => {
+    const page = {
+      slug: 'ebola',
+      title: 'Ebola in Ituri',
+      entries: [
+        { slug: 'newer', title: 'Newer headline', summary: 'Newer summary.', datePublished: new Date('2026-11-20T00:00:00Z') },
+        { slug: 'older', title: 'Older headline', summary: null, datePublished: new Date('2026-11-10T00:00:00Z') },
+      ],
+    }
+
+    it("lists the ongoing story's stories newest first, each summary prefixed, under the approved channel wording", async () => {
+      mockOverviews.servedOverview.mockResolvedValueOnce(page)
+      const res = await request(app).get('/api/feed/ongoing/ebola')
+      expect(res.status).toBe(200)
+      expect(res.headers['content-type']).toContain('application/rss+xml')
+      expect(channelDescription(res.text)).toBe('Ebola in Ituri: news that matters to humanity. Written and curated by AI.')
+      expect([...res.text.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>/g)].map(m => textOf(m[1]!))).toEqual(['Newer headline', 'Older headline'])
+      expect(itemDescriptions(res.text)).toEqual(['[AI-generated] Newer summary.', null])
+    })
+
+    it('answers 404 while overviews are off or for one that is not public', async () => {
+      mockOverviews.servedOverview.mockResolvedValueOnce(null)
+      const res = await request(app).get('/api/feed/ongoing/hidden')
+      expect(res.status).toBe(404)
+    })
   })
 
   describe('mix', () => {

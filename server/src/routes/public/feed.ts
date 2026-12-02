@@ -8,6 +8,8 @@ import { buildFeed, setRssHeaders } from '../../lib/rssFeed.js'
 import * as storyService from '../../services/story.js'
 import * as issueService from '../../services/issue.js'
 import { failsWith } from '../../middleware/routeErrors.js'
+import { servedOverview } from '../../services/overviewPublic.js'
+import { rssItemDescription, timelineUrl } from '../../services/rssItems.js'
 import { validateQuery } from '../../middleware/validate.js'
 import { feedQuerySchema } from '../../schemas/story.js'
 import { FEED_MIX_NAMES, UPLIFTING_FEED_MIX, mixFeedStories, type FeedMix } from '../../lib/feedMix.js'
@@ -30,7 +32,7 @@ function addStoryItems(feed: Feed, stories: FeedStory[]) {
       title: story.title || story.sourceTitle,
       id: story.id,
       link: `${siteUrl}/stories/${story.slug || story.id}`,
-      description: story.summary ? `${RSS_ITEM_PREFIX}${story.summary}` : undefined,
+      description: rssItemDescription(story),
       date: story.datePublished ? new Date(story.datePublished) : new Date(story.dateCrawled),
       category: [{ name: (story.issue ?? story.feed?.issue)?.name || 'General' }],
     })
@@ -110,6 +112,40 @@ router.get('/', failsWith('Failed to generate feed'), validateQuery(feedQuerySch
     return feed.rss2()
   })
 
+  setRssHeaders(res)
+  res.send(xml)
+})
+
+/**
+ * One ongoing story's feed (`.context/public-website.md`, "RSS Feeds"): its stories newest first, as its
+ * page's timeline lists them, each item prefixed like every other; linked from the page. A 404 while
+ * overviews are off or for one that is not public, as the page.
+ */
+router.get('/ongoing/:slug', failsWith('Failed to generate feed'), async (req, res) => {
+  const slug = req.params.slug!
+  const overview = await servedOverview(slug)
+  if (!overview) {
+    res.status(404).json({ error: 'Ongoing story not found' })
+    return
+  }
+  const xml = await cached(feedCache, `feed:ongoing:${slug}`, async () => {
+    const feed = buildFeed({
+      title: `Actually Relevant — Ongoing: ${overview.title}`,
+      // The approved per-issue pattern, the ongoing story's AI title in the issue's place: no new label wording
+      description: rssChannelDescription(overview.title),
+      feedPath: `/api/feed/ongoing/${encodeURIComponent(slug)}`,
+      link: timelineUrl(slug),
+    })
+    for (const entry of overview.entries.slice(0, config.feed.size))
+      feed.addItem({
+        title: entry.title,
+        id: entry.slug,
+        link: `${config.siteUrl}/stories/${entry.slug}`,
+        description: entry.summary ? `${RSS_ITEM_PREFIX}${entry.summary}` : undefined,
+        date: new Date(entry.datePublished),
+      })
+    return feed.rss2()
+  })
   setRssHeaders(res)
   res.send(xml)
 })

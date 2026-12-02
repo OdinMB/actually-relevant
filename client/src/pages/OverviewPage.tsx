@@ -16,7 +16,7 @@ import { useFeedback } from '../components/FeedbackProvider'
 import { SourcesList } from '../components/research/SourcesList'
 import { OverviewStands } from '../components/overview/OverviewStands'
 import { OverviewTimeline } from '../components/overview/OverviewTimeline'
-import { countLine, ONGOING_METHOD_HREF, overviewHead, overviewUrl, statusLine } from '../components/overview/overviewCopy'
+import { countLine, ONGOING_METHOD_HREF, ongoingFeedUrl, overviewHead, overviewUrl, statusLine } from '../components/overview/overviewCopy'
 
 const BACK_LINK = `text-brand-700 hover:text-brand-800 font-normal ${FOCUS_RING} rounded px-1`
 
@@ -35,6 +35,7 @@ function OverviewHead({ overview }: { overview: PublicOverview }) {
         <title>{title}</title>
         <meta name="description" content={description.slice(0, 160)} />
         <link rel="canonical" href={url} />
+        <link rel="alternate" type="application/rss+xml" title={`${overview.title}: RSS feed`} href={ongoingFeedUrl(overview.slug)} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description.slice(0, 200)} />
         <meta property="og:type" content="website" />
@@ -136,6 +137,15 @@ export default function OverviewPage() {
           </h1>
           <p className="mb-2 text-sm text-neutral-600">{countLine(overview)}</p>
           <OverviewLabel />
+          {/* Its own feed: its stories as they come, each item labeled like every feed's */}
+          <p className="mt-2 text-sm text-neutral-600">
+            <a href={ongoingFeedUrl(overview.slug)} className={`inline-flex items-center gap-1.5 ${TEXT_LINK}`}>
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6.18 15.64a2.18 2.18 0 0 1 2.18 2.18C8.36 19 7.38 20 6.18 20C5 20 4 19 4 17.82a2.18 2.18 0 0 1 2.18-2.18M4 4.44A15.56 15.56 0 0 1 19.56 20h-2.83A12.73 12.73 0 0 0 4 7.27V4.44m0 5.66a9.9 9.9 0 0 1 9.9 9.9h-2.83A7.07 7.07 0 0 0 4 12.93V10.1Z" />
+              </svg>
+              Follow this ongoing story by RSS
+            </a>
+          </p>
         </header>
 
         {overview.stands && <OverviewStands stands={overview.stands} sources={sources} accent={colors.hex} />}

@@ -486,7 +486,7 @@ describeDb('public overviews (PostgreSQL)', () => {
   })
 
   it('names only caches that exist: forgetting the links empties every one of them', async () => {
-    await Promise.all([import('./homepage.js'), import('./linkPreview.js'), import('../routes/public/sitemap.js')])
+    await Promise.all([import('./homepage.js'), import('./linkPreview.js'), import('../routes/public/sitemap.js'), import('../routes/public/feed.js')])
     const cleared = clearPublicCaches(OVERVIEW_LINK_CACHES).map(c => c.name)
     expect(cleared.sort()).toEqual([...OVERVIEW_LINK_CACHES].sort())
   })

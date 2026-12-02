@@ -126,6 +126,13 @@ describe('OverviewPage', () => {
     expect(announcedText(label)).toBe('Timeline by AI, from our stories.')
     // To the methodology's section on ongoing stories, which shows whenever this page can (both only while the module is on)
     expect(screen.getByRole('link', { name: 'How it works' })).toHaveAttribute('href', '/methodology#ongoing-stories')
+    // Its own RSS feed, linked and announced to feed readers
+    expect(screen.getByRole('link', { name: 'Follow this ongoing story by RSS' }).getAttribute('href')).toMatch(/\/api\/feed\/ongoing\/ebola-in-ituri$/)
+    await waitFor(() =>
+      expect(document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')?.getAttribute('href')).toMatch(
+        /\/feed\/ongoing\/ebola-in-ituri$/,
+      ),
+    )
   })
 
   it('shows "Where this stands" and "What\'s being done" cited, each source naming the story of ours it came through', async () => {

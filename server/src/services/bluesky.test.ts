@@ -26,6 +26,7 @@ const mockPrisma = vi.hoisted(() => ({
 
 const mockBlueskyClient = vi.hoisted(() => ({
   createPost: vi.fn(),
+  createReply: vi.fn(),
   getPostMetrics: vi.fn(),
   deletePost: vi.fn(),
   isBlueskyConfigured: vi.fn().mockReturnValue(true),
@@ -49,6 +50,10 @@ vi.mock('../prompts/index.js', () => ({
 }))
 const mockPickBestStoryForSocial = vi.hoisted(() => vi.fn())
 vi.mock('./socialMedia.js', () => ({ pickBestStoryForSocial: mockPickBestStoryForSocial }))
+
+// The public ongoing story of each story (none unless a test names one)
+const mockOverviewOf = vi.hoisted(() => vi.fn(async () => new Map<string, { slug: string; title: string; stories: number }>()))
+vi.mock('./overviewPublic.js', () => ({ overviewOfStories: mockOverviewOf }))
 
 const { BadRequestError } = await import('../utils/errors.js')
 const {
@@ -194,6 +199,25 @@ describe('generateDraft', () => {
     await expect(generateDraft('story-1')).rejects.toThrow('must be fully analyzed')
   })
 
+  it("names a researched story's outside sources where the blurb keeps its room, and drops them where it would not", async () => {
+    const outlets = ['DW', 'BBC', 'PBS'].map(name => ({ name, host: null, url: null }))
+    mockPrisma.blueskyPost.findFirst.mockResolvedValue(null)
+    mockLlm.invoke.mockResolvedValue({ postText: 'Hook.' })
+    mockPrisma.blueskyPost.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'post-1', ...data }))
+
+    mockPrisma.story.findUnique.mockResolvedValueOnce({ ...mockStory, sourceSummary: { count: 4, outlets } })
+    await generateDraft('story-1')
+    expect((mockPrisma.blueskyPost.create.mock.calls[0][0] as any).data.postText).toBe(
+      'Hook.\nTechnology | Uplifting | found on Example + 4 sources | AI-generated',
+    )
+
+    // A publisher name long enough that the count would leave the blurb under its floor
+    const longName = 'P'.repeat(100)
+    mockPrisma.story.findUnique.mockResolvedValueOnce({ ...mockStory, feed: { title: longName, displayTitle: null }, sourceSummary: { count: 4, outlets } })
+    await generateDraft('story-1')
+    expect((mockPrisma.blueskyPost.create.mock.calls[1][0] as any).data.postText).toBe(`Hook.\nTechnology | Uplifting | found on ${longName} | AI-generated`)
+  })
+
   it('throws if story already has a Bluesky post', async () => {
     mockPrisma.story.findUnique.mockResolvedValue(mockStory)
     mockPrisma.blueskyPost.findFirst.mockResolvedValue({ id: 'existing-post' })
@@ -297,6 +321,48 @@ describe('publishPost', () => {
     const result = await publishPost('post-1')
     expect(result.status).toBe('published')
     expect(mockBlueskyClient.createPost).toHaveBeenCalled()
+  })
+
+  describe('timeline reply', () => {
+    const post = {
+      id: 'post-1',
+      status: 'draft',
+      postText: 'Great post',
+      story: {
+        id: 'story-1',
+        slug: 's',
+        title: 'T',
+        sourceTitle: 'O',
+        sourceUrl: 'https://example.com',
+        summary: 'S',
+        feed: { title: 'F', displayTitle: null },
+      },
+    }
+    beforeEach(() => {
+      mockPrisma.blueskyPost.findUnique.mockResolvedValue(post)
+      mockBlueskyClient.createPost.mockResolvedValue({ uri: 'at://did/post/1', cid: 'cid123' })
+      mockPrisma.blueskyPost.update.mockResolvedValue({ ...post, status: 'published' })
+    })
+
+    it("replies in the post's thread with the timeline of the story's ongoing story, no AI title in it", async () => {
+      mockOverviewOf.mockResolvedValueOnce(new Map([['story-1', { slug: 'ebola', title: 'Ebola in Ituri', stories: 3 }]]))
+      mockBlueskyClient.createReply.mockResolvedValue({ uri: 'at://did/post/2', cid: 'cid2' })
+      await publishPost('post-1')
+      expect(mockBlueskyClient.createReply).toHaveBeenCalledWith(`Part of an ongoing story. See the timeline: ${config.siteUrl}/ongoing/ebola`, {
+        uri: 'at://did/post/1',
+        cid: 'cid123',
+      })
+    })
+
+    it('posts no reply for a story in none, and a failed reply leaves the post published', async () => {
+      await publishPost('post-1')
+      expect(mockBlueskyClient.createReply).not.toHaveBeenCalled()
+
+      mockOverviewOf.mockResolvedValueOnce(new Map([['story-1', { slug: 'ebola', title: 'Ebola', stories: 3 }]]))
+      mockBlueskyClient.createReply.mockRejectedValueOnce(new Error('rate limited'))
+      expect((await publishPost('post-1')).status).toBe('published')
+      expect(mockPrisma.blueskyPost.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'failed' }) }))
+    })
   })
 
   it("points the link-card thumbnail at the story's own preview image", async () => {

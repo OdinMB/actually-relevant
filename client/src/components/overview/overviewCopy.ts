@@ -1,4 +1,5 @@
 import type { OverviewRoleKind, PublicOverviewEntry, PublicOverviewHead } from '@shared/types'
+import { API_BASE } from '../../lib/api'
 import { SEO } from '../../lib/seo'
 import { AI_DISCLOSURE_COPY } from '../ai/aiDisclosureCopy'
 
@@ -81,6 +82,9 @@ export function overviewHead(o: Pick<PublicOverviewHead, 'title' | 'stories' | '
   const count = `${o.stories} ${o.stories === 1 ? 'story' : 'stories'} since ${monthYear(o.since)}`
   return { title: `${o.title}: ongoing story - ${SEO.siteName}`, description: `${count}, followed as one ongoing story. ${OVERVIEW_LABEL_TEXT}` }
 }
+
+/** Its RSS feed (`GET /api/feed/ongoing/:slug`). */
+export const ongoingFeedUrl = (slug: string): string => `${API_BASE}/feed/ongoing/${encodeURIComponent(slug)}`
 
 /** The page's address. */
 export const overviewUrl = (slug: string): string => `${SEO.siteUrl}/ongoing/${encodeURIComponent(slug)}`
