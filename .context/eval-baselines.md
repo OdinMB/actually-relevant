@@ -4,6 +4,32 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only; **it is open since 2026-12-02** (the owner, ADR-0087), on "Update bars, 2026-12-01" below and the writing step's numbers in "A summary or blurb written again on a fact, 2026-12-01". The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Search misses, 2026-12-02
+
+The coverage steps measured alone (`eval:research --coverage`, `model-eval.md`) on the 60 stories of `DOCS/2026-11-30_large-research`, at 397ebe98: the second search when the first leaves no usable report, and social and profile sites dropped (`.context/story-research.md`, "The searches"). Every story whose coverage the change left as it was answered from that folder's caches; 7 needed live calls (the 5 misses, 2 whose freed or lost slots changed). Two draws of the second query's prompt: the first draft (in English unless the event's local outlets write otherwise), then the shipped rule (the event country's main language when it is not English). Spend: $0.18 of the cap `search-misses-2026-12-02` for both, 10 searches (20 credits).
+
+**The step's rate** (stories that reach the write with at least one usable report besides the article): **55 of 60 (91.7%) before, 58 of 60 (96.7%; Wilson 95% 88.6–99.1%) after** (57 of 60 on the first draft).
+
+| Story | Before | After (shipped prompt) | What the second search found |
+|---|---|---|---|
+| Vance shifted from Iran diplomacy | no usable source (`not_confirmed`; 4 of 7 results LinkedIn profiles) | reached, 5 reports of the same event | LA Times, CNBC, Chicago Tribune, Ynetnews, Al Jazeera (first draft: Politico, Washington Post and others) |
+| Oxford data show climate rules spreading | `no_other_coverage` (2 results: the article and an unrelated page) | reached | Oxford University's own release of the study (official body). The first draft reached on two background analyses only (edie, Al Jazeera), not the study |
+| Nvidia reaffirms Korea's 260,000-GPU plan | `not_confirmed` (Yonhap dropped as the article's wire copy, Korea Herald's other page as the same domain) | reached, on background | a Korean query found Yahoo Finance of 9 November, the ministry saying supplies were unaffected: an earlier statement, not the reaffirmation. The first draft's English query found nothing |
+| Pakistan's amendments weaken courts | `not_confirmed` | still `not_confirmed` | English and Urdu queries both drifted to other countries' courts and other Pakistan news. In the first search the reports were there as Google News redirect links with no text, an app shell with no article (ap7am), a Dawn column (opinion) and the ICJ's release (press release beside the news report) |
+| Zimbabwe court delays challenge | `not_confirmed` | still `not_confirmed` | queries now name the court's postponement, and found other countries' courts. The first search's one report of the court ("Will Court Kill 2030", 9 November) was a Google News redirect with no text; the article is an IPS opinion column read as background |
+
+**No regression:** every story that reached the write before reaches it now. Kept sources changed in two stories only: "US-China talks leave sea crisis channels incomplete" lost a foundation's Facebook post (5 to 4 sources), and "Nonprofits ask court to halt advanced AI development" lost a LinkedIn post and gained CBS News and Yahoo in its freed slots. Drops by reason, after: `social` 4.
+
+**Same event, spot-checked:** the Vance reports (5 of 5), Oxford's release and the Nonprofits story's CBS and Yahoo reports report the story's own event; Nvidia's Yahoo report and the first draft's Oxford analyses are background, which the extraction's rule keeps (`relation: background`), so such a story reaches the write without a second report of its event.
+
+**What is left:** Tavily's news index holds few local reports of the Pakistan and Zimbabwe events in the window; the Google News redirect links it returns carry a title and no text (about 150 characters), so nothing can be extracted from them, and one of them per search survives the one-per-domain rule (`google.com`).
+
+```bash
+npm run eval:research --prefix server -- --out ../DOCS/2026-12-02_search/coverage --coverage ../DOCS/2026-11-30_large-research --size 60 --budget 1.5 --cap <cap>
+```
+
+Reports: `DOCS/2026-12-02_search/coverage/coverage-report.md` (shipped prompt) and `coverage-report-v1.md` (first draft), each with its `.json`.
+
 ## Update bars, 2026-12-01
 
 The two `update` bars the larger measurement of 2026-11-30 missed (below), on the same 69 stories, 178 cases and 3 runs, at 1783b19d. **Only the later pass and the note judge were paid**: the first passes are the 2026-11-30 measurement's own, saved after the fact by its code (004db37a, cache-only, the save cherry-picked onto it), which reproduced its numbers exactly (flagged 319 / 378, notes 199 / 231), and replayed with `--first-passes` (`model-eval.md`, "Replaying saved first passes"). Production changed after d2f9a572 (research's prompts and checks), so the first passes could no longer be replayed from the cache; the later pass is unchanged by those changes.
