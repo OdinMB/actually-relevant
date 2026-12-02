@@ -38,6 +38,8 @@ export interface TavilySearch {
   topic?: 'news' | 'general'
   /** Research's `TAVILY_MAX_RESULTS` when unset. */
   maxResults?: number
+  /** Domains Tavily leaves out (research's second search: social and profile sites); unset sends none. */
+  excludeDomains?: readonly string[]
 }
 
 export interface TavilyResult {
@@ -76,6 +78,7 @@ export function tavilyRequestBody(s: TavilySearch) {
     include_answer: false,
     include_images: false,
     include_usage: true,
+    ...(s.excludeDomains !== undefined ? { exclude_domains: [...s.excludeDomains] } : {}),
   }
 }
 

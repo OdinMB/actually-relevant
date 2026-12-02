@@ -21,6 +21,7 @@ import {
   buildLeadPrompt,
   buildQueriesPrompt,
   buildRepairPromptParts,
+  buildRequeryPrompt,
   buildWritePromptParts,
   queryCount,
   type CheckedItem,
@@ -71,10 +72,12 @@ import {
   filterCandidates,
   keepExtracted,
   searchWindow,
+  SOCIAL_DOMAINS,
   type CandidateSource,
   type DropReason,
   type ExtractDropReason,
   type SearchWindow,
+  type SelectedSource,
   type SourcePolicy,
 } from './researchFilter.js'
 import type { EarlierStory, ResearchStory, SourceText } from './researchInput.js'
@@ -154,6 +157,8 @@ export interface SearchRecord {
   results: number
   credits: number
   cached: boolean
+  /** The second search, made because the first left no usable report besides the article (`searchAgain`). */
+  second?: true
 }
 
 export type ResearchOrigin = 'original' | CandidateSource['origin']
@@ -350,7 +355,7 @@ async function searchCoverage(
   r: StoryResearch,
   plan: PlanCall,
   pickQueries: CoverageOptions['pickQueries'] = q => q,
-): Promise<CandidateSource[]> {
+): Promise<{ found: CandidateSource[]; queries: { query: string; language: string }[] }> {
   const o = story.original
   const prompt = buildQueriesPrompt({
     title: o.title,
@@ -370,29 +375,67 @@ async function searchCoverage(
   if (queries.length === 0) throw new Stop('queries: none written')
 
   const found: CandidateSource[] = []
-  for (const q of pickQueries(queries, window)) {
-    let res: ResearchSearchAnswer
-    try {
-      res = await deps.tavily.search({ query: q.query, startDate: window.start, endDate: window.end })
-    } catch (err) {
-      throw new Stop(err instanceof BudgetExhaustedError ? 'budget' : `tavily: ${messageOf(err)}`)
-    }
-    r.credits += res.credits
-    r.searches.push({ ...q, results: res.results.length, credits: res.credits, cached: res.cached ?? false })
-    found.push(
-      ...res.results.map(x => ({
-        origin: 'search' as const,
-        url: x.url,
-        title: x.title,
-        outlet: domainOf(x.url) || x.url,
-        date: x.publishedDate,
-        passages: x.content,
-        rawContent: x.rawContent,
-        favicon: x.favicon,
-      })),
-    )
+  for (const q of pickQueries(queries, window)) found.push(...(await searchOne(q, { startDate: window.start, endDate: window.end }, deps, r)))
+  return { found, queries }
+}
+
+/** One coverage search, recorded in `r`; its results as candidates. */
+async function searchOne(
+  q: { query: string; language: string },
+  request: Omit<TavilySearch, 'query'>,
+  deps: ResearchDeps,
+  r: StoryResearch,
+  second = false,
+): Promise<CandidateSource[]> {
+  let res: ResearchSearchAnswer
+  try {
+    res = await deps.tavily.search({ query: q.query, ...request })
+  } catch (err) {
+    throw new Stop(err instanceof BudgetExhaustedError ? 'budget' : `tavily: ${messageOf(err)}`)
   }
-  return found
+  r.credits += res.credits
+  r.searches.push({ ...q, results: res.results.length, credits: res.credits, cached: res.cached ?? false, ...(second ? { second: true as const } : {}) })
+  return res.results.map(x => ({
+    origin: 'search' as const,
+    url: x.url,
+    title: x.title,
+    outlet: domainOf(x.url) || x.url,
+    date: x.publishedDate,
+    passages: x.content,
+    rawContent: x.rawContent,
+    favicon: x.favicon,
+  }))
+}
+
+const queryKey = (q: string) => q.toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * The second search, made only when the first left no usable report besides the article: one query
+ * written from our story's development and the queries tried (`buildRequeryPrompt`), searched over the
+ * same window with social and profile sites left out (`SOCIAL_DOMAINS`). Only the pages the first
+ * search did not find come back. No query written, or one tried before, searches nothing.
+ */
+async function searchAgain(
+  story: ResearchStory,
+  articleDate: string,
+  window: SearchWindow,
+  tried: { query: string; language: string }[],
+  seen: ReadonlySet<string>,
+  call: Call,
+  deps: ResearchDeps,
+  r: StoryResearch,
+): Promise<CandidateSource[]> {
+  const o = story.original
+  const prompt = buildRequeryPrompt({
+    story: { title: story.published.title, summary: story.published.summary },
+    article: { title: o.title, publisher: o.outlet, language: o.language },
+    tried: tried.map(q => q.query),
+    date: articleDate,
+  })
+  const q = optional(await call('queries', queriesSchema, prompt))?.queries.map(x => ({ query: x.query.trim(), language: x.language }))[0]
+  if (!q || q.query === '' || tried.some(t => queryKey(t.query) === queryKey(q.query))) return []
+  const found = await searchOne(q, { startDate: window.start, endDate: window.end, excludeDomains: SOCIAL_DOMAINS }, deps, r, true)
+  return found.filter(c => !seen.has(normalizedUrl(c.url)))
 }
 
 interface ExtractInput {
@@ -473,21 +516,24 @@ function earlierPool(candidates: EarlierStory[], parsed: Earlier | null): Resear
   })
 }
 
+type Judged = ExtractInput & { extraction: Extraction | CoverageExtraction }
+
 /**
- * Steps 5-6: one extraction per source (the original as S0) beside the earlier-coverage call, then
- * the pool. The calls run in parallel, so the batch is admitted as a whole before any starts.
+ * Steps 5-6: one extraction per source (the original as S0, when `inputs` holds it) beside the
+ * earlier-coverage call (`earlier`, the candidates; null when an earlier batch made it). The calls
+ * run in parallel, so the batch is admitted as a whole before any starts.
  */
-async function buildPool(
+async function extractBatch(
   story: ResearchStory,
   inputs: ExtractInput[],
-  usedStoryIds: Set<string>,
+  earlier: EarlierStory[] | null,
   call: Call,
   deps: ResearchDeps,
   r: StoryResearch,
-  structured = false,
-): Promise<void> {
+  structured: boolean,
+): Promise<{ judged: Judged[]; earlier: Earlier | null }> {
   const brief = { title: story.published.title, summary: story.published.summary }
-  const candidates = story.earlier.filter(e => !usedStoryIds.has(e.id))
+  const candidates = earlier ?? []
   const earlierPrompt = buildEarlierPrompt({
     story: { ...brief, date: story.datePublished.slice(0, 10) },
     candidates: candidates.map(c => ({ ...c, date: c.datePublished.slice(0, 10) })),
@@ -499,14 +545,12 @@ async function buildPool(
     ...(candidates.length > 0 ? [{ step: 'earlier' as const, prompt: earlierPrompt }] : []),
   ]
   if (deps.admit && !(await deps.admit(batch))) throw new Stop('budget')
-  const [extractions, earlier] = await Promise.all([
+  const [extractions, earlierAnswer] = await Promise.all([
     Promise.all(extractPrompts.map(prompt => call('extract', extractSchema, prompt))),
     candidates.length > 0 ? call('earlier', earlierSchema, earlierPrompt) : Promise.resolve<StepAnswer<Earlier>>({ parsed: null, outcome: 'ok' }),
   ])
-  if ([...extractions, earlier].some(e => e.outcome === 'skipped')) throw new Stop('budget')
-  // A later pass reads no original (its pool holds it), and any number of new sources will do
-  const withOriginal = inputs[0]?.isOriginal === true
-  if (withOriginal) required(extractions[0]!, 'extract')
+  if ([...extractions, earlierAnswer].some(e => e.outcome === 'skipped')) throw new Stop('budget')
+  if (inputs[0]?.isOriginal === true) required(extractions[0]!, 'extract')
 
   const judged = inputs.flatMap((s, i) => {
     const extraction = extractions[i]?.parsed
@@ -514,15 +558,21 @@ async function buildPool(
     r.drops['extraction-failed'] = (r.drops['extraction-failed'] ?? 0) + 1
     return []
   })
+  return { judged, earlier: optional(earlierAnswer) }
+}
+
+/** The pool from every source extracted: the sources kept (`keepExtracted`), numbered S0…, and our earlier stories. */
+function settlePool(judged: Judged[], candidates: EarlierStory[], earlier: Earlier | null, r: StoryResearch): void {
   const { kept, dropped } = keepExtracted(judged)
   for (const d of dropped) r.drops[d.reason] = (r.drops[d.reason] ?? 0) + 1
   r.sources = kept.map((s, i) => researchSource(s, `S${i}`))
-  r.earlier = earlierPool(candidates, optional(earlier))
+  r.earlier = earlierPool(candidates, earlier)
   const facts = [...r.sources.flatMap(s => s.facts), ...r.earlier.flatMap(e => e.facts)]
   r.support = { facts: facts.length, found: facts.filter(f => f.found).length }
-  // Other reports passed the filter; the extraction read and dropped them, unless every one of its calls failed
-  if (withOriginal && r.sources.length < 2) throw new Stop('no usable source', judged.length > 1 ? 'not_confirmed' : 'technical')
 }
+
+/** Whether the sources extracted keep a report besides the original. */
+const confirmed = (judged: Judged[]) => keepExtracted(judged).kept.some(s => !s.isOriginal)
 
 /** What step 8's checks read besides the draft. */
 export interface CheckContext {
@@ -758,22 +808,26 @@ export async function extractCoverage(
   const window = options.since ?? searchWindow(articleDate, deps.latestDate)
   const plan = options.plan ?? askAlways
   const own = await ownSources(story, call, plan)
-  const found = await searchCoverage(story, articleDate, window, call, deps, r, plan, options.pickQueries)
+  const { found, queries } = await searchCoverage(story, articleDate, window, call, deps, r, plan, options.pickQueries)
 
   const known = options.known ?? new Set<string>()
   const isKnown = (c: CandidateSource) => known.has(normalizedUrl(c.url))
-  const fresh = { own: own.filter(c => !isKnown(c)), search: found.filter(c => !isKnown(c)) }
-  const knownCount = own.length + found.length - fresh.own.length - fresh.search.length
-  if (knownCount > 0) r.drops.known = knownCount
-  const allowed = await dropOptedOut(fresh, deps.sourcePolicy)
   const limits = config.research.sourceLimits
   // The syndication comparison, like the queries prompt (`QUERY_CONTENT_CHARS`), keeps the length it
   // read before the original was read further (2026-11-25): its first `other.textChars` characters
   const compared = o.content.slice(0, limits.other.textChars)
-  const filtered = filterCandidates({ original: { url: o.url, text: compared }, own: allowed.own, search: allowed.search, window })
-  r.candidates = own.length + found.length
-  for (const d of [...allowed.dropped, ...filtered.dropped]) r.drops[d.reason] = (r.drops[d.reason] ?? 0) + 1
-  if (filtered.selected.length === 0 && !options.since) throw new Stop('no usable source', 'no_other_coverage')
+  /** Known pages, opt-outs and the filter over one search's candidates: the sources it selects. */
+  const screen = async (ownFound: CandidateSource[], searchFound: CandidateSource[]) => {
+    const fresh = { own: ownFound.filter(c => !isKnown(c)), search: searchFound.filter(c => !isKnown(c)) }
+    const knownCount = ownFound.length + searchFound.length - fresh.own.length - fresh.search.length
+    if (knownCount > 0) r.drops.known = (r.drops.known ?? 0) + knownCount
+    const allowed = await dropOptedOut(fresh, deps.sourcePolicy)
+    const filtered = filterCandidates({ original: { url: o.url, text: compared }, own: allowed.own, search: allowed.search, window })
+    r.candidates += ownFound.length + searchFound.length
+    for (const d of [...allowed.dropped, ...filtered.dropped]) r.drops[d.reason] = (r.drops[d.reason] ?? 0) + 1
+    return filtered.selected
+  }
+  const selected = await screen(own, found)
 
   const original: ExtractInput = {
     origin: 'original',
@@ -788,12 +842,44 @@ export async function extractCoverage(
     text: o.content,
     maxFacts: limits.original.facts,
   }
-  const inputs: ExtractInput[] = [
-    ...(options.since ? [] : [original]),
-    ...filtered.selected.map(s => ({ ...s, isOriginal: false, maxFacts: limits.other.facts })),
-  ]
-  const used = new Set([story.id, ...filtered.selected.flatMap(s => (s.storyId ? [s.storyId] : []))])
-  await buildPool(story, inputs, used, call, deps, r, options.structured === true)
+  const used = new Set([story.id, ...selected.flatMap(s => (s.storyId ? [s.storyId] : []))])
+  const earlierCandidates = story.earlier.filter(e => !used.has(e.id))
+  const got = { judged: [] as Judged[], earlier: null as Earlier | null, extracted: false }
+  /** Extracts these sources; the first batch also the original (a later pass reads none: its pool holds it) and our earlier stories. */
+  const extract = async (sources: SelectedSource[]) => {
+    const first = !got.extracted
+    got.extracted = true
+    const inputs: ExtractInput[] = [
+      ...(first && !options.since ? [original] : []),
+      ...sources.map(s => ({ ...s, isOriginal: false, maxFacts: limits.other.facts })),
+    ]
+    const res = await extractBatch(story, inputs, first ? earlierCandidates : null, call, deps, r, options.structured === true)
+    got.judged.push(...res.judged)
+    if (first) got.earlier = res.earlier
+  }
+
+  // A later pass takes whatever other outlets reported since, nothing included
+  if (options.since) {
+    await extract(selected)
+    settlePool(got.judged, earlierCandidates, got.earlier, r)
+    return { articleDate, window }
+  }
+  if (selected.length > 0) await extract(selected)
+  // Nothing usable besides the article: one more search from another angle, its new pages extracted
+  let reached = selected.length > 0
+  if (!confirmed(got.judged)) {
+    const seen = new Set([...own, ...found].map(c => normalizedUrl(c.url)))
+    const more = await searchAgain(story, articleDate, window, queries, seen, call, deps, r)
+    const extra = more.length > 0 ? await screen([], more) : []
+    if (extra.length > 0) {
+      reached = true
+      await extract(extra)
+    }
+  }
+  settlePool(got.judged, earlierCandidates, got.earlier, r)
+  if (!reached) throw new Stop('no usable source', 'no_other_coverage')
+  // Other reports passed the filter; the extraction read and dropped them, unless every one of its calls failed
+  if (r.sources.length < 2) throw new Stop('no usable source', got.judged.some(s => !s.isOriginal) ? 'not_confirmed' : 'technical')
   return { articleDate, window }
 }
 

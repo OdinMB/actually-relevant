@@ -88,6 +88,65 @@ Queries: ${count}
 </REQUEST>`
 }
 
+export interface RequeryInput {
+  /** Our story: the development as its assessment states it. */
+  story: StoryBrief
+  article: { title: string; publisher: string; language: string }
+  /** The queries already searched, in order. */
+  tried: string[]
+  /** `YYYY-MM-DD`: the article's anchored date. */
+  date: string
+}
+
+/**
+ * The second search's query, written only when the first search left no usable report besides the
+ * article (`searchAgain`, `services/researchPipeline.ts`). It reads our story's title and summary,
+ * the development as assessed, rather than the article's opening, which can lead with background (an
+ * IPS column on the Zimbabwe amendment whose development was a court's delay). Answers `queriesSchema`.
+ *
+ * Cache: off. A call only on a story the first search failed, and the rules stay under the
+ * 1,024-token minimum. House order (`.context/prompting.md`): the rules first, the story, the article
+ * and the tried queries next, the date and the count last in `<REQUEST>`.
+ */
+export function buildRequeryPrompt(input: RequeryInput): string {
+  return `<ROLE>
+You are a news researcher who finds other outlets' coverage of one news development.
+</ROLE>
+
+<GOAL>
+The queries in <TRIED> found no other outlet's report of the development in <STORY>. Write the one news search query that finds other reports of that development, published around the date <REQUEST> gives.
+</GOAL>
+
+<REQUIREMENTS>
+- The query names the specific event of <STORY>: who acted, what they did or what happened, and where, with the name, body or figure that sets this event apart from earlier events on the same topic. A query on the broader topic or its background finds older or unrelated pages.
+- The query takes another angle than every query in <TRIED>: other main actors, the decision or outcome itself, or the words a headline in the country of the event would use. It never repeats a tried query or reorders its words.
+- The query is in the main language of the country where the event happens, phrased as a native headline there would put it, when that language is not English and no query in <TRIED> uses it; else it is in English.
+- The query never names the publisher of <ARTICLE>: coverage by other outlets is what is wanted.
+</REQUIREMENTS>
+
+<STORY>
+The development to find, as summarized from the article that first reported it.
+${tag('TITLE', input.story.title)}
+${tag('SUMMARY', input.story.summary)}
+</STORY>
+
+<ARTICLE>
+${UNTRUSTED}
+${tag('TITLE', input.article.title)}
+${tag('PUBLISHER', input.article.publisher)}
+${tag('LANGUAGE', input.article.language)}
+</ARTICLE>
+
+<TRIED>
+${input.tried.map(q => tag('QUERY', q)).join('\n')}
+</TRIED>
+
+<REQUEST>
+Date: ${input.date}
+Queries: exactly one
+</REQUEST>`
+}
+
 // ---------------------------------------------------------------------------
 // Step 5: extraction
 // ---------------------------------------------------------------------------

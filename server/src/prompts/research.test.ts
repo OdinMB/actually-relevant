@@ -8,6 +8,7 @@ import {
   buildExtractionPromptParts,
   buildFactCheckPrompt,
   buildRepairPrompt,
+  buildRequeryPrompt,
   buildWritePrompt,
   LATEST_STATE,
   type CheckedItem,
@@ -100,6 +101,30 @@ describe("the extraction's facts cap is the call's own value", () => {
     expect(block(more.data, 'REQUEST')).toMatch(/\b12\b/)
     expect(more.data.indexOf('\n<REQUEST>\n')).toBeGreaterThan(more.data.indexOf('</SOURCE>'))
     expect(more.data.trimEnd().endsWith('</REQUEST>')).toBe(true)
+  })
+})
+
+describe('the second search query, written when the first found no usable report', () => {
+  const requery = () =>
+    buildRequeryPrompt({
+      story: { title: 'Zimbabwe court delays challenge to president’s extended term', summary: 'The Constitutional Court delayed hearings to November 18.' },
+      article: { title: 'The Legal Path to Autocracy', publisher: 'IPS', language: 'en' },
+      tried: ['Mnangagwa signs Zimbabwe amendment delaying election until 2030'],
+      date: '2026-11-16',
+    })
+
+  it("is written from our story's development and the queries tried, and never from the article's text", () => {
+    const p = requery()
+    expect(block(p, 'STORY')).toContain('The Constitutional Court delayed hearings')
+    expect(block(p, 'TRIED')).toContain('<QUERY>Mnangagwa signs Zimbabwe amendment delaying election until 2030</QUERY>')
+    expect(p).not.toContain('<TEXT>')
+  })
+
+  it("asks for exactly one query in a closing <REQUEST> with the story's date, and no value above it", () => {
+    const p = requery()
+    expect(block(p, 'REQUEST')).toBe('Date: 2026-11-16\nQueries: exactly one')
+    expect(p.trimEnd().endsWith('</REQUEST>')).toBe(true)
+    expect(p.slice(0, p.indexOf('\n<STORY>\n'))).not.toContain('2026-11-16')
   })
 })
 

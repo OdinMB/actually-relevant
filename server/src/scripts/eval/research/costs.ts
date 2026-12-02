@@ -97,6 +97,16 @@ export function storyBudgetUsd(language: string): number {
   return STEPS.reduce((sum, s) => sum + deskEstimateUsd(s), 0) + expectedCredits(language) * TAVILY_USD_PER_CREDIT
 }
 
+/**
+ * What one story may cost in a coverage run (`--coverage`): the steps before the article, the second
+ * query and its search counted (each extraction step's estimate covers the story's sources), every
+ * search at research's depth.
+ */
+export function coverageStoryBudgetUsd(language: string): number {
+  const model = deskEstimateUsd('confirm') + 2 * deskEstimateUsd('queries') + deskEstimateUsd('extract') + deskEstimateUsd('earlier')
+  return model + (queryCount(language) + 1) * CREDITS_PER_SEARCH[TAVILY_DEPTH] * TAVILY_USD_PER_CREDIT
+}
+
 /** What one story may cost in a replay (`--replay`): the article's steps alone, two repair rounds and two derive calls (the opening paragraph, then the fields) counted; nothing before them is paid for. */
 export function replayStoryBudgetUsd(): number {
   return [...ARTICLE_STEPS].reduce((sum, s) => sum + deskEstimateUsd(s) * (s === 'rewrite' || s === 'derive' ? 2 : 1), 0)

@@ -81,6 +81,21 @@ describe('filterCandidates', () => {
     expect(r.dropped.map(d => d.reason)).toEqual(['original', 'original', 'blocklist', 'blocklist'])
   })
 
+  it('drops social and profile pages from the search results, never a news site that only shares a word with them', () => {
+    const r = run([
+      source('https://linkedin.com/in/jd-vance-770a9047'),
+      source('https://www.facebook.com/SFChronicle/posts/1821240470047355'),
+      source('https://www.instagram.com/p/Df52bBiwCMQ'),
+      source('https://www.youtube.com/watch?v=sw_F4SpTM0o'),
+      source('https://x.com/someone/status/1'),
+      source('https://www.reddit.com/r/news/comments/1'),
+      source('https://xinhua.example/solar'),
+      source('https://www.reuters.com/solar'),
+    ])
+    expect(keptUrls(r)).toEqual(['https://xinhua.example/solar', 'https://www.reuters.com/solar'])
+    expect(r.dropped.map(d => d.reason)).toEqual(['social', 'social', 'social', 'social', 'social', 'social'])
+  })
+
   it('keeps one result per domain, the first', () => {
     const r = run([source('https://www.dawn.com/a'), source('https://dawn.com/b'), source('https://www.bbc.co.uk/a'), source('https://news.bbc.co.uk/b')])
     expect(keptUrls(r)).toEqual(['https://www.dawn.com/a', 'https://www.bbc.co.uk/a'])

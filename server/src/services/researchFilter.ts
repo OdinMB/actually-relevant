@@ -1,7 +1,7 @@
 /**
  * Which candidate sources a researched story keeps: publishers' AI opt-outs (through an injected
  * policy), the deterministic quality rule before extraction (date window, the original's own
- * domain, a blocklist, syndicated copies, one result per domain, the caps and a spread across
+ * domain, a blocklist, social and profile sites, syndicated copies, one result per domain, the caps and a spread across
  * country domains, raw-content use), and the rule after it (unusable, off-topic, opinion and press
  * releases when a news report exists). No I/O of its own.
  */
@@ -40,6 +40,24 @@ export const BLOCKED_DOMAINS = [
   'headtopics.com',
 ]
 
+/**
+ * Social networks and profile pages: a search result there is a person's profile or a post, never an
+ * outlet's report (in the 2026-11-30 sample, LinkedIn profiles named like the story's people filled
+ * half of a search's results). Dropped from search results, and left out of research's second search.
+ */
+export const SOCIAL_DOMAINS = [
+  'linkedin.com',
+  'facebook.com',
+  'instagram.com',
+  'x.com',
+  'twitter.com',
+  'threads.net',
+  'tiktok.com',
+  'youtube.com',
+  'reddit.com',
+  'pinterest.com',
+] as const
+
 /** Second-level labels under a country code that are not a registrable name themselves (`bbc.co.uk`). */
 const COUNTRY_SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'gov', 'ac', 'edu', 'or', 'ne', 'go', 'gv', 'nic'])
 
@@ -66,7 +84,7 @@ export interface SelectedSource extends Omit<CandidateSource, 'passages' | 'rawC
   usedRawContent: boolean
 }
 
-export type DropReason = 'opt-out' | 'date' | 'undated' | 'original' | 'blocklist' | 'syndicated' | 'same-domain' | 'cap'
+export type DropReason = 'opt-out' | 'date' | 'undated' | 'original' | 'blocklist' | 'social' | 'syndicated' | 'same-domain' | 'cap'
 
 export interface DroppedSource {
   url: string
@@ -133,6 +151,7 @@ export function domainOf(url: string): string {
 const tldOf = (domain: string) => domain.split('.').pop() ?? ''
 
 const isBlocked = (domain: string) => BLOCKED_DOMAINS.some(b => domain === b || domain.endsWith(`.${b}`))
+const isSocial = (domain: string) => SOCIAL_DOMAINS.some(b => domain === b || domain.endsWith(`.${b}`))
 
 /** A URL as the filters compare them: host without `www.`, path without a trailing slash. */
 export function normalizedUrl(url: string): string {
@@ -268,6 +287,7 @@ export function filterCandidates(input: FilterInput): FilterResult {
     const domain = domainOf(c.url)
     if (domain === originalDomain) return 'original'
     if (c.origin === 'search' && isBlocked(domain)) return 'blocklist'
+    if (c.origin === 'search' && isSocial(domain)) return 'social'
     return null
   }
   const passing = uniqueByUrl([...input.own, ...input.search]).filter(c => {
