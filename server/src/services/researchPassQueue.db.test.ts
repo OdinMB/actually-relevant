@@ -18,7 +18,8 @@ vi.mock('./researchPassGate.js', () => ({
 
 const { awaitingPass, nextForPass, owedPassStory, passStepState } = await import('./researchPassQueue.js')
 const { _setProcessStartedAt } = await import('../lib/runCutOff.js')
-const { PASS_EVAL_GATE: realGate } = await vi.importActual<typeof import('./researchPassGate.js')>('./researchPassGate.js')
+/** A closed gate's reason: the real gate is open since 2026-12-02, so a test closes it with this. */
+const CLOSED = 'their evals are pending'
 
 const MINUTE_MS = 60_000
 const NOW = new Date()
@@ -92,7 +93,7 @@ describeDb('research pass step state, queue and publish gate (PostgreSQL)', () =
     expect(await passStepState()).toEqual({ works: false, enabled: true })
 
     vi.stubEnv('TAVILY_API_KEY', 'tvly-test')
-    gate.closed = realGate
+    gate.closed = CLOSED
     expect(await passStepState()).toEqual({ works: false, enabled: true })
   })
 
@@ -135,7 +136,7 @@ describeDb('research pass step state, queue and publish gate (PostgreSQL)', () =
 
   it('holds nothing while the gate is closed, the key unset or the job disabled', async () => {
     const story = await selected()
-    for (const off of [() => (gate.closed = realGate), () => vi.stubEnv('TAVILY_API_KEY', ''), () => setJob(false)]) {
+    for (const off of [() => (gate.closed = CLOSED), () => vi.stubEnv('TAVILY_API_KEY', ''), () => setJob(false)]) {
       gate.closed = null
       vi.stubEnv('TAVILY_API_KEY', 'tvly-test')
       await setJob(true)

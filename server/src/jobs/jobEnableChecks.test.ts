@@ -118,14 +118,14 @@ describe('jobEnableRefusal', () => {
     }
   })
 
-  it('refuses research passes while their eval gate is closed, with the Tavily key set too; once it opens, only without the key', () => {
+  it('refuses research passes only without the Tavily key now their eval gate is open; a closed gate would refuse them with the key set too', () => {
     const saved = process.env.TAVILY_API_KEY
     try {
       process.env.TAVILY_API_KEY = 'tvly-test'
-      expect(jobEnableRefusal('research_pass')).toMatch(/switched off: their research and update evals have not yet met their bars/)
-      expect(passSwitchRefusal(null)).toBeNull()
+      expect(jobEnableRefusal('research_pass')).toBeNull()
+      expect(passSwitchRefusal('their evals are pending')).toBe('Research passes are switched off: their evals are pending')
       delete process.env.TAVILY_API_KEY
-      expect(passSwitchRefusal(null)).toMatch(/TAVILY_API_KEY/)
+      expect(jobEnableRefusal('research_pass')).toMatch(/TAVILY_API_KEY/)
     } finally {
       if (saved === undefined) delete process.env.TAVILY_API_KEY
       else process.env.TAVILY_API_KEY = saved
@@ -144,8 +144,7 @@ describe('jobEnableRefusal', () => {
 
   it('refuses overview linking only while its own eval gate is closed, whatever research passes’ gate says', () => {
     expect(jobEnableRefusal('link_overviews')).toBe('Overviews are switched off: their evals are pending')
-    // Research passes' gate is the real one here, closed: overviews no longer wait for it (the owner, 2026-11-28)
-    expect(passSwitchRefusal()).not.toBeNull()
+    // Overviews never read research passes' gate (the owner, 2026-11-28): open or closed, only their own decides
     expect(overviewSwitchRefusal(null)).toBeNull()
   })
 

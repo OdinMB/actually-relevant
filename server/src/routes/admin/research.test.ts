@@ -17,6 +17,8 @@ const mockPrisma = vi.hoisted(() => ({
   story: { findUnique: vi.fn() },
   storyResearchRun: { updateMany: vi.fn(), aggregate: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
   researchPass: { aggregate: vi.fn() },
+  // The research_pass job has no row: passes are off, so research's own tools are not replaced
+  jobRun: { findUnique: async () => null },
   $transaction: vi.fn(),
   $queryRaw: vi.fn(),
   $disconnect: vi.fn(),

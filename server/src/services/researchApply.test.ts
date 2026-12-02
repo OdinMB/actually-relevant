@@ -8,7 +8,8 @@ import { ConflictError, NotFoundError } from '../utils/errors.js'
 import type { StoredResearch } from './researchRuns.js'
 import type { ResearchSource } from './researchPipeline.js'
 
-const mockPrisma = vi.hoisted(() => ({ story: { findUnique: vi.fn() }, storyResearchRun: { findUnique: vi.fn() } }))
+// The research_pass job has no row: passes are off, so research's apply is not replaced
+const mockPrisma = vi.hoisted(() => ({ story: { findUnique: vi.fn() }, storyResearchRun: { findUnique: vi.fn() }, jobRun: { findUnique: async () => null } }))
 vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 const mockRecord = vi.hoisted(() => vi.fn())
 const mockTransition = vi.hoisted(() => vi.fn())

@@ -60,7 +60,8 @@ const { passUsage, storyPasses } = await import('./researchPassViews.js')
 const { getPublishedStoryBySlug } = await import('./publicStories.js')
 const { recordOtherCost } = await import('../lib/runUsage.js')
 const { _setProcessStartedAt } = await import('../lib/runCutOff.js')
-const { PASS_EVAL_GATE: realGate } = await vi.importActual<typeof import('./researchPassGate.js')>('./researchPassGate.js')
+/** A closed gate's reason: the real gate is open since 2026-12-02, so a test closes it with this. */
+const CLOSED = 'their evals are pending'
 
 const FIRST = config.research.pass.firstPassUsd
 const LATER = config.research.pass.laterPassUsd
@@ -387,10 +388,10 @@ describeDb('research passes (PostgreSQL)', () => {
 
   it("refuses an editor's pass while the eval gate is closed or the job disabled, writing nothing", async () => {
     const story = await researchable('published')
-    gate.closed = realGate
-    await expect(startEditorPass(story.id)).rejects.toThrow(/switched off: their research and update evals have not yet met/)
+    gate.closed = CLOSED
+    await expect(startEditorPass(story.id)).rejects.toThrow(/switched off: their evals are pending/)
     // The admin shows nothing of the step while the gate is closed, though the job row is enabled
-    expect(await passUsage()).toMatchObject({ refusal: expect.stringMatching(/switched off: their research and update evals/), on: false })
+    expect(await passUsage()).toMatchObject({ refusal: expect.stringMatching(/switched off: their evals are pending/), on: false })
 
     gate.closed = null
     await setJob(false)
