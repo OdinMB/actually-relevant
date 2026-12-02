@@ -44,6 +44,8 @@ const { overviewStates } = await import('./overviewUpkeepInput.js')
 const { getHomepageData, getPublishedStories, getPublishedStoryBySlug } = await import('./publicStories.js')
 const { getRelatedStories } = await import('./relatedStories.js')
 const { storePassResult } = await import('./researchPassLifecycle.js')
+const { buildContent } = await import('./newsletter.js')
+const { config } = await import('../config.js')
 
 const DAY = 86_400_000
 const charter = { in: 'The Ebola outbreak in Ituri.', out: ['Ebola in Uganda'], endEvent: 'The ministry declares it over' }
@@ -242,6 +244,17 @@ describeDb('public overviews (PostgreSQL)', () => {
     expect(await storyTimeline('no-such-story')).toBeNull()
     const [alone] = await stories(1)
     expect(await storyTimeline(alone!.slug!)).toBeNull()
+  })
+
+  it("links a newsletter story's line to its ongoing story's timeline only while it is public", async () => {
+    await switchOn(false)
+    const [a, b] = await stories(2)
+    const o = await overview([a!.id, b!.id])
+    const link = `[ongoing story timeline](${config.siteUrl}/ongoing/${o.slug})`
+    expect(await buildContent({ selectedStoryIds: [a!.id] })).not.toContain('ongoing story timeline')
+    await switchOn(true)
+    const content = await buildContent({ selectedStoryIds: [a!.id] })
+    expect(content.split('\n').find(l => l.includes('[original article]'))).toMatch(new RegExp(`· ${link.replace(/[[\]().?/]/g, '\\$&')}$`))
   })
 
   it("lists the homepage sections' open ongoing stories, each in its issue's section or its parent's, with its newest story's tone", async () => {

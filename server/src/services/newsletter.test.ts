@@ -156,6 +156,25 @@ describe('renderHtml', () => {
     expect(html).toContain('<a href="https://example.com/linked" style="color: #171717; text-decoration: none;">Linked story title</a>')
   })
 
+  it("links the timeline of a story's ongoing story last in its publisher line, with no AI label of its own", () => {
+    const content = [
+      '## Outbreak spreads {story:3f2b8c1e-0000-4000-8000-000000000001}',
+      'Publisher · [original article](https://example.com/o) · [relevance analysis](https://s.example/stories/o) · [ongoing story timeline](https://s.example/ongoing/ebola)',
+      '',
+      'Body.',
+    ].join('\n')
+    const doc = new JSDOM(render(content)).window.document
+    const meta = [...doc.querySelectorAll('p')].find(p => p.textContent?.includes('original article'))!
+    expect([...meta.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['original article', 'https://example.com/o'],
+      ['relevance analysis', 'https://s.example/stories/o'],
+      ['ongoing story timeline', 'https://s.example/ongoing/ebola'],
+    ])
+    expect(meta.textContent).not.toContain('AI')
+    // Not repeated as a body paragraph
+    expect(doc.body.textContent!.match(/ongoing story timeline/g)).toHaveLength(1)
+  })
+
   it('shows a marked story heading without its story marker', async () => {
     const content = [
       '## Marked headline {story:3f2b8c1e-0000-4000-8000-000000000001}',

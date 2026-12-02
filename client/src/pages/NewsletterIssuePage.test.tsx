@@ -31,7 +31,7 @@ const ISSUE: PublicNewsletterIssue = {
     '# Planet & Climate',
     '',
     '## Cities cut smog',
-    'Nation · [original article](https://news.example/1) · [relevance analysis](https://actuallyrelevant.news/stories/clean-air)',
+    'Nation · [original article](https://news.example/1) · [relevance analysis](https://actuallyrelevant.news/stories/clean-air) · [ongoing story timeline](https://actuallyrelevant.news/ongoing/clean-air-push)',
     '',
     'Why it matters for millions.',
     '',
@@ -144,6 +144,8 @@ describe('NewsletterIssuePage', () => {
     renderPage()
     const analysis = await screen.findByRole('link', { name: 'relevance analysis' })
     expect(analysis.getAttribute('href')).toBe('/stories/clean-air')
+    // The link to the timeline of the ongoing story the story is in, last in its publisher line
+    expect(screen.getByRole('link', { name: 'ongoing story timeline' }).getAttribute('href')).toBe('/ongoing/clean-air-push')
     const original = screen.getAllByRole('link', { name: 'original article' })[0]!
     expect(original.getAttribute('target')).toBe('_blank')
     expect(original.getAttribute('rel')).toBe('noopener noreferrer')

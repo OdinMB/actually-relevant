@@ -48,6 +48,27 @@ export function storyHeadlines(content: string): { storyId: string; headline: st
   return headingLines(content).flatMap(({ headline, storyId }) => (storyId ? [{ storyId, headline }] : []))
 }
 
+/** The text of a story's link to the timeline of the ongoing story it is in, last in its publisher line. */
+export const TIMELINE_LINK_TEXT = 'ongoing story timeline'
+
+/**
+ * The lines under a story's heading before its body: the publisher line, "{feed:<id>} Publisher ·
+ * [original article](…) · [relevance analysis](…)", ending "· [ongoing story timeline](…)" for a story
+ * in a public ongoing story (`.context/newsletter-podcast.md`, "Content").
+ */
+export function storyMetaLines(story: {
+  feedId: string | null
+  publisher: string
+  sourceUrl: string
+  storyUrl: string | null
+  timelineUrl: string | null
+}): string[] {
+  const parts = [story.feedId ? `{feed:${story.feedId}} ${story.publisher}` : story.publisher, `[original article](${story.sourceUrl})`]
+  if (story.storyUrl) parts.push(`[relevance analysis](${story.storyUrl})`)
+  if (story.timelineUrl) parts.push(`[${TIMELINE_LINK_TEXT}](${story.timelineUrl})`)
+  return [parts.join(' · ')]
+}
+
 /** The stored markdown as the web edition shows it: without any of the markers above. */
 export function toWebMarkdown(content: string): string {
   return content
