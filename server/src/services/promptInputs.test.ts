@@ -41,6 +41,8 @@ vi.mock('./llm.js', () => {
   return { getLLMByTier: llm, getSmallLLM: llm, getMediumLLM: llm, getLargeLLM: llm, rateLimitDelay: async () => undefined }
 })
 vi.mock('./embedding.js', () => ({ generateEmbeddingForContent: vi.fn() }))
+// Overviews switched off here (the newsletter's timeline links read them); their own tests open them
+vi.mock('./overviewGate.js', () => ({ OVERVIEW_EVAL_GATE: 'off in these tests' }))
 vi.mock('./dedup.js', () => ({ detectAndCluster: vi.fn() }))
 vi.mock('./storyLifecycle.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./storyLifecycle.js')>()),

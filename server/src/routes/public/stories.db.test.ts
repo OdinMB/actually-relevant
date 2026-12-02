@@ -105,7 +105,18 @@ async function seedStories() {
   const research = researchedVersion(full.id, draft.id)
   await prisma.story.update({
     where: { id: full.id },
-    data: { research, preResearch: { summary: 'The single-source summary.', relevanceSummary: 'Why it mattered.' } },
+    data: {
+      research,
+      preResearch: { summary: 'The single-source summary.', relevanceSummary: 'Why it mattered.' },
+      // As a research write stores it beside the version; two outlets besides the original, so it is served
+      sourceSummary: {
+        count: 2,
+        outlets: [
+          { name: 'Outlet S1', host: 'news.example', url: 'https://news.example/s1' },
+          { name: 'Wire', host: 'wire.example', url: 'https://wire.example/a' },
+        ],
+      },
+    },
   })
   await seedUpdate(full.id, research)
   await seedOverview(full.id)

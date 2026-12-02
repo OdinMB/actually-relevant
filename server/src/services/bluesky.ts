@@ -3,7 +3,7 @@ import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { createLogger } from '../lib/logger.js'
 import { getLLMByTier, rateLimitDelay } from './llm.js'
-import { createPost, getPostMetrics, deletePost as deleteBlueskyPost, isBlueskyConfigured, getAuthorFeed } from '../lib/bluesky.js'
+import { createPost, createReply, getPostMetrics, deletePost as deleteBlueskyPost, isBlueskyConfigured, getAuthorFeed } from '../lib/bluesky.js'
 import type { LinkCardMeta } from '../lib/bluesky.js'
 import { buildBlueskyPostPrompt } from '../prompts/index.js'
 import type { StoryForBlueskyPost } from '../prompts/index.js'
@@ -11,7 +11,9 @@ import { blueskyPostTextSchema } from '../schemas/bluesky.js'
 import { pickBestStoryForSocial } from './socialMedia.js'
 import type { AuthorFeedResult } from '../lib/bluesky.js'
 import { TTLCache, cached } from '../lib/cache.js'
-import { buildMetaLine, draftMetaParts, type MetaLineParts, type SocialDraftStory } from './socialPostFormat.js'
+import { buildMetaLine, draftMetaParts, fitSources, type MetaLineParts, type SocialDraftStory } from './socialPostFormat.js'
+import { overviewOfStories } from './overviewPublic.js'
+import { timelineUrl } from './rssItems.js'
 import { storyOgImageUrl } from '../lib/storyPreviewUrls.js'
 import { BadRequestError, NotFoundError } from '../utils/errors.js'
 
@@ -39,7 +41,7 @@ function buildTitleLine(titleLabel: string, title: string): string {
  * Assemble the structured post text from parts.
  * Format: editorial text\nmetadata
  */
-export function assemblePostText(parts: { blurb: string; issueName: string | null; emotionTag: string | null; publisherName: string }): string {
+export function assemblePostText(parts: MetaLineParts & { blurb: string }): string {
   const metaLine = buildMetaLine(parts)
   return `${parts.blurb}\n${metaLine}`
 }
@@ -56,7 +58,7 @@ export function calcMaxBlurbChars(parts: MetaLineParts): number {
  * the metadata line leaves. The model-eval harness builds its post inputs with this too.
  */
 export function blueskyDraftInput(story: SocialDraftStory): { parts: MetaLineParts; prompt: StoryForBlueskyPost } {
-  const parts = draftMetaParts(story)
+  const parts = fitSources(draftMetaParts(story), calcMaxBlurbChars)
   return {
     parts,
     prompt: {
@@ -199,6 +201,25 @@ export async function deletePostRecord(postId: string) {
 // Publishing
 // ---------------------------------------------------------------------------
 
+/** The reply under a post whose story is in a public ongoing story: no AI text, so no label of its own (the owner, 2026-12-02). */
+export const timelineReplyText = (overviewSlug: string): string => `Part of an ongoing story. See the timeline: ${timelineUrl(overviewSlug)}`
+
+/**
+ * For a story in a public ongoing story, a reply in the post's thread linking its timeline: the post's
+ * 300 graphemes already hold the blurb and the metadata line, so the link goes below rather than
+ * costing the blurb. A failed reply never fails the post, which is out already; it is logged.
+ */
+async function replyWithTimeline(storyId: string, post: { uri: string; cid: string }): Promise<void> {
+  try {
+    const overview = (await overviewOfStories([storyId])).get(storyId)
+    if (!overview) return
+    const reply = await createReply(timelineReplyText(overview.slug), post)
+    log.info({ storyId, uri: reply.uri }, 'timeline reply posted to Bluesky')
+  } catch (err) {
+    log.warn({ err, storyId }, 'failed to post the timeline reply to Bluesky')
+  }
+}
+
 /**
  * Publish a draft post to Bluesky.
  */
@@ -247,6 +268,7 @@ export async function publishPost(postId: string) {
 
     invalidateFeedCache()
     log.info({ postId, uri: result.uri }, 'post published to Bluesky')
+    await replyWithTimeline(story.id, result)
     return updated
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error'

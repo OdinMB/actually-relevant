@@ -38,9 +38,22 @@
         "required": ["displayTitle", "id", "issue", "title"],
         "type": "object"
       },
+      "HomepageOngoing": {
+        "properties": {
+          "lastEntryAt": { "format": "date-time", "type": ["null", "string"] },
+          "latestTone": { "enum": ["calm", "negative", "uplifting", null], "type": ["null", "string"] },
+          "section": { "type": "string" },
+          "slug": { "type": "string" },
+          "stories": { "minimum": 1, "type": "integer" },
+          "title": { "type": "string" }
+        },
+        "required": ["lastEntryAt", "latestTone", "section", "slug", "stories", "title"],
+        "type": "object"
+      },
       "HomepageResponse": {
         "properties": {
           "issues": { "items": { "$ref": "#/components/schemas/PublicIssue" }, "type": "array" },
+          "ongoing": { "items": { "$ref": "#/components/schemas/HomepageOngoing" }, "type": "array" },
           "storiesByIssue": {
             "additionalProperties": {
               "properties": {
@@ -54,7 +67,7 @@
             "type": "object"
           }
         },
-        "required": ["issues", "storiesByIssue"],
+        "required": ["issues", "ongoing", "storiesByIssue"],
         "type": "object"
       },
       "IssueRef": { "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }, "required": ["name", "slug"], "type": "object" },
@@ -116,7 +129,11 @@
         "required": ["edition", "publishedAt", "slug", "storyCount", "title"],
         "type": "object"
       },
-      "OverviewRef": { "properties": { "slug": { "type": "string" }, "title": { "type": "string" } }, "required": ["slug", "title"], "type": "object" },
+      "OverviewRef": {
+        "properties": { "slug": { "type": "string" }, "stories": { "minimum": 1, "type": "integer" }, "title": { "type": "string" } },
+        "required": ["slug", "stories", "title"],
+        "type": "object"
+      },
       "PodcastEpisode": {
         "properties": {
           "aiGenerated": {
@@ -316,6 +333,7 @@
           "slug": { "type": ["null", "string"] },
           "sourceTitle": { "type": "string" },
           "sourceUrl": { "format": "uri", "type": "string" },
+          "sources": { "oneOf": [{ "$ref": "#/components/schemas/StorySources" }, { "type": "null" }] },
           "status": { "enum": ["published"], "type": "string" },
           "summary": { "type": ["null", "string"] },
           "title": { "type": ["null", "string"] },
@@ -341,6 +359,7 @@
           "slug",
           "sourceTitle",
           "sourceUrl",
+          "sources",
           "status",
           "summary",
           "title",
@@ -487,6 +506,7 @@
           "slug": { "type": ["null", "string"] },
           "sourceTitle": { "type": "string" },
           "sourceUrl": { "format": "uri", "type": "string" },
+          "sources": { "oneOf": [{ "$ref": "#/components/schemas/StorySources" }, { "type": "null" }] },
           "status": { "enum": ["published"], "type": "string" },
           "summary": { "type": ["null", "string"] },
           "title": { "type": ["null", "string"] },
@@ -585,6 +605,7 @@
           "slug",
           "sourceTitle",
           "sourceUrl",
+          "sources",
           "status",
           "summary",
           "title",
@@ -602,6 +623,21 @@
           "totalPages": { "type": "integer" }
         },
         "required": ["data", "page", "pageSize", "total", "totalPages"],
+        "type": "object"
+      },
+      "StorySources": {
+        "properties": {
+          "count": { "minimum": 2, "type": "integer" },
+          "outlets": {
+            "items": {
+              "properties": { "host": { "type": ["null", "string"] }, "name": { "type": "string" }, "url": { "type": ["null", "string"] } },
+              "required": ["host", "name", "url"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["count", "outlets"],
         "type": "object"
       }
     },

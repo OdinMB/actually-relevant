@@ -45,6 +45,10 @@ vi.mock('../prompts/index.js', () => ({
 const mockPickBestStoryForSocial = vi.hoisted(() => vi.fn())
 vi.mock('./socialMedia.js', () => ({ pickBestStoryForSocial: mockPickBestStoryForSocial }))
 
+// The public ongoing story of each story (none unless a test names one)
+const mockOverviewOf = vi.hoisted(() => vi.fn(async () => new Map<string, { slug: string; title: string; stories: number }>()))
+vi.mock('./overviewPublic.js', () => ({ overviewOfStories: mockOverviewOf }))
+
 const { BadRequestError } = await import('../utils/errors.js')
 const {
   assemblePostText,
@@ -225,6 +229,25 @@ describe('generateDraft', () => {
 
     const createCall = mockPrisma.mastodonPost.create.mock.calls[0][0] as any
     expect(createCall.data.postText.length).toBeLessThanOrEqual(500)
+  })
+
+  it("names a researched story's outside sources and ends with its ongoing story's timeline, the blurb's budget shrunk to fit", async () => {
+    const outlets = ['DW', 'BBC', 'PBS'].map(name => ({ name, host: null, url: null }))
+    mockPrisma.story.findUnique.mockResolvedValue({ ...mockStory, sourceSummary: { count: 4, outlets } })
+    mockPrisma.mastodonPost.findFirst.mockResolvedValue(null)
+    mockOverviewOf.mockResolvedValueOnce(new Map([['story-1', { slug: 'ebola', title: 'Ebola', stories: 3 }]]))
+    mockLlm.invoke.mockResolvedValue({ postText: 'A'.repeat(600) })
+    mockPrisma.mastodonPost.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'post-1', ...data, story: mockStory }))
+
+    await generateDraft('story-1')
+
+    const text: string = (mockPrisma.mastodonPost.create.mock.calls[0][0] as any).data.postText
+    const lines = text.split('\n')
+    expect(lines[1]).toBe('Technology | Uplifting | found on Example + 4 sources | AI-generated')
+    expect(lines.at(-1)).toBe(`Part of an ongoing story: ${config.siteUrl}/ongoing/ebola`)
+    expect(text.length).toBeLessThanOrEqual(config.mastodon.charLimit)
+    // The ongoing story's AI title is not in the post
+    expect(text).not.toContain('Ebola')
   })
 
   it('throws if story already has a Mastodon post', async () => {

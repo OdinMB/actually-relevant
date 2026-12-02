@@ -36,17 +36,32 @@ describe('StoryCard AI badge', () => {
 })
 
 describe('StoryCard ongoing story chip', () => {
-  it.each(VARIANTS)('%s: links the ongoing story the story belongs to, its AI title behind the badge', variant => {
-    renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri' } }))
-    const chip = screen.getByRole('link', { name: 'Ongoing: AI-generated Ebola in Ituri' })
+  it.each(VARIANTS)('%s: links the ongoing story in two lines, "Ongoing · N stories" then its AI title behind the badge, with no other label', variant => {
+    renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 } }))
+    const chip = screen.getByRole('link', { name: 'Ongoing · 30 stories AI-generated Ebola in Ituri' })
     expect(chip).toHaveAttribute('href', '/ongoing/ebola-in-ituri')
     expect(chip).toHaveAttribute('data-ai-generated', 'overview')
+    expect(chip.children).toHaveLength(2)
+    expect(chip.children[0]).toHaveTextContent('Ongoing · 30 stories')
+    expect(chip.children[1]).toHaveTextContent(/Ebola in Ituri$/)
+    // Each line's items are centered on it; the one badge is the title's
+    for (const line of chip.children) expect(line).toHaveClass('items-center')
+    expect(chip.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
+    expect(chip.children[0]!.querySelector('[aria-hidden="true"]')).toBeNull()
     expect(focusRingProblems(chip)).toEqual([])
+  })
+
+  it.each(VARIANTS)('%s: says "1 story", and only "Ongoing" from a backend without the count', variant => {
+    const { unmount } = renderCard(variant, makeStory({ overview: { slug: 'a', title: 'T', stories: 1 } }))
+    expect(screen.getByRole('link', { name: /^Ongoing · 1 story AI/ })).toBeInTheDocument()
+    unmount()
+    renderCard(variant, makeStory({ overview: { slug: 'a', title: 'T' } }))
+    expect(screen.getByRole('link', { name: 'Ongoing AI-generated T' })).toBeInTheDocument()
   })
 
   it.each(VARIANTS)('%s: keeps a long title out of the card’s minimum width, so it truncates on a phone rather than widening the grid', variant => {
     renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri' } }))
-    const chip = screen.getByRole('link', { name: /^Ongoing:/ })
+    const chip = screen.getByRole('link', { name: /^Ongoing/ })
     // jsdom lays nothing out: the containment that does it (checked at 390px, 2026-11-19) is pinned instead
     expect(chip.parentElement).toHaveClass('[contain:inline-size]')
     expect(chip.querySelector('.truncate')).toHaveTextContent('Ebola in Ituri')
@@ -54,8 +69,53 @@ describe('StoryCard ongoing story chip', () => {
 
   it.each(VARIANTS)('%s: shows no chip while the story is in none (and while overviews are off, when the field is null)', variant => {
     renderCard(variant, makeStory({ overview: null }))
-    expect(screen.queryByRole('link', { name: /^Ongoing:/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^Ongoing/ })).toBeNull()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
+  })
+})
+
+describe('StoryCard extra sources', () => {
+  const sources = {
+    count: 4,
+    outlets: [
+      { name: 'DW', host: 'dw.com', url: 'https://www.dw.com/a' },
+      { name: 'BBC', host: 'bbc.co.uk', url: 'https://www.bbc.co.uk/b' },
+      { name: 'PBS', host: 'pbs.org', url: 'https://www.pbs.org/c' },
+    ],
+  }
+
+  it.each(['featured', 'horizontal', 'equal'] as const)(
+    '%s: shows the first outlets’ icons from our own API, then "+N sources", one link to the Sources list',
+    variant => {
+      renderCard(variant, makeStory({ sources }))
+      const link = screen.getByRole('link', { name: '+4 sources: DW, BBC, PBS and 1 more, see the list' })
+      expect(link).toHaveAttribute('href', '/stories/story-1#sources')
+      expect(link).toHaveTextContent('+4 sources')
+      const icons = [...link.querySelectorAll('img')]
+      expect(icons.map(i => i.getAttribute('src'))).toEqual(['/api/source-favicons/dw.com', '/api/source-favicons/bbc.co.uk', '/api/source-favicons/pbs.org'])
+      expect(link.querySelector('[aria-hidden="true"]')).toContainElement(icons[0]!)
+      expect(focusRingProblems(link)).toEqual([])
+    },
+  )
+
+  it('compact: shows the count alone', () => {
+    renderCard('compact', makeStory({ sources }))
+    const link = screen.getByRole('link', { name: /^\+4 sources/ })
+    expect(link).toHaveTextContent('+4 sources')
+    expect(link.querySelector('img')).toBeNull()
+  })
+
+  it.each(VARIANTS)('%s: centers every item of the row on one line', variant => {
+    renderCard(variant, makeStory({ sources }))
+    const link = screen.getByRole('link', { name: /^\+4 sources/ })
+    expect(link).toHaveClass('items-center')
+    expect(link.parentElement).toHaveClass('items-center')
+    expect(link.parentElement!.parentElement).toHaveClass('items-center')
+  })
+
+  it.each(VARIANTS)('%s: shows nothing for a story without served sources', variant => {
+    renderCard(variant, makeStory({ sources: null }))
+    expect(screen.queryByTestId('card-sources')).toBeNull()
   })
 })
 

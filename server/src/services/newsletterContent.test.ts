@@ -1,7 +1,36 @@
 import { describe, it, expect } from 'vitest'
-import { parseStoryHeading, storyHeading, storyHeadings, storyHeadlines, toWebMarkdown } from './newsletterContent.js'
+import { isBasedOnLine, parseStoryHeading, storyHeading, storyHeadings, storyHeadlines, storyMetaLines, toWebMarkdown } from './newsletterContent.js'
 
 const ID = '3f2b8c1e-0000-4000-8000-000000000001'
+
+describe('storyMetaLines', () => {
+  const base = { feedId: 'f1', publisher: 'Daily Maverick', sourceUrl: 'https://dm.example/a', storyUrl: 'https://s/stories/a' }
+
+  it('writes the publisher line as before for a story in no ongoing story', () => {
+    expect(storyMetaLines({ ...base, timelineUrl: null })).toEqual([
+      '{feed:f1} Daily Maverick · [original article](https://dm.example/a) · [relevance analysis](https://s/stories/a)',
+    ])
+    expect(storyMetaLines({ ...base, feedId: null, storyUrl: null, timelineUrl: null })).toEqual(['Daily Maverick · [original article](https://dm.example/a)'])
+  })
+
+  it('follows the publisher line with the sources line of a story that has one', () => {
+    expect(storyMetaLines({ ...base, timelineUrl: null, basedOn: 'Based on 5 sources: Daily Maverick, DW, BBC +2' })).toEqual([
+      '{feed:f1} Daily Maverick · [original article](https://dm.example/a) · [relevance analysis](https://s/stories/a)',
+      'Based on 5 sources: Daily Maverick, DW, BBC +2',
+    ])
+  })
+
+  it('recognizes its sources line, not a sentence that happens to start alike', () => {
+    expect(isBasedOnLine('Based on 5 sources: Daily Maverick, DW, BBC +2')).toBe(true)
+    expect(isBasedOnLine('Based on what we know, prices rise.')).toBe(false)
+  })
+
+  it('ends the publisher line with the link to the timeline of the ongoing story it is in', () => {
+    expect(storyMetaLines({ ...base, timelineUrl: 'https://s/ongoing/ebola' })).toEqual([
+      '{feed:f1} Daily Maverick · [original article](https://dm.example/a) · [relevance analysis](https://s/stories/a) · [ongoing story timeline](https://s/ongoing/ebola)',
+    ])
+  })
+})
 
 describe('story headings', () => {
   it('a written heading parses back to its headline and story id', () => {
@@ -46,6 +75,11 @@ describe('story headings', () => {
 })
 
 describe('toWebMarkdown', () => {
+  it('keeps the timeline link, which is a link for readers, not a marker', () => {
+    const md = `## Title {story:${ID}}\n{feed:f} P · [original article](https://x) · [ongoing story timeline](https://s/ongoing/o)\n`
+    expect(toWebMarkdown(md)).toBe('## Title\nP · [original article](https://x) · [ongoing story timeline](https://s/ongoing/o)\n')
+  })
+
   it("drops the email template's story, favicon and section-color markers", () => {
     const md = `# Human Development {human-development}\n\n## Title {story:${ID}}\n{feed:abc-123} Publisher · [original article](https://x)\n`
     expect(toWebMarkdown(md)).toBe('# Human Development\n\n## Title\nPublisher · [original article](https://x)\n')

@@ -105,7 +105,11 @@ model Story {
   // Every field an applied research run replaced, so a revert restores the single-source analysis;
   // set while the text fields carry researched text (the public `researched` flag)
   preResearch            Json?        @map("pre_research")
-  crawlMethod            String?      @map("crawl_method")
+  // What listings show of `research`'s outside sources: `{ count, outlets: [{ name, host, url }] }`,
+  // written beside it by every research write (services/storySources.ts); null while `research` is
+  // (.context/public-website.md, "Sources on story cards")
+  sourceSummary          Json?        @map("source_summary")
+  crawlMethod           String?      @map("crawl_method")
   accessTier             String?      @map("access_tier")
   // The vector lives in its own table so writes to `stories` never touch the HNSW index (ADR-0051)
   embedding              StoryEmbedding?

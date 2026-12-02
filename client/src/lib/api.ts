@@ -12,6 +12,8 @@ import type {
   PodcastEdition,
   PublicOverview,
   PublicOverviewList,
+  PublicStoryTimeline,
+  HomepageOngoing,
 } from '@shared/types'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
@@ -114,6 +116,8 @@ export interface PublicIssue {
 export interface HomepageData {
   issues: PublicIssue[]
   storiesByIssue: Record<string, { uplifting: PublicStory[]; calm: PublicStory[]; negative: PublicStory[] }>
+  /** The open ongoing stories the sections may show (absent from a backend before them; empty while off). */
+  ongoing?: HomepageOngoing[]
 }
 
 export const publicApi = {
@@ -129,6 +133,8 @@ export const publicApi = {
     appearances: (slug: string) => request<PublicStoryAppearances>(`/stories/${slug}/appearances`),
     /** The story's context cards, each with its place on the page; no boxes for a story without context. */
     context: (slug: string) => request<StoryContextView>(`/stories/${slug}/context`),
+    /** The compact timeline of the ongoing story the story is in; `timeline: null` when there is none or overviews are off. */
+    timeline: (slug: string) => request<{ timeline: PublicStoryTimeline | null }>(`/stories/${slug}/timeline`),
   },
 
   issues: {

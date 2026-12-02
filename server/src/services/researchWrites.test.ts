@@ -67,7 +67,7 @@ describe('revertResearch', () => {
     // The rating is not research's to restore: it stays as it is
     expect(row).toEqual({
       id: STORY,
-      data: { ...singleSource, research: Prisma.DbNull, preResearch: Prisma.DbNull },
+      data: { ...singleSource, research: Prisma.DbNull, preResearch: Prisma.DbNull, sourceSummary: Prisma.DbNull },
       where: { updatedAt: READ_AT },
       embedding: EMBEDDING,
       also: expect.any(Function),
@@ -87,7 +87,7 @@ describe('revertResearch', () => {
   it('leaves the emotion tag alone, also from a snapshot stored while applies still swapped it', async () => {
     mockPrisma.story.findUnique.mockResolvedValue({ ...researched(), preResearch: { ...singleSource, emotionTag: 'frustrating' } })
     await revertResearch(STORY)
-    expect(lastWrite().row.data).toEqual({ ...singleSource, research: Prisma.DbNull, preResearch: Prisma.DbNull })
+    expect(lastWrite().row.data).toEqual({ ...singleSource, research: Prisma.DbNull, preResearch: Prisma.DbNull, sourceSummary: Prisma.DbNull })
   })
 
   it.each([

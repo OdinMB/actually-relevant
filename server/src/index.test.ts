@@ -55,6 +55,8 @@ const mockRecordShutdownInterruptions = vi.hoisted(() => vi.fn().mockResolvedVal
 vi.mock('./jobs/interruptedRuns.js', () => ({ recordShutdownInterruptions: mockRecordShutdownInterruptions }))
 const mockCheckPodcastConfigAtBoot = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('./jobs/podcastBootCheck.js', () => ({ checkPodcastConfigAtBoot: mockCheckPodcastConfigAtBoot }))
+const mockBackfillSourceSummariesAtBoot = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+vi.mock('./jobs/sourceSummaryBoot.js', () => ({ backfillSourceSummariesAtBoot: mockBackfillSourceSummariesAtBoot }))
 const mockInstallProcessErrorHandlers = vi.hoisted(() => vi.fn())
 vi.mock('./lib/processErrors.js', () => ({ installProcessErrorHandlers: mockInstallProcessErrorHandlers }))
 const mockStartHomepageRefresh = vi.hoisted(() => vi.fn())
@@ -321,6 +323,16 @@ describe('server index', () => {
       config.scheduler.enabled = false
       indexModule.startBackgroundWork()
       expect(mockCheckPodcastConfigAtBoot).not.toHaveBeenCalled()
+    })
+
+    it('backfills owed source summaries in the process that schedules jobs, and only there', () => {
+      config.scheduler.enabled = true
+      indexModule.startBackgroundWork()
+      expect(mockBackfillSourceSummariesAtBoot).toHaveBeenCalledTimes(1)
+      mockBackfillSourceSummariesAtBoot.mockClear()
+      config.scheduler.enabled = false
+      indexModule.startBackgroundWork()
+      expect(mockBackfillSourceSummariesAtBoot).not.toHaveBeenCalled()
     })
 
     it('warms the homepage data whether or not this process schedules jobs', () => {

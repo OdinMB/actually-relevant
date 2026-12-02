@@ -29,6 +29,9 @@ Each Mastodon post consists of:
 2. **Metadata line** — `Issue | Emotion | found on Publisher | AI-generated` (`buildMetaLine()` in `services/socialPostFormat.ts`, shared with Bluesky; the last segment is the AI label)
 3. **Source URL** — Original article URL (appears first so Mastodon generates a link preview card from the original article's og: tags, giving readers context)
 4. **Story URL** — Link to the Actually Relevant story page (secondary link, no card preview)
+5. **Timeline line** (owner's decision 2026-12-02) — for a story in a public ongoing story when the draft is made, "Part of an ongoing story: <timeline url>", left out when it would leave the blurb under `MIN_BLURB_WITH_SOURCES` (150); no AI label of its own (the ongoing story's AI title is not in it)
+
+The metadata line names a researched story's outside sources as Bluesky's does ("found on Publisher + 4 sources", 3+ sources, `fitSources`); the budget below subtracts the timeline line too.
 
 Mastodon posts are limited to 500 characters (configurable via `MASTODON_CHAR_LIMIT`). The LLM text max chars are calculated dynamically as `charLimit - metaLine.length - sourceUrl.length - storyUrl.length - 3` (three newlines). If the LLM overshoots, the text is trimmed with an ellipsis. Unlike Bluesky, URLs are included in the post text (not as an external embed). The source URL appears first so Mastodon's auto-generated link preview card shows the original article's og:image, title, and description. Posts use `unlisted` visibility by default (configurable via `MASTODON_VISIBILITY`).
 

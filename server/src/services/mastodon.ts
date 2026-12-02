@@ -9,7 +9,9 @@ import type { StoryForMastodonPost } from '../prompts/index.js'
 import { mastodonPostTextSchema } from '../schemas/mastodon.js'
 import { TTLCache, cached } from '../lib/cache.js'
 import type { AccountStatusesResult } from '../lib/mastodon.js'
-import { buildMetaLine, draftMetaParts, type MetaLineParts, type SocialDraftStory } from './socialPostFormat.js'
+import { buildMetaLine, draftMetaParts, fitSources, MIN_BLURB_WITH_SOURCES, type MetaLineParts, type SocialDraftStory } from './socialPostFormat.js'
+import { overviewOfStories } from './overviewPublic.js'
+import { timelineUrl } from './rssItems.js'
 import { pickBestStoryForSocial } from './socialMedia.js'
 import { BadRequestError, NotFoundError } from '../utils/errors.js'
 
@@ -34,36 +36,48 @@ export function invalidateFeedCache(): void {
  * The source URL (original article) appears first so Mastodon generates
  * its link preview card from the original article, not the AR page.
  */
-export function assemblePostText(parts: {
-  blurb: string
-  issueName: string | null
-  emotionTag: string | null
-  publisherName: string
-  sourceUrl: string
-  storyUrl: string
-}): string {
+export function assemblePostText(parts: MastodonPostParts & { blurb: string }): string {
   const metaLine = buildMetaLine(parts)
-  return `${parts.blurb}\n${metaLine}\n${parts.sourceUrl}\n${parts.storyUrl}`
+  const timeline = timelineLine(parts)
+  return `${parts.blurb}\n${metaLine}\n${parts.sourceUrl}\n${parts.storyUrl}${timeline ? `\n${timeline}` : ''}`
 }
 
-type MastodonPostParts = MetaLineParts & { sourceUrl: string; storyUrl: string }
+type MastodonPostParts = MetaLineParts & {
+  sourceUrl: string
+  storyUrl: string
+  /** The timeline of the public ongoing story the story is in: a last line, no AI label of its own (the owner, 2026-12-02). */
+  timelineUrl?: string | null
+}
 
-/** Calculate max chars for the LLM editorial text given the metadata line and both URLs. */
+const timelineLine = (parts: MastodonPostParts) => (parts.timelineUrl ? `Part of an ongoing story: ${parts.timelineUrl}` : '')
+
+/** Calculate max chars for the LLM editorial text given the metadata line, both URLs and the timeline line. */
 export function calcMaxBlurbChars(parts: MastodonPostParts): number {
   const metaLine = buildMetaLine(parts)
-  // charLimit minus metadata line, source URL, story URL, and three newlines
-  return Math.max(50, config.mastodon.charLimit - metaLine.length - parts.sourceUrl.length - parts.storyUrl.length - 3)
+  const timeline = timelineLine(parts)
+  // charLimit minus metadata line, source URL, story URL, the timeline line, and their newlines
+  return Math.max(50, config.mastodon.charLimit - metaLine.length - parts.sourceUrl.length - parts.storyUrl.length - 3 - (timeline ? timeline.length + 1 : 0))
 }
 
 /**
  * The draft prompt's input and the post's other parts (metadata line, both URLs) for a story; the
  * blurb budget is what those leave. The model-eval harness builds its post inputs with this too.
  */
-export function mastodonDraftInput(story: SocialDraftStory & { sourceUrl: string; slug: string | null }): {
+export function mastodonDraftInput(
+  story: SocialDraftStory & { sourceUrl: string; slug: string | null },
+  overviewSlug: string | null = null,
+): {
   parts: MastodonPostParts
   prompt: StoryForMastodonPost
 } {
-  const parts = { ...draftMetaParts(story), sourceUrl: story.sourceUrl, storyUrl: `${config.siteUrl}/stories/${story.slug}` }
+  // The timeline line and the sources count each only where the blurb keeps its room
+  const withTimeline = {
+    ...draftMetaParts(story),
+    sourceUrl: story.sourceUrl,
+    storyUrl: `${config.siteUrl}/stories/${story.slug}`,
+    timelineUrl: overviewSlug ? timelineUrl(overviewSlug) : null,
+  }
+  const parts = fitSources(calcMaxBlurbChars(withTimeline) >= MIN_BLURB_WITH_SOURCES ? withTimeline : { ...withTimeline, timelineUrl: null }, calcMaxBlurbChars)
   return {
     parts,
     prompt: {
@@ -103,7 +117,9 @@ export async function generateDraft(storyId: string) {
   })
   if (existingPost) throw new BadRequestError('Story already has a Mastodon post')
 
-  const { parts, prompt: storyForPrompt } = mastodonDraftInput({ ...story, title: story.title, summary: story.summary })
+  // The public ongoing story it is in, whose timeline the post links; none while overviews are off
+  const overview = (await overviewOfStories([story.id])).get(story.id)
+  const { parts, prompt: storyForPrompt } = mastodonDraftInput({ ...story, title: story.title, summary: story.summary }, overview?.slug ?? null)
   const { maxChars } = storyForPrompt
 
   const prompt = buildMastodonPostPrompt(storyForPrompt)

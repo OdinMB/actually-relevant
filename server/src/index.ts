@@ -8,6 +8,7 @@ import { cleanupExpiredTokens } from './services/auth.js'
 import { taskRegistry } from './lib/taskRegistry.js'
 import { releaseHeldLeases } from './services/podcastPipeline.js'
 import { checkPodcastConfigAtBoot } from './jobs/podcastBootCheck.js'
+import { backfillSourceSummariesAtBoot } from './jobs/sourceSummaryBoot.js'
 import { installProcessErrorHandlers } from './lib/processErrors.js'
 import { startHomepageRefresh, stopHomepageRefresh } from './services/homepage.js'
 import { logMemory, startMemoryMonitor, stopMemoryMonitor } from './lib/memoryMonitor.js'
@@ -29,7 +30,7 @@ const CLEANUP_INTERVAL_MS = 60 * 60 * 1000 // 1 hour
 
 /**
  * Warm the homepage data, start the scheduler and, where this process schedules jobs, the boot
- * podcast configuration check.
+ * podcast configuration check and the source summary backfill.
  */
 export function startBackgroundWork(): void {
   // Every process that serves visitors keeps its own warm copy (services/homepage.ts)
@@ -43,6 +44,9 @@ export function startBackgroundWork(): void {
   // Alerts at once when a podcast job is enabled but a setting is missing (never throws). The alert
   // concerns scheduled podcast runs, so a process that schedules nothing skips it
   if (config.scheduler.enabled) void checkPodcastConfigAtBoot()
+  // Fills the source summary of stories researched before the column existed, in small batches with
+  // no model call (idempotent, never throws). One process is enough, so the one that schedules jobs
+  if (config.scheduler.enabled) void backfillSourceSummariesAtBoot()
 }
 
 const server = app.listen(PORT, () => {

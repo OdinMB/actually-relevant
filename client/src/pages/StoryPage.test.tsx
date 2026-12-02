@@ -63,12 +63,16 @@ const mockCluster = vi.hoisted(() => ({ current: null as unknown }))
 /** What useStoryContext answers: the context in `current` (undefined while it loads or when it failed). */
 const mockContext = vi.hoisted(() => ({ current: undefined as unknown, isLoading: false, error: null as Error | null }))
 
+/** What useStoryTimeline answers: `{ timeline }` in `current` (undefined while it loads or when it failed). */
+const mockTimeline = vi.hoisted(() => ({ current: undefined as unknown, isLoading: false, error: null as Error | null }))
+
 vi.mock('../hooks/usePublicStories', () => ({
   usePublicStory: () => ({ data: mockStory.current, isLoading: mockStory.isLoading, error: mockStory.error }),
   useRelatedStories: () => ({ data: mockRelated.current, isLoading: false }),
   useClusterMembers: () => ({ data: mockCluster.current }),
   useStoryAppearances: () => ({ data: mockAppearances.current }),
   useStoryContext: () => ({ data: mockContext.current, isLoading: mockContext.isLoading, error: mockContext.error }),
+  useStoryTimeline: () => ({ data: mockTimeline.current, isLoading: mockTimeline.isLoading, error: mockTimeline.error }),
 }))
 
 // jsdom has no modal dialog support: opening and closing only toggle the `open` attribute here.
@@ -96,6 +100,9 @@ beforeEach(() => {
   mockContext.current = undefined
   mockContext.isLoading = false
   mockContext.error = null
+  mockTimeline.current = undefined
+  mockTimeline.isLoading = false
+  mockTimeline.error = null
 })
 
 afterEach(() => {
@@ -446,6 +453,45 @@ describe('StoryPage', () => {
     // Its accent bar takes the story's issue color
     expect(link).toHaveStyle({ borderLeftColor: getCategoryColor('planet-climate').hex })
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  describe('with the compact timeline of its ongoing story', () => {
+    const overview = { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 12 }
+    const row = { titleLabel: null, role: 'routine' as const, roleKind: null, began: false, current: false }
+    const timeline = {
+      overview: { ...overview, since: '2026-05-01T08:00:00.000Z' },
+      rows: [
+        { ...row, slug: 'first', title: 'How it began', datePublished: '2026-05-01T08:00:00.000Z', began: true },
+        { ...row, slug: story.slug, title: 'This one', datePublished: '2026-10-20T08:00:00.000Z', current: true },
+      ],
+      hidden: 10,
+      later: 1,
+    }
+
+    it('keeps the skeleton until the timeline has settled too', () => {
+      mockTimeline.isLoading = true
+      renderStory({ ...story, overview })
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    })
+
+    it('shows the timeline under the header in place of the callout, in the issue color', async () => {
+      mockTimeline.current = { timeline }
+      const { container } = renderStory({ ...story, overview })
+      const box = screen.getByRole('region', { name: /Ebola in Ituri/ })
+      expect(box.closest('header')).not.toBeNull()
+      expect(box).toHaveStyle({ borderLeftColor: getCategoryColor('planet-climate').hex })
+      expect(screen.queryByRole('link', { name: /^Part of an ongoing story/ })).toBeNull()
+      expect(within(box).getByRole('link', { name: 'How it began' })).toHaveAttribute('href', '/stories/first')
+      expect(within(box).getByText('This story')).toBeInTheDocument()
+      expect(await axe(container)).toHaveNoViolations()
+    })
+
+    it('falls back to the callout when the timeline request fails or answers none', () => {
+      mockTimeline.error = new Error('Failed to fetch')
+      renderStory({ ...story, overview })
+      expect(screen.getByRole('link', { name: /^Part of an ongoing story/ })).toHaveAttribute('href', '/ongoing/ebola-in-ituri')
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
   })
 
   it('shows no ongoing story card while the story is in none, or while overviews are off (the field null or absent)', () => {

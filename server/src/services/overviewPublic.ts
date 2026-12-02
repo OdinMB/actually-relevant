@@ -20,6 +20,7 @@ import prisma from '../lib/prisma.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { SOURCE_KINDS } from '../schemas/research.js'
 import { PUBLIC_OVERVIEW as PUBLIC, SHOWN_ENTRY } from './overviewPublicRule.js'
+import { compactTimeline, type CompactTimeline } from './overviewCompact.js'
 import { overviewStepOn } from './overviewQueue.js'
 import { servedStands, type ServedFact } from './overviewStands.js'
 import { OVERVIEW_STANDS_GATE } from './overviewStandsGate.js'
@@ -31,6 +32,7 @@ import { hostOf, type CitedText, type ResearchedSource } from './researchedStory
 import { normalizedUrl } from './researchFilter.js'
 import { contextFact, usable, type PoolSource } from './researchPool.js'
 import { oneOf } from './storyContextRecords.js'
+import { withSources } from './storySources.js'
 
 /** The `overview` field of a public story: the public overview it is in. */
 export interface StoryOverviewLink {
@@ -38,14 +40,34 @@ export interface StoryOverviewLink {
   title: string
 }
 
+/**
+ * The `overview` field of a public story: the public overview it is in, with how many stories readers
+ * see in it (the cards' "Ongoing · N stories"; the same count as its page and the index).
+ */
+export interface StoryOverviewField extends StoryOverviewLink {
+  stories: number
+}
+
 /** The public overview of each of these stories that is in one, by story id; none while the step is off. */
-export async function overviewOfStories(storyIds: readonly string[]): Promise<Map<string, StoryOverviewLink>> {
+export async function overviewOfStories(storyIds: readonly string[]): Promise<Map<string, StoryOverviewField>> {
   if (storyIds.length === 0 || !(await overviewStepOn())) return new Map()
   const entries = await prisma.overviewEntry.findMany({
     where: { storyId: { in: [...new Set(storyIds)] }, status: 'active', overview: PUBLIC },
-    select: { storyId: true, overview: { select: { slug: true, title: true } } },
+    select: { storyId: true, overviewId: true, overview: { select: { slug: true, title: true } } },
   })
-  return new Map(entries.flatMap(e => (e.storyId && e.overview.slug ? [[e.storyId, { slug: e.overview.slug, title: e.overview.title }] as const] : [])))
+  if (entries.length === 0) return new Map()
+  // One count per overview, of the entries readers see (`SHOWN_ENTRY`), as the page and the index count
+  const groups = await prisma.overviewEntry.groupBy({
+    by: ['overviewId'],
+    where: { overviewId: { in: [...new Set(entries.map(e => e.overviewId))] }, ...SHOWN_ENTRY },
+    _count: { _all: true },
+  })
+  const counts = new Map(groups.map(g => [g.overviewId, g._count._all]))
+  return new Map(
+    entries.flatMap(e =>
+      e.storyId && e.overview.slug ? [[e.storyId, { slug: e.overview.slug, title: e.overview.title, stories: counts.get(e.overviewId) ?? 0 }] as const] : [],
+    ),
+  )
 }
 
 /**
@@ -53,9 +75,17 @@ export async function overviewOfStories(storyIds: readonly string[]): Promise<Ma
  * public overview each is in, else null. Every service that serves public stories calls it, so every
  * path serves the field.
  */
-export async function withOverview<T extends { id: string }>(stories: readonly T[]): Promise<(T & { overview: StoryOverviewLink | null })[]> {
+export async function withOverview<T extends { id: string }>(stories: readonly T[]): Promise<(T & { overview: StoryOverviewField | null })[]> {
   const links = await overviewOfStories(stories.map(s => s.id))
   return stories.map(s => ({ ...s, overview: links.get(s.id) ?? null }))
+}
+
+/**
+ * Listed stories as every public path serves them: `sources` (the stored summary of a researched
+ * story's outside sources, `storySources.ts`) in place of the stored column, and `overview`.
+ */
+export async function withPublicFields<T extends { id: string; sourceSummary: Prisma.JsonValue }>(stories: readonly T[]) {
+  return withOverview(withSources(stories))
 }
 
 const HEAD_SELECT = {
@@ -166,6 +196,55 @@ registerPublicCache('ongoing-list', listCache)
 export async function servedOverviewList(limit?: number): Promise<PublicOverviewList> {
   const list = await cached(listCache, 'list', publicOverviewList)
   return limit === undefined ? list : { on: list.on, overviews: list.overviews.slice(0, limit) }
+}
+
+/** The tone of a story as the homepage's mood dial sorts it: uplifting, calm, or negative (frustrating, scary). */
+export type StoryTone = 'uplifting' | 'calm' | 'negative'
+
+const toneOf = (emotionTag: string | null): StoryTone | null =>
+  emotionTag === 'uplifting' || emotionTag === 'calm' ? emotionTag : emotionTag === 'frustrating' || emotionTag === 'scary' ? 'negative' : null
+
+/** An open ongoing story the homepage may show in the section of its area (`.context/public-website.md`, "Homepage"). */
+export interface HomepageOngoing {
+  slug: string
+  title: string
+  /** The homepage section it belongs to: its issue, or that issue's parent. */
+  section: string
+  /** Its stories readers see. */
+  stories: number
+  /** Its newest story's publication date. */
+  lastEntryAt: Date | null
+  /** Its newest story's tone, which the "Only uplifting" mix asks to be uplifting; null for a story without one. */
+  latestTone: StoryTone | null
+}
+
+/**
+ * The open public ongoing stories of the homepage's sections, the most recently changed first, at
+ * most `perSection` a section (the client picks what each section shows, `ongoingForSection`). Quiet
+ * and closed ones are not "ongoing" on the homepage; one with no issue has no section. None while off.
+ */
+export async function homepageOngoing(sections: readonly string[], perSection = 6): Promise<HomepageOngoing[]> {
+  const open = (await servedOverviewList()).overviews.filter(o => o.status === 'open' && o.area)
+  if (open.length === 0) return []
+  const [issues, newest] = await Promise.all([
+    prisma.issue.findMany({ where: { slug: { in: [...new Set(open.map(o => o.area!.slug))] } }, select: { slug: true, parent: { select: { slug: true } } } }),
+    // One newest shown entry per overview: its story's tone
+    prisma.overviewEntry.findMany({
+      where: { ...SHOWN_ENTRY, overview: { slug: { in: open.map(o => o.slug) } } },
+      orderBy: [{ story: { datePublished: 'desc' } }, { id: 'asc' }],
+      distinct: ['overviewId'],
+      select: { overview: { select: { slug: true } }, story: { select: { emotionTag: true } } },
+    }),
+  ])
+  const sectionOf = new Map(issues.map(i => [i.slug, sections.includes(i.slug) ? i.slug : i.parent && sections.includes(i.parent.slug) ? i.parent.slug : null]))
+  const tones = new Map(newest.map(e => [e.overview.slug, toneOf(e.story?.emotionTag ?? null)]))
+  const taken = new Map<string, number>()
+  return open.flatMap(o => {
+    const section = sectionOf.get(o.area!.slug)
+    if (!section || (taken.get(section) ?? 0) >= perSection) return []
+    taken.set(section, (taken.get(section) ?? 0) + 1)
+    return [{ slug: o.slug, title: o.title, section, stories: o.stories, lastEntryAt: o.lastEntryAt, latestTone: tones.get(o.slug) ?? null }]
+  })
 }
 
 /** One public overview's header (its link preview), or null when there is no such public overview. */
@@ -315,6 +394,26 @@ export function servedOverview(slug: string): Promise<PublicOverview | null> {
     () => publicOverview(slug),
     page => page !== null,
   )
+}
+
+/** The compact timeline a story's page shows (`overviewCompact.ts`), with the overview it is of. */
+export interface StoryTimeline extends CompactTimeline {
+  overview: { slug: string; title: string; stories: number; since: Date }
+}
+
+/**
+ * `GET /api/stories/:slug/timeline`: the compact timeline of the public overview the story is in, from
+ * its page as served (`servedOverview`, so the same stories in the same order); null while the step is
+ * off, for a story in none, and for one its page does not show.
+ */
+export async function storyTimeline(storySlug: string): Promise<StoryTimeline | null> {
+  const story = await prisma.story.findUnique({ where: { slug: storySlug }, select: { id: true } })
+  if (!story) return null
+  const link = (await overviewOfStories([story.id])).get(story.id)
+  const page = link ? await servedOverview(link.slug) : null
+  const compact = page ? compactTimeline(page.entries, storySlug) : null
+  if (!page || !compact) return null
+  return { overview: { slug: page.slug, title: page.title, stories: page.stories, since: page.since }, ...compact }
 }
 
 /** One public overview's page, or null when there is no such public overview. */

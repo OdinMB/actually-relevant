@@ -7,7 +7,9 @@ import { HeroSkeleton, IssueSectionSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
 import { loadStateOf } from '../lib/loadState'
 import type { PublicIssue } from '../lib/api'
-import type { PublicStory } from '@shared/types'
+import type { HomepageOngoing, PublicStory } from '@shared/types'
+import { SectionOngoingCard } from '../components/overview/SectionOngoingCard'
+import { ongoingForSection } from '../lib/section-ongoing'
 import { getCategoryColor } from '../lib/category-colors'
 import { getCategoryPattern } from '../lib/category-patterns'
 import { parsePoints, stripPrefix, limitSentences } from '../lib/parse-points'
@@ -121,10 +123,13 @@ function IssueSection({
   divider,
   quoteVariantIndex,
   flushTop = false,
+  ongoing = [],
 }: {
   issue: PublicIssue
   /** What the section shows, the hero already taken out (`mixHomepageSections`) */
   stories: PublicStory[]
+  /** The ongoing stories its card names (`ongoingForSection`); none, no card. The card takes the last compact slot */
+  ongoing?: HomepageOngoing[]
   /** What the pull quote below the section is drawn from */
   quoteStories: PublicStory[]
   layout: LayoutVariant
@@ -135,6 +140,9 @@ function IssueSection({
 }) {
   const [featured, ...rest] = stories
   if (!featured) return null
+  // The ongoing card stands in for the last compact story, so the section keeps its size
+  const card = ongoing.length > 0 ? <SectionOngoingCard key="ongoing" ongoing={ongoing} section={issue.slug} /> : null
+  const compacts = card ? 2 : 3
 
   return (
     <>
@@ -153,11 +161,12 @@ function IssueSection({
               <div className="md:col-span-2">
                 <StoryCard story={featured} variant="featured" />
               </div>
-              {rest.length > 0 && (
+              {(rest.length > 0 || card) && (
                 <div className="space-y-3">
-                  {rest.slice(0, 3).map(story => (
+                  {rest.slice(0, compacts).map(story => (
                     <StoryCard key={story.id} story={story} variant="compact" />
                   ))}
+                  {card}
                 </div>
               )}
             </div>
@@ -167,11 +176,12 @@ function IssueSection({
           {layout === 'B' && (
             <div className="space-y-5">
               <StoryCard story={featured} variant="horizontal" />
-              {rest.length > 0 && (
+              {(rest.length > 0 || card) && (
                 <div className="grid gap-5 md:grid-cols-3">
-                  {rest.slice(0, 3).map(story => (
+                  {rest.slice(0, compacts).map(story => (
                     <StoryCard key={story.id} story={story} variant="compact" />
                   ))}
+                  {card}
                 </div>
               )}
             </div>
@@ -185,11 +195,12 @@ function IssueSection({
                   <StoryCard key={story.id} story={story} variant="equal" />
                 ))}
               </div>
-              {stories.length > 3 && (
+              {(stories.length > 3 || card) && (
                 <div className="grid gap-5 md:grid-cols-3">
-                  {stories.slice(3, 6).map(story => (
+                  {stories.slice(3, 3 + compacts).map(story => (
                     <StoryCard key={story.id} story={story} variant="compact" />
                   ))}
+                  {card}
                 </div>
               )}
             </div>
@@ -358,6 +369,7 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
                     divider={divider}
                     quoteVariantIndex={currentQuoteIdx}
                     flushTop={idx === 0}
+                    ongoing={ongoingForSection(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null)}
                   />
                 )
               })

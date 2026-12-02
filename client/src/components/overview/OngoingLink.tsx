@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
-import type { PublicOverviewLink } from '@shared/types'
+import type { PublicOverviewLink, PublicStoryOverview } from '@shared/types'
 import { FOCUS_RING } from '../../lib/control-classes'
 import AiBadge from '../ai/AiBadge'
+import { storyCount } from './overviewCopy'
 
 /*
  * The link from a story to the public ongoing story it belongs to (`.context/public-website.md`,
@@ -13,21 +14,30 @@ import AiBadge from '../ai/AiBadge'
 const ongoingPath = (overview: PublicOverviewLink) => `/ongoing/${encodeURIComponent(overview.slug)}`
 
 /**
- * "Ongoing: [AI] <title>" on a story card, under its source line. The wrapper's inline-size
- * containment keeps the one-line title out of the card's minimum width: without it a long title
- * widened the homepage's and issue pages' grids past a phone's screen instead of truncating.
+ * The ongoing row on a story card, under its source line (the owner's variant of 2026-12-02, proposal
+ * `2026-12-02_cards-timelines-sources.md`, topic 2, Option B): one link in two lines, "Ongoing · 30
+ * stories", then the development's title behind its badge, cut with an ellipsis to the card's width.
+ * The same two lines on every screen: on a phone a single line would leave the title two words. No
+ * label beyond the badge the title already carried (the owner: no extra AI label in this row). The
+ * wrapper's inline-size containment keeps the one-line title out of the card's minimum width: without
+ * it a long title widened the homepage's and issue pages' grids past a phone's screen instead of
+ * truncating. Each line's items are centered on it.
  */
-export function OngoingChip({ overview, className = '' }: { overview: PublicOverviewLink | null | undefined; className?: string }) {
+export function OngoingChip({ overview, className = '' }: { overview: PublicStoryOverview | null | undefined; className?: string }) {
   if (!overview) return null
   return (
     <div className={`[contain:inline-size] ${className}`.trim()}>
       <Link
         to={ongoingPath(overview)}
         data-ai-generated="overview"
-        className={`inline-flex min-h-6 max-w-full items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700 hover:bg-neutral-200 hover:text-brand-800 transition-colors ${FOCUS_RING}`}
+        className={`inline-flex min-h-6 max-w-full flex-col rounded-lg bg-neutral-100 px-2.5 py-1 text-xs leading-5 text-neutral-700 hover:bg-neutral-200 hover:text-brand-800 transition-colors ${FOCUS_RING}`}
       >
-        <span className="shrink-0 font-semibold">Ongoing:</span>
-        <AiBadge className="shrink-0" /> <span className="truncate">{overview.title}</span>
+        <span className="flex items-center gap-1">
+          <span className="font-semibold">Ongoing</span> {overview.stories ? <span>· {storyCount(overview.stories)}</span> : null}
+        </span>
+        <span className="flex min-w-0 items-center gap-1">
+          <AiBadge className="shrink-0" /> <span className="truncate">{overview.title}</span>
+        </span>
       </Link>
     </div>
   )

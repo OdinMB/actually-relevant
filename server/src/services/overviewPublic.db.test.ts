@@ -33,7 +33,8 @@ vi.mock('../lib/publicCaches.js', async importOriginal => {
 
 const { clearPublicCaches } = await import('../lib/publicCaches.js')
 const { editorAction } = await import('./overviewLifecycle.js')
-const { publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, withOverview } = await import('./overviewPublic.js')
+const { homepageOngoing, publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, storyTimeline, withOverview } =
+  await import('./overviewPublic.js')
 const { OVERVIEW_LINK_CACHES, forgetOverviewLinks } = await import('./overviewCaches.js')
 const { overviewReport } = await import('./overviewReport.js')
 const { forgetOverviewStep } = await import('./overviewQueue.js')
@@ -43,6 +44,8 @@ const { overviewStates } = await import('./overviewUpkeepInput.js')
 const { getHomepageData, getPublishedStories, getPublishedStoryBySlug } = await import('./publicStories.js')
 const { getRelatedStories } = await import('./relatedStories.js')
 const { storePassResult } = await import('./researchPassLifecycle.js')
+const { buildContent } = await import('./newsletter.js')
+const { config } = await import('../config.js')
 
 const DAY = 86_400_000
 const charter = { in: 'The Ebola outbreak in Ituri.', out: ['Ebola in Uganda'], endEvent: 'The ministry declares it over' }
@@ -202,7 +205,7 @@ describeDb('public overviews (PostgreSQL)', () => {
     await overview([d!.id, e!.id], { scope: 'forming', slug: null })
     await overview([f!.id], { scope: 'single', slug: null })
     await overview([g!.id], { hidden: true })
-    const link = { slug: pub.slug, title: 'Ebola in Ituri' }
+    const link = { slug: pub.slug, title: 'Ebola in Ituri', stories: 3 }
 
     const linked = await withOverview([a!, d!, f!, g!])
     expect(linked.map(s => s.overview)).toEqual([link, null, null, null])
@@ -219,6 +222,75 @@ describeDb('public overviews (PostgreSQL)', () => {
     await setEmbedding(d!.id, 0)
     await setEmbedding(a!.id, 1)
     expect((await getRelatedStories(d!.slug!)).find(s => s.id === a!.id)?.overview).toEqual(link)
+  })
+
+  it("serves a story's compact timeline from its overview's page: the first story, the latest turns, this story", async () => {
+    await switchOn(false)
+    const [a, b, c, d, e] = await stories(5)
+    const o = await overview([a!.id, b!.id, c!.id, d!.id, e!.id])
+    expect(await storyTimeline(d!.slug!)).toBeNull()
+
+    await switchOn(true)
+    const t = await storyTimeline(d!.slug!)
+    expect(t).toMatchObject({ overview: { slug: o.slug, title: 'Ebola in Ituri', stories: 5 }, hidden: 0, later: 1 })
+    // a is the turning point that began it; b and c, routine, fill the two recent rows
+    expect(t!.rows.map(r => [r.slug, r.began, r.current])).toEqual([
+      [a!.slug, true, false],
+      [b!.slug, false, false],
+      [c!.slug, false, false],
+      [d!.slug, false, true],
+    ])
+    expect(t!.rows[0]).toMatchObject({ title: a!.title, role: 'turning_point', roleKind: 'response' })
+    expect(await storyTimeline('no-such-story')).toBeNull()
+    const [alone] = await stories(1)
+    expect(await storyTimeline(alone!.slug!)).toBeNull()
+  })
+
+  it("links a newsletter story's line to its ongoing story's timeline only while it is public", async () => {
+    await switchOn(false)
+    const [a, b] = await stories(2)
+    const o = await overview([a!.id, b!.id])
+    const link = `[ongoing story timeline](${config.siteUrl}/ongoing/${o.slug})`
+    expect(await buildContent({ selectedStoryIds: [a!.id] })).not.toContain('ongoing story timeline')
+    await switchOn(true)
+    // A researched story's sources line follows, as its own paragraph (the cards' count: the original and its outside sources)
+    const outlets = ['DW', 'BBC', 'PBS'].map(name => ({ name, host: `${name.toLowerCase()}.example`, url: null }))
+    await prisma.story.update({ where: { id: a!.id }, data: { sourceSummary: { count: 3, outlets } } })
+    const content = await buildContent({ selectedStoryIds: [a!.id] })
+    const lines = content.split('\n')
+    const meta = lines.findIndex(l => l.includes('[original article]'))
+    expect(lines[meta]).toMatch(new RegExp(`· ${link.replace(/[[\]().?/]/g, '\\$&')}$`))
+    expect(lines.slice(meta + 1, meta + 3)).toEqual(['', expect.stringMatching(/^Based on 4 sources: .+, DW, BBC \+1$/)])
+  })
+
+  it("lists the homepage sections' open ongoing stories, each in its issue's section or its parent's, with its newest story's tone", async () => {
+    await switchOn(false)
+    const [a, b] = await stories(2, 'planet-climate')
+    const climate = await overview([a!.id, b!.id])
+    expect(await homepageOngoing(['planet-climate'])).toEqual([])
+
+    await switchOn(true)
+    const parent = await prisma.issue.findUniqueOrThrow({ where: { slug: 'planet-climate' } })
+    await prisma.overview.update({ where: { id: climate.id }, data: { issueId: parent.id } })
+    const [c] = await stories(1, 'oceans')
+    await prisma.issue.update({ where: { slug: 'oceans' }, data: { parentId: parent.id } })
+    await prisma.story.update({ where: { id: c!.id }, data: { emotionTag: 'scary' } })
+    const oceans = await overview([c!.id])
+    await prisma.overview.update({ where: { id: oceans.id }, data: { issueId: (await prisma.issue.findUniqueOrThrow({ where: { slug: 'oceans' } })).id } })
+    const [d] = await stories(1, 'elsewhere')
+    const quiet = await overview([d!.id], { slug: `quiet-${seq}` })
+    await prisma.overview.update({ where: { id: quiet.id }, data: { status: 'quiet' } })
+    clearPublicCaches(OVERVIEW_LINK_CACHES)
+    vi.mocked(clearPublicCaches).mockClear()
+
+    const listed = await homepageOngoing(['planet-climate', 'human-development'])
+    expect(listed.map(o => [o.slug, o.section, o.stories, o.latestTone]).sort()).toEqual(
+      [
+        [climate.slug, 'planet-climate', 2, 'calm'],
+        [oceans.slug, 'planet-climate', 1, 'negative'],
+      ].sort(),
+    )
+    expect(await homepageOngoing(['planet-climate'], 1)).toHaveLength(1)
   })
 
   it('serves the page: header, timeline newest first with summaries, roles and Updates, and the stands as served now with their sources', async () => {
@@ -353,6 +425,8 @@ describeDb('public overviews (PostgreSQL)', () => {
     expect(page!.stories).toBe(3)
     expect((await publicOverviewHead(o.slug!))!.stories).toBe(3)
     expect((await publicOverviewList()).overviews.find(x => x.slug === 'counted')!.stories).toBe(3)
+    // The story's field gives the same count
+    expect((await withOverview([a!]))[0]!.overview).toEqual({ slug: 'counted', title: 'Ebola in Ituri', stories: 3 })
   })
 
   it('serves the list from memory until a link-removing write or the switch-off empties it; limit 0 answers only whether it is on', async () => {
@@ -412,7 +486,7 @@ describeDb('public overviews (PostgreSQL)', () => {
   })
 
   it('names only caches that exist: forgetting the links empties every one of them', async () => {
-    await Promise.all([import('./homepage.js'), import('./linkPreview.js'), import('../routes/public/sitemap.js')])
+    await Promise.all([import('./homepage.js'), import('./linkPreview.js'), import('../routes/public/sitemap.js'), import('../routes/public/feed.js')])
     const cleared = clearPublicCaches(OVERVIEW_LINK_CACHES).map(c => c.name)
     expect(cleared.sort()).toEqual([...OVERVIEW_LINK_CACHES].sort())
   })

@@ -1,4 +1,5 @@
 import type { OverviewRoleKind, PublicOverviewEntry, PublicOverviewHead } from '@shared/types'
+import { API_BASE } from '../../lib/api'
 import { SEO } from '../../lib/seo'
 import { AI_DISCLOSURE_COPY } from '../ai/aiDisclosureCopy'
 
@@ -28,6 +29,18 @@ export function roleLine(entry: Pick<PublicOverviewEntry, 'role' | 'roleKind'>):
   return kind ? `Turning point · ${kind}` : 'Turning point'
 }
 
+/** A turning point's kind as the story page's compact timeline names it ("setback", "turning point" for a kind this client does not know); null for a routine story. */
+export function roleKindName(entry: Pick<PublicOverviewEntry, 'role' | 'roleKind'>): string | null {
+  if (entry.role !== 'turning_point') return null
+  return (entry.roleKind ? ROLE_KIND_NAMES[entry.roleKind as OverviewRoleKind] : undefined) ?? 'turning point'
+}
+
+/** "26 more stories", "1 more story". */
+export const moreStories = (n: number): string => `${n} more ${n === 1 ? 'story' : 'stories'}`
+
+/** "2 newer stories", "1 newer story". */
+export const newerStories = (n: number): string => `${n} newer ${n === 1 ? 'story' : 'stories'}`
+
 const MONTH_YEAR = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
@@ -49,11 +62,13 @@ export function statusLine(o: Pick<PublicOverviewHead, 'status' | 'since' | 'clo
   return `Ongoing story · since ${monthYear(o.since)}`
 }
 
+/** "12 stories", "1 story". */
+export const storyCount = (n: number): string => `${n} ${n === 1 ? 'story' : 'stories'}`
+
 /** "12 stories · last change Nov 18, 2026". */
 export function countLine(o: Pick<PublicOverviewHead, 'stories' | 'lastChange'>): string {
-  return `${o.stories} ${o.stories === 1 ? 'story' : 'stories'} · last change ${dayOf(o.lastChange)}`
+  return `${storyCount(o.stories)} · last change ${dayOf(o.lastChange)}`
 }
-
 const { lead, tail } = AI_DISCLOSURE_COPY.overviewLabel
 
 /** The AI label as one line of text, the badge as the word "AI": the server's OVERVIEW_AI_LABEL. */
@@ -67,6 +82,9 @@ export function overviewHead(o: Pick<PublicOverviewHead, 'title' | 'stories' | '
   const count = `${o.stories} ${o.stories === 1 ? 'story' : 'stories'} since ${monthYear(o.since)}`
   return { title: `${o.title}: ongoing story - ${SEO.siteName}`, description: `${count}, followed as one ongoing story. ${OVERVIEW_LABEL_TEXT}` }
 }
+
+/** Its RSS feed (`GET /api/feed/ongoing/:slug`). */
+export const ongoingFeedUrl = (slug: string): string => `${API_BASE}/feed/ongoing/${encodeURIComponent(slug)}`
 
 /** The page's address. */
 export const overviewUrl = (slug: string): string => `${SEO.siteUrl}/ongoing/${encodeURIComponent(slug)}`

@@ -68,6 +68,22 @@ export function useStoryContext(slug: string | undefined) {
   })
 }
 
+/**
+ * The compact timeline of the ongoing story the story is in (`.context/public-website.md`, "Ongoing
+ * stories"), asked for by the address's slug alongside the story; the page keeps its skeleton until
+ * this settles, so the box never pushes the article down. Never retried: a failure leaves the page
+ * with the plain callout to the ongoing story instead.
+ */
+export function useStoryTimeline(slug: string | undefined) {
+  return useQuery({
+    queryKey: ['story-timeline', slug],
+    queryFn: () => publicApi.stories.timeline(slug!),
+    enabled: !!slug,
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+}
+
 export function useClusterMembers(slug: string | undefined) {
   return useQuery({
     queryKey: ['cluster-members', slug],

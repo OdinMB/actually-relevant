@@ -323,6 +323,7 @@ export async function assessStory(storyId: string, actor: Actor = 'pipeline'): P
     // A fresh single-source analysis replaces an applied research run, and its snapshot with it
     research: Prisma.DbNull,
     preResearch: Prisma.DbNull,
+    sourceSummary: Prisma.DbNull,
   }
 
   // Generate embedding from analysis results BEFORE saving — throws on failure

@@ -156,7 +156,21 @@ export interface PublicStory extends Story {
    * The public ongoing story it belongs to (the story page's callout, the card's chip); null while
    * overviews are switched off or it belongs to none. Absent from a backend before overviews.
    */
-  overview?: PublicOverviewLink | null
+  overview?: PublicStoryOverview | null
+  /**
+   * A researched story's outside sources besides the one it was found on (server:
+   * services/storySources.ts): their count and the first three. Null unless at least two back it;
+   * absent from a backend before the field.
+   */
+  sources?: PublicStorySources | null
+}
+
+/** `PublicStory.sources`: the outside outlets a researched story cites besides the original. */
+export interface PublicStorySources {
+  /** Outside outlets besides the original, each counted once; at least 2. */
+  count: number
+  /** The first three, in the order the story lists its sources. */
+  outlets: { name: string; host: string | null; url: string | null }[]
 }
 
 // --- Researched story (public; a hand-written mirror of server/src/services/researchedStory.ts) ---
@@ -303,6 +317,11 @@ export interface PublicOverviewLink {
   title: string
 }
 
+/** A story's `overview` field: the link, with how many stories readers see in it (absent from a backend before the count). */
+export interface PublicStoryOverview extends PublicOverviewLink {
+  stories?: number
+}
+
 export type PublicOverviewStatus = 'open' | 'quiet' | 'closed'
 
 /** An ongoing story as a list names it: the page's header, the index's row. */
@@ -348,6 +367,39 @@ export interface PublicOverviewEntry {
   roleKind: string | null
   /** Its research Updates, newest first. */
   updates: { date: string; note: string }[]
+}
+
+/** An open ongoing story a homepage section may show (`GET /api/homepage`'s `ongoing`). */
+export interface HomepageOngoing {
+  slug: string
+  /** AI-written. */
+  title: string
+  /** The homepage section (top-level issue slug). */
+  section: string
+  stories: number
+  lastEntryAt: string | null
+  /** Its newest story's tone; the "Only uplifting" mix shows only those whose newest story is uplifting. */
+  latestTone: 'uplifting' | 'calm' | 'negative' | null
+}
+
+/** A row of a story page's compact timeline: a story of the ongoing story, marked when it began it or is the page's own. */
+export interface PublicTimelineRow extends Omit<PublicOverviewEntry, 'summary' | 'updates'> {
+  began: boolean
+  current: boolean
+}
+
+/**
+ * `GET /api/stories/:slug/timeline` (not in the OpenAPI contract): the compact timeline of the ongoing
+ * story the story is in, null while there is none (`server/src/services/overviewCompact.ts`).
+ */
+export interface PublicStoryTimeline {
+  overview: { slug: string; title: string; stories: number; since: string }
+  /** The first story, the latest turns before this one, this one; oldest first. */
+  rows: PublicTimelineRow[]
+  /** Stories between the first one and this one the box leaves out. */
+  hidden: number
+  /** Stories published after this one. */
+  later: number
 }
 
 /** `GET /api/overviews/:slug` (not in the OpenAPI contract); 404 while switched off or not public. */
