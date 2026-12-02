@@ -1,6 +1,6 @@
 /**
  * The research pass step's loop, with the queue's reads and the passes mocked, and the real state read
- * (`passStepState`, the real eval gate) on a mocked job row unless a test opens it: whether it runs at
+ * (`passStepState`, over an eval gate a test can close) on a mocked job row unless a test opens it: whether it runs at
  * all, what it takes, how it applies, when it stops, and that one story's failure does not end the
  * run. The queue's rule is researchPassQueue.db.test.ts's, a pass's claim and apply
  * researchPassRuns.db.test.ts's.
@@ -9,6 +9,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockPrisma = vi.hoisted(() => ({ jobRun: { findUnique: vi.fn() } }))
 vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
+// The real gate is open (the owner, 2026-12-02); a test closes it here to check the step holds still
+const gate = vi.hoisted(() => ({ closed: null as string | null }))
+vi.mock('../services/researchPassGate.js', () => ({
+  get PASS_EVAL_GATE() {
+    return gate.closed
+  },
+}))
 const mockQueue = vi.hoisted(() => ({ nextForPass: vi.fn(), owedPassStory: vi.fn() }))
 vi.mock('../services/researchPassQueue.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../services/researchPassQueue.js')>()
@@ -56,6 +63,7 @@ beforeEach(() => {
   // Back to the real state read (mockReset restores the implementation vi.fn was given)
   vi.mocked(passStepState).mockReset()
   switches.concurrency = undefined
+  gate.closed = null
   mockPrisma.jobRun.findUnique.mockResolvedValue({ enabled: true })
   mockQueue.nextForPass.mockResolvedValue(['a', 'b', 'c'])
   mockQueue.owedPassStory.mockImplementation(async (id: string) => ({ updatedAt: readAt(id) }))
@@ -67,12 +75,13 @@ beforeEach(() => {
 
 describe('runResearchPassJob', () => {
   it('runs no pass while the eval gate is closed, even with its job enabled: it marks cut-off passes and says why', async () => {
+    gate.closed = 'their evals are pending'
     const scope = await inScope()
 
     expect(mockRuns.markInterruptedPasses).toHaveBeenCalled()
     expect(mockQueue.nextForPass).not.toHaveBeenCalled()
     expect(mockRuns.runPipelinePass).not.toHaveBeenCalled()
-    expect(scope.summary).toMatch(/^Research passes are switched off: their research and update evals have not yet met their bars.*; nothing researched$/)
+    expect(scope.summary).toBe('Research passes are switched off: their evals are pending; nothing researched')
   })
 
   it('runs no pass while its job is disabled, so a run by hand of the disabled job does nothing', async () => {

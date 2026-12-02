@@ -1,82 +1,80 @@
 /**
- * One story's context, steps 2-12 (`.context/story-context.md`, "What one story goes through"):
- * structure research's facts, the gap list, the searches with the opt-out and source filter, one
- * extraction per new source, the figure check and the fact check (`checkFacts`; the figure judgment
- * is `storyContextFigures.ts`), the write, the box checks and the response check. On a
- * story with earlier runs (`ContextInput.earlier`) it builds on them: their facts carried over, their
- * judged research facts, queries, response angles and read pages not repeated. No I/O
- * of its own, as `researchStory` has none: model calls, search and the opt-out policy are injected
- * (`storyContextRuns.ts` in production, the eval's deps in eval:overviews). It writes nothing.
+ * One story's context (`.context/story-context.md`, "What one story goes through"): structure
+ * research's facts, the figure check, the record check and the fact check on them (`checkFacts`; the
+ * figure judgment is `storyContextFigures.ts`, the credit and place judgment
+ * `storyContextRecordCheck.ts`), then the cards: one question per card type, its search, the checks
+ * on what it found and the card's draft (`runCards`, `contextCards.ts`). On a story with earlier runs
+ * (`ContextInput.earlier`) it builds on them: their facts carried over, their judged research facts,
+ * queries and read pages not repeated. No I/O of its own, as `researchStory` has none: model calls,
+ * search and the opt-out policy are injected (`storyContextRuns.ts` in production, the eval's deps in
+ * eval:overviews). It writes nothing.
  */
-import type { z } from 'zod'
+import { z } from 'zod'
 import { config } from '../config.js'
+import { chunks } from '../lib/chunks.js'
 import type { LlmCallOutcome, LlmTokenUsage } from '../lib/llmUsage.js'
 import type { Prompt } from '../lib/promptCache.js'
 import { unescapeXmlDeep } from '../lib/xml.js'
+import { buildDraftPrompt, buildQuestionPrompt } from '../prompts/contextCards.js'
 import { promptVersionOf as versionOf } from '../prompts/promptVersion.js'
 import { buildFactCheckPrompt, buildFactCheckPromptParts } from '../prompts/research.js'
 import {
-  buildBoxesPrompt,
-  buildBoxesPromptParts,
   buildContextExtractionPrompt,
-  buildContextExtractionPromptParts,
   buildFigureCheckPrompt,
-  buildGapListPrompt,
-  buildGapListPromptParts,
+  buildRecordCheckPrompt,
   buildStructurePrompt,
   buildStructurePromptParts,
   type StoryText,
 } from '../prompts/storyContext.js'
+import { questionSchema } from '../schemas/contextCards.js'
 import { fieldText } from '../schemas/factFields.js'
 import { factCheckSchema, type FactCheck } from '../schemas/research.js'
 import {
-  boxesSchema,
   contextExtractionSchema,
   figureCheckSchema,
-  gapListSchema,
+  recordCheckSchema,
   structureSchema,
   type ContextSlot,
-  type GapList,
   type StructuredFact,
 } from '../schemas/storyContext.js'
-import { publishedDay, supportFound } from './researchChecks.js'
-import { sourceLines, type WordingSource } from './researchCopying.js'
-import { domainOf, dropOptedOut, type CandidateSource, type SourcePolicy } from './researchFilter.js'
+import type { ModelTier } from './structuredCall.js'
+import { CARD_TYPES } from './contextCardTypes.js'
+import { runCards, type CardQuestion } from './contextCards.js'
+import { publishedDay } from './researchChecks.js'
+import { domainOf, type SourcePolicy } from './researchFilter.js'
 import {
-  applyBoxVerdicts,
-  boxCheckItems,
-  boxCopying,
   factCheckItems,
   factVerdicts,
   itemTally,
   promptItems,
   renderFact,
-  resolveVisuals,
-  structuralBoxes,
-  wordingSources,
   type BoxDrop,
-  type BoxItem,
   type ContextFactData,
   type DraftBox,
   type FactSource,
 } from './storyContextChecks.js'
 import { judgeFigures, type RemovedFigure } from './storyContextFigures.js'
-import { layoutSpots, type StoryLayout } from './storyContextLayout.js'
+import type { StoryLayout } from './storyContextLayout.js'
+import { judgeRecords, type BlankedField } from './storyContextRecordCheck.js'
 import { boxRefs, factKey } from './storyContextRecords.js'
-import { normalizedQuery, passageAround, pickNewSources, type ContextSearchAnswer, type ContextSearchRequest, type SourceDrop } from './storyContextSources.js'
-import { isCurrent, normalizeAsOf, pastAsOf, type ValidityWindows } from './storyContextVisuals.js'
+import type { ContextSearchAnswer, ContextSearchRequest, SourceDrop } from './storyContextSources.js'
+import { normalizeAsOf, pastAsOf } from './storyContextVisuals.js'
 
-export const CONTEXT_STEPS = ['structure', 'gap-list', 'extract', 'figure-check', 'fact-check', 'write', 'box-check'] as const
+export const CONTEXT_STEPS = ['structure', 'question', 'extract', 'figure-check', 'record-check', 'fact-check', 'draft', 'box-check'] as const
 export type ContextStep = (typeof CONTEXT_STEPS)[number]
 
-/** The starting tier of each step: small throughout, the write at medium, as research's write. The eval moves a step up. */
-export const CONTEXT_STEP_TIERS: Record<ContextStep, 'small' | 'medium'> = {
+/**
+ * The starting tier of each step: small throughout, a card's question at medium and its draft at
+ * large, the one strong call that writes what a reader sees (ADR-0086). The eval moves a step up.
+ */
+export const CONTEXT_STEP_TIERS: Record<ContextStep, ModelTier> = {
   structure: 'small',
-  'gap-list': 'small',
+  question: 'medium',
   extract: 'small',
   'figure-check': 'small',
+  'record-check': 'small',
   'fact-check': 'small',
-  write: 'medium',
+  draft: 'large',
   'box-check': 'small',
 }
 
@@ -118,8 +116,8 @@ export interface ContextResearchSource {
 /** An earlier story's supported, current context fact, offered again (step 1); or, in `EarlierWork`, a fact of this story's own earlier run. */
 export type ReusableFact = ContextFactData & { id: string }
 
-/** One of the two angles of the `response` searches (ADR-0065's amendment). */
-export type ResponseAngle = keyof GapList['responseSearches']
+/** One of the two angles of the `response` searches the gap list made until 2026-11-29 (ADR-0065's amendment), as old records hold them. */
+export type ResponseAngle = 'action' | 'elsewhere'
 
 /**
  * What the story's earlier completed context runs did, for a run that builds on them
@@ -133,7 +131,7 @@ export interface EarlierWork {
   judged: string[]
   /** Every query they made (`normalizedQuery`). */
   queries: string[]
-  /** The `response` angles they searched. */
+  /** The `response` angles they searched (runs from before 2026-11-29); no longer read. */
   angles: ResponseAngle[]
   /** Every URL they picked to read, or a fact of theirs cites. */
   read: string[]
@@ -165,6 +163,7 @@ export interface ContextCallRecord {
 
 export interface SearchRecord {
   slot: ContextSlot
+  /** What the search was for: a card's question (since 2026-11-29), or what a gap-list slot wanted before. */
   wanted: string
   query: string
   /** A `response` search's angle; absent on the other slots' and on records stored before 2026-11-17. */
@@ -176,15 +175,21 @@ export interface SearchRecord {
   kept: string[]
 }
 
-/** What the run did, stored as `story_context_runs.result` and shown in the admin's "What the run did". */
+/**
+ * What the run did, stored as `story_context_runs.result` and shown in the admin's "What the run
+ * did". The gap list's fields (`slots`, `responseInStory`, `responseFallback`, `responseNotFound`)
+ * are those of runs before 2026-11-29: a run since writes them empty, and `questions` instead.
+ */
 export interface ContextRunRecord {
-  slots: GapList['slots']
+  slots: { slot: ContextSlot; needed: boolean; covered: 'yes' | 'partly' | 'no' }[]
   /** The story's own sentence that reports the response, when the gap list found one in it. */
   responseInStory: string | null
   /** The `response` search was added from the title, the gap list having listed none. */
   responseFallback: boolean
+  /** Each card type's question and what came of it (`runCards`); absent on runs from before 2026-11-29. */
+  questions?: CardQuestion[]
   searches: SearchRecord[]
-  /** Searches not made because an earlier run of the story made them (the query, or for `response` its angle). */
+  /** Searches not made because an earlier run or pass of the story made the query. */
   skippedSearches: { slot: ContextSlot; query: string }[]
   sourceDrops: SourceDrop[]
   /** Search sources whose extraction failed or found them unusable. */
@@ -195,9 +200,11 @@ export interface ContextRunRecord {
   droppedFacts: { ref: string; text: string; verdict: 'rejected' | 'unjudged'; problem: string | null }[]
   /** Each figure the figure check removed before the fact check, with its answer (`judgeFigures`); the fact went on without it. */
   removedFigures: RemovedFigure[]
+  /** Each credit and place the record check blanked before the fact check, with its answer (`judgeRecords`); the fact went on without it. */
+  blankedFields: BlankedField[]
   boxDrops: BoxDrop[]
   numberHints: { label: string; numbers: string[] }[]
-  /** `response` was searched for, the story does not report it, and nothing supported answers it: no card says so. */
+  /** Until 2026-11-29: `response` was searched for, the story does not report it, and nothing supported answers it. */
   responseNotFound: boolean
   tally: { checked: number; failed: number }
   calls: ContextCallRecord[]
@@ -213,7 +220,7 @@ export interface StoryContextResult {
   facts: ContextFactData[]
   /** The kept boxes in order. */
   boxes: DraftBox[]
-  /** The model and prompt version the boxes were written with; null without a write. */
+  /** The model and prompt version the boxes were written with; null without a draft. */
   writer: { model: string; promptVersion: string } | null
   credits: number
   modelUsd: number
@@ -241,8 +248,9 @@ const CANONICAL_ITEM = {
   facts: [{ id: 'S1F1', statement: 'Fact.', supportingSentence: 'Sentence.', measures: '' }],
   numbersNotFound: [],
 }
+const CANONICAL_FACT = { id: 'S1F1', text: 'Fact.', outlet: 'Outlet', date: '2026-01-01', current: true }
 
-/** Computed once at load, so a changed template or `.describe()` changes the version with no hand-kept number. */
+/** Computed once at load, so a changed template or `.describe()` changes the version with no hand-kept number. The card steps' versions cover every registered type. */
 export const CONTEXT_PROMPT_VERSIONS: Record<ContextStep, string> = {
   structure: versionOf(
     buildStructurePrompt({
@@ -258,7 +266,7 @@ export const CONTEXT_PROMPT_VERSIONS: Record<ContextStep, string> = {
     }),
     structureSchema,
   ),
-  'gap-list': versionOf(buildGapListPrompt({ story: CANONICAL_STORY, facts: [{ id: 'S1F1', text: 'Fact.', current: true }] }), gapListSchema),
+  question: versionOf(CARD_TYPES.map(t => buildQuestionPrompt(t, { story: CANONICAL_STORY, facts: [CANONICAL_FACT] })).join('\n'), questionSchema),
   extract: versionOf(
     buildContextExtractionPrompt({
       story: { title: 'Title', summary: 'Summary.' },
@@ -268,15 +276,14 @@ export const CONTEXT_PROMPT_VERSIONS: Record<ContextStep, string> = {
     contextExtractionSchema,
   ),
   'figure-check': versionOf(buildFigureCheckPrompt([{ id: 'S1F1', number: '1 unit', counts: 'Thing.', source: 'Sentence.' }]), figureCheckSchema),
+  'record-check': versionOf(
+    buildRecordCheckPrompt([{ id: 'S1F1', credited: 'Body', place: 'Place', statement: 'Fact.', source: 'Sentence.' }]),
+    recordCheckSchema,
+  ),
   'fact-check': versionOf(buildFactCheckPrompt([CANONICAL_ITEM], [], []), factCheckSchema),
-  write: versionOf(
-    buildBoxesPrompt({
-      story: CANONICAL_STORY,
-      facts: [{ id: 'S1F1', text: 'Fact.', outlet: 'Outlet', date: '2026-01-01', current: true }],
-      needed: [{ slot: 'compared', covered: 'no' }],
-      responseInStory: false,
-    }),
-    boxesSchema,
+  draft: versionOf(
+    CARD_TYPES.map(t => buildDraftPrompt(t, { story: CANONICAL_STORY, question: 'Question?', facts: [CANONICAL_FACT] })).join('\n'),
+    z.object(Object.fromEntries(CARD_TYPES.map(t => [t.name, t.schema]))),
   ),
   'box-check': versionOf(buildFactCheckPrompt([CANONICAL_ITEM], [{ id: 'S1T', sourceId: 'S1', role: 'title', text: 'Title' }], []), factCheckSchema),
 }
@@ -304,12 +311,11 @@ function errorText(err: unknown): string {
   return `unexpected error (${err.name}${typeof code === 'string' ? ` ${code}` : ''})`
 }
 
-function required<T>(res: { parsed: T | null; outcome: LlmCallOutcome; transient?: boolean }, step: ContextStep): T {
+/** A required call's answer; none ends the run as a technical failure (`Stop`, with its transient flag). */
+export function required<T>(res: { parsed: T | null; outcome: LlmCallOutcome; transient?: boolean }, step: ContextStep): T {
   if (res.parsed === null) throw new Stop(`${step}: ${res.outcome}`, res.transient === true)
   return res.parsed
 }
-
-const WINDOWS = (): ValidityWindows => ({ fastDays: config.storyContext.fastValidDays, slowDays: config.storyContext.slowValidDays })
 
 const sourceNumber = (id: string) => Number(/^S(\d+)$/.exec(id)?.[1] ?? -1)
 
@@ -354,96 +360,15 @@ function sourceOf(s: { id: string; url: string; outlet: string; title: string; d
   return { id: s.id, url: s.url, outlet: s.outlet, title: s.title, date: publishedDay(s.date), kind: s.kind }
 }
 
-export interface PlannedSearch {
-  slot: ContextSlot
-  wanted: string
-  query: string
-  angle?: ResponseAngle
-  recent: boolean
-}
-
 /**
- * The two angles of the `response` searches (owner decision 2026-11-17, ADR-0065): what is being
- * done about this problem, and what has worked against it elsewhere. Each falls back to a query from
- * the story's title when the gap list gives none.
+ * The two angles of the `response` searches the gap list made until 2026-11-29 (owner decision
+ * 2026-11-17, ADR-0065), kept to read the angle of a search an old record stored without one
+ * (`legacyPool.ts`, `storyContextInput.ts`).
  */
-export const RESPONSE_ANGLES: { angle: ResponseAngle; wanted: string; fallback: (title: string[]) => string[] }[] = [
-  {
-    angle: 'action',
-    wanted: 'Who is responding to the problem and what is being done about it: responses under way and solutions being tried.',
-    fallback: title => [...title.slice(0, 9), 'response'],
-  },
-  {
-    angle: 'elsewhere',
-    wanted: 'What has worked against the same problem in other places or at other times.',
-    fallback: title => [...title.slice(0, 6), 'solutions', 'that', 'worked', 'elsewhere'],
-  },
+export const RESPONSE_ANGLES: { angle: ResponseAngle; wanted: string }[] = [
+  { angle: 'action', wanted: 'Who is responding to the problem and what is being done about it: responses under way and solutions being tried.' },
+  { angle: 'elsewhere', wanted: 'What has worked against the same problem in other places or at other times.' },
 ]
-
-/**
- * The searches to make (step 3's code checks), in order, at most `maxSearches`: while the story
- * neither reports the response nor has facts covering it, the two `response` searches first, then
- * the gap list's searches for the other needed, uncovered slots. A repeated query runs once. On a
- * story with earlier runs (`made`), a query they made and a `response` angle they searched are
- * skipped and listed, and take no place among the `maxSearches`.
- */
-export function planSearches(
-  gap: GapList,
-  story: { title: string; text: string },
-  made: Pick<EarlierWork, 'queries' | 'angles'> = NO_EARLIER_WORK,
-  maxSearches: number = config.storyContext.maxSearches,
-) {
-  const slot = new Map(gap.slots.map(s => [s.slot, s]))
-  const covered = (s: ContextSlot) => slot.get(s)?.covered ?? 'no'
-  const quote = gap.responseInStory.trim()
-  const storyReports = quote !== '' && supportFound(quote, story.text)
-  const responseOpen = !storyReports && covered('response') !== 'yes'
-  const madeQueries = new Set(made.queries.map(normalizedQuery))
-  const seen = new Set<string>()
-  const skipped: { slot: ContextSlot; query: string }[] = []
-  const fresh = (s: PlannedSearch) => {
-    const key = normalizedQuery(s.query)
-    if (!key || seen.has(key)) return false
-    seen.add(key)
-    if (madeQueries.has(key) || (s.angle !== undefined && made.angles.includes(s.angle))) {
-      skipped.push({ slot: s.slot, query: s.query })
-      return false
-    }
-    return true
-  }
-  const title = story.title.split(/\s+/).filter(Boolean)
-  const fallbacks = new Set<string>()
-  const response = (responseOpen ? RESPONSE_ANGLES : []).map((a): PlannedSearch => {
-    const given = gap.responseSearches[a.angle].trim()
-    const query = given || a.fallback(title).join(' ')
-    if (!given) fallbacks.add(query)
-    return { slot: 'response', wanted: a.wanted, query, angle: a.angle, recent: false }
-  })
-  const others = gap.searches.filter(s => (slot.get(s.slot)?.needed ?? false) && covered(s.slot) !== 'yes')
-  const searches = [...response, ...others].filter(fresh).slice(0, maxSearches)
-  return {
-    searches,
-    skipped,
-    storyReports: storyReports ? quote : null,
-    fallback: searches.some(s => fallbacks.has(s.query)),
-    responseSearched: searches.some(s => s.slot === 'response'),
-    /** Searched for this run, or skipped as an earlier run searched it. */
-    responseLookedFor: searches.some(s => s.slot === 'response') || skipped.some(s => s.slot === 'response'),
-  }
-}
-
-const asCandidate = (r: ContextSearchAnswer['results'][number]): CandidateSource => ({
-  origin: 'search',
-  url: r.url,
-  title: r.title,
-  outlet: '',
-  date: r.date,
-  passages: r.text,
-  rawContent: null,
-  favicon: null,
-})
-
-const chunks = <T>(list: T[], size: number): T[][] => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size))
 
 /** A step call as the stages make it, recorded and its answer unescaped (`stepCaller`). */
 export type ContextStepCall = <T>(
@@ -467,6 +392,7 @@ export function emptyContextRecord(optOutChecked: boolean): ContextRunRecord {
     slots: [],
     responseInStory: null,
     responseFallback: false,
+    questions: [],
     searches: [],
     skippedSearches: [],
     sourceDrops: [],
@@ -474,6 +400,7 @@ export function emptyContextRecord(optOutChecked: boolean): ContextRunRecord {
     facts: { research: 0, leftOut: 0, search: 0, reused: 0, carried: 0, supported: 0, rejected: 0, unjudged: 0 },
     droppedFacts: [],
     removedFigures: [],
+    blankedFields: [],
     boxDrops: [],
     numberHints: [],
     responseNotFound: false,
@@ -513,152 +440,24 @@ export async function structureFacts(
   return { answers, model: res.model }
 }
 
-export interface GapStageInput {
-  story: StoryText
-  /** The story's text the response check looks in. */
-  storyText: string
-  title: string
-  summary: string
-  storyDay: string
-  /** The facts the gap list reads. */
-  facts: ContextFactData[]
-  /** Pages not picked again: those known, their domains, and those read before. */
-  known: { urls: string[]; domains: string[]; read: string[] }
-  /** The searches the gap list leaves (`planSearches`, with what was searched before skipped). */
-  plan: (gap: GapList, story: { title: string; text: string }) => ReturnType<typeof planSearches>
-  /** The number the first new source takes (`S<n>`). */
-  firstSource: number
-}
-
-export interface GapStageResult {
-  gap: GapList
-  plan: ReturnType<typeof planSearches>
-  /** The search facts extracted, unchecked. */
-  facts: ContextFactData[]
-}
-
 /**
- * Steps 3-7: the gap list, the searches it leaves, the opt-out and source filter, one extraction per
- * new source. Every search is waited for: one that failed after its retries throws, but those that
- * completed were billed, so their credits are added to `spent` and their records kept first.
- */
-export async function gapStage(
-  input: GapStageInput,
-  deps: Pick<ContextDeps, 'search' | 'sourcePolicy'>,
-  call: ContextStepCall,
-  record: ContextRunRecord,
-  spent: { credits: number },
-): Promise<GapStageResult> {
-  const windows = WINDOWS()
-  const gapFacts = input.facts.map(f => ({ id: f.ref, text: renderFact(f), current: isCurrent({ ...f, sourceDate: f.source.date }, input.storyDay, windows) }))
-  const gap = required(await call('gap-list', gapListSchema, buildGapListPromptParts({ story: input.story, facts: gapFacts })), 'gap-list')
-  record.slots = gap.slots
-  const plan = input.plan(gap, { title: input.title, text: input.storyText })
-  record.responseInStory = plan.storyReports
-  record.responseFallback = plan.fallback
-  record.skippedSearches = plan.skipped
-
-  const facts: ContextFactData[] = []
-  if (plan.searches.length === 0) return { gap, plan, facts }
-  const settled = await Promise.allSettled(plan.searches.map(s => deps.search({ query: s.query, recent: s.recent, endDate: input.storyDay })))
-  const completed = settled.flatMap((r, i) => (r.status === 'fulfilled' ? [{ i, answer: r.value }] : []))
-  const searchRecord = (i: number, answer: ContextSearchAnswer, kept: string[]): SearchRecord => ({
-    ...plan.searches[i]!,
-    cached: answer.cached,
-    credits: answer.credits,
-    results: answer.results.length,
-    kept,
-  })
-  spent.credits += completed.reduce((sum, { answer }) => sum + answer.credits, 0)
-  record.searches = completed.map(({ i, answer }) => searchRecord(i, answer, []))
-  const failure = settled.find((r): r is PromiseRejectedResult => r.status === 'rejected')
-  if (failure) throw failure.reason
-  const found = completed.map(({ answer }) => answer)
-  const allowed = await Promise.all(
-    found.map(async (a, i) => {
-      const { search, dropped } = await dropOptedOut({ own: [], search: a.results.map(asCandidate) }, deps.sourcePolicy)
-      record.sourceDrops.push(...dropped.map(d => ({ url: d.url, search: i, reason: 'opt-out' as const })))
-      const urls = new Set(search.map(c => c.url))
-      return { results: a.results.filter(r => urls.has(r.url)) }
-    }),
-  )
-  const { picked, drops } = pickNewSources(allowed, input.known)
-  record.sourceDrops.push(...drops)
-  const kept = (i: number) => picked.filter(p => p.search === i).map(p => p.result.url)
-  record.searches = completed.map(({ i, answer }) => searchRecord(i, answer, kept(i)))
-
-  const wanted = plan.searches.map(s => ({ slot: s.slot, wanted: s.wanted }))
-  const extracted = await Promise.all(
-    picked.map(async (p, k) => {
-      const id = `S${input.firstSource + k}`
-      const res = await call(
-        'extract',
-        contextExtractionSchema,
-        buildContextExtractionPromptParts({
-          story: { title: input.title, summary: input.summary },
-          wanted,
-          source: { outlet: domainOf(p.result.url), url: p.result.url, date: publishedDay(p.result.date), title: p.result.title, text: p.result.text },
-        }),
-      )
-      return { id, p, res }
-    }),
-  )
-  for (const { id, p, res } of extracted) {
-    if (res.parsed === null) {
-      record.extractionDrops.push({ url: p.result.url, reason: res.outcome })
-      continue
-    }
-    if (!res.parsed.usable) {
-      record.extractionDrops.push({ url: p.result.url, reason: 'unusable' })
-      continue
-    }
-    const source: FactSource = {
-      id,
-      url: p.result.url,
-      outlet: res.parsed.outlet.trim() || domainOf(p.result.url),
-      title: p.result.title,
-      date: publishedDay(p.result.date),
-      kind: res.parsed.kind,
-    }
-    res.parsed.facts.slice(0, 5).forEach((f, j) => {
-      // Step 7: a fact without a statement or a sentence fails its structure
-      if (!f.statement.trim() || !f.supportingSentence.trim()) {
-        record.facts.leftOut++
-        return
-      }
-      facts.push({
-        ref: `${id}F${j + 1}`,
-        origin: 'search',
-        reusedFromId: null,
-        slot: f.slot,
-        source,
-        supportingSentence: f.supportingSentence,
-        passage: passageAround(p.result.text, f.supportingSentence),
-        supportFound: supportFound(f.supportingSentence, p.result.text),
-        statement: f.statement,
-        ...structured(f, source.date),
-        ...unverified,
-        model: res.model,
-        promptVersion: CONTEXT_PROMPT_VERSIONS.extract,
-      })
-    })
-  }
-  record.facts.search = facts.length
-  return { gap, plan, facts }
-}
-
-/**
- * Step 8: first the figure check (`judgeFigures`): a figure its source does not give is removed and
- * recorded, and the fact goes on without it. Then the fact check, research's prompt, at most
- * `checkBatchSize` items a call; each fact with its verdict, counted and its drops recorded. A call of
- * either that gives no answer throws (`Stop`, with its transient flag) before anything is returned,
- * and before any removal is recorded: the record lists a removal only with the facts it returns.
+ * The figure check (`judgeFigures`): a figure its source does not give is removed and recorded, and
+ * the fact goes on without it. Then the record check (`judgeRecords`): a credit or a place neither
+ * its statement nor its source states is blanked and recorded, and the fact goes on without it. Then
+ * the fact check, research's prompt, at most `checkBatchSize` items a call; each fact with its
+ * verdict, counted and its drops recorded. A call of any of the three that gives no answer throws
+ * (`Stop`, with its transient flag) before anything is returned, and before any removal or blank is
+ * recorded: the record lists one only with the facts it returns. No fact: no call.
  */
 export async function checkFacts(unjudged: ContextFactData[], call: ContextStepCall, record: ContextRunRecord): Promise<ContextFactData[]> {
+  if (unjudged.length === 0) return []
   const judged = await judgeFigures(unjudged, async figures =>
     required(await call('figure-check', figureCheckSchema, buildFigureCheckPrompt(figures)), 'figure-check'),
   )
-  const toCheck = judged.facts
+  const records = await judgeRecords(judged.facts, async items =>
+    required(await call('record-check', recordCheckSchema, buildRecordCheckPrompt(items)), 'record-check'),
+  )
+  const toCheck = records.facts
   const verdictOf = new Map<string, { verdict: ContextFactData['verdict']; problem: string | null }>()
   const checkedTexts = new Map<string, string>()
   for (const batch of chunks(toCheck, config.storyContext.checkBatchSize)) {
@@ -675,6 +474,7 @@ export async function checkFacts(unjudged: ContextFactData[], call: ContextStepC
     return { ...f, verdict: v.verdict, verdictProblem: v.problem }
   })
   record.removedFigures.push(...judged.removed)
+  record.blankedFields.push(...records.blanked)
   for (const f of facts) {
     record.facts[f.verdict]++
     if (f.verdict !== 'supported')
@@ -682,75 +482,6 @@ export async function checkFacts(unjudged: ContextFactData[], call: ContextStepC
   }
   return facts
 }
-
-export interface BoxStageInput {
-  story: StoryText
-  layout: StoryLayout
-  storyDay: string
-  /** The facts the cards may cite: supported, current or not. */
-  supported: ContextFactData[]
-  slots: GapList['slots']
-  responseInStory: boolean
-  /** Each source's voices, by source id, for the copying check. */
-  voices: ReadonlyMap<string, WordingSource['voices']>
-}
-
-export interface BoxStageResult {
-  boxes: DraftBox[]
-  writer: { model: string; promptVersion: string } | null
-  structural: number
-  judged: number
-  failed: number
-}
-
-/** Steps 9-11: the write, the box code checks and the box check, no repair (ADR-0061). No facts, no write. */
-export async function writeBoxes(input: BoxStageInput, call: ContextStepCall, record: ContextRunRecord): Promise<BoxStageResult> {
-  if (input.supported.length === 0) return { boxes: [], writer: null, structural: 0, judged: 0, failed: 0 }
-  const windows = WINDOWS()
-  const factMap = new Map(input.supported.map(f => [f.ref, f]))
-  const write = await call(
-    'write',
-    boxesSchema,
-    buildBoxesPromptParts({
-      story: input.story,
-      facts: input.supported.map(f => ({
-        id: f.ref,
-        text: renderFact(f),
-        outlet: f.source.outlet,
-        date: f.source.date,
-        current: isCurrent({ ...f, sourceDate: f.source.date }, input.storyDay, windows),
-      })),
-      needed: input.slots.filter(s => s.needed || s.slot === 'response').map(s => ({ slot: s.slot, covered: s.covered })),
-      responseInStory: input.responseInStory,
-    }),
-  )
-  const writer = { model: write.model, promptVersion: CONTEXT_PROMPT_VERSIONS.write }
-  const structural = structuralBoxes(required(write, 'write'), new Set(factMap.keys()), layoutSpots(input.layout))
-  const resolved = resolveVisuals(structural.boxes, factMap, input.storyDay, windows)
-  record.boxDrops.push(...structural.drops, ...resolved.drops)
-  const items = boxCheckItems(resolved.boxes, factMap, input.storyDay, windows)
-  for (const it of items) if (it.checked.numberHints.length > 0) record.numberHints.push({ label: it.checked.item.label, numbers: it.checked.numberHints })
-  const wording = wordingSources(input.supported, input.voices)
-  const lines = sourceLines(wording)
-  const answers: { answer: FactCheck; items: BoxItem[] }[] = []
-  for (const batch of chunks(items, config.storyContext.checkBatchSize)) {
-    const answer = required(await call('box-check', factCheckSchema, buildFactCheckPromptParts(promptItems(batch.map(b => b.checked)), lines, [])), 'box-check')
-    answers.push({ answer, items: batch })
-  }
-  const verdicts = applyBoxVerdicts(resolved.boxes, items, answers, lines, boxCopying(resolved.boxes, wording, config.research.copiedRunWords))
-  record.boxDrops.push(...verdicts.drops)
-  return { boxes: verdicts.boxes, writer, structural: structural.structural, judged: verdicts.judged, failed: verdicts.failed }
-}
-
-/** Step 12: `response` looked for and the story does not report it, and nothing sourced answers it. The run records it; no card says so (owner decision 2026-11-17, ADR-0065). */
-export const responseNotFound = (
-  plan: Pick<ReturnType<typeof planSearches>, 'responseLookedFor' | 'storyReports'>,
-  facts: ContextFactData[],
-  boxes: DraftBox[],
-): boolean =>
-  plan.responseLookedFor &&
-  plan.storyReports === null &&
-  !(facts.some(f => f.slot === 'response' && f.verdict === 'supported') || boxes.some(b => b.type === 'response'))
 
 export async function buildStoryContext(input: ContextInput, deps: ContextDeps): Promise<StoryContextResult> {
   const record = emptyContextRecord(deps.sourcePolicy !== undefined)
@@ -770,7 +501,6 @@ export async function buildStoryContext(input: ContextInput, deps: ContextDeps):
     points: input.layout.points,
     caveats: input.layout.caveats,
   }
-  const storyText = [input.title, ...input.layout.paragraphs.map(p => p.text), ...input.layout.points.map(p => p.text), ...input.layout.caveats].join('\n')
 
   const earlier = input.earlier ?? NO_EARLIER_WORK
   // A research fact an earlier run of the story judged is neither structured nor checked again
@@ -826,74 +556,55 @@ export async function buildStoryContext(input: ContextInput, deps: ContextDeps):
     record.facts.carried = carried.length
     record.facts.reused = reused.length - carried.length
 
-    // Steps 3-7: the gap list, the searches it leaves, filter, extract
-    const {
-      gap,
-      plan,
-      facts: pass2,
-    } = await gapStage(
+    // Step 3: the figure, record and fact check on research's facts
+    const facts = await checkFacts(pass1, call, record)
+
+    // Steps 4-9: the cards, each from its question, its search and the checks on what it found
+    const cards = await runCards(
       {
         story,
-        storyText,
         title: input.title,
         summary: input.summary,
         storyDay: input.storyDay,
-        facts: [...pass1, ...reused],
+        layout: input.layout,
+        held: [...facts.filter(f => f.verdict === 'supported'), ...reused],
         known: {
           urls: [...input.sources.map(s => s.url), ...reused.map(f => f.source.url)],
           domains: input.sources.map(s => domainOf(s.url)),
           read: earlier.read,
         },
-        plan: (gap, text) => planSearches(gap, text, earlier),
         firstSource: next,
+        voices: new Map(input.sources.map(s => [s.id, s.voices])),
+        madeQueries: earlier.queries,
       },
-      deps,
+      { search: deps.search, ...(deps.sourcePolicy ? { sourcePolicy: deps.sourcePolicy } : {}), check: found => checkFacts(found, call, record) },
       call,
       record,
       spent,
     )
 
-    // Step 8: the fact check
-    const facts = await checkFacts([...pass1, ...pass2], call, record)
-
-    // Steps 9-11: the write, the box code checks and the box check
-    const supported = [...facts.filter(f => f.verdict === 'supported'), ...reused]
-    const {
-      boxes,
-      writer,
-      structural: boxStructural,
-      judged: boxJudged,
-      failed: boxFailed,
-    } = await writeBoxes(
-      {
-        story,
-        layout: input.layout,
-        storyDay: input.storyDay,
-        supported,
-        slots: gap.slots,
-        responseInStory: plan.storyReports !== null,
-        voices: new Map(input.sources.map(s => [s.id, s.voices])),
-      },
-      call,
-      record,
-    )
-
-    // Step 12: the response searched for (this run, or an earlier one) and nothing sourced answers it
-    record.responseNotFound = responseNotFound(plan, facts, boxes)
-
     // The reused facts a kept box cites are stored with this run, so its boxes resolve within it
-    const cited = new Set(boxes.flatMap(boxRefs))
-    const stored = [...facts, ...reused.filter(f => cited.has(f.ref))]
+    const cited = new Set(cards.boxes.flatMap(boxRefs))
+    const stored = [...facts, ...cards.found, ...reused.filter(f => cited.has(f.ref))]
     record.tally = itemTally({
       supported: record.facts.supported,
       rejected: record.facts.rejected,
       unjudged: record.facts.unjudged,
       leftOut: record.facts.leftOut,
-      boxStructural,
-      boxJudged,
-      boxFailed,
+      boxStructural: cards.structural,
+      boxJudged: cards.judged,
+      boxFailed: cards.failed,
     })
-    return { status: 'completed', outcome: boxes.length > 0 ? 'built' : 'none-kept', facts: stored, boxes, writer, error: null, transient: false, ...totals() }
+    return {
+      status: 'completed',
+      outcome: cards.boxes.length > 0 ? 'built' : 'none-kept',
+      facts: stored,
+      boxes: cards.boxes,
+      writer: cards.writer,
+      error: null,
+      transient: false,
+      ...totals(),
+    }
   } catch (err) {
     return { status: 'failed', outcome: 'technical', facts: [], boxes: [], writer: null, ...contextFailure(err, deps.transient), ...totals() }
   }

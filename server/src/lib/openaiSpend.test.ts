@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MODELS } from './apiPrices.js'
 import { cappedFetch, INPUT_OVERHEAD_TOKENS, openAiAnswerUsd, openAiBound } from './openaiSpend.js'
+import { watchAttempts, type FailedAttempt } from './requestFailure.js'
 import {
   _resetSpendGuard,
   createCap,
@@ -179,6 +180,60 @@ describe('cappedFetch', () => {
     const res = await cappedFetch(CHAT_URL, init, 'model')
     expect(mockFetch).not.toHaveBeenCalled()
     expect(await res.json()).toMatchObject({ error: { code: SPEND_REFUSED_CODE, message: expect.stringMatching(/--cap/) } })
+  })
+
+  it('notes each failed attempt for the call that watches it, with what it settled at, and leaves the answer readable', async () => {
+    const cap = withCap(5)
+    const reserved = openAiBound('model', init.body).usd
+    const lost = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) })
+    const seen: FailedAttempt[] = []
+    await watchAttempts(seen, async () => {
+      mockFetch.mockResolvedValueOnce(answer(503, { error: { message: 'Overloaded', type: 'server_error', code: null } }))
+      const busy = await cappedFetch(CHAT_URL, init, 'model')
+      expect(await busy.json()).toMatchObject({ error: { message: 'Overloaded' } })
+      mockFetch.mockResolvedValueOnce(answer(400, { error: { message: 'Invalid schema', type: 'invalid_request_error', code: 'invalid_json_schema' } }))
+      await cappedFetch(CHAT_URL, init, 'model')
+      mockFetch.mockRejectedValueOnce(lost)
+      await expect(cappedFetch(CHAT_URL, init, 'model')).rejects.toBe(lost)
+      mockFetch.mockResolvedValueOnce(answer(200, { choices: [] }))
+      await cappedFetch(CHAT_URL, init, 'model')
+      mockFetch.mockResolvedValueOnce(new Response('{"usage": ', { status: 200 }))
+      await cappedFetch(CHAT_URL, init, 'model')
+      mockFetch.mockResolvedValueOnce(answer(200))
+      await (await cappedFetch(CHAT_URL, init, 'model')).json()
+      await vi.waitFor(() => expect(cap.state().openCount).toBe(0))
+    })
+    expect(seen).toEqual([
+      { status: 503, type: 'server_error', message: 'Overloaded', settledUsd: reserved },
+      { status: 400, type: 'invalid_request_error/invalid_json_schema', message: 'Invalid schema', settledUsd: 0 },
+      { status: null, type: 'UND_ERR_SOCKET', message: 'fetch failed: other side closed', settledUsd: reserved },
+      { status: 200, type: 'no usage', message: expect.stringMatching(/usage/), settledUsd: reserved },
+      { status: 200, type: 'unreadable answer', message: expect.any(String), settledUsd: reserved },
+    ])
+  })
+
+  it('notes nothing for a request the cap refuses, nor for a call that does not watch', async () => {
+    withCap(0.01)
+    const seen: FailedAttempt[] = []
+    await watchAttempts(seen, () => cappedFetch(CHAT_URL, init, 'model'))
+    _resetSpendGuard()
+    withCap(5)
+    mockFetch.mockResolvedValueOnce(answer(500, {}))
+    await cappedFetch(CHAT_URL, init, 'model')
+    expect(seen).toEqual([])
+  })
+
+  it("reaches the call that watches through a chat model: a request OpenAI rejects is noted with its body's reason", async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test')
+    withCap(5)
+    mockFetch.mockResolvedValue(answer(400, { error: { message: 'Invalid schema for response_format', type: 'invalid_request_error' } }))
+    const { createChatModel } = await import('../services/llm.js')
+    const { z } = await import('zod')
+    const model = createChatModel({ name: 'gpt-6-luna', reasoningEffort: 'low' }).withStructuredOutput(z.object({ ok: z.boolean() }))
+    const seen: FailedAttempt[] = []
+    await watchAttempts(seen, () => model.invoke('hi')).catch(() => null)
+    expect(seen).toEqual([{ status: 400, type: 'invalid_request_error', message: 'Invalid schema for response_format', settledUsd: 0 }])
+    vi.unstubAllEnvs()
   })
 
   it('reaches a chat model as one failed call: asked once, never retried, its error telling the refusal', async () => {

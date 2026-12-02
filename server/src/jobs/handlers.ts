@@ -33,7 +33,7 @@ export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   publish_stories: runPublishStories,
   // Run on its own, both of its parts in one run (SPLIT_STEPS below)
   build_story_context: () => runBuildStoryContext('all'),
-  // Seeded disabled, its enabling refused until its evals meet their bars (services/researchPassGate.ts)
+  // Seeded disabled; its enabling is refused only while its eval gate is closed (open since 2026-12-02, services/researchPassGate.ts) or the Tavily key unset
   research_pass: runResearchPassJob,
   // Seeded disabled; its enabling is refused only while its eval gate is closed (services/overviewGate.ts)
   link_overviews: () => runLinkOverviewsJob(),

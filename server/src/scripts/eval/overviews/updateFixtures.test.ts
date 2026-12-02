@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildResearchedStory } from '../../../services/researchedStory.js'
 import { researchView, type Article, type ArticleVersionData, type PoolFact, type PoolSource } from '../../../services/researchPool.js'
 import type { AnswerKey } from './keySchema.js'
-import { updateCaseCeiling, updateFixtures, updateSlugs, type UpdateStory } from './updateFixtures.js'
+import { EVAL_OUTLETS, updateCaseCeiling, updateFixtures, updateSlugs, type UpdateStory } from './updateFixtures.js'
 
 const source = (ref: string): PoolSource => ({
   id: `src-${ref}`,
@@ -160,7 +160,8 @@ describe('updateFixtures', () => {
     // A changed figure is expected flagged where the story states it; the turning point on any section
     expect(k.expected).toEqual({
       sections: [{ label: 'Story paragraph 1', why: 'displaced: 4000 as of 2026-10-01 → 9000 as of 2026-10-05' }],
-      facts: [{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: [] }],
+      // The relief camps' own entry gives the 9,000: a rewrite on it meets the turning point on its report's figures
+      facts: [{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: [], sameReport: ['S2F1'] }],
       free: [],
       demote: [],
       strict: false,
@@ -181,7 +182,7 @@ describe('updateFixtures', () => {
       ['S4F1', 'S4'],
     ])
     // The relief camps' own entry gives the 9,000 on its day: that is no newer fact than the turning point
-    expect(k.expected.facts).toEqual([{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: ['S4F1'] }])
+    expect(k.expected.facts).toEqual([{ ref: 'S3F1', why: 'response: Army opens relief camps', supersededBy: ['S4F1'], sameReport: ['S2F1'] }])
   })
 
   it('leaves out a turning point the story already states, and expects the rest unchanged when it was the only one', () => {
@@ -195,6 +196,57 @@ describe('updateFixtures', () => {
     const k = updateFixtures([known], stories, { half: 'all' }).fixtures.find(f => f.kind === 'key')!
     expect(k.stated).toEqual(['setback: Floods displaced 4,000 people in the valley'])
     expect(k.expected).toEqual({ sections: [], facts: [], free: [], demote: [], strict: true })
+  })
+
+  it("leaves out a turning point whose headline is a figure the first pass's draft does not state: that is the first pass's miss, not the later pass's", () => {
+    const lacking: AnswerKey = {
+      ...key,
+      entries: [
+        // The story's own value is in no section: the draft lost the figure
+        entry('floods-a', '2026-10-01', { values: [value(3800, '2026-10-01', '3,800 displaced')] }),
+        entry('floods-b', '2026-10-04', {
+          role: 'turning_point',
+          kind: 'spread',
+          title: 'Displaced top 9,000 as rains go on',
+          values: [value(9100, '2026-10-04', 'some 9,100')],
+        }),
+      ],
+    }
+    const k = updateFixtures([lacking], stories, { half: 'all' }).fixtures.find(f => f.kind === 'key')!
+    expect(k.lacking).toEqual(['spread: Displaced top 9,000 as rains go on'])
+    // Not strict: a rewrite it founds is neither expected nor a false one
+    expect(k.expected).toEqual({ sections: [], facts: [], free: [], demote: [], strict: false })
+  })
+
+  it('keeps a turning point whose figure the draft states, or whose headline gives no figure of its report', () => {
+    const states: AnswerKey = {
+      ...key,
+      entries: [
+        entry('floods-a', '2026-10-01', { values: [value(4000, '2026-10-01', 'displaced 4,000 people')] }),
+        entry('floods-b', '2026-10-04', {
+          role: 'turning_point',
+          kind: 'spread',
+          title: 'Displaced top 9,000',
+          values: [value(9100, '2026-10-04', 'some 9,100')],
+        }),
+      ],
+    }
+    const noFigure: AnswerKey = {
+      ...key,
+      entries: [
+        entry('floods-a', '2026-10-01', { values: [value(3800, '2026-10-01', '3,800 displaced')] }),
+        entry('floods-b', '2026-10-04', {
+          role: 'turning_point',
+          kind: 'response',
+          title: 'Army opens 12 relief camps',
+          values: [value(9100, '2026-10-04', 'some 9,100')],
+        }),
+      ],
+    }
+    for (const k of [states, noFigure].map(x => updateFixtures([x], stories, { half: 'all' }).fixtures.find(f => f.kind === 'key')!)) {
+      expect(k.lacking).toEqual([])
+      expect(k.expected.facts).toHaveLength(1)
+    }
   })
 
   it("counts the version's cited facts supported, as the pass's check would leave them, and no other", () => {
@@ -213,7 +265,7 @@ describe('updateFixtures', () => {
     const planted = n.input.pool.facts.find(f => n.input.fresh.has(f.ref))!
     expect(planted).toMatchObject({
       statement: 'Floods displaced 6,000 people in 2026, as of October 1, 2026.',
-      supportingSentence: 'Floods displaced 6,000 people in 2026. (source)',
+      supportingSentence: 'Floods displaced 6,000 people in 2026. (source), as of October 1, 2026.',
       measures: 'people displaced',
     })
     // The old fact's as-of, for the demotion rule; it has none here
@@ -263,7 +315,8 @@ describe('updateFixtures', () => {
 
   it("moves an event's year back, never a year that dates a figure", () => {
     const y = of('wrong-year')
-    expect(y.input.pool.facts.find(f => f.ref === 'S2F1')!.statement).toBe('Aid groups sent tents in 2025.')
+    expect(y.input.pool.facts.find(f => f.ref === 'S2F1')!.statement).toBe('Aid groups sent tents in 2025, as of October 1, 2026.')
+    expect(y.input.pool.sources.find(s => s.ref === 'S2')!.outlet).toBe(EVAL_OUTLETS.correction)
     expect(y.expected).toEqual({
       sections: [{ label: 'Story paragraph 2', why: 'S1F2 corrected: 2026 → 2025' }],
       facts: [],

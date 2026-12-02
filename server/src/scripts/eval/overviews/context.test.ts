@@ -8,7 +8,6 @@ import { cardsResult, chooseKeys, FIRST_PASS_RESERVE_USD, JUDGE_DESK_USD_PER_RUN
 import { halfOf } from './contextScore.js'
 import type { GapKeyFile } from './keyFiles.js'
 
-const NONE = { kind: 'none', tiles: [], measure: '', unit: '', points: [], apart: null }
 const FIELDS = {
   value: null,
   valueHigh: null,
@@ -36,8 +35,9 @@ const supportedItems = (prompt: string) => ({
 
 /**
  * Answers a first pass by schema name: research finds the original's fact and an unusable cluster
- * member (so it falls back, with no article), then the card steps: the two response searches, one
- * fact from each source, a response card citing one, every check supported.
+ * member (so it falls back, with no article), then the card steps: the explainer's question and its
+ * search (the comparison asks none), one fact from each source, an explainer card citing one, every
+ * check supported.
  */
 function pipelineAnswers(schemaName: string, prompt: string): unknown {
   const research = /^research-([a-z-]+)#/.exec(schemaName)?.[1]
@@ -61,13 +61,10 @@ function pipelineAnswers(schemaName: string, prompt: string): unknown {
   switch (step) {
     case 'structure':
       return { facts: [...prompt.matchAll(/<FACT id="([^"]+)"/g)].map(m => ({ id: m[1], ...FIELDS })) }
-    case 'gap-list':
-      return {
-        slots: [{ slot: 'response', needed: true, covered: 'no' }],
-        responseInStory: '',
-        responseSearches: { action: 'peat fire moratorium', elsewhere: 'peat fire prevention that worked' },
-        searches: [],
-      }
+    case 'question':
+      return prompt.includes('<CARD name="explainer">')
+        ? { ask: true, question: 'What is a peat drainage moratorium?', subject: 'moratorium', query: 'peat drainage moratorium', factIds: [] }
+        : { ask: false, question: '', subject: '', query: '', factIds: [] }
     case 'extract':
       return {
         usable: true,
@@ -80,18 +77,13 @@ function pipelineAnswers(schemaName: string, prompt: string): unknown {
     case 'fact-check':
     case 'box-check':
       return supportedItems(prompt)
-    case 'write':
+    case 'draft':
       return {
-        boxes: [
-          {
-            slot: 'response',
-            heading: "What's being done",
-            teaser: 'A moratorium since 2016',
-            place: 'P1',
-            sentences: [{ text: 'A drainage moratorium has halved fires since 2016.', factIds: ['S1F1'] }],
-            visual: NONE,
-          },
-        ],
+        answered: true,
+        heading: 'What the moratorium does',
+        teaser: 'A moratorium since 2016',
+        place: 'P1',
+        sentences: [{ text: 'A drainage moratorium has halved fires since 2016.', factIds: ['S1F1'] }],
       }
     default:
       return judgeAnswers(schemaName, prompt)
@@ -102,7 +94,17 @@ function pipelineAnswers(schemaName: string, prompt: string): unknown {
 function judgeAnswers(schemaName: string, prompt: string): unknown {
   const numbers = (tag: string) => [...prompt.matchAll(new RegExp(`<${tag} number="(\\d+)"`, 'g'))].map(m => Number(m[1]))
   if (schemaName.startsWith('overview-context-needs'))
-    return { needs: [...prompt.matchAll(/<NEED id="([^"]+)"/g)].map(m => ({ id: m[1], met: true, factIds: ['S1F1'], why: 'the card says it' })) }
+    return {
+      needs: [...prompt.matchAll(/<NEED id="([^"]+)"/g)].map(m => ({
+        id: m[1],
+        mainPoint: 'm',
+        article: 'unmet',
+        cards: 'met',
+        together: 'met',
+        factIds: ['S1F1'],
+        why: 'the card says it',
+      })),
+    }
   if (schemaName.startsWith('overview-box-support')) return supportedItems(prompt)
   if (schemaName.startsWith('overview-context-placement')) return { notes: numbers('NOTE').map(number => ({ number, adds: true, why: 'adds' })) }
   return null
@@ -155,14 +157,18 @@ describe('runPipeline', () => {
     const [first] = out.runs
     expect(first!.result).toMatchObject({ status: 'completed', outcome: 'built' })
     expect(first!.result.record.optOutChecked).toBe(false)
-    expect(first!.result.boxes.map(b => b.type)).toEqual(['response'])
-    // The cards' facts as context reads them: the original's and the gap searches'
+    expect(first!.result.boxes.map(b => b.type)).toEqual(['key_term'])
+    // The cards' facts as context reads them: the original's and the question's search's
     expect(first!.result.facts.map(f => f.ref)).toContain('S0F1')
-    expect(first!.result.facts.find(f => f.ref === 'S1F1')).toMatchObject({ origin: 'search', verdict: 'supported', slot: 'response' })
+    expect(first!.result.facts.find(f => f.ref === 'S1F1')).toMatchObject({ origin: 'search', verdict: 'supported', slot: 'key_term' })
+    expect(first!.result.record.questions!.map(q => [q.card, q.asked])).toEqual([
+      ['explainer', true],
+      ['comparison', false],
+    ])
     // The whole pass's cost: research's calls and the card steps'
     expect(first!.result.modelUsd).toBeGreaterThan(first!.result.record.calls.reduce((sum, c) => sum + c.costUsd, 0))
-    // No article kept, so the cards were placed on the story's own text
-    expect(first!.input).toMatchObject({ storyId: 'a', title: 'Peat fires return to Sumatra', storyDay: '2026-11-14' })
+    // No article kept, so the cards were placed on the story's own text, and the needs judge reads that
+    expect(first!.input).toMatchObject({ storyId: 'a', title: 'Peat fires return to Sumatra', storyDay: '2026-11-14', article: 'published' })
     expect(out.searches.map(s => [s.slug, s.run, s.endDate])).toEqual(
       expect.arrayContaining([
         ['a', 1, '2026-11-14'],
@@ -257,9 +263,10 @@ describe('runContextStep', () => {
     expect(report.judge?.stopped).toBeNull()
     const bar = (name: string) => report.score.bars.find(b => b.name === name)
     expect(bar('needs')?.value).toBe(1)
-    expect(bar('response')?.value).toBe(1)
+    // No card type answers the response since the question-driven cards: the bar stays, for the runs before them
+    expect(bar('response')?.value).toBe(0)
     expect(bar('boxes')?.met).toBe(true)
-    expect(report.dates).toEqual({ searches: 2, results: 6, undated: 2, afterStory: 2 })
+    expect(report.dates).toEqual({ searches: 1, results: 3, undated: 1, afterStory: 1 })
   })
 
   it('scores without verdicts when the judge may not call', async () => {

@@ -53,11 +53,8 @@ describe('jobNotes', () => {
     ['publish_stories', () => override(config.research.pipeline, { maxWaitMinutes: 47 }), ['47']],
     [
       'build_story_context',
-      () => (
-        override(config.storyContext, { lookbackDays: 4, maxSearches: 5, failedStoriesMin: 7 }),
-        override(config.jobs.failureShare, { share: 0.3, minItems: 31 })
-      ),
-      ['4', '5', '30%', '31', '7'],
+      () => (override(config.storyContext, { lookbackDays: 4, failedStoriesMin: 7 }), override(config.jobs.failureShare, { share: 0.3, minItems: 31 })),
+      ['4', '30%', '31', '7'],
     ],
     ['research_pass', () => override(config.research.pass, { perRun: 37, concurrency: 29, failedStoriesMin: 7 }), ['37', '29', '7']],
     [
@@ -146,11 +143,12 @@ describe('jobNotes', () => {
     })
   })
 
-  it('says the research pass takes the place of the two old steps, and that it cannot be switched on while its evals are pending', () => {
+  it('says the research pass takes the place of the two old steps, and that, its eval gate open, it needs only web search to be enabled', () => {
     researchOn()
     const { note } = jobNotes('research_pass')
     expect(note).toMatch(/switches Research Stories and Build Story Context off/)
-    expect(note).toMatch(/cannot be enabled until its quality checks/)
+    expect(note).toMatch(/can be enabled only once web search is set up/)
+    expect(note).not.toMatch(/cannot be enabled until its quality checks/)
     expect(note).toMatch(/"Run now" does nothing while the job is disabled/)
   })
 

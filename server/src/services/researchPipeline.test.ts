@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { config } from '../config.js'
 import { promptText, type Prompt } from '../lib/promptCache.js'
 import type { TavilySearch } from '../lib/tavily.js'
+import { ARTICLE_COPYING_RULES } from '../prompts/research.js'
 import { EMOTION_TAGS_PROMPT_BLOCK } from '../prompts/shared.js'
 import type { Draft, Earlier, Extraction, FactCheck, Queries, Repair } from '../schemas/research.js'
 import type { ResearchStory } from './researchInput.js'
@@ -250,6 +251,22 @@ describe('researchStory', () => {
     })
     expect(r.calls.filter(c => c.step === 'extract').every(c => c.model === 'small-model' && c.costUsd === 0.001)).toBe(true)
     expect(r.verdict).toEqual({ kind: 'keep' })
+  })
+
+  it("judges the article with the article's own copying rules", async () => {
+    const checks: string[] = []
+    const { deps: d } = deps({
+      responders: baseResponders({
+        'fact-check': p => {
+          checks.push(p)
+          return allSupported(p)
+        },
+      }),
+    })
+    await researchStory(story(), d)
+    const article = checks.filter(p => p.includes('label="Story paragraph 1"'))
+    expect(article.length).toBeGreaterThan(0)
+    for (const p of article) expect(p).toContain(ARTICLE_COPYING_RULES)
   })
 
   it('ends the run as fallback with reason budget when a call is skipped for the budget', async () => {
@@ -560,6 +577,82 @@ describe('researchStory', () => {
     })
   })
 
+  describe('an opening paragraph still failing after the rounds', () => {
+    const lead = { text: 'Rooftops in Pakistan now carry 22 GW of solar, added over two years.', factIds: ['S0F1'] }
+    let round = 0
+    const stillCopying = () => repair({ 'Story paragraph 1': { text: `Pakistan has added 22GW of rooftop solar, take ${++round}.`, factIds: ['S0F1'] } })
+
+    it('is written again from its own facts and the later paragraphs, with no source words, checked once more, and kept when it passes', async () => {
+      const leads: string[] = []
+      const judge = (p: string) => (p.includes(lead.text) ? allSupported(p) : judging('Story paragraph 1', { copiedSentence: 'S0F1' })(p))
+      const { deps: d, fake } = deps({
+        responders: baseResponders({
+          write: twoParagraphs,
+          'fact-check': judge,
+          rewrite: stillCopying,
+          derive: p => {
+            leads.push(p)
+            return lead
+          },
+        }),
+      })
+      const r = await researchStory(story(), d)
+      expect(r.verdict).toEqual({ kind: 'keep' })
+      expect(r.draft?.story).toEqual([lead, twoParagraphs().story[1]])
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(leads[0]).toContain('The boom cut grid demand, Dawn reports.')
+      expect(leads[0]).toContain('<FACT id="S0F1">')
+      // The fact's statement, never its source's sentence
+      expect(leads[0]).not.toContain('Pakistan has added 22GW')
+      expect(r.checks.map(c => c.rechecked)).toEqual([undefined, ['Story paragraph 1'], ['Story paragraph 1'], ['Story paragraph 1']])
+    })
+
+    it('ends the run when the paragraph written again still fails', async () => {
+      const { deps: d, fake } = deps({
+        responders: baseResponders({
+          write: twoParagraphs,
+          'fact-check': judging('Story paragraph 1', { copiedSentence: 'S0F1' }),
+          rewrite: stillCopying,
+          derive: () => lead,
+        }),
+      })
+      const r = await researchStory(story(), d)
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(r.failedOn).toBe('Story paragraph 1')
+      // The draft as last checked
+      expect(r.draft?.story[0]?.text).toBe(lead.text)
+    })
+
+    it('keeps only the ids of its own facts, and is not kept when it cites none of them', async () => {
+      const { deps: d } = deps({
+        responders: baseResponders({
+          write: twoParagraphs,
+          'fact-check': p => (p.includes(lead.text) ? allSupported(p) : judging('Story paragraph 1', { copiedSentence: 'S0F1' })(p)),
+          rewrite: stillCopying,
+          derive: () => ({ ...lead, factIds: ['S1F2'] }),
+        }),
+      })
+      const r = await researchStory(story(), d)
+      expect(r.failedOn).toBe('Story paragraph 1')
+    })
+
+    it('is not written again when the run falls back anyway', async () => {
+      const both = (p: string): FactCheck => ({
+        items: allSupported(p).items.map(v => {
+          const label = judgedLabels(p)[v.number - 1]
+          if (label === 'Title') return { ...v, supported: false, problem: 'no source says it' }
+          return label === 'Story paragraph 1' ? { ...v, copiedSentence: 'S0F1' } : v
+        }),
+      })
+      const { deps: d, fake } = deps({
+        responders: baseResponders({ write: twoParagraphs, 'fact-check': both, rewrite: () => repair({}), derive: () => lead }),
+      })
+      const r = await researchStory(story(), d)
+      expect(fake.steps).not.toContain('derive')
+      expect(r.verdict).toMatchObject({ kind: 'fallback' })
+    })
+  })
+
   describe('a title, summary or blurb still copying after the rounds', () => {
     let round = 0
     const copiedBlurb = () => repair({ Blurb: { text: `The boom cut grid demand, take ${++round}.`, factIds: [] } })
@@ -611,7 +704,7 @@ describe('researchStory', () => {
       const both = (p: string): FactCheck => ({
         items: allSupported(p).items.map(v => {
           const label = judgedLabels(p)[v.number - 1]
-          if (label === 'Story paragraph 1') return { ...v, supported: false, problem: 'no source says it happened' }
+          if (label === 'Title') return { ...v, supported: false, problem: 'no source says it happened' }
           return label === 'Blurb' ? { ...v, copiedSentence: 'S1F2' } : v
         }),
       })
@@ -620,7 +713,34 @@ describe('researchStory', () => {
       })
       const r = await researchStory(story(), d)
       expect(fake.steps).not.toContain('derive')
-      expect(r.failedOn).toBe('Story paragraph 1')
+      expect(r.failedOn).toBe('Title')
+    })
+  })
+
+  describe('a summary or blurb still failing on a fact after the rounds (owner, 2026-12-01)', () => {
+    const derived = { title: 'A title not asked for', summary: 'Homes on solar need less from the grid.', marketingBlurb: 'A blurb not asked for' }
+    const overstated = judging('Summary', { supported: false, problem: 'no fact says demand fell by half' })
+
+    it('is written again from the kept story, checked once more, and kept when it passes', async () => {
+      const judge = (p: string) => (p.includes(derived.summary) ? allSupported(p) : overstated(p))
+      const { deps: d, fake } = deps({
+        responders: baseResponders({ write: twoParagraphs, 'fact-check': judge, rewrite: () => repair({}), derive: () => derived }),
+      })
+      const r = await researchStory(story(), d)
+      expect(r.verdict).toEqual({ kind: 'keep' })
+      expect(r.draft).toMatchObject({ title: twoParagraphs().title, summary: derived.summary, marketingBlurb: twoParagraphs().marketingBlurb })
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(r.checks.at(-1)?.rechecked).toEqual(['Summary'])
+    })
+
+    it('ends the run as before when the field written again still fails', async () => {
+      const { deps: d, fake } = deps({
+        responders: baseResponders({ write: twoParagraphs, 'fact-check': overstated, rewrite: () => repair({}), derive: () => derived }),
+      })
+      const r = await researchStory(story(), d)
+      expect(fake.steps.filter(c => c === 'derive')).toHaveLength(1)
+      expect(r.verdict).toMatchObject({ kind: 'fallback', category: 'draft_failed_check' })
+      expect(r.failedOn).toBe('Summary')
     })
   })
 
@@ -984,6 +1104,28 @@ describe('researchStory', () => {
     expect(r.problems).toContainEqual(expect.objectContaining({ label: 'Story paragraph 2', kind: 'copying', by: 'code', sourceId: 'S1', against: 'wording' }))
     expect(r.verdict).toEqual({ kind: 'keep' })
     expect(r.draft?.story).toHaveLength(1)
+  })
+
+  it("counts neither names nor figures toward a run of a source's words in the article", async () => {
+    const said = 'Delegates met on Tuesday at the first International Conference of the Global Framework on Chemicals in Geneva to debate 12 proposals.'
+    const withName = () => extraction({ facts: [...extraction().facts, { statement: 'Delegates met in Geneva.', supportingSentence: said, measures: '' }] })
+    // 17 words in a row with the source, 10 of them counted: at the first, of the, on, in, to debate, proposals
+    const named = (): Draft => ({
+      ...twoParagraphs(),
+      story: [
+        twoParagraphs().story[0]!,
+        {
+          text: 'Talks opened at the first International Conference of the Global Framework on Chemicals in Geneva to debate 12 proposals.',
+          factIds: ['S1F3'],
+        },
+      ],
+    })
+    const { deps: d } = deps({ responders: baseResponders({ extract: withName, write: named }) })
+    const r = await researchStory(story(), d)
+    expect(r.checks).toHaveLength(1)
+    expect(r.checks[0]?.problems).toEqual([])
+    expect(r.checks[0]?.longestRuns).toContainEqual({ label: 'Story paragraph 2', sourceId: 'S1', against: 'wording', words: 10 })
+    expect(r.verdict).toEqual({ kind: 'keep' })
   })
 
   it("maps the judge's verdicts back to their items, and ignores a support verdict on a bullet that only judges and states no number", async () => {

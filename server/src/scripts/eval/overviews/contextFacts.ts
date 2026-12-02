@@ -9,7 +9,7 @@
  * hints (`factCheckItems`). Pure.
  */
 import { numberHints, publishedFact } from '../../../services/researchChecks.js'
-import { factCheckItems, renderFact, type ContextFactData } from '../../../services/storyContextChecks.js'
+import { factCheckItems, renderFact, sourceWords, type ContextFactData } from '../../../services/storyContextChecks.js'
 import type { RemovedFigure } from '../../../services/storyContextFigures.js'
 import type { CheckedItem } from '../../../prompts/research.js'
 import type { FactFixture } from './factFixtures.js'
@@ -32,8 +32,6 @@ const distinct = (values: string[]) => {
     return true
   })
 }
-
-const evidenceOf = (f: ContextFactData) => f.passage ?? f.supportingSentence
 
 /** One story's facts as context reads them: a `context` run's, or a first pass's pool's (`cardFacts`). */
 export interface StoryFacts {
@@ -62,7 +60,7 @@ export function contextFactFixtures(stories: readonly Pick<StoryFacts, 'slug' | 
         date: f.source.date,
         statement: renderFact(f),
         measures: f.counted,
-        sentence: evidenceOf(f),
+        sentence: sourceWords(f),
         context: { fact: f, peers, title },
       }))
   })
@@ -97,7 +95,7 @@ export function contextVariants(fx: FactFixture): ContextVariant[] {
     const planted = v.kind === 'faithful' ? fact : { ...fact, statement: v.text }
     return { kind: v.kind, text: renderFact(planted), change: v.change, fact: planted }
   })
-  const fields = plantFieldVariants(fact, peers, rendered, evidenceOf(fact)).flatMap(v => {
+  const fields = plantFieldVariants(fact, peers, rendered, sourceWords(fact)).flatMap(v => {
     const changed = { ...fact, ...v.fields }
     const shown = renderFact(changed)
     return shown === rendered ? [] : [{ kind: v.kind, text: shown, change: v.change, fact: changed }]

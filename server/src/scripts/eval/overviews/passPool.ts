@@ -10,23 +10,26 @@
  * `--facts pool` samples for the fact check, and with the figures each pass's figure check removed
  * (`record.context.removedFigures`) for the figure check. The `update` step takes each pass's version 1
  * and pool too (`poolUpdateStory`), its fact check's verdicts as they are; a pass that kept no draft
- * gives it none. Run 1 only: the pools are the steps' input, not a measure. Stories start only while
- * the budget covers one more first pass.
+ * gives it none. With `--pool-stories update` it researches every must entry `update` reads in the
+ * half instead (`passPoolStories`), for `update` alone. Run 1 only: the pools are the steps' input,
+ * not a measure. Stories start only while the budget covers one more first pass.
  */
+import { createHash } from 'node:crypto'
 import type { PassInput, PassResult } from '../../../services/researchPass.js'
 import type { MemberFact } from '../../../services/overviewStands.js'
 import { cardFacts } from '../../../services/researchPool.js'
 import type { SearchClient } from '../research/pipeline.js'
 import { passInEval } from '../research/pipeline.js'
 import { runStories, type SkippedStory } from '../research/storyQueue.js'
+import type { PoolStoryScope } from '../options.js'
 import type { SuiteContext } from '../types.js'
 import { FIRST_PASS_RESERVE_USD } from './context.js'
 import type { StoryFacts } from './contextFacts.js'
-import { inDevelopmentHalf } from './developmentHalves.js'
+import { inDevelopmentHalf, isLabelDevelopment } from './developmentHalves.js'
 import type { KeyFile } from './keyFiles.js'
 import { mustEntriesOn, type AnswerKey } from './keySchema.js'
 import { checkpointsOf } from './replayScore.js'
-import type { UpdateStory } from './updateFixtures.js'
+import { updateSlugs, type UpdateStory } from './updateFixtures.js'
 
 /**
  * Must entries researched for each stands checkpoint: the newest this many published on or before
@@ -51,6 +54,8 @@ export interface PassPoolOptions {
   tavily: SearchClient
   files: KeyFile[]
   half: 'tune' | 'judge' | 'all'
+  /** Which stories it researches (`POOL_STORY_SCOPES`); the checkpoint stories when absent. */
+  scope?: PoolStoryScope
   /** A first pass's input per slug (`loadPassInputsBySlug`, cached), null for a story with none. */
   inputs(slugs: string[]): Promise<Map<string, PassInput | null>>
   relevanceMin: number
@@ -61,8 +66,10 @@ export interface PassPoolOptions {
 }
 
 export interface PassPoolReport {
-  /** The must entries of the half's developments, of which `stories` are the ones the checkpoints read. */
+  /** The must entries of the half's developments, of which `stories` are the ones the checkpoints read (with `scope` `update`: the update step's must entries in the half). */
   mustEntries: number
+  /** Which stories it researched; the checkpoint stories when absent. */
+  scope?: PoolStoryScope
   stories: number
   /** Stories whose pass gave at least one offerable fact. */
   withFacts: number
@@ -87,8 +94,46 @@ export function poolUpdateStory(slug: string, storyDay: string, pass: Pick<PassR
   return { slug, storyDay, version: pass.version, pool: { sources: pass.pool.sources, facts: pass.pool.facts } }
 }
 
-/** The stories the step researches: every development's `checkpointStories` in the half, each once, the first `limit` of them; and the half's must entries, for scale. Pure. */
-export function passPoolStories(files: readonly KeyFile[], half: PassPoolOptions['half'], limit?: number): { slugs: string[]; mustEntries: number } {
+/** The salt of `spreadOrder`'s hash: fixed, so a `--limit` sample is the same stories on every run. */
+const SPREAD_SALT = 'pass-pool-update-order'
+
+/**
+ * The `update` step's must entries in the half (`updateSlugs`), each once, in turn from each key (in
+ * the keys' order) and within a key in a fixed salted-hash order, not by date: the first N are a
+ * sample spread over the developments and their course, the same on every run. Pure.
+ */
+function spreadOrder(keys: AnswerKey[], half: PassPoolOptions['half']): string[] {
+  const rank = (slug: string) => createHash('sha256').update(`${SPREAD_SALT}:${slug}`).digest('hex')
+  const seen = new Set<string>()
+  const queues = keys.map(k => {
+    const mine = updateSlugs([k], half).filter(s => !seen.has(s))
+    for (const s of mine) seen.add(s)
+    return mine.sort((a, b) => rank(a).localeCompare(rank(b)))
+  })
+  const out: string[] = []
+  for (let i = 0; queues.some(q => i < q.length); i++) for (const q of queues) if (i < q.length) out.push(q[i]!)
+  return out
+}
+
+/**
+ * The stories the step researches, each once, the first `limit` of them, and the half's must entries
+ * for scale: with `checkpoints`, every development's `checkpointStories` in the half, against the
+ * must entries of the half's developments; with `update`, the `update` step's must entries in the half,
+ * all of them. Pure.
+ */
+export function passPoolStories(
+  files: readonly KeyFile[],
+  half: PassPoolOptions['half'],
+  limit?: number,
+  scope: PoolStoryScope = 'checkpoints',
+): { slugs: string[]; mustEntries: number } {
+  if (scope === 'update') {
+    const all = spreadOrder(
+      files.flatMap(f => (f.key && f.errors.length === 0 && !isLabelDevelopment(f.key.id) ? [f.key] : [])),
+      half,
+    )
+    return { slugs: limit !== undefined ? all.slice(0, limit) : all, mustEntries: all.length }
+  }
   const keys = files.flatMap(f => (f.key && f.errors.length === 0 && inDevelopmentHalf(f.key.id, half) ? [f.key] : []))
   const all = [...new Set(keys.flatMap(k => checkpointStories(k)))]
   return {
@@ -105,7 +150,7 @@ export function passPoolStories(files: readonly KeyFile[], half: PassPoolOptions
 export async function runPassPool(
   o: PassPoolOptions,
 ): Promise<{ report: PassPoolReport; facts: Map<string, MemberFact[]>; stories: StoryFacts[]; updates: Map<string, UpdateStory | null> }> {
-  const { slugs, mustEntries } = passPoolStories(o.files, o.half, o.limit)
+  const { slugs, mustEntries } = passPoolStories(o.files, o.half, o.limit, o.scope)
   const inputs = await o.inputs(slugs)
   const left = slugs.filter(s => !inputs.get(s)).map(s => ({ what: s, reason: 'no first-pass input: not published here, or no text' }))
   const queued = slugs.flatMap(s => {
@@ -135,6 +180,7 @@ export async function runPassPool(
     updates: new Map(done.results.map(r => [r.story.slug, r.update])),
     report: {
       mustEntries,
+      ...(o.scope ? { scope: o.scope } : {}),
       stories: queued.length,
       withFacts: done.results.filter(r => r.facts.length > 0).length,
       facts: done.results.reduce((s, r) => s + r.facts.length, 0),

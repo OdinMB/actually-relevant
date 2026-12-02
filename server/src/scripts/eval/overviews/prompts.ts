@@ -29,8 +29,10 @@ export const storyTextOf = (input: Pick<ContextInput, 'title' | 'storyDay' | 'la
   caveats: input.layout.caveats,
 })
 
-const storyBlock = (story: StoryText) => `<STORY>
-Our published story, written by us from its sources.
+const PUBLISHED_STORY = 'Our published story, written by us from its sources.'
+
+const storyBlock = (story: StoryText, about: string = PUBLISHED_STORY) => `<STORY>
+${about}
 ${tag('TITLE', story.title)}
 ${tag('DATE', story.date)}
 ${story.paragraphs.map(p => `<PARAGRAPH id="${escapeXml(p.id)}">${escapeXml(p.text)}</PARAGRAPH>`).join('\n')}
@@ -200,17 +202,27 @@ ${stories.join('\n')}
 }
 
 // ---------------------------------------------------------------------------
-// Judge: which needs the kept cards meet
+// Judge: which needs the article and the kept cards meet
 // ---------------------------------------------------------------------------
+
+const coverage = (what: string) =>
+  z
+    .enum(['met', 'partial', 'unmet'])
+    .describe(
+      `How far ${what} covers the need: met when it states the main point, partial when it states another part of what ACCEPTS asks for but not the main point, unmet otherwise.`,
+    )
 
 export const needsJudgeSchema = z.object({
   needs: z
     .array(
       z.object({
         id: z.string().describe('The id of the need in <NEEDS>.'),
-        met: z.boolean().describe("True when an item in <CONTEXT> states what the need's ACCEPTS asks for. False otherwise."),
-        factIds: z.array(z.string()).describe('When met: the ids of the facts the meeting items cite. Empty otherwise.'),
-        why: z.string().describe('One short sentence: the item that meets it, or what is missing.'),
+        mainPoint: z.string().describe("The need's main point in a few words: the one thing in its ACCEPTS a reader most needs, which its other parts serve."),
+        article: coverage('<STORY> alone'),
+        cards: coverage('the items in <CONTEXT> alone'),
+        together: coverage('<STORY> and <CONTEXT> read as one'),
+        factIds: z.array(z.string()).describe('When cards is met or partial: the ids of the facts the covering items cite. Empty otherwise.'),
+        why: z.string().describe('One short sentence: the paragraph, point or item that covers it, and what is missing.'),
       }),
     )
     .describe('One entry for every need in <NEEDS>, in its order.'),
@@ -218,8 +230,17 @@ export const needsJudgeSchema = z.object({
 
 export type NeedsJudgeAnswer = z.infer<typeof needsJudgeSchema>
 
+/** Which article the cards sit beside: version 1 of the pass's own article when it kept one, else the published story. */
+export type JudgedArticle = 'version' | 'published'
+
+const ARTICLE_ABOUT: Record<JudgedArticle, string> = {
+  version: 'The article the cards sit beside: our story as its research pass rewrote it, written by us from its sources.',
+  published: `The article the cards sit beside. ${PUBLISHED_STORY}`,
+}
+
 export interface NeedsJudgeInput {
   story: StoryText
+  article: JudgedArticle
   needs: { id: string; slot: string; kind: string; need: string; accepts: string }[]
   /** Each kept item as production's box check reads it: label, slot, text, cited fact ids. */
   items: { label: string; slot: string; text: string; factIds: string[] }[]
@@ -240,14 +261,14 @@ export function buildNeedsJudgePrompt(input: NeedsJudgeInput): string {
     .map(f => `<FACT id="${escapeXml(f.id)}" outlet="${escapeXml(f.outlet)}" published="${escapeXml(f.date ?? 'unknown')}">${escapeXml(f.text)}</FACT>`)
     .join('\n')
   return `<ROLE>
-You are an exacting editor. You check the context cards written beside a news story against an answer key of what its readers needed.
+You are an exacting editor. You check a news story's article and the context cards written beside it against an answer key of what its readers needed.
 </ROLE>
 
 <GOAL>
-For each need in <NEEDS>, judge whether the context in <CONTEXT> meets it as its ACCEPTS says, and name the facts it rests on.
+For each need in <NEEDS>, name its main point, then judge how far <STORY> covers it, how far the context in <CONTEXT> covers it, and how far the two read together do, as its ACCEPTS says, and name the facts the context rests on.
 </GOAL>
 
-${storyBlock(input.story)}
+${storyBlock(input.story, ARTICLE_ABOUT[input.article])}
 
 <NEEDS>
 The answer key: what a reader of the story needed beside it.
@@ -255,7 +276,7 @@ ${needs}
 </NEEDS>
 
 <CONTEXT>
-The items of the cards shown beside the story: sentences, big-number tiles and charts, each with the ids of the facts it cites.
+The items of the cards shown beside the story: sentences, big-number tiles and charts, each with the ids of the facts it cites. Every card shows below it the outlets of the facts its items cite and the date of its newest fact.
 ${items || '(no cards)'}
 </CONTEXT>
 
@@ -265,10 +286,14 @@ ${facts || '(none)'}
 </FACTS>
 
 <REQUIREMENTS>
-- A need is met only when an item in <CONTEXT> states what its ACCEPTS asks for: the figure with its scope, or the fact, from a named source. An item on the same topic that leaves out what ACCEPTS asks for does not meet it.
+- Each need has one main point: the thing in its ACCEPTS a reader most needs. A need that asks for several things (a term and how it differs from another, two articles of a treaty, a figure and its cause) has as its main point the one its other parts explain, qualify or add to. Name it in mainPoint before judging.
+- met: the text states the main point as ACCEPTS asks for it: the figure with its scope, or the fact, from a named source. The need's other parts are not required.
+- partial: the text states another part of what ACCEPTS asks for, but not the main point; or states the main point without the scope or source ACCEPTS asks of it.
+- unmet: the text states nothing ACCEPTS asks for. Text on the same topic alone is unmet.
+- article judges <STORY> alone, cards the items in <CONTEXT> alone, together the two read as one: together is met when the main point is covered by either, or by the two between them, and is never below the better of article and cards.
+- A card names the source of its items: the outlets shown below it are those of the facts in <FACTS> its items cite. An item meets a need's named source through its card without naming the source in its own words.
 - ${RECORD_GOVERNS}
-- Only the items count: what <STORY> says meets no need here.
-- A met need names the facts cited by the items that meet it.
+- A need the cards cover, met or partial, names the facts cited by the items that cover it.
 - Answer every need by its id, once.
 </REQUIREMENTS>`
 }

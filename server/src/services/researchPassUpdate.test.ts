@@ -2,7 +2,17 @@ import { describe, it, expect } from 'vitest'
 import type { JudgeAnswer } from '../schemas/researchPass.js'
 import type { ResearchedStory } from './researchedStory.js'
 import type { ArticleText } from './researchPipeline.js'
-import { checkNote, demotions, fallbackNote, rewriteTargets, versionChanges, type RuleFact } from './researchPassUpdate.js'
+import {
+  checkNote,
+  demotions,
+  fallbackNote,
+  noteFacts,
+  OTHER_DETAILS,
+  rewriteTargets,
+  servedNote,
+  versionChanges,
+  type RuleFact,
+} from './researchPassUpdate.js'
 
 const article = (): ArticleText => ({
   titleLabel: 'Peat fires',
@@ -120,6 +130,46 @@ describe('rewriteTargets', () => {
     expect(plan.judgments.filter(j => j.outcome === 'follows-opening').map(j => j.label)).toEqual(['Title', 'Summary', 'Blurb'])
   })
 
+  it('rewrites the opening paragraph for a turning point no flagged section rests on, and takes up the title, summary and blurb', () => {
+    const plan = rewriteTargets(article(), [section('Story paragraph 1', 'unchanged')], { fresh: new Set(['S5F1']), demoted: new Map() }, [
+      { factId: 'S5F1', reason: ' The government declared an emergency. ' },
+    ])
+    expect(plan.targets.map(t => t.label)).toEqual(['Title', 'Story paragraph 1', 'Summary', 'Blurb'])
+    expect(plan.standing.map(t => t.label)).toEqual(['Story paragraph 1'])
+    expect(plan.judgments.find(j => j.label === 'Story paragraph 1')).toMatchObject({
+      verdict: 'unchanged',
+      outcome: 'rewrite',
+      founding: ['S5F1'],
+      reason: 'a turning point since the story (S5F1): The government declared an emergency.',
+    })
+    expect(plan.targets.find(t => t.label === 'Story paragraph 1')!.problem).toBe(
+      'a turning point since the story (S5F1): The government declared an emergency.; say where the development stands now',
+    )
+  })
+
+  it('adds a turning point to an opening paragraph already rewritten, and routes none a flagged section already rests on or that is not new', () => {
+    const plan = rewriteTargets(
+      article(),
+      [
+        section('Story paragraph 1', 'wrong', ['S5F1'], 'The area was 3.1 million hectares.'),
+        section('Story paragraph 3', 'substantially_different', ['S5F2'], 'No rain came.'),
+      ],
+      { fresh: new Set(['S5F1', 'S5F2', 'S5F3']), demoted: new Map() },
+      [
+        { factId: 'S5F2', reason: 'Rain failed.' },
+        { factId: 'S5F3', reason: 'An emergency was declared.' },
+        { factId: 'S0F1', reason: 'not found by this pass' },
+        { factId: 'S5F3', reason: 'twice' },
+      ],
+    )
+    const opening = plan.judgments.find(j => j.label === 'Story paragraph 1')!
+    expect(opening).toMatchObject({ outcome: 'rewrite', founding: ['S5F1', 'S5F3'] })
+    expect(plan.targets.find(t => t.label === 'Story paragraph 1')!.problem).toBe(
+      'is wrong for newer reporting (S5F1): The area was 3.1 million hectares.; a turning point since the story (S5F3): An emergency was declared.; say where the development stands now',
+    )
+    expect(plan.judgments.find(j => j.label === 'Story paragraph 3')).toMatchObject({ outcome: 'rewrite', founding: ['S5F2'] })
+  })
+
   it('rewrites nothing when nothing is flagged', () => {
     const plan = rewriteTargets(article(), [], none)
     expect(plan.targets).toEqual([])
@@ -214,6 +264,58 @@ describe('checkNote', () => {
   })
 })
 
+describe('noteFacts', () => {
+  const none = { founding: [], before: [], demoted: new Map<string, string[]>(), superseded: [] }
+
+  it('offers the facts the changed sections cite now, the demoted facts the rewrites rest on and those a rewritten section cited before, each once', () => {
+    const offered = noteFacts({
+      ...none,
+      after: ['S5F2', 'S0F1'],
+      founding: ['S5F2', 'S1F1', 'S0F9'],
+      before: ['S0F1', 'S1F1', 'S1F2'],
+      demoted: new Map([['S1F1', ['S5F2']]]),
+    })
+    // A founding fact is offered for itself only when demoted: a fresh one is cited by the rewrite it founds
+    expect(offered.map(f => f.ref)).toEqual(['S5F2', 'S0F1', 'S1F1', 'S1F2'])
+  })
+
+  it('links a correction to the fact it shows wrong, both ways', () => {
+    const offered = noteFacts({ ...none, after: ['S5F2'], founding: ['S1F1'], demoted: new Map([['S1F1', ['S5F2', 'S6F1']]]) })
+    expect(offered).toEqual([
+      { ref: 'S5F2', contradicted: false, corrects: ['S1F1'], newerThan: [] },
+      { ref: 'S1F1', contradicted: true, corrects: [], newerThan: [] },
+    ])
+  })
+
+  it('links a newer value to the fact it supersedes, offering that one too when no section cites it now', () => {
+    const offered = noteFacts({
+      ...none,
+      after: ['S5F1'],
+      superseded: [
+        { ref: 'S0F1', by: ['S5F1'] },
+        { ref: 'S0F7', by: ['S8F1'] },
+      ],
+    })
+    expect(offered).toEqual([
+      { ref: 'S5F1', contradicted: false, corrects: [], newerThan: ['S0F1'] },
+      { ref: 'S0F1', contradicted: false, corrects: [], newerThan: [] },
+    ])
+  })
+})
+
+describe('servedNote', () => {
+  it('adds the fixed sentence after a note that names not every change', () => {
+    expect(servedNote('Officials counted 12 closed schools.', false)).toBe(`Officials counted 12 closed schools. ${OTHER_DETAILS}`)
+    expect(servedNote('Officials counted 12 closed schools.', true)).toBe('Officials counted 12 closed schools.')
+  })
+
+  it('never adds it twice', () => {
+    expect(servedNote(`Officials counted 12 closed schools. ${OTHER_DETAILS.toLowerCase()}`, false)).toBe(
+      `Officials counted 12 closed schools. ${OTHER_DETAILS.toLowerCase()}`,
+    )
+  })
+})
+
 describe('fallbackNote', () => {
   const c = (section: string, removed = false, from = section) => ({
     section,
@@ -230,6 +332,12 @@ describe('fallbackNote', () => {
 
   it('names the summary and blurb only when nothing on the page changed, and no outlet when none is known', () => {
     expect(fallbackNote([c('Summary'), c('Blurb')], [])).toBe('Updated: Summary and Blurb rewritten after new reporting.')
+  })
+
+  it('never calls a section rewritten whose text stayed the same: only its sources changed', () => {
+    const cited = { section: 'Why This Matters 1', from: 'Why This Matters 1', before: { text: 'same', citations: [] }, after: { text: 'same', citations: [] } }
+    expect(fallbackNote([c('Story paragraph 1'), cited], ['Reuters'])).toBe('Updated: Story paragraph 1 rewritten after new reporting from Reuters.')
+    expect(fallbackNote([cited], ['Reuters'])).toBe('Updated: the sources of Why This Matters 1 revised after new reporting from Reuters.')
   })
 
   it('names each section by where it was, so a rewrite after a dropped one is not named twice', () => {

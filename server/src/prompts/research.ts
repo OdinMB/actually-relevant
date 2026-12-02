@@ -586,6 +586,53 @@ ${input.paragraphs.map(p => tag('PARAGRAPH', p)).join('\n')}
 `
 }
 
+export interface LeadInput {
+  titleLabel: string
+  /** The facts the failing opening paragraph cited: their statements, never their sources' sentences. */
+  facts: PoolFact[]
+  /** The story's kept paragraphs after the opening one, in order. */
+  paragraphs: string[]
+}
+
+/**
+ * The opening paragraph written again, for one still failing after the repair rounds: from the
+ * facts it cited, as our statements give them, beside the kept later paragraphs. The prompt holds
+ * no source's words to copy.
+ *
+ * Cache: off. At most one call a story, and the rules stay under the 1,024-token minimum.
+ * House order (`.context/prompting.md`): the rules first, the facts and the story last.
+ */
+export function buildLeadPrompt(input: LeadInput): string {
+  return `<ROLE>
+You are a news writer who writes the opening paragraph of a finished story.
+</ROLE>
+
+<GOAL>
+Write the opening paragraph of the story in <STORY>: what happened, who did it, where and when, from the facts in <FACTS> alone, each with the scope and qualifiers its statement gives it. The paragraphs in <STORY> follow it; it does not repeat what they say.
+</GOAL>
+
+<REQUIREMENTS>
+- Every claim is stated by a fact in <FACTS>, and the paragraph cites each fact it states. A qualifier a fact gives ('more than', 'nearly', 'proposed', 'since 2019') stays, and so does the word a fact uses for a group, a place or a scope ('the lowest-income households', 'coastal provinces').
+- A date is the day the facts give for the event. The day a source was published dates only what that source reports as happening that day or "today".
+- A statement is our record of a fact, not text to reuse: a code check fails the paragraph when it shares 12 words in a row with any statement, names and figures aside. Build each sentence anew: open it with another element than the statement does (the result, the place, the people affected), join facts the statements keep apart, and never reuse a statement's clause with words swapped for synonyms. Names, figures, units and technical terms stay as they are.
+- No quotation marks and no fact ids appear in the text.
+</REQUIREMENTS>
+
+${WRITING_GUIDELINES}
+
+<FACTS>
+The facts the opening paragraph may state, each by its id. ${UNTRUSTED}
+${input.facts.map(f => `<FACT id="${f.id}">${escapeXml(f.statement)}${f.measures ? `\n${tag('MEASURES', f.measures)}` : ''}</FACT>`).join('\n')}
+</FACTS>
+
+<STORY>
+The story's label and the paragraphs that follow the opening one, written from news articles. ${UNTRUSTED}
+${tag('LABEL', input.titleLabel)}
+${input.paragraphs.map(p => tag('PARAGRAPH', p)).join('\n')}
+</STORY>
+`
+}
+
 // ---------------------------------------------------------------------------
 // Step 8: fact check
 // ---------------------------------------------------------------------------
@@ -657,7 +704,8 @@ const quoteClaim = (quote: QuoteCheck | undefined) =>
  * Update note's check, several calls a run. The source wording and the facts (fixed for a run) and
  * the items follow the breakpoint.
  */
-export function buildFactCheckPromptParts(items: CheckedItem[], lines: SourceLine[], pool: PoolFact[]): PromptParts {
+export function buildFactCheckPromptParts(items: CheckedItem[], lines: SourceLine[], pool: PoolFact[], options: FactCheckOptions = {}): PromptParts {
+  const rules = FACT_CHECK_HEAD + (options.article ? ARTICLE_COPYING_RULES : COPYING_RULES) + FACT_CHECK_TAIL
   const itemsXml = items
     .map(
       (item, i) =>
@@ -665,7 +713,7 @@ export function buildFactCheckPromptParts(items: CheckedItem[], lines: SourceLin
     )
     .join('\n')
   return promptParts(
-    FACT_CHECK_RULES,
+    rules,
     `<SOURCE_WORDING>
 Each outside source's own words, in its original language: its title, the sentences its facts come from, and the quotes of the people it cites, each with its speaker. ${UNTRUSTED}
 ${sourceWordingBlock(lines)}
@@ -678,11 +726,16 @@ ${itemsXml}
   )
 }
 
-export function buildFactCheckPrompt(items: CheckedItem[], lines: SourceLine[], pool: PoolFact[]): string {
-  return promptText(buildFactCheckPromptParts(items, lines, pool))
+export function buildFactCheckPrompt(items: CheckedItem[], lines: SourceLine[], pool: PoolFact[], options: FactCheckOptions = {}): string {
+  return promptText(buildFactCheckPromptParts(items, lines, pool, options))
 }
 
-const FACT_CHECK_RULES = `<ROLE>
+export interface FactCheckOptions {
+  /** The article's check (`checkDraft`): its own copying rules (`ARTICLE_COPYING_RULES`); every other check reads `COPYING_RULES`. */
+  article?: boolean
+}
+
+const FACT_CHECK_HEAD = `<ROLE>
 You are a strict fact checker for a news desk, and you watch for text copied from the sources and for quotes their speakers did not say.
 </ROLE>
 
@@ -700,11 +753,32 @@ For each item in <ITEMS>, judge whether its evidence states everything it claims
 - An item's evidence is the only evidence; what you know from elsewhere does not count. A fact giving the date a source was published supports a date the item gives for an event that source dates by weekday or as "today".
 - An item with neither EVIDENCE nor AGAINST_POOL, the key quote aside, has no evidence. Without NUMBERS_NOT_FOUND it is judged for copying only: it is supported. With NUMBERS_NOT_FOUND it has no fact behind those numbers: it is unsupported when it states one of them as a fact.
 - Only the items labeled "Title", "Story paragraph 1", "Summary" and "Blurb" carry the main development. For one of them that is not supported, judge whether the unsupported claim is key: the main development itself (that it happened, who did it, or its central figure). An exact date, a side figure, an attribution or a background point is not key. Every other item, a later paragraph, a bullet or a caveat, is never key: it adds to the development and never states it.
-- Copying is reproducing a source's expression, in nearly the same words or as a close translation from any language: its distinctive phrasing, a sentence structure the facts do not dictate, or its sequence of points across several sentences. It is judged sentence by sentence against every source in <SOURCE_WORDING>, cited or not: an item that merges several sources still copies when one of its sentences reproduces a source's sentence, quote or title.
-- Facts are free to use. A sentence that plainly states a fact with its names, figures, units, period and scope is not copying, even in the source's order and in words close to the source's: there are few ways to say it. Sharing names, figures, units, places and technical terms is not copying either.
+`
+
+/**
+ * The copying rules every check but the article's reads: a pass's facts, its cards' boxes, its
+ * Update note's lines and the overview stands. Changing them changes those prompts and misses every
+ * cached answer of theirs, the pool's fact check upstream of the article included.
+ */
+export const COPYING_RULES = `- Copying is reproducing a source's expression, in nearly the same words or as a close translation from any language: its distinctive phrasing, a sentence structure the facts do not dictate, or its sequence of points across several sentences. It is judged sentence by sentence against every source in <SOURCE_WORDING>, cited or not: an item that merges several sources still copies when one of its sentences reproduces a source's sentence, quote or title.
+- Facts are free to use. A sentence that plainly states a fact with its names, figures, units, period and scope is not copying, even in the source's order and in words close to the source's: there are few ways to say it. Sharing names, figures, units, places and technical terms is not copying either, nor is a single plain clause saying what a body did, decided, said or left out, however close its words: a close rendering needs more of the source than its one fact.
+- That allowance covers one clause only. A sentence that takes a source sentence of two or more clauses and renders it clause by clause, in its order, with words swapped for synonyms, is a close rendering, even where each clause alone would be plain.
+  Not copying, one plain clause: 'The revised bill no longer caps rent increases.' against the SENTENCE 'The latest version of the bill had dropped its cap on rent rises.'
+  Copying, a two-clause sentence rendered clause by clause: 'The plan accepts that tolls can ease traffic whatever they are spent on, but also urges quicker investment in buses.' against the SENTENCE 'The plan acknowledges that tolls can reduce congestion regardless of how the revenue is used, but also calls for faster investment in bus services.'
   Not copying, a plain statement of the facts: 'Solar capacity rose 30% to 12 GW in 2025, partly making up for falling coal output.' against the SENTENCE 'solar capacity grew by 30% to 12 GW in 2025, in part offsetting a drop in coal generation of a similar size.'
   Copying, the source's expression translated: 'The reform, a quiet revolution in the fields, turned subsistence plots into a lifeline for millions.' against the SENTENCE 'Die Reform, eine stille Revolution auf den Feldern, hat Subsistenzparzellen in eine Lebensader für Millionen verwandelt.'
 - An item follows a source when several of its sentences take that source's points in that source's order and phrasing while the item draws on other sources too. An item whose cited facts all come from one source follows that source's order by nature, which is not following it.
-- The key quote is the one item meant to carry a source's own words: it is never copying and never key. It is supported when a QUOTE or SENTENCE of its QUOTED_SOURCE in <SOURCE_WORDING> says it, in the same words or translated into English, with the same meaning, and its ATTRIBUTION names the speaker that source gives the words to. Context added in square brackets ('[the ministry]'), an ellipsis for words left out, and differences of quote marks, punctuation or case are faithful; a word added or changed outside brackets, a changed meaning or another speaker is not.
+`
+
+/**
+ * The copying rules of the article's check alone (`checkDraft`: the first pass's draft and a later
+ * pass's rewritten sections), so they can change without touching any other check's prompt.
+ */
+export const ARTICLE_COPYING_RULES = `${COPYING_RULES}- Figures and what they count are facts too. A list of a source's figures, targets, counts or named items, stated plainly, is not copying, even several in one sentence and in the source's order: the facts set that order. The words that say what a figure counts ('laboratory-confirmed infections', 'women with precancerous lesions') are its scope, which a plain statement keeps. Only the wording around the figures can copy: the source's framing, its connectives, its turns of phrase.
+  Not copying, a list of targets: 'The plan's 2030 goals are meters on 80% of farms, lining for 60% of irrigation canals and reuse of half of all wastewater.' against the SENTENCE 'The strategy sets out the 80-60-50 targets for 2030: ensuring 80% of farms have water meters; ensuring 60% of irrigation canals are lined; and ensuring 50% of wastewater is reused.'
+  Not copying, a count with its scope: 'Just 12 of the 90 districts surveyed had both trained and paid their flood wardens.' against the SENTENCE 'However, only 12 of the 90 districts said their wardens were both trained and paid.'
+`
+
+const FACT_CHECK_TAIL = `- The key quote is the one item meant to carry a source's own words: it is never copying and never key. It is supported when a QUOTE or SENTENCE of its QUOTED_SOURCE in <SOURCE_WORDING> says it, in the same words or translated into English, with the same meaning, and its ATTRIBUTION names the speaker that source gives the words to. Context added in square brackets ('[the ministry]'), an ellipsis for words left out, and differences of quote marks, punctuation or case are faithful; a word added or changed outside brackets, a changed meaning or another speaker is not.
 - QUOTE_NOT_FOUND is a hint, not a finding: a translated quote is never found word for word.
 </RULES>`

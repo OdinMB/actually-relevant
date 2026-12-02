@@ -12,7 +12,7 @@ import { armKey } from '../models.js'
 import { deskEstimateUsd, expectedCredits, MONTHLY_STORIES, projectMonthly, summarizeCosts, type CostLine } from './costs.js'
 import type { ResearchFixtures, ResearchStory } from './fixtures.js'
 import { ownWords, ownWordsLines } from './ownWords.js'
-import { STEP_ARMS, STEP_ESTIMATES, STEPS, type DropKind, type ResearchEarlier, type ResearchSource, type StoryResearch } from './pipeline.js'
+import { ARTICLE_STEPS, STEP_ARMS, STEP_ESTIMATES, STEPS, type DropKind, type ResearchEarlier, type ResearchSource, type StoryResearch } from './pipeline.js'
 import type { SkippedStory } from './storyQueue.js'
 import { TAVILY_USD_PER_CREDIT } from './tavily.js'
 
@@ -37,9 +37,18 @@ const n = (v: number) => Math.round(v).toLocaleString('en-US')
 const pct = (part: number, whole: number) => (whole === 0 ? '—' : `${Math.round((part / whole) * 100)}%`)
 const mean = (values: number[]) => (values.length === 0 ? 0 : values.reduce((a, b) => a + b, 0) / values.length)
 
-export function researchFileNames(limit?: number): { report: string; drafts: string } {
-  const tag = limit === undefined ? '' : `-limit-${limit}`
+/** The two files' names, tagged for a run of part of the sample so it never overwrites the full report. */
+export function researchFileNames(part: { skip?: number; limit?: number } = {}): { report: string; drafts: string } {
+  const tag = `${part.skip === undefined ? '' : `-skip-${part.skip}`}${part.limit === undefined ? '' : `-limit-${part.limit}`}`
   return { report: `research-report${tag}.md`, drafts: `research-drafts${tag}.md` }
+}
+
+/** What a replay (`--replay`) ran from, and each story's steps before the article its caches did not hold. */
+export interface ReplayInfo {
+  from: string
+  /** The article's draw (`--run`); 1 unless drawn again. */
+  run?: number
+  misses: { storyId: string; steps: string[] }[]
 }
 
 /** The outlets whose facts a paragraph or bullet cites, each once, in citation order. */
@@ -91,6 +100,55 @@ export function verdictCounts(results: StoryResearch[]): { kinds: Record<GateKin
   return { kinds, fallbackReasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]) }
 }
 
+/** Wilson 95% interval of `x` of `n`; null bounds for no runs. */
+function wilson(x: number, n: number): { low: number | null; high: number | null } {
+  if (n === 0) return { low: null, high: null }
+  const z = 1.96
+  const center = (x + (z * z) / 2) / (n + z * z)
+  const half = (z * Math.sqrt((x * (n - x)) / n + (z * z) / 4)) / (n + z * z)
+  return { low: center - half, high: center + half }
+}
+
+/** Whether the run reached the article's write: its `write` call ran. */
+const wrote = (r: StoryResearch) => r.calls.some(c => c.step === 'write' && c.outcome !== 'skipped')
+
+/**
+ * The writing step's fallbacks (owner decision 2026-12-01: each eval step assumes the previous
+ * step worked). A run that stopped before the write, most often with no other usable source (no
+ * other coverage found, `no_other_coverage`, or none of it kept by the extraction,
+ * `not_confirmed`), says nothing of the writing step: it is left out of both counts and reported
+ * apart, by category.
+ */
+export function writingFallbacks(results: StoryResearch[]): {
+  runs: number
+  fallbacks: number
+  beforeWrite: [string, number][]
+  low: number | null
+  high: number | null
+} {
+  const reached = results.filter(wrote)
+  const fallbacks = reached.filter(r => r.verdict.kind === 'fallback').length
+  const before = new Map<string, number>()
+  for (const r of results.filter(r => !wrote(r))) {
+    const key = r.verdict.kind === 'fallback' ? (r.verdict.category ?? r.verdict.reason) : r.verdict.kind
+    before.set(key, (before.get(key) ?? 0) + 1)
+  }
+  return { runs: reached.length, fallbacks, beforeWrite: [...before.entries()].sort((a, b) => b[1] - a[1]), ...wilson(fallbacks, reached.length) }
+}
+
+const share = (x: number) => (100 * x).toFixed(1)
+
+function writingLines(results: StoryResearch[]): string[] {
+  const w = writingFallbacks(results)
+  const rate =
+    w.low === null || w.high === null
+      ? `Writing-step fallbacks: none of 0 runs that reached the write.`
+      : `Writing-step fallbacks: ${w.fallbacks} of ${w.runs} runs that reached the write (${share(w.fallbacks / w.runs)}%; Wilson 95% ${share(w.low)}–${share(w.high)}%).`
+  const stopped = w.beforeWrite.reduce((sum, [, k]) => sum + k, 0)
+  const by = w.beforeWrite.map(([key, k]) => `\`${key}\` ${k}`).join(', ')
+  return [rate, `Stopped before the write, not counted above: ${stopped} of ${results.length} runs${stopped > 0 ? ` (${by})` : ''}.`]
+}
+
 export function dropTotals(results: StoryResearch[]): Partial<Record<DropKind, number>> {
   const out: Partial<Record<DropKind, number>> = {}
   for (const r of results) for (const [k, v] of Object.entries(r.drops) as [DropKind, number][]) out[k] = (out[k] ?? 0) + v
@@ -109,6 +167,8 @@ export interface ReportInput {
   results: StoryResearch[]
   skipped: SkippedStory[]
   limit?: number
+  skip?: number
+  replay?: ReplayInfo
   budgetUsd: number
   /** The folder's spend: model ledger plus Tavily credits. */
   spentUsd: number
@@ -208,6 +268,28 @@ function perStoryTable(input: ReportInput): string[] {
   ]
 }
 
+function replayLines(replay: ReplayInfo | undefined): string[] {
+  if (!replay) return []
+  const counted = (steps: string[]) =>
+    [...new Set(steps)].map(step => {
+      const k = steps.filter(s => s === step).length
+      return k > 1 ? `${step} ×${k}` : step
+    })
+  return [
+    '## Replay',
+    '',
+    `Replayed from \`${replay.from}\`: its sample, and every step before the article answered from its caches (calls and searches it holds cost this run nothing; a step they lack is not sent). Only the article's steps ran (${[...ARTICLE_STEPS].join(', ')})${(replay.run ?? 1) > 1 ? `, drawn again as run ${replay.run} under their own cache keys` : ''}; the cards were not run. The costs below count replayed calls at what they cost when made.`,
+    '',
+    ...(replay.misses.length === 0
+      ? ['Every step before the article was in the replayed caches.']
+      : [
+          `Steps before the article the replayed caches did not hold, so those stories are not a replay of the same evidence (${replay.misses.length} stories):`,
+          ...replay.misses.map(m => `- ${m.storyId}: ${counted(m.steps).join(', ')}`),
+        ]),
+    '',
+  ]
+}
+
 export function renderResearchReport(input: ReportInput): string {
   const fx = input.fixtures
   const v = verdictCounts(input.results)
@@ -215,11 +297,13 @@ export function renderResearchReport(input: ReportInput): string {
   const drafts = input.results.filter(r => r.draft).length
   const searches = input.results.flatMap(r => r.searches)
   const factCheck = ownWords(input.results).factCheckInput
+  const part = [...(input.skip !== undefined ? [`--skip ${input.skip}`] : []), ...(input.limit !== undefined ? [`--limit ${input.limit}`] : [])]
   return [
     '# Research measurement (eval:research)',
     '',
-    `Generated ${input.generatedAt}. Sample: the ${fx.size} newest published stories (newest published ${fx.anchor.slice(0, 10)}), sampled ${fx.createdAt} from the ${fx.dbClass} database copy; researched ${input.results.length}${input.limit !== undefined ? ` (--limit ${input.limit})` : ''}, ${input.skipped.length} skipped for the budget.`,
+    `Generated ${input.generatedAt}. Sample: the ${fx.size} newest published stories (newest published ${fx.anchor.slice(0, 10)}), sampled ${fx.createdAt} from the ${fx.dbClass} database copy; researched ${input.results.length}${part.length > 0 ? ` (${part.join(', ')})` : ''}, ${input.skipped.length} skipped for the budget.`,
     '',
+    ...replayLines(input.replay),
     `Spend in this folder: ${usd(input.spentUsd)} of the ${usd(input.budgetUsd)} budget (model ledger plus ${n(input.creditsRecorded)} Tavily credits at ${usd(TAVILY_USD_PER_CREDIT)}, free credits counted as paid); model calls made by this run: ${usd(input.thisRunUsd)}. Cached calls and searches count at what they cost when made, so every number below is what the research of these stories costs.`,
     '',
     '## Cost per step',
@@ -243,6 +327,8 @@ export function renderResearchReport(input: ReportInput): string {
     ...GATE_KINDS.map(k => `| ${k} | ${v.kinds[k]} |`),
     '',
     `Publish bar for \`research-rating\`: ${input.relevanceMin}. Rewrites: ${rewrites} of ${drafts} drafts.`,
+    '',
+    ...writingLines(input.results),
     ...(v.fallbackReasons.length > 0 ? ['', 'Fallback reasons:', ...v.fallbackReasons.map(([reason, k]) => `- ${reason}: ${k}`)] : []),
     '',
     '## Own words',
@@ -318,6 +404,21 @@ function sourceList(r: StoryResearch, siteUrl: string): string[] {
   return [...r.sources.flatMap(source), ...(r.earlier.length > 0 ? ['', '**Earlier on Actually Relevant**', ...r.earlier.flatMap(ours)] : [])]
 }
 
+/**
+ * Every check pass of a draft that did not pass its first: the first draft's problems, then each
+ * recheck's (a repair round's or the derived fields') with the items it checked again, each item
+ * with its text as that pass read it. What a fallback's opening paragraph was, and what repair made of it.
+ */
+function checkPassLines(r: StoryResearch): string[] {
+  if (r.checks.length <= 1 && r.problems.length === 0) return []
+  const passLine = (pass: StoryResearch['checks'][number], i: number) => {
+    const name = i === 0 ? 'First draft' : `Recheck ${i} (${(pass.rechecked ?? []).join(', ')})`
+    if (pass.problems.length === 0) return [`- ${name}: passed`]
+    return pass.problems.map(p => `- ${name}: ${describeProblem(p)}`)
+  }
+  return ['', '**Check passes:**', ...r.checks.flatMap(passLine)]
+}
+
 export function renderDrafts(input: { stories: ResearchStory[]; results: StoryResearch[]; siteUrl: string }): string {
   const byId = new Map(input.stories.map(s => [s.id, s]))
   const sections = input.results.map((r, i) => {
@@ -349,6 +450,7 @@ export function renderDrafts(input: { stories: ResearchStory[]; results: StoryRe
       '',
       ...(r.draft ? draftLines(r.draft, r, p?.relevance ?? 0) : [`No draft: research fell back (${verdict}).`]),
       ...(r.problems.length > 0 ? ['', '**Check problems:**', ...r.problems.map(pr => `- ${describeProblem(pr)}`)] : []),
+      ...checkPassLines(r),
       ...(r.sources.length > 0 ? ['', '### Sources', '', ...sourceList(r, input.siteUrl)] : []),
       '',
     ].join('\n')

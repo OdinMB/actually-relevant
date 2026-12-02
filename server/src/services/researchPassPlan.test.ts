@@ -1,12 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { promptParts, promptText } from '../lib/promptCache.js'
-import type { GapList } from '../schemas/storyContext.js'
 import { researchStory } from '../test/passFixtures.js'
 import {
   coverageSearches,
-  gapSearches,
   knownPages,
+  madeQueries,
   laterStory,
   laterWindow,
   planKey,
@@ -17,16 +16,6 @@ import {
   type PlanRecord,
 } from './researchPassPlan.js'
 import { EMPTY_POOL, type Pool, type PoolSearch, type PoolSource } from './researchPool.js'
-
-const gap = (response: 'yes' | 'no', searches: GapList['searches'] = [], quote = ''): GapList => ({
-  slots: [
-    { slot: 'compared', needed: true, covered: 'no' },
-    { slot: 'response', needed: true, covered: response },
-  ],
-  responseInStory: quote,
-  responseSearches: { action: 'peat restoration', elsewhere: 'peat fires prevented elsewhere' },
-  searches,
-})
 
 const made = (query: string, extra: Partial<PoolSearch> = {}): PoolSearch => ({
   kind: 'gap',
@@ -64,31 +53,14 @@ const page = (ref: string, url: string, extra: Partial<PoolSource> = {}): PoolSo
   ...extra,
 })
 
-const story = { title: 'Indonesia peat fires burn record area', text: 'Fires burned 2.8 million hectares.' }
-const compared = { slot: 'compared' as const, wanted: 'w', query: 'peat fires record years', recent: false }
-
-describe('gapSearches', () => {
-  it('searches both response angles first while the story neither reports nor covers the response', () => {
-    const plan = gapSearches(gap('no', [compared]), story, EMPTY_POOL)
-    expect(plan.searches.map(s => [s.slot, s.angle ?? null])).toEqual([
-      ['response', 'action'],
-      ['response', 'elsewhere'],
-      ['compared', null],
-    ])
-  })
-
-  it('searches no response angle once a fact covers the response', () => {
-    expect(gapSearches(gap('yes', [compared]), story, EMPTY_POOL).searches.map(s => s.slot)).toEqual(['compared'])
-  })
-
-  it('skips, and lists, a query and a response angle the pool searched in any earlier pass, coverage queries included', () => {
+describe('madeQueries', () => {
+  it("lists every query the story's earlier passes searched, coverage and gap alike, once and normalized", () => {
     const pool: Pool = {
       ...EMPTY_POOL,
-      searches: [made('Peat Fires  Record Years', { kind: 'coverage', slot: null }), made('x', { slot: 'response', angle: 'action' })],
+      searches: [made('Peat Fires  Record Years', { kind: 'coverage', slot: null }), made('peat fires record years'), made('What is peat')],
     }
-    const plan = gapSearches(gap('no', [compared]), story, pool)
-    expect(plan.searches.map(s => s.query)).toEqual(['peat fires prevented elsewhere'])
-    expect(plan.skipped.map(s => s.query)).toEqual(['peat restoration', 'peat fires record years'])
+    expect(madeQueries(pool)).toEqual(['peat fires record years', 'what is peat'])
+    expect(madeQueries(EMPTY_POOL)).toEqual([])
   })
 })
 

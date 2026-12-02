@@ -5,6 +5,7 @@ import type { FactCheck, Repair } from '../schemas/research.js'
 import type { JudgeAnswer, NoteAnswer } from '../schemas/researchPass.js'
 import { buildResearchedStory } from './researchedStory.js'
 import { updateArticle, type LaterStep, type UpdateDeps, type UpdateInput } from './researchPassLater.js'
+import { OTHER_DETAILS } from './researchPassUpdate.js'
 import type { StepName } from './researchPipeline.js'
 import { researchView, type Article, type ArticleVersionData, type PoolFact, type PoolSource } from './researchPool.js'
 
@@ -49,13 +50,31 @@ const fact = (ref: string, statement: string, measures = '', over: Partial<PoolF
   ...over,
 })
 
+/** A structured record, as a pass's structure step gives a page fact. */
+const rec = (value: number | null, unit: string, counted: string, credited = '', asOf: string | null = null): NonNullable<PoolFact['structured']> => ({
+  value,
+  valueHigh: null,
+  unit,
+  approx: 'exact',
+  provisional: false,
+  counted,
+  place: '',
+  asOf,
+  credited,
+  creditedKind: credited ? 'official' : null,
+  validity: 'fast',
+  by: { model: 'm', promptVersion: 'v' },
+})
+
 const sources = [src('S0', 'News', '2026-11-14', 'original'), src('S1', 'Member', '2026-11-14', 'cluster'), src('S5', 'Agency', '2026-11-20')]
 const facts = [
-  fact('S0F1', 'Fires burned 2.88 million hectares.', 'hectares burned'),
-  fact('S1F1', 'Smoke closed 40 schools.', 'schools closed'),
+  fact('S0F1', 'Fires burned 2.88 million hectares.', 'hectares burned', { structured: rec(2_880_000, 'hectares', 'area burned in Sumatra') }),
+  fact('S1F1', 'Smoke closed 40 schools.', 'schools closed', { structured: rec(40, 'schools', 'schools closed by smoke') }),
   fact('S1F2', 'Smoke reaches millions.'),
-  fact('S5F1', 'The burned area was 3.1 million hectares.', 'hectares burned'),
-  fact('S5F2', 'Only 12 schools closed.', 'schools closed'),
+  fact('S5F1', 'The burned area was 3.1 million hectares.', 'hectares burned', {
+    structured: rec(3_100_000, 'hectares', 'area burned in Sumatra', 'the agency'),
+  }),
+  fact('S5F2', 'Only 12 schools closed.', 'schools closed', { structured: rec(12, 'schools', 'schools closed by smoke', 'the education ministry') }),
 ]
 
 const article = (): Article => ({
@@ -132,15 +151,31 @@ const checking =
 const judging =
   (over: Partial<JudgeAnswer> = {}): Answer =>
   () =>
-    ({ sections: [], contradicted: [], ...over }) satisfies JudgeAnswer
+    ({ turningPoints: [], sections: [], contradicted: [], ...over }) satisfies JudgeAnswer
 const repairing =
   (...repairs: Repair['items']): Answer =>
   () =>
     ({ items: repairs, quote: '', quoteAttribution: '', quoteSourceId: '' }) satisfies Repair
-const noting =
-  (text: string, factIds: string[]): Answer =>
+const choosing =
+  (lines: string[], namesEveryChange = true): Answer =>
   () =>
-    ({ text, factIds }) satisfies NoteAnswer
+    ({ lines, namesEveryChange }) satisfies NoteAnswer
+
+const unescaped = (text: string) =>
+  text
+    .replace(/&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+
+/** The lines a note prompt offers, by id, as code wrote them (the prompt escapes them). */
+const offeredLines = (prompt: string) =>
+  Object.fromEntries(
+    [...prompt.matchAll(/<LINE id="(L\d+)" sections="([^"]*)">([^<]*)<\/LINE>/g)].map(m => [m[1]!, { sections: m[2]!, text: unescaped(m[3]!) }]),
+  )
+
+const CORRECTION = "Reporting from Agency says the education ministry put schools closed by smoke at 12, correcting this story's earlier figure of 40."
 
 const schoolsWrong = judging({
   sections: [{ label: 'Story paragraph 2', verdict: 'wrong', factIds: ['S5F2'], reason: 'Only 12 schools closed.' }],
@@ -169,7 +204,7 @@ const defaults = {
   update: repairing({ label: 'Story paragraph 2', text: 'Smoke closed 12 schools.', factIds: ['S5F2'] }),
   'fact-check': checking(),
   rewrite: repairing(),
-  note: noting('The education ministry counted 12 closed schools, not 40.', ['S5F2', 'S1F1']),
+  note: choosing(['L1']),
 }
 
 describe('updateArticle', () => {
@@ -194,19 +229,21 @@ describe('updateArticle', () => {
     expect(r.next!.research.whyThisMatters[0]).toBe(old.research.whyThisMatters[0])
     expect(r.next!.research.sources.map(s => s.id)).toEqual(['S0', 'S1', 'S5'])
     expect(r.next!.note).toEqual({
-      text: 'The education ministry counted 12 closed schools, not 40.',
+      text: CORRECTION,
       citations: [
         { sourceId: 'S5', sentence: 'Only 12 schools closed. (as reported)' },
         { sourceId: 'S1', sentence: 'Smoke closed 40 schools. (as reported)' },
       ],
     })
     expect(r.record.note).toEqual({
-      text: 'The education ministry counted 12 closed schools, not 40.',
+      text: CORRECTION,
       fallback: false,
       problems: [],
       checked: 1,
       copied: 0,
       unsupported: 0,
+      factIds: ['S5F2', 'S1F1'],
+      lines: [{ text: CORRECTION, factIds: ['S5F2', 'S1F1'], problems: [], served: true }],
     })
     // The rewrite is asked for the flagged section alone; the checks read it, then the note
     const update = fake.calls.find(c => c.step === 'update')!.prompt
@@ -215,8 +252,115 @@ describe('updateArticle', () => {
     expect(repairs).not.toContain('Story paragraph 1')
     // The demoted fact is no longer offered to the rewrite
     expect(update).not.toContain('<FACT id="S1F1">')
-    expect(fake.calls.filter(c => c.step === 'fact-check').map(c => items(c.prompt).map(i => i.label))).toEqual([['Story paragraph 2'], ['Update note']])
+    expect(fake.calls.filter(c => c.step === 'fact-check').map(c => items(c.prompt).map(i => i.label))).toEqual([['Story paragraph 2'], ['Update note 1']])
     expect(r.record.calls.map(c => c.step)).toEqual(['judge', 'update', 'note'])
+  })
+
+  it('offers the note lines code wrote from the records, each with the sections it bears on, dated only from its sentence', async () => {
+    const dated = (f: PoolFact) => ({ ...f, structured: { ...f.structured!, asOf: '2026-11-13' } })
+    const withDates = facts.map(f => (f.ref === 'S1F1' || f.ref === 'S5F2' ? dated(f) : f))
+    const fake = fakeDeps(defaults)
+    await updateArticle(input({ pool: { sources, facts: withDates } }), fake.deps)
+    const note = fake.calls.find(c => c.step === 'note')!.prompt
+    // A correction: the value now and the earlier one as reported; no date, since neither sentence states November 13
+    expect(offeredLines(note)).toEqual({ L1: { sections: 'Story paragraph 2', text: CORRECTION } })
+    // The judge reads each fact's as-of, so a different count for a later moment reads as a newer value
+    const judge = fake.calls.find(c => c.step === 'judge')!.prompt
+    expect(judge).toContain('<FACT id="S5F2" outlet="Agency" date="2026-11-20" as_of="2026-11-13">')
+    expect(judge).toContain('<FACT id="S1F1" outlet="Member" date="2026-11-14" as_of="2026-11-13">')
+    expect(judge).toMatch(/<FACT id="S0F1" outlet="News" date="2026-11-14" as_of="unknown">/)
+  })
+
+  it('writes a line for a figure found since, and serves the fixed sentence after a note that names not every change', async () => {
+    const fake = fakeDeps({
+      ...defaults,
+      judge: judging({ sections: [{ label: 'Story paragraph 1', verdict: 'substantially_different', factIds: ['S5F1'], reason: 'Now 3.1 million.' }] }),
+      update: repairing({ label: 'Story paragraph 1', text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] }),
+      note: choosing(['L1'], false),
+    })
+    const r = await updateArticle(input(), fake.deps)
+    expect(r.outcome).toBe('updated')
+    const note = fake.calls.find(c => c.step === 'note')!.prompt
+    expect(offeredLines(note).L1).toEqual({ sections: 'Story paragraph 1', text: 'The agency put area burned in Sumatra at 3.1 million hectares.' })
+    expect(r.next!.note.text).toBe(`The agency put area burned in Sumatra at 3.1 million hectares. ${OTHER_DETAILS}`)
+    expect(r.record.note).toMatchObject({ text: r.next!.note.text, fallback: false, factIds: ['S5F1'] })
+  })
+
+  it('rewrites the opening paragraph for a turning point the judge names while it leaves every section unchanged', async () => {
+    const fake = fakeDeps({
+      ...defaults,
+      judge: judging({ turningPoints: [{ factId: 'S5F1', reason: 'The fires spread to 3.1 million hectares.' }] }),
+      update: repairing({ label: 'Story paragraph 1', text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] }),
+    })
+    const r = await updateArticle(input(), fake.deps)
+    expect(r.outcome).toBe('updated')
+    expect(r.record.judgments.find(j => j.label === 'Story paragraph 1')).toMatchObject({ outcome: 'rewrite', founding: ['S5F1'] })
+    const update = fake.calls.find(c => c.step === 'update')!.prompt
+    const repairs = update.slice(update.lastIndexOf('<REPAIRS>'), update.lastIndexOf('</REPAIRS>'))
+    expect(repairs).toContain('a turning point since the story (S5F1): The fires spread to 3.1 million hectares.; say where the development stands now')
+    expect(r.next!.article.story[0]).toEqual({ text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] })
+  })
+
+  it("offers no line code's copying check refuses: a long statement repeats its own fact's words", async () => {
+    const long = 'Officials said the smoke closed schools across three provinces and kept thousands of children at home for a week.'
+    const withLong = [...facts, fact('S5F3', long)]
+    const fake = fakeDeps({
+      ...defaults,
+      update: repairing({ label: 'Story paragraph 2', text: 'Smoke closed 12 schools.', factIds: ['S5F2', 'S5F3'] }),
+    })
+    const r = await updateArticle(input({ pool: { sources, facts: withLong }, fresh: new Set(['S5F1', 'S5F2', 'S5F3']) }), fake.deps)
+    const note = fake.calls.find(c => c.step === 'note')!.prompt
+    expect(Object.values(offeredLines(note)).map(l => l.text)).toEqual([CORRECTION])
+    expect(r.record.note).toMatchObject({ text: CORRECTION, fallback: false })
+    expect(r.record.note!.problems.length).toBeGreaterThan(0)
+    expect(r.record.note!.problems.every(p => /^not offered: "Officials said .*" repeats \d+ words in a row/.test(p))).toBe(true)
+
+    // Only such lines: the fixed line, no call for the note
+    const only = fakeDeps({
+      ...defaults,
+      judge: judging({ sections: [{ label: 'Story paragraph 2', verdict: 'substantially_different', factIds: ['S5F3'], reason: 'Wider.' }] }),
+      update: repairing({ label: 'Story paragraph 2', text: 'Smoke closed 12 schools.', factIds: ['S5F3'] }),
+    })
+    const none = await updateArticle(input({ pool: { sources, facts: withLong }, fresh: new Set(['S5F3']) }), only.deps)
+    expect(only.steps()).not.toContain('note')
+    expect(none.record.note).toMatchObject({ fallback: true })
+  })
+
+  it('drops a line the fact check flags and serves the rest, and serves the fixed line only when none is left', async () => {
+    const two = {
+      ...defaults,
+      judge: judging({
+        sections: [
+          { label: 'Story paragraph 1', verdict: 'substantially_different', factIds: ['S5F1'], reason: 'Now 3.1 million.' },
+          { label: 'Story paragraph 2', verdict: 'substantially_different', factIds: ['S5F2'], reason: 'Twelve.' },
+        ],
+      }),
+      update: repairing(
+        { label: 'Story paragraph 1', text: 'Fires burned 3.1 million hectares.', factIds: ['S5F1'] },
+        { label: 'Story paragraph 2', text: 'Smoke closed 12 schools.', factIds: ['S5F2'] },
+      ),
+      note: choosing(['L2', 'L1']),
+    }
+    const r = await updateArticle(input(), fakeDeps({ ...two, 'fact-check': checking(['Update note 2']) }).deps)
+    expect(r.next!.note.text).toBe(`The education ministry put schools closed by smoke at 12. ${OTHER_DETAILS}`)
+    expect(r.record.note).toMatchObject({ fallback: false, checked: 1, unsupported: 1, factIds: ['S5F2'] })
+    expect(r.record.note!.lines!.map(l => [l.served, l.problems.map(p => p.kind)])).toEqual([
+      [true, []],
+      [false, ['fact']],
+    ])
+
+    const none = await updateArticle(input(), fakeDeps({ ...two, 'fact-check': checking(['Update note 1', 'Update note 2']) }).deps)
+    expect(none.next!.note.text).toBe('Updated: Story paragraph 1 and Story paragraph 2 rewritten after new reporting from Agency.')
+    expect(none.record.note).toMatchObject({ fallback: true, checked: 1, unsupported: 1 })
+    expect(none.record.note!.lines!.every(l => !l.served)).toBe(true)
+
+    // The model saying every change is named does not hold when a changed page section rests on no line served
+    const one = await updateArticle(input(), fakeDeps({ ...two, note: choosing(['L1']) }).deps)
+    expect(one.next!.note.text).toBe(`The agency put area burned in Sumatra at 3.1 million hectares. ${OTHER_DETAILS}`)
+    const both = await updateArticle(input(), fakeDeps(two).deps)
+    expect(both.next!.note.text).toBe(
+      'The education ministry put schools closed by smoke at 12. The agency put area burned in Sumatra at 3.1 million hectares.',
+    )
   })
 
   it("cites the note's sources under the ids the projection gives them where the version before gave a pool id to another source", async () => {
@@ -290,44 +434,40 @@ describe('updateArticle', () => {
     expect(repairs.slice(repairs.lastIndexOf('<REPAIRS>'))).toContain('check it against the rewritten opening paragraph')
   })
 
-  it('falls back to the fixed line when the note fails its checks twice', async () => {
-    const fake = fakeDeps({ ...defaults, note: noting('The ministry said “only 12” schools closed.', ['S5F2']) })
-    const r = await updateArticle(input(), fake.deps)
-    expect(r.next!.note.text).toBe('Updated: Story paragraph 2 rewritten after new reporting from Agency.')
-    // The code's checks failed it both times, so production's fact check never ran on it
-    expect(r.record.note).toEqual({
-      text: r.next!.note.text,
-      fallback: true,
-      problems: ['quotes words; an Update has no quotation marks'],
-      checked: 0,
-      copied: 0,
-      unsupported: 0,
-    })
-    expect(fake.steps().filter(s => s === 'note')).toHaveLength(2)
-    expect(fake.calls[fake.calls.length - 1]!.prompt).toContain('<PREVIOUS>')
+  it('falls back to the fixed line when the model chooses no line it was offered, or there is none to offer', async () => {
+    const FIXED = 'Updated: Story paragraph 2 rewritten after new reporting from Agency.'
+    for (const note of [choosing([]), choosing(['L7'])]) {
+      const fake = fakeDeps({ ...defaults, note })
+      const r = await updateArticle(input(), fake.deps)
+      expect(r.next!.note.text).toBe(FIXED)
+      expect(r.record.note).toMatchObject({ fallback: true, problems: ['no line chosen'], checked: 0 })
+      // No line served, so production's fact check never ran on one
+      expect(fake.calls.filter(c => c.step === 'fact-check')).toHaveLength(1)
+    }
+    // A fact found since whose statement quotes words gives no line: no call
+    const quoting = facts.map(f => (f.ref === 'S5F2' ? { ...f, structured: null, statement: 'Officials said “only 12” schools closed.' } : f))
+    const fake = fakeDeps(defaults)
+    const r = await updateArticle(input({ pool: { sources, facts: quoting } }), fake.deps)
+    expect(r.record.note).toMatchObject({ text: FIXED, fallback: true, problems: ['no fact found since gives a line'] })
+    expect(fake.steps()).not.toContain('note')
   })
 
-  it('counts the notes the checks ran on and those a copying check flagged', async () => {
-    let round = 0
-    const copyingOnce: Answer = prompt => {
+  it('counts a note a copying check flagged, its line dropped', async () => {
+    const copying: Answer = prompt => {
       const answer = checking()(prompt) as FactCheck
-      if (!prompt.includes('label="Update note"') || round++ > 0) return answer
+      if (!prompt.includes('label="Update note 1"')) return answer
       return { items: answer.items.map(i => ({ ...i, copiedSentence: 'S5F2' })) }
     }
-    const r = await updateArticle(input(), fakeDeps({ ...defaults, 'fact-check': copyingOnce }).deps)
-    expect(r.record.note).toMatchObject({ fallback: false, checked: 2, copied: 1, unsupported: 0 })
+    const r = await updateArticle(input(), fakeDeps({ ...defaults, 'fact-check': copying }).deps)
+    expect(r.record.note).toMatchObject({ fallback: true, checked: 1, copied: 1, unsupported: 0 })
+    expect(r.record.note!.lines![0]).toMatchObject({ served: false, problems: [{ kind: 'copying' }] })
   })
 
-  it('counts the notes the fact check found unsupported, the fixed line served after them', async () => {
-    const r = await updateArticle(input(), fakeDeps({ ...defaults, 'fact-check': checking(['Update note']) }).deps)
-    expect(r.next!.note.text).toBe('Updated: Story paragraph 2 rewritten after new reporting from Agency.')
-    expect(r.record.note).toMatchObject({ fallback: true, checked: 2, copied: 0, unsupported: 2 })
-
-    // A failed fact-check call is a problem with the note, not a verdict that it is unsupported
-    let calls = 0
-    const failingOnNote: Answer = prompt => (prompt.includes('label="Update note"') && calls++ === 0 ? null : checking()(prompt))
+  it('takes a failed fact-check call on the note as a problem of every line, not a verdict that one is unsupported', async () => {
+    const failingOnNote: Answer = prompt => (prompt.includes('label="Update note 1"') ? null : checking()(prompt))
     const failed = await updateArticle(input(), fakeDeps({ ...defaults, 'fact-check': failingOnNote }).deps)
-    expect(failed.record.note).toMatchObject({ fallback: false, checked: 2, unsupported: 0 })
+    expect(failed.record.note).toMatchObject({ fallback: true, checked: 1, unsupported: 0 })
+    expect(failed.record.note!.lines![0]!.problems).toEqual([{ problem: 'fact-check: error', kind: 'failed' }])
   })
 
   it('ends on the budget when a call is skipped, and as a technical failure when one fails', async () => {

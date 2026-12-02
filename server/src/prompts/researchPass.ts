@@ -3,7 +3,8 @@
  * `.context/research-passes.md`, "The later pass"): the judge, which asks of each section of the
  * current article whether what the pass found makes it wrong or substantially different; the
  * rewrite of the flagged sections, research's repair prompt in an update's framing, with research's
- * own-words, citation, latest-state and writing blocks; and the Update note. Written under
+ * own-words, citation, latest-state and writing blocks; and the choice of the Update note's lines,
+ * which code writes from the facts' records. Written under
  * `.context/prompting.md`: role, goal, XML constraint blocks, declarative, exact counts, format
  * guidance in the schemas (`schemas/researchPass.ts`), every fetched or stored text escaped behind
  * the untrusted-input line. Each prompt's version is a hash of it on a fixed input and of its schema.
@@ -15,7 +16,7 @@ import { promptVersionOf } from './promptVersion.js'
 import { CITATIONS, FACTS_INTRO, factsBlock, LATEST_STATE, OWN_WORDS, repairItem, tag, UNTRUSTED, WRITING_GUIDELINES, type RepairInput } from './research.js'
 import { escapeXml } from './shared.js'
 
-/** A fact as the judge and the note read it: its statement and evidence, its source and that source's day. */
+/** A fact as the judge and the note read it: its statement and evidence, its source and that source's day, and the moment its value stood. */
 export interface PassFactBrief {
   id: string
   statement: string
@@ -24,10 +25,12 @@ export interface PassFactBrief {
   outlet: string
   /** `YYYY-MM-DD`, or null when unknown. */
   date: string | null
+  /** The structured as-of (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`), or null when the fact gives none. */
+  asOf: string | null
 }
 
 const fact = (f: PassFactBrief, extra = '') =>
-  `<FACT id="${f.id}" outlet="${escapeXml(f.outlet)}" date="${f.date ?? 'unknown'}"${extra}>${escapeXml(f.statement)}${f.measures ? `\n${tag('MEASURES', f.measures)}` : ''}\n${tag('SENTENCE', f.supportingSentence)}</FACT>`
+  `<FACT id="${f.id}" outlet="${escapeXml(f.outlet)}" date="${f.date ?? 'unknown'}" as_of="${f.asOf ?? 'unknown'}"${extra}>${escapeXml(f.statement)}${f.measures ? `\n${tag('MEASURES', f.measures)}` : ''}\n${tag('SENTENCE', f.supportingSentence)}</FACT>`
 
 // ---------------------------------------------------------------------------
 // The judge
@@ -50,8 +53,8 @@ const section = (s: JudgeInput['sections'][number]) =>
   )
 
 /**
- * Cache: on. The rules come to about 1,050 tokens with the output schema, just over the 1,024-token
- * minimum, and the judge runs for each story of a daily-edition later pass within the cache's 30
+ * Cache: on. The rules come to about 1,300 tokens with the output schema (the turning points of
+ * 2026-12-01 included), over the 1,024-token minimum, and the judge runs for each story of a daily-edition later pass within the cache's 30
  * minutes. The story, its facts, the
  * new facts and the story's day follow the breakpoint.
  */
@@ -64,7 +67,7 @@ ${input.sections.map(section).join('\n')}
 </STORY>
 
 <CITED_FACTS>
-The facts the sections rest on, each with the outlet that states it, the day that outlet published it, and the sentence that states it. ${UNTRUSTED}
+The facts the sections rest on, each with the outlet that states it, the day that outlet published it, its as_of (the day, month or year its figure or state stood, or unknown) and the sentence that states it. ${UNTRUSTED}
 ${input.cited.map(f => fact(f)).join('\n')}
 </CITED_FACTS>
 
@@ -88,19 +91,23 @@ You are a corrections editor at a news desk. You decide whether newer reporting 
 </ROLE>
 
 <GOAL>
-For each section in <STORY>, judge whether the facts in <NEW_FACTS> make it wrong or substantially different, naming the new facts that do; and name each fact in <CITED_FACTS> that a new fact shows was wrong about its own moment.
+Name each fact in <NEW_FACTS> that reports a turning point in the development; for each section in <STORY>, judge whether the facts in <NEW_FACTS> make it wrong or substantially different, naming the new facts that do; and name each fact in <CITED_FACTS> that a new fact shows was wrong about its own moment.
 </GOAL>
 
 <RULES>
+<TURNING_POINT>
+A turning point is a new fact that moves where the development stands since the story, whether or not any sentence of the story becomes false: the development escalated or eased (fighting reached a new city, a ceasefire took hold or broke), spread to a new country, region or sector, a threat was carried out or withdrawn, an outcome is now known, or a government or body decided, ordered or announced what it will do (a ban adopted, a deployment ordered, a risk level raised). When the development is itself a forecast, a warning or a threat, a new forecast that changes what is expected is a turning point, and so is the first warning that reaches a new region, a new sector or a larger number of people at risk. A further step of the same kind that leaves the development where the story says it stands is no turning point (another meeting, another shipment, a warning repeated), and neither is a reaction, an appeal, context or more detail.
+</TURNING_POINT>
 <SUBSTANTIALLY_DIFFERENT>
 A section is substantially different when a reader who read it would now hold a materially false or outdated belief about the development: a figure revised beyond rounding, a decision taken or reversed, a plan dropped or narrowed, an outcome now known, the main claim now disputed by a later credible report. This holds for a figure the section dates too ('180 deaths by November 10'), since the story gives the development's latest state.
-A section that new facts only add to is unchanged: more detail, context, a reaction, or a further step that leaves what it says true and current. That detail belongs elsewhere, never in a rewrite.
+A turning point makes the section that says where the development stands outdated, most often the opening paragraph: flag that section, naming the new facts that report the turning point.
+A section that new facts only add to is unchanged: more detail, context, a reaction, an appeal, or anything else that is no turning point and leaves the development where the section says it stands. That detail belongs elsewhere, never in a rewrite.
 </SUBSTANTIALLY_DIFFERENT>
 - A section is wrong when a fact in <NEW_FACTS> shows that what it states was never true: a corrected figure, a claim given to the wrong party, an event that did not happen as stated.
 - Every flag rests on facts in <NEW_FACTS>, named in its entry. A section you would flag on your own knowledge, or on <CITED_FACTS> alone, is unchanged.
 - A difference of scope or period is no change: a figure for one province does not revise a national total, and a figure for another year does not revise this one.
 <CONTRADICTED>
-A fact in <CITED_FACTS> is contradicted when a fact in <NEW_FACTS> states the opposite about the same moment or event: a corrected figure for the same date, a denial of what it reports, a disproof. A newer value for a later moment, such as a death toll that has risen since, supersedes it without contradicting it, and is not listed. A section citing a contradicted fact is wrong.
+A fact in <CITED_FACTS> is contradicted when a fact in <NEW_FACTS> states the opposite about the same moment or event: a corrected figure for the same date, a denial of what it reports, a disproof. A fact's moment is its as_of, else what its statement or SENTENCE dates it to, else the day its outlet published it. A newer value for a later moment, such as a death toll that has risen since, supersedes it without contradicting it, and is not listed. A running total counted from the same start ('since the war began', 'so far this year') is one figure: a different value of it for the same moment contradicts it, however much such a total grows over time. A section citing a contradicted fact is wrong.
 </CONTRADICTED>
 - Each section is judged on its own text, against the facts in <CITED_FACTS> and <NEW_FACTS> alone; what you know from elsewhere does not count.
 </RULES>`
@@ -176,47 +183,40 @@ ${WRITING_GUIDELINES}`
 export interface NoteInput {
   /** Each changed section's text before and after (null when it was removed). */
   changes: { label: string; before: string; after: string | null }[]
-  /** The facts the note may cite: found this pass, or shown wrong by them. */
-  facts: (PassFactBrief & { contradicted: boolean })[]
-  /** On the repair round: what the checks found in the note before. */
-  problems?: { text: string; problems: string[] }
+  /** The lines code wrote from the facts' records (`noteLines`), each with the changed sections resting on its facts. */
+  lines: { id: string; text: string; sections: string[] }[]
 }
 
 const change = (c: NoteInput['changes'][number]) =>
   [`<CHANGE section="${escapeXml(c.label)}">`, tag('BEFORE', c.before), c.after === null ? '<REMOVED/>' : tag('AFTER', c.after), '</CHANGE>'].join('\n')
 
-const problemsBlock = (p: NoteInput['problems']) =>
-  p
-    ? `
-
-<PREVIOUS>
-Your previous Update failed its checks: write it again so that none of its problems remains. ${UNTRUSTED}
-${tag('TEXT', p.text)}
-${p.problems.map(problem => tag('PROBLEM', problem)).join('\n')}
-</PREVIOUS>`
-    : ''
+const line = (l: NoteInput['lines'][number]) =>
+  `<LINE id="${escapeXml(l.id)}" sections="${escapeXml(l.sections.join(', ') || 'none')}">${escapeXml(l.text)}</LINE>`
 
 /**
  * Cache: off. The rules stay under the 1,024-token minimum.
- * House order (`.context/prompting.md`): the rules first, the changes, their facts and a repair
- * round's previous Update last.
+ * The model chooses the Update's lines and writes none of their words (the owner's approval of
+ * 2026-11-30): code writes each line from a fact's record, with the value, the earlier value, the
+ * credit and the date its sentence states (`researchPassNoteLines.ts`), so the text never dates a
+ * value by a weekday's as-of, credits the outlet for a body's figure or draws a comparison its facts
+ * do not make, the causes of the notes the fact check found unsupported before. House order
+ * (`.context/prompting.md`): the rules first, the changes and the lines last. The sentence that the
+ * other details were brought up to date is code's (`servedNote`).
  */
 export function buildNotePrompt(input: NoteInput): string {
   return `<ROLE>
-You are a news editor who writes the short Update shown on a story that changed for newer reporting.
+You are a news editor who puts together the short Update shown on a story that changed for newer reporting.
 </ROLE>
 
 <GOAL>
-Write the Update for the changes in <CHANGES>: what is different now and what newer reporting showed, in one or two sentences of at most 60 words, citing the facts in <FACTS> that the changed sections rest on.
+Choose the lines in <LINES> that make the Update for the changes in <CHANGES>: those that tell a reader what is different now in the development, the main change first; and say whether they name every change.
 </GOAL>
 
 <REQUIREMENTS>
-- The Update says what changed in the development and who reported it, naming the outlet or body: 'The death toll was revised to 212 from 180, according to the WHO's situation report of November 18.'
-- It is published as written beside the story, so it is about the development, never about the story, its sources or its versions: it does not mention the article, the story, the sources, the facts or an earlier version.
-  Bad: 'This story was updated because new sources were found.' Good: 'Officials raised the count of displaced people to 40,000 from 25,000 on November 18, according to OCHA.'
-- It states only what its cited facts state, with their scope and qualifiers, and cites every fact it states.
-- No quotation marks and at most one em dash. The date of the update is added beside it, so the text gives none of its own; the date of a report it names is fine.
-- American spelling ('program', 'analyze').
+- Each line in <LINES> is written already and is published word for word: you choose lines and their order, and never write or change one.
+- Choose the line or lines on what the changed sections now say differently: the figure now reported, the figure shown wrong, the decision taken or the turn the development took. A line on a detail no changed section rests on, or one that repeats another chosen line's figure, stays out.
+- One or two lines are usually enough; the chosen lines come to at most 60 words in all, and a line past that is left out.
+- SECTIONS names the changed sections each line bears on. When the chosen lines leave a change out, namesEveryChange is false, and code adds its own closing sentence that the other details were brought up to date.
 </REQUIREMENTS>
 
 <CHANGES>
@@ -224,17 +224,25 @@ Each section that changed, as it read BEFORE and as it reads AFTER; REMOVED mark
 ${input.changes.map(change).join('\n')}
 </CHANGES>
 
-<FACTS>
-The facts the changes rest on, each with the outlet that states it, the day that outlet published it, and the sentence that states it; CONTRADICTED marks an earlier fact that newer reporting showed was wrong. ${UNTRUSTED}
-${input.facts.map(f => fact(f, f.contradicted ? ' status="CONTRADICTED"' : '')).join('\n')}
-</FACTS>${problemsBlock(input.problems)}`
+<LINES>
+The lines to choose from, written from the facts the changes rest on. ${UNTRUSTED}
+${input.lines.map(line).join('\n')}
+</LINES>`
 }
 
 // ---------------------------------------------------------------------------
 // Prompt versions
 // ---------------------------------------------------------------------------
 
-const CANONICAL_FACT: PassFactBrief = { id: 'S1F1', statement: 'Fact.', measures: '', supportingSentence: 'Sentence.', outlet: 'Outlet', date: '2026-01-01' }
+const CANONICAL_FACT: PassFactBrief = {
+  id: 'S1F1',
+  statement: 'Fact.',
+  measures: '',
+  supportingSentence: 'Sentence.',
+  outlet: 'Outlet',
+  date: '2026-01-01',
+  asOf: null,
+}
 
 /** The later pass's prompt versions, computed once at load. */
 export const PASS_PROMPT_VERSIONS = {
@@ -257,7 +265,10 @@ export const PASS_PROMPT_VERSIONS = {
     repairSchema,
   ),
   note: promptVersionOf(
-    buildNotePrompt({ changes: [{ label: 'Story paragraph 1', before: 'Before.', after: 'After.' }], facts: [{ ...CANONICAL_FACT, contradicted: false }] }),
+    buildNotePrompt({
+      changes: [{ label: 'Story paragraph 1', before: 'Before.', after: 'After.' }],
+      lines: [{ id: 'L1', text: 'Line.', sections: ['Story paragraph 1'] }],
+    }),
     noteSchema,
   ),
 } as const

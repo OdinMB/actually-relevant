@@ -13,10 +13,10 @@ import { config } from '../config.js'
 import type { Prompt } from '../lib/promptCache.js'
 import { sanitizedError } from '../lib/runErrors.js'
 import { buildFactCheckPromptParts } from '../prompts/research.js'
-import { buildJudgePromptParts, buildNotePrompt, buildUpdateRewritePromptParts, type NoteInput, type PassFactBrief } from '../prompts/researchPass.js'
+import { buildJudgePromptParts, buildNotePrompt, buildUpdateRewritePromptParts, type PassFactBrief } from '../prompts/researchPass.js'
 import { factCheckSchema, repairSchema } from '../schemas/research.js'
 import { judgeSchema, noteSchema, type JudgeAnswer } from '../schemas/researchPass.js'
-import { renameCited, sourceRenames, versionArticle, withFrozen } from './articleVersions.js'
+import { isPageSection, renameCited, sourceRenames, versionArticle, withFrozen } from './articleVersions.js'
 import {
   draftItems,
   dropFailing,
@@ -47,13 +47,17 @@ import {
   demotions,
   fallbackNote,
   NOTE_LABEL,
+  NOTE_MAX_WORDS,
+  noteFacts,
   rewriteTargets,
+  servedNote,
   versionChanges,
   type Demotion,
   type Demotions,
   type RuleFact,
   type SectionJudgment,
 } from './researchPassUpdate.js'
+import { fitLines, noteLines, type LineFact, type NoteLine } from './researchPassNoteLines.js'
 import { repairTargets, storyItems, withRepairs } from './researchRepair.js'
 
 /** The later pass's own steps; its checks and repair rounds are research's (`fact-check`, `rewrite`, `derive`). */
@@ -102,13 +106,25 @@ export interface UpdateRecord {
   /** The section an `update_failed` failed on. */
   failedOn: string | null
   /**
-   * The note served, whether it is the fixed line, what the checks found on the last note written,
-   * and of the notes written, how many the fact check and copying checks ran on (`checked`), how
-   * many of those a copying check flagged (`copied`: the eval's copying bar) and how many the fact
-   * check found unsupported (`unsupported`: its "none unsupported" bar, a round repaired after
-   * included). A record stored before `unsupported` reads it as absent.
+   * The note served, whether it is the fixed line, what the checks found, and of the notes written,
+   * how many the fact check and copying checks ran on (`checked`), how many of those a copying check
+   * flagged in any line (`copied`: the eval's copying bar) and how many the fact check found
+   * unsupported in any line, before the drop (`unsupported`). Since 2026-11-30 a note is made of
+   * lines code wrote and the model chose: `lines` holds each chosen line with its checks' problems
+   * and whether it was served (a flagged line is dropped), `factIds` the served note's facts. A
+   * record stored before reads `unsupported`, `lines` and `factIds` as absent; one stored before the
+   * lines counted every note round written.
    */
-  note: { text: string; fallback: boolean; problems: string[]; checked: number; copied: number; unsupported?: number } | null
+  note: {
+    text: string
+    fallback: boolean
+    problems: string[]
+    checked: number
+    copied: number
+    unsupported?: number
+    factIds?: string[]
+    lines?: CheckedLine[]
+  } | null
   /** Why the step failed, safe to store. */
   error: string | null
 }
@@ -153,14 +169,22 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const sources = new Map(input.pool.sources.map(s => [s.ref, s]))
   const brief = (f: PoolFact): PassFactBrief => {
     const s = sources.get(f.sourceRef)
-    return { id: f.ref, statement: f.statement, measures: f.measures, supportingSentence: f.supportingSentence, outlet: s?.outlet ?? '', date: s?.date ?? null }
+    return {
+      id: f.ref,
+      statement: f.statement,
+      measures: f.measures,
+      supportingSentence: f.supportingSentence,
+      outlet: s?.outlet ?? '',
+      date: s?.date ?? null,
+      asOf: f.structured?.asOf ?? null,
+    }
   }
   const rule = (fs: PoolFact[]) => new Map<string, RuleFact>(fs.map(f => [f.ref, { measures: f.measures, asOf: f.structured?.asOf ?? null }]))
   const fresh = input.pool.facts.filter(f => input.fresh.has(f.ref) && usable(f) && sources.get(f.sourceRef)?.origin !== 'earlier')
   const old = input.pool.facts.filter(f => !input.fresh.has(f.ref) && usable(f))
 
   // The judge, when the pass found anything: nothing new can make a section wrong
-  let judged: JudgeAnswer = { sections: [], contradicted: [] }
+  let judged: JudgeAnswer = { turningPoints: [], sections: [], contradicted: [] }
   if (fresh.length > 0) {
     const items = draftItems(article)
     const citedIds = new Set(items.flatMap(i => i.factIds))
@@ -189,7 +213,7 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const pool = { sources: input.pool.sources, facts: input.pool.facts.map(f => (demotedNow.has(f.ref) ? { ...f, status: 'demoted' as const } : f)) }
   const demoted = new Map(pool.facts.filter(f => f.status === 'demoted').map(f => [f.ref, demotedNow.get(f.ref)?.reason ?? earlierReason(f)]))
   const freshRefs = new Set(fresh.map(f => f.ref))
-  const plan = rewriteTargets(article, judged.sections, { fresh: freshRefs, demoted })
+  const plan = rewriteTargets(article, judged.sections, { fresh: freshRefs, demoted }, judged.turningPoints)
   record.judgments = plan.judgments
   if (plan.targets.length === 0) return done('unchanged')
 
@@ -252,7 +276,26 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
   const { changes, frozen } = versionChanges({ article, research: input.version.research }, { article: final, research: built }, dropped)
   if (changes.length === 0) return done('unchanged')
 
-  const written = await writeNote({ article: final, changes, plan: plan.judgments, fresh: freshRefs, demoted, demotedNow, pool, ctx, call, research }, record)
+  const contradictors = new Map(
+    pool.facts.filter(f => f.status === 'demoted').map(f => [f.ref, demotedNow.get(f.ref)?.contradictedBy ?? f.drop?.contradictedBy ?? []]),
+  )
+  const written = await writeNote(
+    {
+      before: article,
+      article: final,
+      changes,
+      plan: plan.judgments,
+      fresh: freshRefs,
+      contradictors,
+      demotedNow,
+      superseded: d.superseded,
+      pool,
+      ctx,
+      call,
+      research,
+    },
+    record,
+  )
   // The note cites by the pool's ids, as the rebuilt sections do: both take the same new ids where the
   // version before gave one to another source, and the version lists the note's sources with its own
   const next = { ...built, sources: [...built.sources, ...written.sources.filter(s => !built.sources.some(b => b.id === s.id))] }
@@ -268,12 +311,16 @@ interface CitedNote {
 }
 
 interface NoteContext {
+  /** The article before this update, whose rewritten sections' facts the note may cite for what changed. */
+  before: Article
   article: Article
   changes: VersionChange[]
   plan: SectionJudgment[]
   fresh: ReadonlySet<string>
-  demoted: ReadonlyMap<string, string>
+  /** Every demoted fact of the pool, with the facts that contradicted it. */
+  contradictors: ReadonlyMap<string, readonly string[]>
   demotedNow: ReadonlyMap<string, Demotion>
+  superseded: Demotions['superseded']
   pool: Pick<Pool, 'sources' | 'facts'>
   ctx: CheckContext
   call: LaterCall
@@ -281,103 +328,169 @@ interface NoteContext {
 }
 
 /**
- * The Update note: what changed and why, from the changes and the facts they rest on (those the
- * changed sections cite now, and the demoted facts they cited), checked in code (`checkNote`), by
- * research's fact check and by both copying checks, with one repair round; a note that still fails,
- * or that the budget or a failed call leaves unwritten, is the fixed line (`fallbackNote`).
+ * The Update note: lines code writes from the records of the facts the changes rest on (`noteFacts`,
+ * then `noteLines`: the value now, the earlier value, the credit and the date each fact's sentence
+ * states), of which the model chooses some and their order (`buildNotePrompt`), at most
+ * `NOTE_MAX_WORDS` words (`fitLines`). Each chosen line then goes through research's fact check and
+ * both copying checks as an item of its own, and **a line any check flags is dropped**, the rest
+ * served (the owner's approval of 2026-11-30); the note is the fixed line (`fallbackNote`) only when no
+ * line is left, when what is left fails the code checks (`checkNote`), when there is no line to choose
+ * or the budget or a failed call leaves none chosen. A note that names not every change, or lost a
+ * line, is served with code's closing sentence (`servedNote`), which no check reads.
  */
 async function writeNote(n: NoteContext, record: UpdateRecord): Promise<CitedNote> {
-  const items = new Map(draftItems(n.article).map(i => [i.label, i]))
-  const after = n.changes.filter(c => c.after !== null).flatMap(c => items.get(c.section)?.factIds ?? [])
+  const now = new Map(draftItems(n.article).map(i => [i.label, i]))
+  const was = new Map(draftItems(n.before).map(i => [i.label, i]))
+  const rewritten = n.changes.filter(c => c.after !== null)
   const founding = n.plan.flatMap(j => j.founding)
-  const offered = [...new Set([...after, ...founding.filter(ref => n.demoted.has(ref))])]
+  const links = noteFacts({
+    after: rewritten.flatMap(c => now.get(c.section)?.factIds ?? []),
+    founding,
+    before: rewritten.flatMap(c => was.get(c.from)?.factIds ?? []),
+    demoted: n.contradictors,
+    superseded: n.superseded,
+  })
+  const offered = links.map(l => l.ref)
   const byRef = new Map(n.pool.facts.map(f => [f.ref, f]))
   const sources = new Map(n.pool.sources.map(s => [s.ref, s]))
-  const facts: NoteInput['facts'] = offered.flatMap(ref => {
-    const f = byRef.get(ref)
+  const facts: LineFact[] = links.flatMap(l => {
+    const f = byRef.get(l.ref)
     const s = f && sources.get(f.sourceRef)
     if (!f || !s) return []
     return [
       {
-        id: ref,
+        ref: l.ref,
         statement: f.statement,
-        measures: f.measures,
-        supportingSentence: f.supportingSentence,
+        support: f.supportingSentence,
         outlet: s.outlet,
-        date: s.date,
-        contradicted: n.demoted.has(ref),
+        record: f.structured,
+        fresh: n.fresh.has(l.ref),
+        corrects: l.corrects,
+        newerThan: l.newerThan,
       },
     ]
   })
+  // The changed sections resting on each fact: those citing it now or before, and those it founded
+  const resting = new Map<string, Set<string>>()
+  for (const c of n.changes) {
+    const refs = [
+      ...(c.after !== null ? (now.get(c.section)?.factIds ?? []) : []),
+      ...(was.get(c.from)?.factIds ?? []),
+      ...(n.plan.find(j => j.label === c.from)?.founding ?? []),
+    ]
+    for (const ref of refs) resting.set(ref, (resting.get(ref) ?? new Set()).add(c.section))
+  }
+  // A line code's own copying check refuses (a long statement repeats its fact's words) is not offered: it could only be dropped
+  const refused: string[] = []
+  const lines = noteLines(facts, ref => [...(resting.get(ref) ?? [])]).filter(l => {
+    const item: DraftItem = { part: 'note', label: NOTE_LABEL, text: l.text, cited: true, factIds: l.factIds }
+    const found = checkCopying([item], n.ctx.sources, config.research.copiedRunWords).problems
+    refused.push(...found.map(p => `not offered: "${l.text}" ${p.problem}`))
+    return found.length === 0
+  })
   // The note may cite the demoted facts it is offered, so its checks read them beside the usable ones
-  const view = researchView(n.pool, f => usable(f) || n.demoted.has(f.ref))
+  const view = researchView(n.pool, f => usable(f) || n.contradictors.has(f.ref))
   const checkFacts = citableFacts(view.sources, view.earlier)
-  const known = new Set(facts.map(f => f.id))
   const changes = n.changes.map(c => ({ label: c.section, before: c.before?.text ?? '', after: c.after?.text ?? null }))
   const cite = (text: string, factIds: string[]): CitedNote => {
     const built = buildResearchedStory({ draft: { story: [], whyThisMatters: [{ text, factIds }], caveats: [], quoteSourceId: '' }, ...view })
     return { note: built.whyThisMatters[0]!, sources: built.sources.filter(s => s.origin !== 'original') }
   }
-
-  let previous: NoteInput['problems']
   const counts = { checked: 0, copied: 0, unsupported: 0 }
-  for (let round = 0; round < 2; round++) {
-    const res = await n.call('note', noteSchema, buildNotePrompt({ changes, facts, ...(previous ? { problems: previous } : {}) }))
-    if (res.parsed === null) break
-    const text = withoutInlineIds(res.parsed.text).trim()
-    const factIds = [...new Set(res.parsed.factIds)]
-    const coded = checkNote({ text, factIds }, { known, fresh: n.fresh, demoted: new Set(n.demoted.keys()) })
-    const found = coded.length > 0 ? null : await checkedNote({ text, factIds }, checkFacts, n.ctx, n.research)
-    if (found === 'skipped') break
-    if (found) {
-      counts.checked++
-      if (found.problems.some(p => p.kind === 'copying')) counts.copied++
-      if (found.unsupported) counts.unsupported++
-    }
-    const problems = found ? found.problems.map(p => p.problem) : coded
-    if (problems.length === 0) {
-      record.note = { text, fallback: false, problems: [], ...counts }
-      return cite(text, factIds)
-    }
-    previous = { text, problems }
-    record.note = { text, fallback: true, problems, ...counts }
-  }
+  let checked: CheckedLine[] = []
 
   // The fixed line, citing the new or demoted facts the changed sections rest on, and naming their outlets
-  const newer = offered.filter(ref => n.fresh.has(ref) || n.demoted.has(ref))
-  const outletRefs = [...newer, ...founding.flatMap(ref => (n.fresh.has(ref) ? [ref] : (n.demotedNow.get(ref)?.contradictedBy ?? [])))]
-  const outlets = outletRefs.flatMap(ref => {
-    const f = byRef.get(ref)
-    return f && !n.demoted.has(ref) ? [sources.get(f.sourceRef)?.outlet ?? ''] : []
-  })
-  const text = fallbackNote(n.changes, outlets)
-  record.note = { text, fallback: true, problems: record.note?.problems ?? [], ...counts }
-  return cite(text, newer)
+  const fixed = (problems: string[]): CitedNote => {
+    const newer = offered.filter(ref => n.fresh.has(ref) || n.contradictors.has(ref))
+    const outletRefs = [...newer, ...founding.flatMap(ref => (n.fresh.has(ref) ? [ref] : (n.demotedNow.get(ref)?.contradictedBy ?? [])))]
+    const outlets = outletRefs.flatMap(ref => {
+      const f = byRef.get(ref)
+      return f && !n.contradictors.has(ref) ? [sources.get(f.sourceRef)?.outlet ?? ''] : []
+    })
+    const text = fallbackNote(n.changes, outlets)
+    record.note = { text, fallback: true, problems: [...refused, ...problems], ...counts, lines: checked }
+    return cite(text, newer)
+  }
+
+  if (lines.length === 0) return fixed(['no fact found since gives a line'])
+  const res = await n.call('note', noteSchema, buildNotePrompt({ changes, lines }))
+  if (res.parsed === null) return fixed([`note: ${res.outcome}`])
+  const fit = fitLines(lines, res.parsed.lines, NOTE_MAX_WORDS)
+  if (fit.kept.length === 0) return fixed(['no line chosen'])
+  const found = await checkedLines(fit.kept, checkFacts, n.ctx, n.research)
+  if (found === 'skipped') return fixed(['the budget skipped the fact check'])
+  counts.checked = 1
+  if (found.some(l => l.problems.some(p => p.kind === 'copying'))) counts.copied = 1
+  if (found.some(l => l.problems.some(p => p.kind === 'fact'))) counts.unsupported = 1
+  const kept = fit.kept.filter((_, i) => found[i]!.problems.length === 0)
+  checked = found.map((l, i) => ({ ...l, served: found[i]!.problems.length === 0 }))
+  const problems = found.flatMap(l => l.problems.map(p => `"${l.text}" ${p.problem}`))
+  if (kept.length === 0) return fixed(problems)
+  const text = kept.map(l => l.text).join(' ')
+  const factIds = [...new Set(kept.flatMap(l => l.factIds))]
+  const coded = checkNote({ text, factIds }, { known: new Set(facts.map(f => f.ref)), fresh: n.fresh, demoted: new Set(n.contradictors.keys()) })
+  if (coded.length > 0) {
+    checked = checked.map(l => ({ ...l, served: false }))
+    return fixed([...problems, ...coded])
+  }
+  // Every change named: the model says so, nothing chosen was left out or dropped, and each changed page section rests on a line served
+  const covered = new Set(kept.flatMap(l => l.sections))
+  const every =
+    res.parsed.namesEveryChange && !fit.trimmed && kept.length === fit.kept.length && n.changes.every(c => !isPageSection(c.section) || covered.has(c.section))
+  const served = servedNote(text, every)
+  record.note = { text: served, fallback: false, problems: [...refused, ...problems], ...counts, factIds, lines: checked }
+  return cite(served, factIds)
+}
+
+/** A note line as its checks left it: its text and facts, what they found, and whether it was served. */
+export interface CheckedLine {
+  text: string
+  factIds: string[]
+  /** `fact`: the fact check found it unsupported; `copying`: a copying check flagged it; `failed`: the fact-check call gave no answer. */
+  problems: { problem: string; kind: 'fact' | 'copying' | 'failed' }[]
+  served: boolean
 }
 
 /**
- * The note's fact check and both copying checks, as a story paragraph's: their problems, and whether
- * the fact check found the note unsupported (a failed call is a problem, not that verdict); `skipped`
- * when the budget skipped the call.
+ * Research's fact check and both copying checks on each line as an item of its own (labels "Update
+ * note 1", "Update note 2", …), in one fact-check call: each line's problems (a failed call is a
+ * problem of every line, not a verdict that it is unsupported); `skipped` when the budget skipped it.
  */
-async function checkedNote(
-  note: { text: string; factIds: string[] },
+async function checkedLines(
+  chosen: NoteLine[],
   facts: ReadonlyMap<string, CitableFact>,
   ctx: CheckContext,
   call: StepCaller,
-): Promise<{ problems: Pick<CitationProblem, 'problem' | 'kind'>[]; unsupported: boolean } | 'skipped'> {
-  const item: DraftItem = { part: 'note', label: NOTE_LABEL, text: note.text, cited: true, factIds: note.factIds }
-  const evidence = evidenceFor(note.factIds, facts)
-  const hints = numberHints(note.text, evidence)
+): Promise<Omit<CheckedLine, 'served'>[] | 'skipped'> {
+  const items = chosen.map((l, i) => {
+    const item: DraftItem = { part: 'note', label: `${NOTE_LABEL} ${i + 1}`, text: l.text, cited: true, factIds: l.factIds }
+    const evidence = evidenceFor(l.factIds, facts)
+    return { item, evidence, numberHints: numberHints(l.text, evidence) }
+  })
   const lines = sourceLines(ctx.sources)
-  const copying = checkCopying([item], ctx.sources, config.research.copiedRunWords)
+  const copying = checkCopying(
+    items.map(i => i.item),
+    ctx.sources,
+    config.research.copiedRunWords,
+  )
   const res = await call(
     'fact-check',
     factCheckSchema,
-    buildFactCheckPromptParts([{ label: NOTE_LABEL, text: note.text, facts: evidence, numbersNotFound: hints }], lines, [...facts.values()]),
+    buildFactCheckPromptParts(
+      items.map(i => ({ label: i.item.label, text: i.item.text, facts: i.evidence, numbersNotFound: i.numberHints })),
+      lines,
+      [...facts.values()],
+    ),
   )
   if (res.outcome === 'skipped') return 'skipped'
-  if (res.parsed === null) return { problems: [...copying.problems, { problem: `fact-check: ${res.outcome}`, kind: 'fact' }], unsupported: false }
-  const judged = judgedProblems(res.parsed, [{ item, evidence, numberHints: hints }], lines)
-  return { problems: [...copying.problems, ...judged], unsupported: judged.some(p => p.kind === 'fact') }
+  const judged = res.parsed === null ? [] : judgedProblems(res.parsed, items, lines)
+  return items.map(({ item }, i) => ({
+    text: chosen[i]!.text,
+    factIds: chosen[i]!.factIds,
+    problems: [
+      ...copying.problems.filter(p => p.label === item.label).map(p => ({ problem: p.problem, kind: 'copying' as const })),
+      ...judged.filter(p => p.label === item.label).map(p => ({ problem: p.problem, kind: p.kind })),
+      ...(res.parsed === null ? [{ problem: `fact-check: ${res.outcome}`, kind: 'failed' as const }] : []),
+    ],
+  }))
 }

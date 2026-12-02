@@ -3,6 +3,8 @@
  * read from its body alone, what it did cost, read from its answer, and the fetch `openAiFetch` sends
  * every attempt through, which reserves the first before the request leaves and settles the second
  * once it ends. With no guard installed, as in production, that fetch is the global `fetch` itself.
+ * An attempt that fails, or settles at its reservation, is noted with why for the eval call that
+ * watches its attempts (`lib/requestFailure.ts`).
  *
  * The worst case is an upper bound, never an estimate: every input token is at least one byte of the
  * request body (JSON escaping only adds bytes), plus `INPUT_OVERHEAD_TOKENS` for what the API adds
@@ -14,6 +16,7 @@
  */
 import { EMBEDDING_PRICES, costOf, modelPrice, type ModelId } from './apiPrices.js'
 import { tokensOf } from './llmUsage.js'
+import { failureOfAnswer, failureOfError, noteFailedAttempt, watchingAttempts } from './requestFailure.js'
 import {
   settledUsd,
   SPEND_CAP_REACHED_CODE,
@@ -130,7 +133,29 @@ async function hold(guard: SpendGuard, init: FetchInit, kind: OpenAiRequestKind 
   }
 }
 
-/** `fetch` with the spend cap in front of it, for one attempt of an OpenAI request. */
+/** How long a failed answer's body is waited for, for its note: an error body is short, and a stalled one is noted without it. */
+const FAILED_BODY_WAIT_MS = 2_000
+
+/** A failed answer's body, read from a copy so the SDK still gets it; '' when it cannot be read in time. */
+async function failedBody(res: Response): Promise<string> {
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<string>(resolve => {
+    timer = setTimeout(() => resolve(''), FAILED_BODY_WAIT_MS)
+  })
+  try {
+    return await Promise.race([res.clone().text(), late])
+  } catch {
+    return ''
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * `fetch` with the spend cap in front of it, for one attempt of an OpenAI request. An attempt that
+ * fails, or settles at its reservation for want of a usage to price it by, is noted for the eval call
+ * that watches its attempts (`lib/requestFailure.ts`), with why and what it settled at.
+ */
 export async function cappedFetch(input: FetchInput, init: FetchInit, kind: OpenAiRequestKind | null): Promise<Response> {
   const guard = spendGuard()
   if (!guard) return fetch(input, init)
@@ -141,20 +166,34 @@ export async function cappedFetch(input: FetchInput, init: FetchInit, kind: Open
   try {
     res = await fetch(input, init)
   } catch (err) {
-    held.settle(settledUsd(held.usd, null, null))
+    const usd = settledUsd(held.usd, null, null)
+    held.settle(usd)
+    noteFailedAttempt({ ...failureOfError(err), settledUsd: usd })
     throw err
   }
   if (!res.ok) {
-    held.settle(settledUsd(held.usd, res.status, null))
+    const usd = settledUsd(held.usd, res.status, null)
+    held.settle(usd)
+    if (watchingAttempts()) noteFailedAttempt({ ...failureOfAnswer(res.status, await failedBody(res)), settledUsd: usd })
     return res
   }
   // Read from a copy, so the SDK still gets the body; one that cannot be read settles at the reservation
+  const status = res.status
   void res
     .clone()
     .json()
     .then(
-      (json: unknown) => held.settle(settledUsd(held.usd, res.status, openAiAnswerUsd(bound, json))),
-      () => held.settle(held.usd),
+      (json: unknown) => {
+        const real = openAiAnswerUsd(bound, json)
+        const usd = settledUsd(held.usd, status, real)
+        held.settle(usd)
+        if (real === null)
+          noteFailedAttempt({ status, type: 'no usage', message: 'the answer reported no usage, so it settled at its reservation', settledUsd: usd })
+      },
+      (err: unknown) => {
+        held.settle(held.usd)
+        noteFailedAttempt({ ...failureOfError(err), status, type: 'unreadable answer', settledUsd: held.usd })
+      },
     )
   return res
 }

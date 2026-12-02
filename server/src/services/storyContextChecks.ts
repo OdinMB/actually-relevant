@@ -103,7 +103,7 @@ export function asOfWords(asOf: string): string {
 
 /**
  * The words of a fact's record as `renderFact` writes them. The prompts that describe the record quote
- * them as literals (`FACT_RECORD`, the record rule in `FACT_CHECK_RULES`), and the eval's planting
+ * them as literals (`FACT_RECORD`, the record rule in `FACT_CHECK_HEAD`), and the eval's planting
  * rules read them here.
  */
 export const RECORD_LABELS = {
@@ -145,11 +145,17 @@ export function renderFact(
   return fields.length > 0 ? `${statement} [${L.record}: ${fields.join('; ')}]` : statement
 }
 
+/**
+ * A fact's source words as every check is shown them: the passage around its support (a search
+ * fact's), else its supporting sentence. One reader, so no check and no eval can drift from another.
+ */
+export const sourceWords = (f: Pick<ContextFactData, 'passage' | 'supportingSentence'>): string => f.passage ?? f.supportingSentence
+
 /** As the checks show a fact in a box item's evidence: its statement and record (`renderFact`), with its source's words. */
 const asEvidence = (f: ContextFactData): PoolFact => ({
   id: f.ref,
   statement: renderFact(f),
-  supportingSentence: f.passage ?? f.supportingSentence,
+  supportingSentence: sourceWords(f),
   measures: fieldText(f.counted),
 })
 
@@ -172,7 +178,7 @@ export function factCheckItems(facts: ContextFactData[]): CheckedDraftItem[] {
   return facts.map(f => {
     const text = renderFact(f)
     const evidence: PoolFact[] = [
-      { id: f.ref, statement: '', supportingSentence: f.passage ?? f.supportingSentence, measures: '' },
+      { id: f.ref, statement: '', supportingSentence: sourceWords(f), measures: '' },
       ...publishedFact(f.source.id, f.source.outlet, f.source.date),
     ]
     return { item: cited(factLabel(f.ref), text, [f.ref]), evidence, numberHints: numberHints(text, evidence) }

@@ -5,8 +5,8 @@
  * a pipeline pass settles it once it is completed, skipped or failed, or still `running` past the
  * pass's stale rule (`passStaleBefore`: a restart cut it off). Editors' passes settle nothing.
  *
- * The step works only while its eval gate is open (`researchPassGate.ts`, closed until the owner
- * switches the step on, plan phase 6), the Tavily key is set and its job is enabled; the gate holds a story only
+ * The step works only while its eval gate is open (`researchPassGate.ts`, open since 2026-12-02), the
+ * Tavily key is set and its job is enabled; the gate holds a story only
  * then, for at most `config.research.pipeline.maxWaitMinutes` after it was selected. SELECT only.
  */
 import { Prisma } from '@prisma/client'

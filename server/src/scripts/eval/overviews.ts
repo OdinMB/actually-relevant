@@ -50,6 +50,7 @@ import 'dotenv/config'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { config } from '../../config.js'
+import { failedCallsSection } from './failedCalls.js'
 import { createEvalContext } from './models.js'
 import { OVERVIEW_FACT_SOURCES, parseOverviewOptions, type OverviewOptions, type OverviewStep } from './options.js'
 import { classifyDb, openReadOnlyDb, readOnlyStatus, type ReadOnlyDb } from './readOnlyDb.js'
@@ -67,6 +68,7 @@ import {
   UPDATE_INPUTS_VERSION,
 } from './overviews/contextInputs.js'
 import { estimateFactCheck } from './overviews/factCheck.js'
+import { firstPassesFile, readFirstPasses, savedFirstPasses, writeFirstPasses } from './overviews/firstPasses.js'
 import { loadFactFixtures, reusableFixtures, type FactFixtures } from './overviews/factFixtures.js'
 import { loadGapCandidates, runGapDraftStep, type GapDraftStepOptions } from './overviews/gapDraft.js'
 import { checkGapKeyFiles } from './overviews/gapKeyCheck.js'
@@ -193,6 +195,8 @@ async function main(): Promise<void> {
     // A rescore makes no call: its end-event judge is answered from the cache, or not at all
     cacheOnly: opts.cacheOnly || opts.rescore,
     externalSpendUsd: () => tavily.creditsRecorded() * TAVILY_USD_PER_CREDIT,
+    // Replaying saved first passes, a later-pass call or a note verdict that folder already made answers from its cache, read only
+    ...(opts.firstPasses !== undefined ? { baseCacheFile: join(resolve(opts.firstPasses), '.cache', 'calls.jsonl') } : {}),
   })
   const session = lazySession()
   const skipped: { step: string; reason: string }[] = []
@@ -284,11 +288,26 @@ async function main(): Promise<void> {
       budgetUsd: opts.budget,
       onDone: r => console.log(`context: ${r.slug} run ${r.run}: ${r.result.status}, ${r.result.outcome ?? 'no outcome'}, ${r.result.boxes.length} cards`),
     })
-    /** The `update` step's stories: the `pass-pool` step's first passes whenever it runs beside it (null before they ran), else the legacy import. */
-    const updateSource = (pooled: ReadonlyMap<string, UpdateStory | null> | null): UpdateSource =>
-      runs('pass-pool')
-        ? { kind: 'pool', slugs: passPoolStories(keyFiles, opts.half, opts.limit).slugs, stories: pooled }
+    /**
+     * The `update` step's stories: the `pass-pool` step's first passes whenever it runs beside it (null
+     * before they ran), those another run saved (`--first-passes`), else the legacy import.
+     */
+    const updateSource = (pooled: ReadonlyMap<string, UpdateStory | null> | null): UpdateSource => {
+      if (opts.firstPasses !== undefined) {
+        const saved = readFirstPasses(opts.firstPasses, opts.half)
+        console.log(`update: replaying ${saved.slugs.length} first passes saved in ${firstPassesFile(opts.firstPasses)}`)
+        return {
+          kind: 'pool',
+          slugs: saved.slugs,
+          stories: saved.stories,
+          scope: saved.scope,
+          saved: { folder: opts.firstPasses, ...(saved.limit !== undefined ? { limit: saved.limit } : {}) },
+        }
+      }
+      return runs('pass-pool')
+        ? { kind: 'pool', slugs: passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories).slugs, stories: pooled, scope: opts.poolStories }
         : { kind: 'legacy', stories: updateStories }
+    }
     const updateOptions = (dryRun: boolean, source: UpdateSource): UpdateStepOptions => ({
       ctx,
       files: keyFiles,
@@ -342,9 +361,13 @@ async function main(): Promise<void> {
         )
       }
       if (runs('pass-pool')) {
-        const { slugs, mustEntries } = passPoolStories(keyFiles, opts.half, opts.limit)
+        const { slugs, mustEntries } = passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories)
+        const which =
+          opts.poolStories === 'update'
+            ? `the must entries the update step reads${opts.limit !== undefined ? ', a spread sample in turn from each development' : ''}`
+            : `the newest ${MEMBERS_PER_CHECKPOINT} at each stands checkpoint`
         console.log(
-          `pass-pool: ${slugs.length} of the half's ${mustEntries} must entries (the newest ${MEMBERS_PER_CHECKPOINT} at each stands checkpoint), one first pass each; at most ${usd(slugs.length * FIRST_PASS_RESERVE_USD)} at a first pass's ceiling`,
+          `pass-pool: ${slugs.length} of the half's ${mustEntries} must entries (${which}), one first pass each; at most ${usd(slugs.length * FIRST_PASS_RESERVE_USD)} at a first pass's ceiling`,
         )
       }
       if (runs('update')) {
@@ -504,6 +527,7 @@ async function main(): Promise<void> {
             tavily,
             files: keyFiles,
             half: opts.half,
+            scope: opts.poolStories,
             ...limit,
             inputs: passInputs,
             relevanceMin: config.selection.relevanceMin,
@@ -516,6 +540,19 @@ async function main(): Promise<void> {
           poolUpdates = p.updates
           report.passPool = p.report
           console.log(`pass-pool: ${p.report.withFacts} of ${p.report.stories} stories gave offerable facts`)
+          // Saved, so --first-passes can replay these passes when a later change makes their calls unreachable
+          const savedFile = writeFirstPasses(
+            cacheDir,
+            savedFirstPasses({
+              half: opts.half,
+              scope: opts.poolStories,
+              ...limit,
+              slugs: passPoolStories(keyFiles, opts.half, opts.limit, opts.poolStories).slugs,
+              updates: p.updates,
+              savedAt: new Date().toISOString(),
+            }),
+          )
+          console.log(`pass-pool: saved the first passes to ${savedFile}`)
         } catch (err) {
           failed('pass-pool', err)
         }
@@ -641,8 +678,12 @@ async function main(): Promise<void> {
     }
 
     const file = join(out, overviewReportName(opts))
-    writeFileSync(file, renderOverviewReport({ ...report, thisRunUsd: ctx.spentThisRunUsd(), folderUsd: ctx.spentUsd() }) + cap.section())
+    writeFileSync(
+      file,
+      renderOverviewReport({ ...report, thisRunUsd: ctx.spentThisRunUsd(), folderUsd: ctx.spentUsd() }) + failedCallsSection(ctx.failures()) + cap.section(),
+    )
     for (const s of skipped) console.log(`${s.step}: ${s.reason}`)
+    if (ctx.failures().length > 0) console.log(`${ctx.failures().length} calls failed or had an attempt fail: see "Failed calls" in the report`)
     console.log(cap.line())
     console.log(`wrote ${file}; model calls this run: ${ctx.liveCalls()}; Tavily searches this run: ${tavily.liveRequests()}`)
   } finally {

@@ -14,6 +14,7 @@ import { dedupConfirmationSchema } from '../../../schemas/llm.js'
 import {
   coverageExtractionSchema,
   deriveSchema,
+  leadSchema,
   earlierSchema,
   extractionSchema,
   factCheckSchema,
@@ -32,7 +33,8 @@ import { storyLayout } from '../../../services/storyContextLayout.js'
 import { searchResultFrom, tavilyRequestFor } from '../../../services/storyContextSources.js'
 import { arm, versionedSchemaName } from '../models.js'
 import { runSchemaName } from '../repeats.js'
-import type { Arm, SuiteContext } from '../types.js'
+import { ZERO_USAGE } from '../../../lib/llmUsage.js'
+import type { Arm, PlannedCall, SuiteContext } from '../types.js'
 import type { TavilyResponse, TavilySearch } from './tavily.js'
 
 /** Every step of a first pass: research's, then the card steps. */
@@ -46,8 +48,9 @@ export type { DropKind, ResearchEarlier, ResearchSource } from '../../../service
 /** Production's tier defaults today, as constants. */
 export const SMALL = arm('gpt-6-luna', 'low')
 export const MEDIUM = arm('gpt-6-luna', 'medium')
+export const LARGE = arm('gpt-6.1-sol', 'medium')
 
-const TIER_ARMS: Record<(typeof PASS_STEP_TIERS)[StepName], Arm> = { small: SMALL, medium: MEDIUM }
+const TIER_ARMS: Record<(typeof PASS_STEP_TIERS)[StepName], Arm> = { small: SMALL, medium: MEDIUM, large: LARGE }
 
 /** Each step's tier arm, an extraction step at production's extraction effort on its tier's model (`passStepEffort`). */
 export const STEP_ARMS = Object.fromEntries(
@@ -70,8 +73,9 @@ export interface StepEstimate {
  * The design's desk estimate per story, plus the calls it has no row for: the neighbour
  * confirmation, a repair round (`rewrite`, counted here with its fact check; sized for the old
  * whole-draft rewrite, not yet measured), the derived fields written again (`derive`, with its
- * check), and the card steps at the research passes plan's estimate (a structure call, the gap
- * list, about 5 gap extractions, 3 fact-check calls over 50 to 60 facts, the card write and check).
+ * check), and the card steps (a structure call, 3 fact-check calls over 50 to 60 facts, and since
+ * 2026-11-29 two card questions, up to 4 extractions, two drafts at the large tier and the box check;
+ * a desk estimate, not yet measured).
  */
 export const STEP_ESTIMATES: Record<StepName, StepEstimate> = {
   confirm: { input: 1500, output: 500, inDesign: false },
@@ -83,11 +87,14 @@ export const STEP_ESTIMATES: Record<StepName, StepEstimate> = {
   rewrite: { input: 17000, output: 5500, inDesign: false },
   derive: { input: 3000, output: 2000, inDesign: false },
   structure: { input: 5000, output: 1500, inDesign: false },
-  'gap-list': { input: 4000, output: 1000, inDesign: false },
-  'gap-extract': { input: 15000, output: 10000, inDesign: false },
+  // The cards since 2026-11-29: two questions (one a card type), up to 4 extractions, two drafts at the large tier
+  'card-question': { input: 8000, output: 1600, inDesign: false },
+  'gap-extract': { input: 12000, output: 8000, inDesign: false },
   'figure-check': { input: 7000, output: 2500, inDesign: false },
+  // Measured 2026-11-29 on the judged half: 17 calls on 13 stories, about 1,700 input and 420 output tokens a call
+  'record-check': { input: 2500, output: 600, inDesign: false },
   'facts-check': { input: 18000, output: 4500, inDesign: false },
-  'cards-write': { input: 10000, output: 3000, inDesign: false },
+  'card-draft': { input: 6000, output: 4000, inDesign: false },
   'box-check': { input: 5000, output: 1500, inDesign: false },
   // A later pass's article step: the plan's "with rewrite" row less its checks, which count under fact-check
   judge: { input: 6000, output: 1500, inDesign: false },
@@ -118,29 +125,75 @@ const RESEARCH_SCHEMA_NAMES = {
 } satisfies Record<ResearchStep | LaterStep, string>
 
 const COVERAGE_EXTRACT_SCHEMA_NAME = versionedSchemaName('research-extract-structured', coverageExtractionSchema)
+const LEAD_SCHEMA_NAME = versionedSchemaName('research-lead', leadSchema)
 
-const cardNames = new Map<CardStep, string>()
+/** Each card step's schema name, by step and schema: a card's draft has one schema a card type. */
+const cardNames = new Map<CardStep, Map<z.ZodType, string>>()
 
 const isCardStep = (step: StepName): step is CardStep => Object.hasOwn(CARD_STEPS, step)
 
-/** Research's step under research's name, a later pass's under `pass-<step>`; a card step under its context step's, `overview-context-<step>#<schema fingerprint>`, computed once. */
+/** Research's step under research's name, a later pass's under `pass-<step>`; a card step under its context step's, `overview-context-<step>#<schema fingerprint>`, computed once a schema. */
 function schemaNameOf(step: StepName, schema: z.ZodType): string {
   // A pass's extraction asks for the structured fields too: its own schema, under its own name
   if (step === 'extract' && schema === coverageExtractionSchema) return COVERAGE_EXTRACT_SCHEMA_NAME
+  // The opening paragraph written again is a derive call with its own schema
+  if (step === 'derive' && schema === leadSchema) return LEAD_SCHEMA_NAME
   if (!isCardStep(step)) return RESEARCH_SCHEMA_NAMES[step]
-  let name = cardNames.get(step)
+  const names = cardNames.get(step) ?? new Map<z.ZodType, string>()
+  cardNames.set(step, names)
+  let name = names.get(schema)
   if (name === undefined) {
     name = versionedSchemaName(`overview-context-${CARD_STEPS[step]}`, schema)
-    cardNames.set(step, name)
+    names.set(schema, name)
   }
   return name
 }
 
-/** Production's step caller for the eval: the step's constant arm, the eval context, run k's cache key. */
-export function passCall(ctx: SuiteContext, run = 1): PassCall {
+/**
+ * The steps a replay (`--replay`) pays for: the first pass's article, its write, its fact check, the
+ * repair rounds and the derived fields. Everything before them is answered from the replayed caches.
+ */
+export const ARTICLE_STEPS: ReadonlySet<StepName> = new Set<StepName>(['write', 'fact-check', 'rewrite', 'derive'])
+
+/**
+ * The card steps that come only after the article: a replay leaves them unrun, since the article is
+ * what it measures and their questions read the new version. The card checks that judge the pool's
+ * facts before the article (`structure`, `figure-check`, `record-check`, `facts-check`) replay from the cache.
+ */
+export const CARD_WRITING_STEPS: ReadonlySet<StepName> = new Set<StepName>(['card-question', 'gap-extract', 'card-draft', 'box-check'])
+
+/** A replay's rule for the steps before the article: answered from the cache alone, a miss counted and never sent. */
+export interface Replay {
+  isCached(call: PlannedCall): boolean
+  onMiss(step: StepName): void
+}
+
+/** Why a replay left a call unmade: the cards are not run, or a step before the article was not in the replayed cache. */
+export const CARDS_NOT_RUN = 'cards not run (--replay)'
+export const NOT_REPLAYED = 'not in the replayed cache (--replay)'
+
+/**
+ * Production's step caller for the eval: the step's constant arm, the eval context, run k's cache key.
+ * In a replay, only the article's steps may reach the API (`ARTICLE_STEPS`, `Replay`).
+ */
+export function passCall(ctx: SuiteContext, run = 1, replay?: Replay): PassCall {
   return async (step, schema, prompt) => {
     const a = STEP_ARMS[step]
-    const rec = await ctx.call(a, runSchemaName(schemaNameOf(step, schema), run), schema, prompt)
+    // A replay's run k draws the article's steps again and replays every other step as run 1 made it
+    const schemaName = runSchemaName(schemaNameOf(step, schema), replay && !ARTICLE_STEPS.has(step) ? 1 : run)
+    const unmade =
+      !replay || ARTICLE_STEPS.has(step)
+        ? null
+        : CARD_WRITING_STEPS.has(step)
+          ? CARDS_NOT_RUN
+          : replay.isCached({ arm: a, schemaName, prompt, baseOutputTokens: 0 })
+            ? null
+            : NOT_REPLAYED
+    if (unmade) {
+      if (unmade === NOT_REPLAYED) replay?.onMiss(step)
+      return { parsed: null, outcome: 'skipped', usage: ZERO_USAGE, costUsd: 0, model: a.model }
+    }
+    const rec = await ctx.call(a, schemaName, schema, prompt)
     return { parsed: rec.outcome === 'ok' ? rec.parsed : null, outcome: rec.outcome, usage: rec.usage, costUsd: rec.costUsd, model: a.model }
   }
 }
@@ -209,13 +262,15 @@ export interface EvalPassDeps {
   /** Caps the coverage window's end: the fixtures' sampling time, or a replayed story's day. */
   latestDate?: string
   run?: number
+  /** A replay: only the article's steps may reach the API (`passCall`). */
+  replay?: Replay
   log?: (entry: SearchLog) => void
 }
 
 /** Production's first pass on one input through the eval context. Never throws. */
 export function passInEval(input: PassInput, d: EvalPassDeps): Promise<PassResult> {
   return runResearchPass(input, {
-    call: passCall(d.ctx, d.run),
+    call: passCall(d.ctx, d.run, d.replay),
     tavily: d.tavily,
     search: evalSearch(d.tavily, d.log),
     relevanceMin: d.relevanceMin,

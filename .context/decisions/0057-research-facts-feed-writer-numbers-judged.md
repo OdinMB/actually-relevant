@@ -181,8 +181,8 @@ the rules below; the agent placed those marked.
   item's are against its evidence.
 - **A failure is a fact problem on an item the draft cannot do without**: it goes through the
   repair rounds as any failing item and, still failing after them, the run falls back
-  (`draft_failed_check`). It is never written again from the kept story, which only a copying
-  failure is (ADR-0058).
+  (`draft_failed_check`). A title failing so is never written again from the kept story; since
+  2026-12-01 a summary or blurb is, whatever it failed on (ADR-0058, second amendment).
 - **A bullet that cites nothing keeps its rule**: it has no evidence and is judged for support only
   once it carries a number hint. The key quote's handling is unchanged, and the title label, a topic
   of 1-3 words that states no claim, stays outside the checks (the agent's reading).
@@ -302,3 +302,26 @@ contradict; and before the fact check a model judges whether each figure is give
 words, a figure not given being removed while the fact stays. This decision's rule holds as written:
 a number is judged by a model against its source's words, and code fails only structure. The figure
 judgment is a second such judgment, with code only applying its answer.
+
+## Amendment 2026-12-01: names and figures do not count toward the article's run
+
+Owner-confirmed 2026-12-01, after the measurement below.
+
+The owner's brief of 2026-12-01 asked for the first pass's fallbacks (22 of 60) to fall, with copy
+protection kept meaningful, and named the code check's handling of names and figures as a lever.
+Read item by item, several opening paragraphs had failed the 12-word run on a stretch that was
+mostly a body's or a place's name and its figures ("about 408,000 square miles of the Pacific
+Islands Heritage Marine National Monument"; "the first International Conference of the Global
+Framework on Chemicals in Geneva"): facts, which the copying standard above leaves free.
+
+- **In the article (`checkDraft`, first pass and a later pass's sections), a figure, or a word both
+  texts capitalize where at least one of them is not starting a sentence with it, still continues a
+  run but does not count toward the 12** (`namesFree`, `researchCopying.ts`). Small words ("of",
+  "the") inside a name count; a source's title is counted word for word.
+- **The 12 and the quoted-span rule are unchanged, and so is everything else that calls the check**:
+  cards, Update note lines and "Where this stands" count every word.
+- Measured with paired replays (`.context/eval-baselines.md`, "Opening paragraphs, 2026-12-01"):
+  the code's first-draft copying flags fell by about half; the fallback rate moved less than the
+  run-to-run noise, since the judge's close-rendering and fact verdicts cause most fallbacks.
+
+Rule: the article's 12-word line measures a source's own words; its names and figures are free.

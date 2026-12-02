@@ -168,6 +168,62 @@ describe('checkCopying', () => {
     expect(problems.map(p => p.label)).toEqual(['Title', 'Summary', 'Blurb'])
   })
 
+  describe('with names and figures free (the article check)', () => {
+    const named = source('S1', {
+      facts: [
+        {
+          id: 'S1F1',
+          statement: 'NOAA proposed fishing in 408,000 square miles of the monument.',
+          supportingSentence:
+            'The proposal would allow commercial fishing in about 408,000 square miles of the Pacific Islands Heritage Marine National Monument, around Johnston Atoll, Wake Island and Jarvis Island.',
+        },
+      ],
+    })
+    const free = (text: string, sources: WordingSource[]) => checkCopying(draftItems(draft([[text, ['S1F1']]])), sources, 12, { namesFree: true })
+
+    it('counts neither the names both texts capitalize nor the figures toward the run', () => {
+      // 15 words in a row, 8 of them counted: commercial fishing in about, square miles of the
+      const ours =
+        'NOAA would reopen commercial fishing in about 408,000 square miles of the Pacific Islands Heritage Marine National Monument to longline boats.'
+      expect(checkCopying(draftItems(draft([[ours, ['S1F1']]])), [named], 12).problems).toHaveLength(1)
+      const { problems, longestRuns } = free(ours, [named])
+      expect(problems).toEqual([])
+      expect(longestRuns.find(r => r.label === 'Story paragraph 1' && r.against === 'wording')?.words).toBe(8)
+    })
+
+    it('still flags the source expression around the names, and says the names and figures were not counted', () => {
+      const copied =
+        'The proposal would allow commercial fishing in about 408,000 square miles of the Pacific Islands Heritage Marine National Monument, around Johnston Atoll.'
+      const { problems } = free(copied, [named])
+      expect(problems).toEqual([
+        expect.objectContaining({
+          against: 'wording',
+          problem: expect.stringMatching(/^repeats 13 words in a row from S1's own words \(names and figures not counted\): "the proposal would/),
+        }),
+      ])
+    })
+
+    it('counts a capitalized word at the start of a sentence in both texts, and a word only one of them capitalizes', () => {
+      // "Farmers" opens both sentences and "Northern" is capitalized in ours alone: every word counts
+      expect(free('Farmers in the Northern provinces planted drought-tolerant wheat on more land.', [source('S1')]).problems).toHaveLength(1)
+    })
+
+    it("counts every word shared with a source's title, whose capitals mark no names", () => {
+      const titled = source('S1', { title: 'The Fight For The Future Of The Planet Starts In The City Of Lights' })
+      expect(free('The Fight For The Future Of The Planet Starts In The City Of Lights', [titled]).problems).toHaveLength(1)
+    })
+
+    it('counts capitalized small words such as articles and prepositions inside a name', () => {
+      // Of, The and On count; the name's other words do not
+      const line = 'Delegates at the first International Conference Of The Global Framework On Chemicals in Geneva debated a plan to track toxic exposures.'
+      const sourceWithLine = source('S1', { facts: [{ id: 'S1F1', statement: 'x', supportingSentence: line }] })
+      const ours = 'Delegates at the first International Conference Of The Global Framework On Chemicals in Geneva debated a plan to track toxic exposures.'
+      const { longestRuns } = free(ours, [sourceWithLine])
+      // delegates, at, the, first, of, the, on, in, debated, a, plan, to, track, toxic, exposures
+      expect(longestRuns.find(r => r.label === 'Story paragraph 1' && r.against === 'wording')?.words).toBe(15)
+    })
+  })
+
   it("never reads the key quote, the one place for a source's own words, even with a quoted passage in it", () => {
     const keyQuote = { part: 'quote' as const, label: 'Key quote', text: `${SENTENCE} 'More than we ever sowed before,' he added.`, cited: false, factIds: [] }
     const { problems, longestRuns } = checkCopying([...draftItems(draft([['Wheat area grows.', ['S1F1']]])), keyQuote], [source('S1')], 12)

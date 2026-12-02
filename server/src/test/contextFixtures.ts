@@ -72,6 +72,7 @@ export function contextResult(extra: Partial<StoryContextResult> = {}, record: P
       facts: { research: 0, leftOut: 0, search: 0, reused: 0, carried: 0, supported: 0, rejected: 0, unjudged: 0 },
       droppedFacts: [],
       removedFigures: [],
+      blankedFields: [],
       boxDrops: [],
       numberHints: [],
       responseNotFound: false,

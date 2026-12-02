@@ -54,20 +54,27 @@ describeDb('story context runs', () => {
     expect(facts[0]!.asOf?.toISOString().slice(0, 10)).toBe('2026-11-01')
 
     const boxes = await prisma.contextBox.findMany({ where: { runId: run.id }, orderBy: { position: 'asc' } })
-    expect(boxes.map(b => [b.position, b.type, b.place, b.model])).toEqual([
-      [0, 'who_affected', null, 'model-write'],
-      [1, 'compared', 'P1', 'model-write'],
+    // The explainer card, then the comparison card, each drafted from its question
+    expect(boxes.map(b => [b.position, b.type, b.place, b.model, b.visual])).toEqual([
+      [0, 'key_term', null, 'model-draft', null],
+      [1, 'compared', 'P1', 'model-draft', null],
     ])
-    expect(boxes[0]!.visual).toEqual({ kind: 'tiles', tiles: [{ label: 'hectares burned', factIds: ['S0F1'] }] })
-    expect(boxes[0]).toMatchObject({ asOfPrecision: 'month' })
+    // The comparison cites the figure, whose as-of is a month
+    expect(boxes[1]).toMatchObject({ asOfPrecision: 'month' })
+    expect(run.result).toMatchObject({
+      questions: [
+        { card: 'explainer', asked: true },
+        { card: 'comparison', asked: true },
+      ],
+    })
   })
 
   it('records a failed run with what it spent and stores nothing else when a required step fails', async () => {
     const { story } = await publishedStory()
-    const out = (await runStoryContext(story.id, deps({ failWrite: true })))!
+    const out = (await runStoryContext(story.id, deps({ failDraft: true })))!
     expect(out).toMatchObject({ status: 'failed', outcome: 'technical', tally: { checked: 0, failed: 0 } })
     const run = await prisma.storyContextRun.findUniqueOrThrow({ where: { id: out.runId } })
-    expect(run).toMatchObject({ status: 'failed', error: 'write: parse_failure' })
+    expect(run).toMatchObject({ status: 'failed', error: 'draft: parse_failure' })
     expect(run.costUsd).toBeGreaterThan(0)
     expect(await prisma.contextFact.count()).toBe(0)
     expect(await prisma.contextBox.count()).toBe(0)
@@ -75,8 +82,8 @@ describeDb('story context runs', () => {
 
   it('says whether a technical failure may pass on a later attempt', async () => {
     const run = async (d: ReturnType<typeof deps>) => runStoryContext((await publishedStory()).story.id, d)
-    expect(await run(deps({ writeError: 'transient' }))).toMatchObject({ status: 'failed', outcome: 'technical', transient: true })
-    expect(await run(deps({ writeError: 'lasting' }))).toMatchObject({ status: 'failed', transient: false })
+    expect(await run(deps({ draftError: 'transient' }))).toMatchObject({ status: 'failed', outcome: 'technical', transient: true })
+    expect(await run(deps({ draftError: 'lasting' }))).toMatchObject({ status: 'failed', transient: false })
     expect(await run(deps())).toMatchObject({ status: 'completed', transient: false })
   })
 
@@ -91,10 +98,10 @@ describeDb('story context runs', () => {
 
   it("tries a failed run again on its own row: only the second attempt's outcome is stored, the two attempts' costs added up", async () => {
     const { story } = await publishedStory()
-    const first = (await runStoryContext(story.id, deps({ writeError: 'transient' })))!
+    const first = (await runStoryContext(story.id, deps({ draftError: 'transient' })))!
     const firstRow = await prisma.storyContextRun.findUniqueOrThrow({ where: { id: first.runId } })
-    // Four calls at 0.002 before the failed write: structure, gap list, figure check (S0F1 has a figure, ADR-0080), fact check
-    expect(firstRow.costUsd).toBeCloseTo(0.008, 10)
+    // Five calls at 0.002 before the failed drafts: structure, figure check (S0F1 has a figure, ADR-0080), fact check, the two questions
+    expect(firstRow.costUsd).toBeCloseTo(0.01, 10)
 
     const secondStart = new Date()
     const second = await runStoryContext(story.id, deps(), { runId: first.runId })
@@ -105,7 +112,7 @@ describeDb('story context runs', () => {
     expect(row.startedAt.getTime()).toBeGreaterThanOrEqual(secondStart.getTime())
     // The record is the second attempt's; the costs are both attempts'
     const secondCalls = (row.result as { calls: { costUsd: number }[] }).calls
-    expect(secondCalls.map(c => c.step)).toContain('write')
+    expect(secondCalls.map(c => c.step)).toContain('draft')
     expect(row.costUsd).toBeCloseTo(firstRow.costUsd + secondCalls.reduce((sum, c) => sum + c.costUsd, 0), 10)
     expect(row.modelUsd).toBeCloseTo(row.costUsd, 10)
     expect(await prisma.storyContextRun.count({ where: { storyId: story.id } })).toBe(1)
@@ -210,7 +217,7 @@ describeDb('story context runs', () => {
 
     const boxes = await prisma.contextBox.findMany({ where: { runId: second.runId }, orderBy: { position: 'asc' } })
     expect(boxes.map(b => [b.type, b.status, b.place, b.placeByEditor])).toEqual([
-      ['who_affected', 'demoted', null, false],
+      ['key_term', 'demoted', null, false],
       ['compared', 'unreviewed', null, true],
     ])
     // Nothing of the first run is deleted

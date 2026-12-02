@@ -147,18 +147,22 @@ describe('afterRecheck', () => {
 })
 
 describe('derivableLabels', () => {
-  it('names the title, summary and blurb still failing on copying alone, never one with a fact problem or another item', () => {
+  it('names the title still failing on copying alone, never one with a fact problem, nor another item', () => {
     expect(
       derivableLabels([
-        problem('Blurb', { kind: 'copying' }),
         problem('Title', { kind: 'copying', by: 'code' }),
         problem('Title', { kind: 'copying' }),
-        problem('Summary', { kind: 'copying' }),
-        problem('Summary', { kind: 'fact' }),
         problem('Story paragraph 1', { kind: 'copying' }),
       ]),
-    ).toEqual(['Title', 'Blurb'])
+    ).toEqual(['Title'])
+    expect(derivableLabels([problem('Title', { kind: 'copying' }), problem('Title', { kind: 'fact' })])).toEqual([])
     expect(derivableLabels([])).toEqual([])
+  })
+
+  it('names the summary and blurb still failing for any reason, a fact or a key claim included (owner, 2026-12-01)', () => {
+    expect(
+      derivableLabels([problem('Blurb', { kind: 'fact', key: true }), problem('Summary', { kind: 'copying' }), problem('Summary', { kind: 'fact' })]),
+    ).toEqual(['Summary', 'Blurb'])
   })
 })
 

@@ -48,7 +48,14 @@ export interface TavilyClientOptions extends TavilyOptions {
   apiKey: string | undefined
   /** When true, any uncached search throws: a dry run must not reach Tavily. */
   offline: boolean
+  /** Another folder's cache, read and never written (`--replay`): its answers are hits whose credits this folder's ledger does not count. */
+  baseCacheFile?: string
+  /** When true, a search neither cache answers throws without a request (`--replay`: the searches come before the article). */
+  cacheOnly?: boolean
 }
+
+/** Why a replay's search found no answer: it would have been sent live. */
+export const NOT_REPLAYED = 'search not in the replayed cache'
 
 interface CacheLine {
   key: string
@@ -79,9 +86,22 @@ function readCache(file: string): Map<string, CacheLine> {
   return lines
 }
 
+/** A replay's client: a search its caches lack is counted (`onMiss`) before it fails its story's coverage. */
+export function replayedSearch(client: TavilyClient, onMiss: () => void): TavilyClient {
+  return {
+    ...client,
+    search: request =>
+      client.search(request).catch((err: unknown) => {
+        if (err instanceof Error && err.message === NOT_REPLAYED) onMiss()
+        throw err
+      }),
+  }
+}
+
 export function createTavilyClient(options: TavilyClientOptions): TavilyClient {
   mkdirSync(dirname(options.cacheFile), { recursive: true })
   const cache = readCache(options.cacheFile)
+  const base = options.baseCacheFile ? readCache(options.baseCacheFile) : new Map<string, CacheLine>()
   let credits = [...cache.values()].reduce((sum, line) => sum + line.response.credits, 0)
   let live = 0
 
@@ -89,9 +109,10 @@ export function createTavilyClient(options: TavilyClientOptions): TavilyClient {
     async search(request) {
       const body = tavilyRequestBody(request)
       const key = requestKey(body)
-      const hit = cache.get(key)
+      const hit = cache.get(key) ?? base.get(key)
       if (hit) return { ...hit.response, cached: true }
       if (options.offline) throw new Error('offline run tried to call Tavily')
+      if (options.cacheOnly) throw new Error(NOT_REPLAYED)
       const apiKey = options.apiKey
       if (!apiKey) throw new Error('TAVILY_API_KEY is missing')
       live++

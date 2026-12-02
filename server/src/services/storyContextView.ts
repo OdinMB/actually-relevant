@@ -76,7 +76,7 @@ export interface StoryContextView {
   aiGenerated: AiGeneratedContextMarker
 }
 
-const writeModel = () => config.llm.models[CONTEXT_STEP_TIERS.write].name
+const writeModel = () => config.llm.models[CONTEXT_STEP_TIERS.draft].name
 
 const emptyView = (): StoryContextView => ({ boxes: [], sources: [], asOf: null, aiGenerated: contextAiMarker(false, writeModel()) })
 

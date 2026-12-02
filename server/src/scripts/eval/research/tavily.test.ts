@@ -8,7 +8,7 @@ vi.mock('axios', () => ({ default: { post } }))
 
 import { _resetSpendGuard, installSpendGuard, NO_CAP } from '../../../lib/spendCap.js'
 import { BudgetExhaustedError } from '../../../services/researchPipeline.js'
-import { createTavilyClient, type TavilySearch } from './tavily.js'
+import { createTavilyClient, replayedSearch, type TavilySearch } from './tavily.js'
 
 // The HTTP request itself (body, header, credits, retries, sanitized errors) is lib/tavily.test.ts's.
 const KEY = 'tvly-test-secret-123'
@@ -45,6 +45,25 @@ describe('eval tavily client', () => {
     expect(again).toMatchObject({ cached: true, credits: 2 })
     expect(again.results).toHaveLength(1)
     expect(post).toHaveBeenCalledTimes(2)
+  })
+
+  it("answers from a replayed folder's cache (--replay) without counting its credits to this folder, and refuses a search it lacks without a request", async () => {
+    post.mockResolvedValueOnce(okResponse(2))
+    const baseFile = join(dir, 'base', 'tavily.jsonl')
+    await createTavilyClient({ cacheFile: baseFile, apiKey: KEY, offline: false }).search(search)
+    const before = readFileSync(baseFile, 'utf8')
+    const replay = createTavilyClient({ cacheFile: cacheFile(), baseCacheFile: baseFile, apiKey: KEY, offline: false, cacheOnly: true })
+    expect(await replay.search(search)).toMatchObject({ cached: true, credits: 2 })
+    await expect(replay.search({ ...search, query: 'not replayed' })).rejects.toThrow(/not in the replayed cache/)
+    const missed: string[] = []
+    const counted = replayedSearch(replay, () => missed.push('search'))
+    await expect(counted.search({ ...search, query: 'not replayed' })).rejects.toThrow(/not in the replayed cache/)
+    expect((await counted.search(search)).cached).toBe(true)
+    expect(missed).toEqual(['search'])
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(replay.creditsRecorded()).toBe(0)
+    expect(replay.liveRequests()).toBe(0)
+    expect(readFileSync(baseFile, 'utf8')).toBe(before)
   })
 
   it('throws before any request in an offline (dry) run', async () => {

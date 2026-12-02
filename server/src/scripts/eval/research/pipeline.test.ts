@@ -5,7 +5,7 @@ import { PASS_STEP_TIERS, passStepEffort } from '../../../services/researchPassS
 import type { ResearchStory } from '../../../services/researchInput.js'
 import { fakeEvalContext } from '../../../test/fakeEvalContext.js'
 import type { Arm, CallRecord, SuiteContext } from '../types.js'
-import { evalSearch, firstPassInput, passCall, researchStoryInEval, SMALL, STEP_ARMS } from './pipeline.js'
+import { ARTICLE_STEPS, CARD_WRITING_STEPS, evalSearch, firstPassInput, passCall, researchStoryInEval, SMALL, STEP_ARMS } from './pipeline.js'
 import type { TavilyResponse, TavilySearch } from './tavily.js'
 
 // The pass's steps themselves are services/researchPass.test.ts's; this is the eval's adapter.
@@ -66,11 +66,44 @@ describe('passCall', () => {
     const schema = z.object({ facts: z.array(z.string()) })
     await passCall(ctx)('queries', schema, 'prompt')
     await passCall(ctx)('gap-extract', schema, 'prompt')
-    await passCall(ctx, 2)('cards-write', schema, 'prompt')
+    await passCall(ctx, 2)('card-draft', schema, 'prompt')
     expect(ctx.calls.map(c => c.schemaName)).toEqual([
       expect.stringMatching(/^research-queries#[0-9a-f]{8}$/),
       expect.stringMatching(/^overview-context-extract#[0-9a-f]{8}$/),
-      expect.stringMatching(/^overview-context-write#[0-9a-f]{8}~run2$/),
+      expect.stringMatching(/^overview-context-draft#[0-9a-f]{8}~run2$/),
+    ])
+  })
+})
+
+describe('passCall in a replay (--replay)', () => {
+  const schema = z.object({ facts: z.array(z.string()) })
+
+  it("calls the article's steps, answers the steps before it only from the cache and leaves the cards unrun", async () => {
+    const misses: string[] = []
+    const ctx = fakeEvalContext(() => ({ facts: [] }), { cached: c => c.schemaName.startsWith('research-queries') })
+    const call = passCall(ctx, 1, { isCached: ctx.isCached, onMiss: step => misses.push(step) })
+    // The article's steps go to the context, cached or not
+    for (const step of ARTICLE_STEPS) expect((await call(step, schema, 'prompt')).outcome, step).toBe('ok')
+    // A step before the article: from the cache, else skipped and counted as a miss, never sent
+    expect((await call('queries', schema, 'prompt')).outcome).toBe('ok')
+    expect(await call('extract', schema, 'prompt')).toMatchObject({ outcome: 'skipped', parsed: null, costUsd: 0 })
+    // The cards are not what a replay measures: skipped, never a miss
+    for (const step of CARD_WRITING_STEPS) expect((await call(step, schema, 'prompt')).outcome, step).toBe('skipped')
+    expect(misses).toEqual(['extract'])
+    // Run 2 draws the article's steps again under their own key and replays the rest as run 1
+    const run2 = fakeEvalContext(() => ({ facts: [] }), { cached: () => true })
+    await passCall(run2, 2, { isCached: run2.isCached, onMiss: () => {} })('write', schema, 'prompt')
+    await passCall(run2, 2, { isCached: run2.isCached, onMiss: () => {} })('queries', schema, 'prompt')
+    expect(run2.calls.map(c => c.schemaName)).toEqual([
+      expect.stringMatching(/^research-write#[0-9a-f]{8}~run2$/),
+      expect.stringMatching(/^research-queries#[0-9a-f]{8}$/),
+    ])
+    expect(ctx.calls.map(c => c.schemaName.split('#')[0])).toEqual([
+      'research-write',
+      'research-fact-check',
+      'research-repair',
+      'research-derive',
+      'research-queries',
     ])
   })
 })

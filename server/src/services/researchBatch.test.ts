@@ -5,7 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const mockRuns = vi.hoisted(() => ({ switchRefusal: vi.fn(), reserveEditorRun: vi.fn(), runInTask: vi.fn(), runPipelineResearch: vi.fn() }))
 const mockApply = vi.hoisted(() => ({ applyResearchRun: vi.fn(), applyVerdict: vi.fn() }))
 
-vi.mock('../lib/prisma.js', () => ({ default: {} }))
+// The research_pass job has no row: passes are off, so research's own batch is not replaced
+vi.mock('../lib/prisma.js', () => ({ default: { jobRun: { findUnique: async () => null } } }))
 vi.mock('./researchRuns.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./researchRuns.js')>()),
   ...mockRuns,

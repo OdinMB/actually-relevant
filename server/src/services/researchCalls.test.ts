@@ -148,11 +148,13 @@ describe('createRunMeter: a research pass’s card steps and gap searches', () =
 
   it("runs a card step on its context step's tier and meters it", async () => {
     const m = passMeter()
-    const res = await m.call('cards-write', schema, 'prompt')
-    expect(mocks.getLLMByTier).toHaveBeenCalledWith('medium')
+    const res = await m.call('card-draft', schema, 'prompt')
+    expect(mocks.getLLMByTier).toHaveBeenCalledWith('large')
+    await m.call('card-question', schema, 'prompt')
+    expect(mocks.getLLMByTier).toHaveBeenLastCalledWith('medium')
     await m.call('facts-check', schema, 'prompt')
     expect(mocks.getLLMByTier).toHaveBeenLastCalledWith('small')
-    expect(res.model).toBe(config.llm.models.medium.name)
+    expect(res.model).toBe(config.llm.models.large.name)
     expect(m.spentUsd()).toBeGreaterThan(res.costUsd)
   })
 

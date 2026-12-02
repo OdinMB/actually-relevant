@@ -1,7 +1,8 @@
 /**
  * The `context` step's strong judge (gpt-6.1-sol@high, the fact check's label arm): on each story's
- * run of production's pipeline, which open needs of the gap key the kept cards meet (citing fact
- * ids), whether each kept sentence, tile and chart is supported by its cited facts (production's own
+ * run of production's pipeline, how far the article the cards sit beside, the kept cards (citing fact
+ * ids) and the two together cover each open need of the gap key (met on its main point, partial, or
+ * unmet), whether each kept sentence, tile and chart is supported by its cited facts (production's own
  * fact-check prompt on production's box items, so the yardstick is the prompt the step uses), and
  * whether each note `model` or `random` placement puts beside a paragraph or point adds to it; and
  * once over all runs, whether up to 300 figure facts' structured fields are right. Each call is
@@ -13,13 +14,13 @@ import { config } from '../../../config.js'
 import type { Prompt } from '../../../lib/promptCache.js'
 import { buildFactCheckPromptParts } from '../../../prompts/research.js'
 import { factCheckSchema, type FactCheck } from '../../../schemas/research.js'
-import { boxCheckItems, promptItems, renderFact, type BoxItem, type ContextFactData } from '../../../services/storyContextChecks.js'
+import { boxCheckItems, promptItems, renderFact, sourceWords, type BoxItem, type ContextFactData } from '../../../services/storyContextChecks.js'
 import type { ContextInput, StoryContextResult } from '../../../services/storyContextPipeline.js'
 import { SECTION } from '../../../services/storyContextPlacement.js'
 import { placeServed, servedBoxes } from '../../../services/storyContextServed.js'
 import { versionedSchemaName } from '../models.js'
 import type { PlannedCall, SuiteContext } from '../types.js'
-import type { FieldLabel, ItemVerdict, JudgedMode, NeedVerdict, NoteVerdict, StoryRun } from './contextScore.js'
+import { bestCoverage, type FieldLabel, type ItemVerdict, type JudgedMode, type NeedVerdict, type NoteVerdict, type StoryRun } from './contextScore.js'
 import { LABEL_ARM } from './factCheck.js'
 import type { GapKey } from './gapKeySchema.js'
 import {
@@ -31,6 +32,7 @@ import {
   placementJudgeSchema,
   storyTextOf,
   type FieldsJudgeAnswer,
+  type JudgedArticle,
   type NeedsJudgeAnswer,
   type PlacementJudgeAnswer,
 } from './prompts.js'
@@ -47,8 +49,11 @@ const BOX_SUPPORT_SCHEMA = versionedSchemaName('overview-box-support', factCheck
 const PLACEMENT_SCHEMA = versionedSchemaName('overview-context-placement', placementJudgeSchema)
 const FIELDS_SCHEMA = versionedSchemaName('overview-context-fields', fieldsJudgeSchema)
 
-/** The story the cards were written for: its id, title, day and places. */
-export type JudgedInput = Pick<ContextInput, 'storyId' | 'title' | 'storyDay' | 'layout'>
+/**
+ * The story the cards were written for: its id, title, day and places, those of the article the
+ * cards sit beside, which `article` names.
+ */
+export type JudgedInput = Pick<ContextInput, 'storyId' | 'title' | 'storyDay' | 'layout'> & { article: JudgedArticle }
 
 /** One story's run of production's pipeline, its cards read as a context run's (`cardsResult`), as the judges read it. */
 export interface JudgedRun {
@@ -82,25 +87,42 @@ const openNeeds = (key: GapKey) => key.needs.filter(n => n.inStory === null)
 // Needs met
 // ---------------------------------------------------------------------------
 
+/**
+ * A need is met beside the story when the article the cards sit beside and the kept cards together cover its main point. The
+ * key's open needs are those the published story does not state, so with no card beside the
+ * published story there is nothing to ask; beside version 1 the article alone can meet one.
+ */
 function needsCall(r: JudgedRun, items: BoxItem[]): JudgeCall<NeedsJudgeAnswer> | null {
-  if (items.length === 0) return null
+  if (items.length === 0 && r.input.article === 'published') return null
   const facts = supportedFacts(r.result)
   const cited = [...new Set(items.flatMap(i => i.checked.item.factIds))].flatMap(id => facts.get(id) ?? [])
   const prompt = buildNeedsJudgePrompt({
     story: storyTextOf(r.input),
+    article: r.input.article,
     needs: openNeeds(r.key).map(n => ({ id: n.id, slot: n.slot, kind: n.kind, need: n.need, accepts: n.accepts })),
     items: items.map(i => ({ label: i.checked.item.label, slot: r.result.boxes[i.box]!.type, text: i.checked.item.text, factIds: i.checked.item.factIds })),
     facts: cited.map(f => ({ id: f.ref, text: renderFact(f), outlet: f.source.outlet, date: f.source.date })),
   })
-  return { schemaName: NEEDS_SCHEMA, schema: needsJudgeSchema, prompt, outputTokens: 120 * openNeeds(r.key).length }
+  return { schemaName: NEEDS_SCHEMA, schema: needsJudgeSchema, prompt, outputTokens: 150 * openNeeds(r.key).length }
 }
 
-function readNeeds(key: GapKey, answer: NeedsJudgeAnswer | null, why: string): NeedVerdict[] {
+/**
+ * The judge's verdicts on the key's open needs, in the key's order. The cards cover none with no
+ * card kept, and the published story none: the key's open needs are those it was read not to state.
+ * Where one side cannot count, together is the other alone; it is never below the better of the two.
+ */
+function readNeeds(r: JudgedRun, items: BoxItem[], answer: NeedsJudgeAnswer | null, why: string): NeedVerdict[] {
   const byId = new Map<string, NeedsJudgeAnswer['needs'][number]>()
   for (const v of answer?.needs ?? []) if (!byId.has(v.id)) byId.set(v.id, v)
-  return openNeeds(key).map(n => {
+  const articleCounts = r.input.article === 'version'
+  const cardsCount = items.length > 0
+  return openNeeds(r.key).map(n => {
     const v = byId.get(n.id)
-    return v ? { id: n.id, met: v.met, factIds: v.met ? v.factIds : [], why: v.why } : { id: n.id, met: false, factIds: [], why }
+    if (!v) return { id: n.id, article: 'unmet', cards: 'unmet', together: 'unmet', factIds: [], mainPoint: '', why }
+    const article = articleCounts ? v.article : 'unmet'
+    const cards = cardsCount ? v.cards : 'unmet'
+    const together = articleCounts && cardsCount ? bestCoverage(v.together, article, cards) : bestCoverage(article, cards)
+    return { id: n.id, article, cards, together, factIds: cards === 'unmet' ? [] : v.factIds, mainPoint: v.mainPoint, why: v.why }
   })
 }
 
@@ -210,7 +232,7 @@ const fieldsCall = (batch: FieldFact[]): JudgeCall<FieldsJudgeAnswer> => ({
   schema: fieldsJudgeSchema,
   prompt: buildFieldsJudgePrompt(
     batch.map(({ fact: f }) => ({
-      evidence: f.passage ?? f.supportingSentence,
+      evidence: sourceWords(f),
       statement: f.statement,
       outlet: f.source.outlet,
       date: f.source.date,
@@ -278,7 +300,7 @@ export async function judgeContext(ctx: SuiteContext, runs: JudgedRun[]): Promis
     runs.map(async (r): Promise<StoryRun> => {
       const c = callsOf(r)
       const [needs, items, notes] = await Promise.all([
-        c.needs ? ask(c.needs).then(a => readNeeds(r.key, a, 'no verdict')) : Promise.resolve(readNeeds(r.key, null, 'no cards')),
+        c.needs ? ask(c.needs).then(a => readNeeds(r, c.items, a, 'no verdict')) : Promise.resolve(readNeeds(r, c.items, null, 'no cards')),
         Promise.all(c.boxes.map(async b => readItems(b.batch, await ask(b.call)))).then(v => v.flat()),
         c.placement ? ask(c.placement).then(a => readNotes(c.notes, a)) : Promise.resolve([]),
       ])

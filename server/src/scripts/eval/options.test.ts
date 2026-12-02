@@ -173,6 +173,17 @@ describe('parseResearchOptions', () => {
     })
     expect(() => parseResearchOptions(['--out', 'x', '--limit', '0'])).toThrow(/--limit/)
   })
+
+  it('takes a replayed folder and the stories to skip, never resampling a replay', () => {
+    expect(parseResearchOptions(['--out', 'x', '--replay', 'base', '--skip', '30', '--limit', '30'])).toMatchObject({ replay: 'base', skip: 30, limit: 30 })
+    expect(parseResearchOptions(['--out', 'x', '--skip', '0'])).not.toHaveProperty('skip')
+    expect(() => parseResearchOptions(['--out', 'x', '--skip', '-1'])).toThrow(/--skip/)
+    expect(() => parseResearchOptions(['--out', 'x', '--replay', 'base', '--refresh-fixtures'])).toThrow(/--replay/)
+    expect(() => parseResearchOptions(['--out', 'x', '--replay', 'x'])).toThrow(/--replay/)
+    expect(parseResearchOptions(['--out', 'x', '--replay', 'base', '--run', '2'])).toMatchObject({ run: 2 })
+    expect(parseResearchOptions(['--out', 'x', '--replay', 'base'])).not.toHaveProperty('run')
+    expect(() => parseResearchOptions(['--out', 'x', '--run', '2'])).toThrow(/--run/)
+  })
 })
 
 describe('parseOverviewOptions', () => {
@@ -195,6 +206,7 @@ describe('parseOverviewOptions', () => {
       refreshFixtures: false,
       facts: 'research',
       half: 'all',
+      poolStories: 'checkpoints',
     })
     expect(OVERVIEW_DEFAULT_STEPS).toEqual(OVERVIEW_STEPS.filter(s => OVERVIEW_DEFAULT_STEPS.includes(s)))
   })
@@ -268,6 +280,25 @@ describe('parseOverviewOptions', () => {
     expect(parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,fact-check', '--facts', 'pool', '--half', 'judge']).facts).toBe('pool')
     expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'fact-check', '--facts', 'pool'])).toThrow(/name both pass-pool and fact-check/)
     expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool', '--facts', 'pool'])).toThrow(/--facts pool/)
+  })
+
+  it('takes --pool-stories update only with pass-pool and update alone: pass-pool then researches every must entry update reads', () => {
+    expect(parseOverviewOptions(['--out', 'x']).poolStories).toBe('checkpoints')
+    expect(parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update', '--pool-stories', 'update', '--half', 'judge']).poolStories).toBe('update')
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update', '--pool-stories', 'all'])).toThrow(
+      /--pool-stories must be one of checkpoints, update/,
+    )
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool', '--pool-stories', 'update'])).toThrow(/--pool-stories update/)
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update,stands', '--pool-stories', 'update'])).toThrow(/--pool-stories update/)
+  })
+
+  it("takes --first-passes <folder> only with update alone: update replays that folder's saved first passes instead of a legacy import", () => {
+    expect(parseOverviewOptions(['--out', 'x']).firstPasses).toBeUndefined()
+    expect(parseOverviewOptions(['--out', 'x', '--steps', 'update', '--half', 'judge', '--first-passes', '../g']).firstPasses).toBe('../g')
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'pass-pool,update', '--first-passes', '../g'])).toThrow(
+      /--first-passes replays saved first passes instead of running pass-pool: --steps takes update alone with it/,
+    )
+    expect(() => parseOverviewOptions(['--out', 'x', '--steps', 'update,link', '--first-passes', '../g'])).toThrow(/--steps takes update alone/)
   })
 
   it('runs figure-check only when named, right after fact-check', () => {

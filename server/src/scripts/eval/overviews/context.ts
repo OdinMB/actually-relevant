@@ -86,7 +86,13 @@ export function cardsResult(pass: PassResult): StoryContextResult {
 
 /** The story the cards were written for: version 1's title and places when the pass kept a draft, else the story's own. */
 export function judgedInput(input: PassInput, pass: PassResult): JudgedInput {
-  return { storyId: input.story.id, title: pass.version?.title ?? input.current.title, storyDay: input.storyDay, layout: cardsLayout(input, pass.version) }
+  return {
+    storyId: input.story.id,
+    title: pass.version?.title ?? input.current.title,
+    storyDay: input.storyDay,
+    layout: cardsLayout(input, pass.version),
+    article: pass.version ? 'version' : 'published',
+  }
 }
 
 export interface PipelineRuns {

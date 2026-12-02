@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { costOf } from '../models.js'
 import type { CallOutcome } from '../types.js'
-import { deskEstimateUsd, projectMonthly, storyBudgetUsd, summarizeCosts } from './costs.js'
+import { deskEstimateUsd, projectMonthly, replayStoryBudgetUsd, storyBudgetUsd, summarizeCosts } from './costs.js'
 import { STEP_ESTIMATES, type StepCall, type StepName, type StoryResearch } from './pipeline.js'
 import { TAVILY_USD_PER_CREDIT } from './tavily.js'
 
@@ -95,9 +95,16 @@ describe('desk estimates', () => {
   it("budgets a story at every step's estimate plus its searches' credits", () => {
     const steps = Object.keys(STEP_ESTIMATES) as StepName[]
     const models = steps.reduce((sum, s) => sum + deskEstimateUsd(s), 0)
-    // One advanced coverage search per query (two for a non-English story), and the three basic gap searches
-    expect(storyBudgetUsd('en')).toBeCloseTo(models + (2 + 3) * TAVILY_USD_PER_CREDIT)
-    expect(storyBudgetUsd('de')).toBeCloseTo(models + (4 + 3) * TAVILY_USD_PER_CREDIT)
-    expect(steps).toContain('cards-write')
+    // One advanced coverage search per query (two for a non-English story), and one basic search a card type
+    expect(storyBudgetUsd('en')).toBeCloseTo(models + (2 + 2) * TAVILY_USD_PER_CREDIT)
+    expect(storyBudgetUsd('de')).toBeCloseTo(models + (4 + 2) * TAVILY_USD_PER_CREDIT)
+    expect(steps).toContain('card-question')
+    expect(steps).toContain('card-draft')
+  })
+
+  it('budgets a replayed story at its article steps alone, two repair rounds and two derive calls (the lead, then the fields) counted, and no search', () => {
+    const article = deskEstimateUsd('write') + deskEstimateUsd('fact-check') + 2 * deskEstimateUsd('rewrite') + 2 * deskEstimateUsd('derive')
+    expect(replayStoryBudgetUsd()).toBeCloseTo(article)
+    expect(replayStoryBudgetUsd()).toBeLessThan(storyBudgetUsd('en'))
   })
 })

@@ -41,7 +41,7 @@ export const ENABLE_CHECKS: Readonly<Record<string, () => string | null>> = {
   [GENERATE_UPLIFTING_PODCAST_JOB]: upliftingPodcastProblem,
   [PUBLISH_UPLIFTING_PODCAST_JOB]: upliftingPodcastProblem,
   [STORY_CONTEXT_JOB]: storyContextProblem,
-  // Until its evals meet their bars, whatever the settings (plan phase 6 opens the gate); then the key and priced models
+  // While its eval gate is closed, whatever the settings (open since 2026-12-02); then the key and priced models
   [RESEARCH_PASS_JOB]: () => passSwitchRefusal(),
   // Until its own evals meet their bars (the owner opens the gate); it needs no setting and waits for no other job
   [LINK_OVERVIEWS_JOB]: () => overviewSwitchRefusal(),

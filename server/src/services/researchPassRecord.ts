@@ -62,7 +62,11 @@ export interface PassCallsRecord {
   context: Pick<ContextRunRecord, 'calls'>
 }
 
-/** Every call the pass made, research's steps first, each under its pass step's name. */
+/** The pass names of the card steps before the question-driven cards (2026-11-29), which a stored record may still hold. */
+const RETIRED_CARD_STEPS: Record<string, string> = { 'gap-list': 'gap-list', write: 'cards-write' }
+
+/** Every call the pass made, research's steps first, each under its pass step's name (a retired step's under its old one). */
 export function passCalls(record: PassCallsRecord): (Omit<StoryResearch['calls'][number], 'step'> & { step: PassStep })[] {
-  return [...record.research.calls, ...(record.update?.calls ?? []), ...record.context.calls.map(c => ({ ...c, step: CARD_STEP_OF[c.step] }))]
+  const cardStep = (step: string) => (CARD_STEP_OF[step as keyof typeof CARD_STEP_OF] ?? RETIRED_CARD_STEPS[step] ?? step) as PassStep
+  return [...record.research.calls, ...(record.update?.calls ?? []), ...record.context.calls.map(c => ({ ...c, step: cardStep(c.step) }))]
 }

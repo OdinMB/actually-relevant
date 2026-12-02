@@ -5,7 +5,7 @@ import type { UpdateRecord, UpdateResult } from '../../../services/researchPassL
 import type { SectionJudgment } from '../../../services/researchPassUpdate.js'
 import { researchView, type Article, type ArticleVersionData, type PoolFact, type PoolSource } from '../../../services/researchPool.js'
 import type { UpdateExpected, UpdateFixture } from './updateFixtures.js'
-import { scoreUpdates, type NoteVerdict, type UpdateRun } from './updateScore.js'
+import { bootstrapShare, scoreUpdates, storyIntervals, storyRows, type NoteVerdict, type UpdateRun } from './updateScore.js'
 
 const source = (ref: string): PoolSource => ({
   id: null,
@@ -230,7 +230,10 @@ describe('scoreUpdates', () => {
     expect(r.falseRewrites).toEqual({ hit: 1, of: 2, share: 0.5 })
     expect(r.demoted).toEqual({ hit: 0, of: 1, share: 0 })
     expect(r.falseDemotions).toEqual({ hit: 1, of: 3, share: 1 / 3 })
-    expect(s.listed.missed).toEqual([{ id: 'floods:wrong-number', run: 1, what: 'Story paragraph 1', why: 'S1F1 corrected' }])
+    // Each with what the judge made of it: the section's outcome and reason
+    expect(s.listed.missed).toEqual([
+      { id: 'floods:wrong-number', run: 1, what: 'Story paragraph 1', why: 'S1F1 corrected', seen: 'unfounded: Story paragraph 1 unfounded' },
+    ])
     expect(s.listed.falseRewrites.map(f => [f.id, f.label])).toEqual([['floods:benign', 'Story paragraph 1']])
     expect(s.listed.falseDemotions.map(f => [f.id, f.ref])).toEqual([['floods:benign', 'S1F2']])
   })
@@ -240,18 +243,35 @@ describe('scoreUpdates', () => {
       sections: [],
       facts: [
         { ref: 'S2F1', why: 'response: relief camps', supersededBy: ['S3F1'] },
-        { ref: 'S2F2', why: 'decision: evacuation lifted', supersededBy: [] },
+        { ref: 'S2F2', why: 'decision: evacuation lifted', supersededBy: [], sameReport: ['S4F1'] },
         { ref: 'S2F3', why: 'setback: levee breaks', supersededBy: [] },
       ],
       free: [],
       demote: [],
       strict: false,
     })
-    const s = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'rewrite', ['S3F1']), judgment('Story paragraph 2', 'rewrite', ['S2F3'])]))])
+    const s = scoreUpdates([
+      run(
+        key,
+        unchanged([
+          judgment('Story paragraph 1', 'rewrite', ['S3F1']),
+          judgment('Story paragraph 2', 'rewrite', ['S2F3']),
+          judgment('Story paragraph 3', 'rewrite', ['S4F1']),
+        ]),
+      ),
+    ])
     const r = s.runs[0]!
-    expect(r.flagged).toEqual({ hit: 2, of: 3, share: 2 / 3 })
-    expect(r.turning).toEqual({ of: 3, own: 1, newer: 1 })
-    expect(s.listed.missed.map(m => m.what)).toEqual(['S2F2'])
+    // A rewrite on the turning point's own report's figures meets it (the owner, 2026-11-30), and the bar's old measure is kept apart
+    expect(r.flagged).toEqual({ hit: 3, of: 3, share: 1 })
+    expect(r.turning).toEqual({ of: 3, own: 1, newer: 1, report: 1 })
+    expect(r.flaggedWithoutReport).toEqual({ hit: 2, of: 3, share: 2 / 3 })
+    expect(s.listed.missed).toEqual([])
+    // A missed turning point says what the rewrites rest on instead, or that none was made
+    const other = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'rewrite', ['S3F1'])]))])
+    expect(other.listed.missed.map(m => m.what)).toEqual(['S2F2', 'S2F3'])
+    expect(other.listed.missed[0]!.seen).toBe('rewrites rest on S3F1')
+    const none = scoreUpdates([run(key, unchanged([judgment('Story paragraph 1', 'unchanged')]))])
+    expect(none.listed.missed[0]!.seen).toBe('no section rewritten')
   })
 
   it('never counts a section a planted fact frees as a false rewrite: code rewrites it once the fact is demoted', () => {
@@ -308,7 +328,18 @@ describe('scoreUpdates', () => {
       run(planted, updated({ note: { text: 'Better.', fallback: false, problems: [], checked: 2, copied: 0, unsupported: 1 } }), good),
     ])
     const r = s.runs[0]!
-    expect(r.notes).toEqual({ hit: 1, of: 2, share: 0.5, served: 3, fallback: { hit: 1, of: 3, share: 1 / 3 }, written: 5, unsupported: 1 })
+    // Records stored before the lines: the bar reads every note written, as it did then
+    expect(r.notes).toEqual({
+      hit: 1,
+      of: 2,
+      share: 0.5,
+      served: 3,
+      fallback: { hit: 1, of: 3, share: 1 / 3 },
+      written: 5,
+      unsupported: 1,
+      flagged: 1,
+      lines: { written: 0, dropped: 0, droppedUnsupported: 0 },
+    })
     expect(r.copying).toEqual({ notes: { hit: 2, of: 5, share: 0.4 }, paragraphs: { hit: 1, of: 2, share: 0.5 } })
     expect(bar(s, 'unsupported')).toMatchObject({ value: 1, met: false })
     expect(bar(s, 'copying').value).toBeCloseTo(-0.1, 10)
@@ -316,7 +347,61 @@ describe('scoreUpdates', () => {
     expect(s.listed.notes).toEqual([{ id: 'floods:wrong-number', run: 1, note: 'The count is now 6,000.', problem: 'Says nothing of why.' }])
   })
 
-  it('fails the unsupported bar on a run of fixed lines served after notes the fact check found unsupported', () => {
+  it('lists each note the fact check found unsupported with its problem, and each planted contradiction left standing with both facts', () => {
+    const missed = fixture('wrong-number', strict({ sections: [{ label: 'Story paragraph 1', why: 'S1F1 corrected' }], demote: ['S1F1'] }))
+    const s = scoreUpdates([
+      {
+        ...run(missed, unchanged([judgment('Story paragraph 1', 'rewrite', ['S2F1'])])),
+        unsupported: [{ text: 'The count was 6,000 on May 2.', problem: 'No date given.' }],
+      },
+    ])
+    expect(s.listed.unsupported).toEqual([{ id: 'floods:wrong-number', run: 1, note: 'The count was 6,000 on May 2.', problem: 'No date given.' }])
+    expect(s.listed.undemoted).toEqual([
+      {
+        id: 'floods:wrong-number',
+        run: 1,
+        ref: 'S1F1',
+        old: 'Floods displaced 4,000.',
+        planted: 'Floods displaced 6,000.',
+        seen: 'Story paragraph 1: rewrite',
+      },
+    ])
+  })
+
+  it('reads the unsupported bar on what readers get once a note is made of lines: a flagged line dropped counts as a cost, not a miss', () => {
+    const line = (served: boolean, kind?: 'fact' | 'copying') => ({ text: 't', factIds: ['S2F1'], served, problems: kind ? [{ problem: 'p', kind }] : [] })
+    const dropped = updated({
+      note: {
+        text: 'One.',
+        fallback: false,
+        problems: ['p'],
+        checked: 1,
+        copied: 1,
+        unsupported: 1,
+        lines: [line(true), line(false, 'fact'), line(false, 'copying')],
+      },
+    })
+    const allDropped = updated({
+      note: {
+        text: 'Updated: Story paragraph 1 rewritten.',
+        fallback: true,
+        problems: ['p'],
+        checked: 1,
+        copied: 0,
+        unsupported: 1,
+        lines: [line(false, 'fact')],
+      },
+    })
+    const s = scoreUpdates([run(planted, dropped, good), run(planted, allDropped, good)])
+    expect(s.runs[0]!.notes).toMatchObject({ written: 2, unsupported: 0, flagged: 2, lines: { written: 4, dropped: 3, droppedUnsupported: 2 } })
+    expect(bar(s, 'unsupported')).toMatchObject({ value: 0, met: true })
+
+    // A line served though the fact check flagged it would reach readers: the bar fails
+    const served = updated({ note: { text: 'One.', fallback: false, problems: [], checked: 1, copied: 0, unsupported: 1, lines: [line(true, 'fact')] } })
+    expect(bar(scoreUpdates([run(planted, served, good)]), 'unsupported')).toMatchObject({ value: 1, met: false })
+  })
+
+  it('fails the unsupported bar on a record stored before the lines with fixed lines served after notes the fact check found unsupported', () => {
     const fixedAfterUnsupported = updated({
       note: { text: 'Updated: Story paragraph 1 rewritten.', fallback: true, problems: ['fails the fact check'], checked: 2, copied: 0, unsupported: 2 },
     })
@@ -339,5 +424,53 @@ describe('scoreUpdates', () => {
     ])
     expect(bar(s, 'flagged')).toMatchObject({ value: 0.5, met: false, spread: { n: 2 } })
     expect(scoreUpdates([]).bars.every(b => b.value === null && b.met === null)).toBe(true)
+  })
+})
+
+describe('bootstrapShare', () => {
+  it('resamples whole stories, the same way every time, around the pooled share', () => {
+    const stories = [
+      { hit: 3, of: 3 },
+      { hit: 2, of: 3 },
+      { hit: 0, of: 3 },
+      { hit: 3, of: 3 },
+      { hit: 3, of: 3 },
+    ]
+    const i = bootstrapShare(stories)
+    expect(i).toEqual(bootstrapShare(stories))
+    expect(i.share).toBeCloseTo(11 / 15)
+    expect(i.low).toBeLessThan(i.share!)
+    expect(i.high).toBeGreaterThan(i.share!)
+    expect(i.high).toBeLessThanOrEqual(1)
+    expect(i.stories).toBe(5)
+  })
+
+  it('has no width when every story agrees, and no share without a measured story', () => {
+    expect(
+      bootstrapShare([
+        { hit: 2, of: 2 },
+        { hit: 1, of: 1 },
+      ]),
+    ).toMatchObject({ share: 1, low: 1, high: 1, stories: 2 })
+    expect(bootstrapShare([{ hit: 0, of: 0 }])).toMatchObject({ share: null, low: null, high: null, stories: 0 })
+  })
+})
+
+describe('storyIntervals', () => {
+  const planted = fixture('wrong-number', strict({ sections: [{ label: 'Story paragraph 1', why: 'S1F1 corrected' }], demote: ['S1F1'] }))
+  const other = { ...planted, id: 'drought:wrong-number', slug: 'drought' }
+
+  it("pools each story's runs, then gives each bar's share over the stories with its interval, and the fixed lines' share", () => {
+    const fixed = updated({ note: { text: 'Other details were brought up to date.', fallback: true, problems: [], checked: 0, copied: 0, unsupported: 0 } })
+    const runs = [run(planted, updated(), good, 1), run(planted, updated(), good, 2), run(other, unchanged(), null, 1), run(other, fixed, good, 2)]
+    const by = new Map(storyIntervals(runs).map(i => [i.name, i]))
+    expect(by.get('flagged')).toMatchObject({ hit: 3, of: 4, stories: 2 })
+    expect(by.get('notes')).toMatchObject({ hit: 3, of: 3, share: 1, low: 1, high: 1 })
+    expect(by.get('fixed-lines')).toMatchObject({ hit: 1, of: 3 })
+    expect(by.get('demoted')).toMatchObject({ hit: 3, of: 4 })
+    expect(storyRows(runs).map(r => [r.slug, r.cases, r.flagged])).toEqual([
+      ['floods', 2, { hit: 2, of: 2 }],
+      ['drought', 2, { hit: 1, of: 2 }],
+    ])
   })
 })

@@ -17,19 +17,40 @@ describe('passRecordView', () => {
         problems: [{ label: 'Title', text: 't', problem: 'not in its facts', kind: 'fact', by: 'judge' }],
       },
       context: {
-        calls: [call('extract', 'small', 0.002), call('write', 'small', 0.005), call('fact-check', 'small', 0.001), call('structure', 'small', 0.001)],
+        calls: [
+          call('question', 'medium', 0.002),
+          call('extract', 'small', 0.002),
+          call('draft', 'large', 0.005),
+          call('fact-check', 'small', 0.001),
+          call('structure', 'small', 0.001),
+        ],
       },
       update: { calls: [call('judge', 'medium', 0.006)], problems: [{ label: 'Caveat 1', text: 't', problem: 'too close' }] },
       cards: 'written',
     }
     const view = passRecordView(stored)
-    expect(view.calls.map(c => c.step)).toEqual(['extract', 'write', 'fact-check', 'judge', 'gap-extract', 'cards-write', 'facts-check', 'structure'])
+    expect(view.calls.map(c => c.step)).toEqual([
+      'extract',
+      'write',
+      'fact-check',
+      'judge',
+      'card-question',
+      'gap-extract',
+      'card-draft',
+      'facts-check',
+      'structure',
+    ])
     expect(view.calls[1]).toEqual({ step: 'write', model: 'medium', costUsd: 0.03 })
-    expect(view.calls[5]).toEqual({ step: 'cards-write', model: 'small', costUsd: 0.005 })
+    expect(view.calls[6]).toEqual({ step: 'card-draft', model: 'large', costUsd: 0.005 })
     expect(view.problems).toEqual([
       { label: 'Title', text: 't', problem: 'not in its facts', kind: 'fact', by: 'judge' },
       { label: 'Caveat 1', text: 't', problem: 'too close' },
     ])
+  })
+
+  it('names the card steps of a record stored before the question-driven cards as they were', () => {
+    const stored = { research: { calls: [] }, context: { calls: [call('gap-list', 'small', 0.001), call('write', 'medium', 0.004)] } }
+    expect(passRecordView(stored).calls.map(c => c.step)).toEqual(['gap-list', 'cards-write'])
   })
 
   it('reads a record a pass stored partly, and none while the pass runs', () => {

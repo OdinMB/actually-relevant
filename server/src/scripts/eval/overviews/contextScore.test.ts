@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createHash } from 'node:crypto'
 import { contextFact, contextResult, gapKey, sentenceBox } from '../../../test/contextFixtures.js'
 import {
+  BACKGROUND_SLOTS,
   halfOf,
   inHalf,
   responseSearches,
@@ -10,9 +11,27 @@ import {
   scoreFields,
   storyScore,
   wastedSearches,
+  type Coverage,
   type FieldLabel,
+  type NeedVerdict,
   type StoryRun,
 } from './contextScore.js'
+
+/** A judged need: by the article, by the cards, and the two read together (by default the better of the two). */
+const need = (
+  id: string,
+  article: Coverage,
+  cards: Coverage,
+  together: Coverage = article === 'met' || cards === 'met' ? 'met' : article === 'partial' || cards === 'partial' ? 'partial' : 'unmet',
+): NeedVerdict => ({
+  id,
+  article,
+  cards,
+  together,
+  factIds: [],
+  mainPoint: 'm',
+  why: `why ${id}`,
+})
 
 const search = (slot: 'compared' | 'response' | 'key_term', kept: string[]) => ({
   slot,
@@ -82,11 +101,7 @@ describe('storyScore', () => {
       run: 1,
       key,
       result,
-      needs: [
-        { id: 'record', met: true, factIds: ['S0F1'], why: '' },
-        { id: 'response', met: false, factIds: [], why: '' },
-        { id: 'term', met: true, factIds: [], why: '' },
-      ],
+      needs: [need('record', 'unmet', 'met'), need('response', 'unmet', 'partial'), need('term', 'met', 'met')],
       items: [
         { label: 'Box 1 sentence 1', text: 'A sentence.', supported: true, problem: '' },
         { label: 'Box 2 sentence 1', text: 'A sentence.', supported: false, problem: 'not stated' },
@@ -97,7 +112,21 @@ describe('storyScore', () => {
       ],
     }
     const s = storyScore(run)
-    expect(s.needs).toEqual({ must: 2, met: 1, unmet: ['response'] })
+    // The bar counts background needs only (`record`, a comparison); the response need is reported apart
+    expect(s.needs).toEqual({
+      must: 1,
+      together: { met: 1, partial: 0 },
+      article: { met: 0, partial: 0 },
+      cards: { met: 1, partial: 0 },
+      unmet: [],
+    })
+    expect(s.excluded).toEqual({
+      must: 1,
+      together: { met: 0, partial: 1 },
+      article: { met: 0, partial: 0 },
+      cards: { met: 0, partial: 1 },
+      unmet: ['response'],
+    })
     expect(s.searches).toEqual({ total: 2, wasted: 1, notNeeded: 0, response: { total: 1, hit: 0 } })
     expect(s.response).toEqual({ findable: true, card: true })
     expect(s.boxes).toEqual({ judged: 2, unsupported: 1, unjudged: 0 })
@@ -123,8 +152,46 @@ describe('storyScore', () => {
     })
     expect(s.searches.notNeeded).toBe(1)
     expect(s.response).toEqual({ findable: false, card: false })
-    expect(s.needs).toEqual({ must: 2, met: 0, unmet: ['record', 'response'] })
+    const none = { together: { met: 0, partial: 0 }, article: { met: 0, partial: 0 }, cards: { met: 0, partial: 0 } }
+    expect(s.needs).toEqual({ must: 1, ...none, unmet: ['record'] })
+    expect(s.excluded).toEqual({ must: 1, ...none, unmet: ['response'] })
     expect(s.boxes).toEqual({ judged: 0, unsupported: 0, unjudged: 0 })
+  })
+
+  it('counts a must need met when the article and the cards together cover its main point, and each apart, a need both meet in each', () => {
+    const k = gapKey({
+      needs: [...gapKey().needs, { id: 'term2', slot: 'key_term', need: 'n', kind: 'term', importance: 'must', inStory: null, accepts: 'a', example: null }],
+    })
+    const score = (n: StoryRun['needs']) => storyScore({ slug: 'story-a', run: 1, key: k, result, needs: n, items: null, notes: null }).needs
+    expect(score([need('record', 'met', 'unmet'), need('term2', 'met', 'met')])).toEqual({
+      must: 2,
+      together: { met: 2, partial: 0 },
+      article: { met: 2, partial: 0 },
+      cards: { met: 1, partial: 0 },
+      unmet: [],
+    })
+    // Two parts, each covered by one side, cover the main point together
+    expect(score([need('record', 'partial', 'partial', 'met'), need('term2', 'unmet', 'unmet')])).toEqual({
+      must: 2,
+      together: { met: 1, partial: 0 },
+      article: { met: 0, partial: 1 },
+      cards: { met: 0, partial: 1 },
+      unmet: ['term2'],
+    })
+  })
+
+  it('counts only background needs (comparisons and key terms) in the bar, the others apart (the owner, 2026-11-30)', () => {
+    expect(BACKGROUND_SLOTS).toEqual(['compared', 'key_term'])
+    const slots = ['compared', 'key_term', 'why_now', 'who_affected', 'build_up', 'response', 'next'] as const
+    const k = gapKey({
+      needs: slots.map(slot => ({ id: slot, slot, need: 'n', kind: 'fact' as const, importance: 'must' as const, inStory: null, accepts: 'a', example: null })),
+      notNeeded: [],
+    })
+    const s = storyScore({ slug: 'story-a', run: 1, key: k, result, needs: slots.map(id => need(id, 'met', 'unmet')), items: null, notes: null })
+    expect(s.needs.must).toBe(2)
+    expect(s.needs.together.met).toBe(2)
+    expect(s.excluded.must).toBe(5)
+    expect(s.excluded.together.met).toBe(5)
   })
 
   it('does not count a response need the story itself states as findable', () => {
@@ -142,10 +209,7 @@ describe('scoreContext', () => {
       { modelUsd: costUsd / 0.5, boxes: met ? [sentenceBox('response', ['S0F1'])] : [] },
       { searches: Array.from({ length: wasted }, () => search('compared', [])) },
     ),
-    needs: [
-      { id: 'record', met, factIds: [], why: '' },
-      { id: 'response', met, factIds: [], why: '' },
-    ],
+    needs: [need('record', met ? 'met' : 'unmet', 'unmet'), need('response', 'unmet', met ? 'met' : 'partial')],
     items: [{ label: 'Box 1 sentence 1', text: 't', supported: true, problem: '' }],
     notes: [{ mode: 'model', box: 0, place: 'P1', adds: met, why: '' }],
   })
@@ -157,10 +221,48 @@ describe('scoreContext', () => {
     expect(score.runs.map(r => r.run)).toEqual([1, 2])
     expect(score.runs[0]!.stories).toBe(2)
     const bar = (name: string) => score.bars.find(b => b.name === name)!
-    // Run 1: 4 of 4 met; run 2: 0 of 2 met: a mean of 50%
+    // The bar's background needs (`record`): run 1, 2 of 2 met; run 2, 0 of 1: a mean of 50%
     expect(bar('needs').value).toBeCloseTo(0.5)
     expect(bar('needs').met).toBe(false)
     expect(bar('needs').spread?.n).toBe(2)
+    // Apart: run 1, 2 of 2 by the article and none by the cards; run 2, none met
+    expect(score.runs[0]!.needs).toEqual({
+      must: 2,
+      together: { met: 2, partial: 0 },
+      article: { met: 2, partial: 0 },
+      cards: { met: 0, partial: 0 },
+      recall: 1,
+    })
+    expect(score.runs[1]!.needs).toEqual({
+      must: 1,
+      together: { met: 0, partial: 0 },
+      article: { met: 0, partial: 0 },
+      cards: { met: 0, partial: 0 },
+      recall: 0,
+    })
+    // The excluded needs (`response`) are reported per run, not dropped
+    expect(score.runs[0]!.excluded).toEqual({
+      must: 2,
+      together: { met: 2, partial: 0 },
+      article: { met: 0, partial: 0 },
+      cards: { met: 2, partial: 0 },
+      recall: 1,
+    })
+    expect(score.runs[1]!.excluded).toMatchObject({ must: 1, together: { met: 0, partial: 1 }, recall: 0 })
+    // Over the runs: counts summed, so a reader sees met, partial and unmet of every need judged
+    expect(score.needsBy).toEqual({
+      must: 3,
+      together: { met: 2, partial: 0, unmet: 1 },
+      article: { met: 2, partial: 0, unmet: 1 },
+      cards: { met: 0, partial: 0, unmet: 3 },
+      excluded: {
+        must: 3,
+        together: { met: 2, partial: 1, unmet: 0 },
+        article: { met: 0, partial: 0, unmet: 3 },
+        cards: { met: 2, partial: 1, unmet: 0 },
+        bySlot: [{ slot: 'response', must: 3, met: 2, partial: 1 }],
+      },
+    })
     // Run 1: 1 wasted over 2 stories; run 2: 2 over 1
     expect(bar('wasted').value).toBeCloseTo((0.5 + 2) / 2)
     expect(bar('wasted').met).toBe(false)
@@ -190,7 +292,12 @@ describe('scoreContext', () => {
     r.items = [{ label: 'Box 1 sentence 1', text: 'Wrong.', supported: false, problem: 'not stated' }]
     const score = scoreContext([r])
     expect(score.listed.unsupported).toEqual([{ slug: 'story-a', run: 1, label: 'Box 1 sentence 1', text: 'Wrong.', problem: 'not stated' }])
-    expect(score.listed.unmet.map(u => u.need)).toEqual(['record', 'response'])
+    // Each with how close it came and the judge's reason
+    expect(score.listed.unmet).toEqual([{ slug: 'story-a', run: 1, need: 'record', slot: 'compared', coverage: 'unmet', mainPoint: 'm', why: 'why record' }])
+    // The excluded needs not met are listed apart
+    expect(score.listed.unmetExcluded).toEqual([
+      { slug: 'story-a', run: 1, need: 'response', slot: 'response', coverage: 'partial', mainPoint: 'm', why: 'why response' },
+    ])
     expect(score.listed.wasted).toEqual([{ slug: 'story-a', run: 1, slot: 'compared', query: 'q compared' }])
   })
 })

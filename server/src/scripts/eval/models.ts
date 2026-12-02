@@ -6,11 +6,14 @@
  * prompt with its cache breakpoint), so the eval exercises the exact request
  * the app sends. They are deliberately NOT wrapped in `withRetry`: parse
  * failures and declines are what the eval measures. Transport retries come
- * from ChatOpenAI's own `maxRetries: 3`.
+ * from ChatOpenAI's own `maxRetries: 3`. A call that fails, or one whose
+ * attempt failed before a retry answered or was refused at the task cap, keeps
+ * why (`failure`, `failedAttempts`; `lib/requestFailure.ts`), never in the
+ * cache but in `failures.jsonl` beside it and the command's report.
  */
 import { createHash } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { AIMessage } from '@langchain/core/messages'
 import { toJsonSchema } from '@langchain/core/utils/json_schema'
 import type { z } from 'zod'
@@ -18,6 +21,7 @@ import type { ReasoningEffort } from '../../config.js'
 import { costOf, MODELS, priceOf } from '../../lib/apiPrices.js'
 import { classifyOutcome, contentText, finishReasonOf, usageFrom, ZERO_USAGE } from '../../lib/llmUsage.js'
 import { promptKey, promptMessage, promptText, takesCacheControls, type Prompt } from '../../lib/promptCache.js'
+import { failureOfError, sanitizedMessage, watchAttempts, type FailedAttempt } from '../../lib/requestFailure.js'
 import { Semaphore } from '../../lib/semaphore.js'
 import { spendRefusalOf } from '../../lib/spendCap.js'
 import { createChatModel } from '../../services/llm.js'
@@ -110,10 +114,26 @@ export interface EvalContext extends SuiteContext {
   spentThisRunUsd(): number
   isCached(call: PlannedCall): boolean
   liveCalls(): number
+  /** This process's calls that failed or had an attempt fail, in order: also in `failures.jsonl` beside the cache. */
+  failures(): CallRecord[]
+}
+
+/** The log of failed calls beside a cache file: appended to, never read as a cache. */
+export const failuresFileOf = (cacheFile: string): string => join(dirname(cacheFile), 'failures.jsonl')
+
+/** A failed call as the failures log keeps it: who, what, why; no answer or prompt. */
+const failureLine = (rec: CallRecord) => {
+  const { at, key, arm: armKeyText, schema, outcome, error, failure, failedAttempts, latencyMs } = rec
+  return { at, key, arm: armKeyText, schema, outcome, error, failure, failedAttempts, latencyMs }
 }
 
 export interface EvalContextOptions {
   cacheFile: string
+  /**
+   * Another folder's ledger, read and never written (eval:research's `--replay`): a call it answers
+   * is a cache hit that costs this folder nothing, so `spentUsd()` counts this folder's own ledger alone.
+   */
+  baseCacheFile?: string
   budgetUsd: number
   concurrency: number
   limit?: number
@@ -145,6 +165,8 @@ function readLedger(file: string): Map<string, CallRecord> {
 export function createEvalContext(options: EvalContextOptions): EvalContext {
   mkdirSync(dirname(options.cacheFile), { recursive: true })
   const ledger = readLedger(options.cacheFile)
+  const base = options.baseCacheFile ? readLedger(options.baseCacheFile) : new Map<string, CallRecord>()
+  const cachedRecord = (key: string) => ledger.get(key) ?? base.get(key)
   const semaphore = new Semaphore(options.concurrency)
   const external = options.externalSpendUsd ?? (() => 0)
   let spent = [...ledger.values()].reduce((sum, r) => sum + r.costUsd, 0)
@@ -152,15 +174,33 @@ export function createEvalContext(options: EvalContextOptions): EvalContext {
   let live = 0
   /** The holds of the live calls in flight (`HOLD_OUTPUT_TOKENS`), released as each is recorded or fails. */
   let held = 0
+  const failed: CallRecord[] = []
+
+  /** A call that failed, or had an attempt fail, is listed and logged with why. */
+  function noted<T>(rec: CallRecord<T>): CallRecord<T> {
+    if (!rec.failure && !rec.failedAttempts) return rec
+    failed.push(rec)
+    appendFileSync(failuresFileOf(options.cacheFile), JSON.stringify(failureLine(rec)) + '\n')
+    return rec
+  }
 
   function record<T>(rec: CallRecord<T>): CallRecord<T> {
     // Errors are not cached, so a resumed run retries them; they cost nothing.
-    if (rec.outcome === 'error' || rec.outcome === 'skipped') return rec
-    appendFileSync(options.cacheFile, JSON.stringify(rec) + '\n')
-    ledger.set(rec.key, rec)
+    if (rec.outcome === 'error' || rec.outcome === 'skipped') return noted(rec)
+    // An attempt that failed before the answer is this run's: a later hit is not told of it again
+    const { failedAttempts, ...cached } = rec
+    appendFileSync(options.cacheFile, JSON.stringify(cached) + '\n')
+    ledger.set(rec.key, cached)
     spent += rec.costUsd
     spentThisRun += rec.costUsd
-    return rec
+    return noted(rec)
+  }
+
+  /** Why a call failed, and its attempts that did: the last attempt the spend guard noted, else the error it threw. */
+  const failureFields = (attempts: FailedAttempt[], err: unknown): Pick<CallRecord, 'failure' | 'failedAttempts'> => {
+    const last = attempts.at(-1)
+    const failure = last ? { status: last.status, type: last.type, message: last.message } : err === null ? undefined : failureOfError(err)
+    return { ...(failure ? { failure } : {}), ...(attempts.length > 0 ? { failedAttempts: attempts } : {}) }
   }
 
   /**
@@ -190,8 +230,10 @@ export function createEvalContext(options: EvalContextOptions): EvalContext {
     const started = Date.now()
     live++
     held += hold
+    /** The attempts of this call the spend guard noted as failed (`lib/requestFailure.ts`): what a retry hides. */
+    const attempts: FailedAttempt[] = []
     try {
-      const result = await structured.invoke([promptMessage(prompt, a.model)])
+      const result = await watchAttempts(attempts, () => structured.invoke([promptMessage(prompt, a.model)]))
       const latencyMs = Date.now() - started
       const raw = result.raw as AIMessage
       const content = contentText(raw)
@@ -207,15 +249,20 @@ export function createEvalContext(options: EvalContextOptions): EvalContext {
         usage,
         costUsd: costOf(a.model, usage),
         latencyMs,
+        ...(attempts.length > 0 ? { failedAttempts: attempts } : {}),
       })
     } catch (err) {
-      // The spend guard sent nothing: no answer, no cost and no live call, as a call past the budget
       const refusal = spendRefusalOf(err)
       if (refusal) {
-        live--
-        return unmadeBecause(refusal.kind === 'cap-reached' ? SPEND_CAP_REACHED : `${SPEND_REFUSED_PREFIX}${refusal.message}`)
+        // The spend guard sent nothing: no answer, no cost and no live call, as a call past the budget;
+        // unless an attempt before it was sent and failed, and the guard refused its retry
+        if (attempts.length === 0) live--
+        return noted({
+          ...unmadeBecause(refusal.kind === 'cap-reached' ? SPEND_CAP_REACHED : `${SPEND_REFUSED_PREFIX}${refusal.message}`),
+          ...failureFields(attempts, null),
+        })
       }
-      return {
+      return record<T>({
         ...base,
         outcome: classifyOutcome({ error: err }),
         parsed: null,
@@ -224,8 +271,9 @@ export function createEvalContext(options: EvalContextOptions): EvalContext {
         usage: ZERO_USAGE,
         costUsd: 0,
         latencyMs: Date.now() - started,
-        error: err instanceof Error ? err.message.slice(0, 500) : String(err),
-      }
+        error: sanitizedMessage(err instanceof Error ? err.message : String(err), 500),
+        ...failureFields(attempts, err),
+      })
     } finally {
       // Released in the same step that recorded the real cost: no other call sees both or neither
       held -= hold
@@ -236,14 +284,15 @@ export function createEvalContext(options: EvalContextOptions): EvalContext {
     limit: options.limit,
     async call<T>(a: Arm, schemaName: string, schema: z.ZodType<T>, prompt: Prompt): Promise<CallRecord<T>> {
       const key = cacheKey(a, schemaName, prompt)
-      const hit = ledger.get(key)
+      const hit = cachedRecord(key)
       if (hit) return hit as CallRecord<T>
       if (options.offline) throw new Error(`offline run tried to call ${armKey(a)} (${schemaName})`)
       return semaphore.run(() => invoke(a, schemaName, schema, prompt, key))
     },
     spentUsd: () => spent + external(),
     spentThisRunUsd: () => spentThisRun,
-    isCached: call => ledger.has(cacheKey(call.arm, call.schemaName, call.prompt)),
+    isCached: call => cachedRecord(cacheKey(call.arm, call.schemaName, call.prompt)) !== undefined,
     liveCalls: () => live,
+    failures: () => [...failed],
   }
 }

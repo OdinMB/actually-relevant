@@ -69,9 +69,81 @@ const TOKEN = /[\p{L}\p{M}]+|\p{N}+|[%\p{Sc}]/gu
  * ("Pakistan's" gives `pakistans`), and everything else separates, hyphens and quote marks included.
  */
 export function wordTokens(text: string): string[] {
-  const normalized = text.normalize('NFKC').replace(/­/g, '').toLowerCase().replace(DIGIT_GROUP, '').replace(WORD_APOSTROPHE, '')
-  return normalized.match(TOKEN) ?? []
+  return markedTokens(text).map(t => t.word)
 }
+
+/** A word of a text as the check compares it, with what the article check reads of its case and kind. */
+interface MarkedToken {
+  /** Lowercase, as `wordTokens` gives it. */
+  word: string
+  /** Digits, a `%` or a currency symbol. */
+  figure: boolean
+  /** Starts with a capital and is not a small word (`SMALL_WORDS`). */
+  capital: boolean
+  /** Not the first word of the text or of a sentence in it. */
+  midSentence: boolean
+}
+
+/** Words that are never part of a name for the check, capitalized or not. */
+const SMALL_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'from',
+  'by',
+  'with',
+  'and',
+  'or',
+  'as',
+  'it',
+  'its',
+  'this',
+  'that',
+  'these',
+  'those',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'he',
+  'she',
+  'they',
+  'we',
+  'his',
+  'her',
+  'their',
+  'our',
+])
+
+/** Before a sentence's first word: the text's start, or a sentence end with only spaces, quote marks or brackets after it. */
+const SENTENCE_START = /(?:^|[.!?…]["'“”‘’«»)\]]*)[\s"'“”‘’«»([]*$/u
+
+function markedTokens(text: string): MarkedToken[] {
+  const normalized = text.normalize('NFKC').replace(/­/g, '').replace(DIGIT_GROUP, '').replace(WORD_APOSTROPHE, '')
+  return [...normalized.matchAll(TOKEN)].map(m => {
+    const word = m[0].toLowerCase()
+    return {
+      word,
+      figure: /^[\p{N}%\p{Sc}]/u.test(m[0]),
+      capital: /^\p{Lu}/u.test(m[0]) && !SMALL_WORDS.has(word),
+      midSentence: !SENTENCE_START.test(normalized.slice(Math.max(0, m.index - 12), m.index)),
+    }
+  })
+}
+
+/**
+ * Whether a shared word counts toward a run when names and figures are free: a figure never does, nor
+ * a word both texts capitalize where at least one of them is not starting a sentence with it (a name,
+ * a title, an acronym); every other word does.
+ */
+const counts = (a: MarkedToken, b: MarkedToken) => !(a.figure || (a.capital && b.capital && (a.midSentence || b.midSentence)))
 
 const DOUBLE_QUOTES = '“”„"«»'
 const SINGLE_QUOTES = "‘’‚'‹›"
@@ -107,20 +179,41 @@ export function quotedSpans(text: string): string[] {
   return spans
 }
 
-/** The longest run of consecutive tokens `a` shares with `b`. */
-function longestRun(a: string[], b: string[]): string[] {
-  let best = { length: 0, end: 0 }
-  let previous = new Array<number>(b.length + 1).fill(0)
+/** A run of words `a` shares with `b`: its words, and how many of them count. */
+interface SharedRun {
+  words: string[]
+  counted: number
+}
+
+/**
+ * The run of consecutive words `a` shares with `b` with the most words that count (`weigh`; every
+ * word, unless names and figures are free), the longer one on a tie.
+ */
+function longestRun(a: MarkedToken[], b: MarkedToken[], weigh: (x: MarkedToken, y: MarkedToken) => number): SharedRun {
+  let best = { counted: 0, length: 0, end: 0 }
+  let previous = new Array<{ counted: number; length: number }>(b.length + 1).fill({ counted: 0, length: 0 })
   for (let i = 1; i <= a.length; i++) {
-    const row = new Array<number>(b.length + 1).fill(0)
+    const row = new Array<{ counted: number; length: number }>(b.length + 1).fill({ counted: 0, length: 0 })
     for (let j = 1; j <= b.length; j++) {
-      if (a[i - 1] !== b[j - 1]) continue
-      row[j] = previous[j - 1]! + 1
-      if (row[j]! > best.length) best = { length: row[j]!, end: i }
+      if (a[i - 1]!.word !== b[j - 1]!.word) continue
+      const before = previous[j - 1]!
+      const cell = { counted: before.counted + weigh(a[i - 1]!, b[j - 1]!), length: before.length + 1 }
+      row[j] = cell
+      if (cell.counted > best.counted || (cell.counted === best.counted && cell.length > best.length)) best = { ...cell, end: i }
     }
     previous = row
   }
-  return a.slice(best.end - best.length, best.end)
+  return { words: a.slice(best.end - best.length, best.end).map(t => t.word), counted: best.counted }
+}
+
+/** How the code's copying check counts a run. */
+export interface CopyingOptions {
+  /**
+   * Names and figures are free (the article's check, `.context/story-research.md`, "Own words"): a
+   * figure, or a word both texts capitalize mid-sentence, never counts toward the run, except against
+   * a source's title, whose capitals mark no names. Unset: every shared word counts.
+   */
+  namesFree?: boolean
 }
 
 /** A quoted span this long or longer is a source's words outside the key quote. */
@@ -142,25 +235,34 @@ export interface LongestRun {
  * key quote. The key quote itself is never read: it is the one place a source's exact words belong
  * (`researchQuote.ts`).
  */
-export function checkCopying(items: DraftItem[], sources: WordingSource[], minWords: number): { problems: CitationProblem[]; longestRuns: LongestRun[] } {
-  const lines = sourceLines(sources).map(line => ({ ...line, tokens: wordTokens(line.text) }))
+export function checkCopying(
+  items: DraftItem[],
+  sources: WordingSource[],
+  minWords: number,
+  options: CopyingOptions = {},
+): { problems: CitationProblem[]; longestRuns: LongestRun[] } {
+  const lines = sourceLines(sources).map(line => ({ ...line, tokens: markedTokens(line.text) }))
   const outside = sources.map(s => s.id).filter(isOutside)
   const problems: CitationProblem[] = []
   const longestRuns: LongestRun[] = []
+  const every = () => 1
+  const free = (a: MarkedToken, b: MarkedToken) => (counts(a, b) ? 1 : 0)
+  const weighOf = (line: SourceLine) => (options.namesFree && line.role !== 'title' ? free : every)
   for (const item of items) {
     if (item.part === 'quote') continue
-    const tokens = wordTokens(item.text)
+    const tokens = markedTokens(item.text)
     const at = { label: item.label, text: item.text, kind: 'copying' as const, by: 'code' as const }
     for (const sourceId of outside) {
       for (const against of ['wording', 'statement'] as const) {
         const run = lines
           .filter(line => line.sourceId === sourceId && againstOf(line) === against)
-          .map(line => longestRun(tokens, line.tokens))
-          .reduce<string[]>((best, r) => (r.length > best.length ? r : best), [])
-        longestRuns.push({ label: item.label, sourceId, against, words: run.length })
-        if (run.length >= minWords) {
+          .map(line => longestRun(tokens, line.tokens, weighOf(line)))
+          .reduce<SharedRun>((best, r) => (r.counted > best.counted ? r : best), { words: [], counted: 0 })
+        longestRuns.push({ label: item.label, sourceId, against, words: run.counted })
+        if (run.counted >= minWords) {
           const of = against === 'wording' ? `${sourceId}'s own words` : `the fact statements of ${sourceId}`
-          problems.push({ ...at, sourceId, against, problem: `repeats ${run.length} words in a row from ${of}: "${run.join(' ')}"` })
+          const aside = options.namesFree ? ' (names and figures not counted)' : ''
+          problems.push({ ...at, sourceId, against, problem: `repeats ${run.counted} words in a row from ${of}${aside}: "${run.words.join(' ')}"` })
         }
       }
     }

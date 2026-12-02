@@ -3,6 +3,7 @@
  * eval:research and eval:overviews). Kept apart from the entry points so the
  * spend cap can be tested without loading `.env`.
  */
+import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { parseEffort, REASONING_EFFORTS, type ReasoningEffort } from '../../config.js'
 import { capName } from '../../lib/spendCap.js'
@@ -236,8 +237,18 @@ export interface ResearchOptions {
   out: string
   /** Stories sampled into the fixtures. */
   size: number
-  /** Research only the first N sampled stories. */
+  /** Research only the first N sampled stories (after `skip`). */
   limit?: number
+  /** Leave out the first N sampled stories. */
+  skip?: number
+  /**
+   * Another eval:research folder whose sample and caches this run replays, read and never written:
+   * everything before the article is answered from them, only the article's steps are paid for, and
+   * the cards are not run (`research/pipeline.ts`, `ARTICLE_STEPS`).
+   */
+  replay?: string
+  /** A replay's draw k ≥ 2 of the article's steps, under their own cache keys (`repeats.ts`): run-to-run noise at the article's cost alone. */
+  run?: number
   dryRun: boolean
   /** Cap on the folder's model ledger plus its Tavily credits. */
   budget: number
@@ -259,6 +270,9 @@ export function parseResearchOptions(argv: string[]): ResearchOptions {
       budget: { type: 'string' },
       concurrency: { type: 'string' },
       'refresh-fixtures': { type: 'boolean', default: false },
+      skip: { type: 'string' },
+      replay: { type: 'string' },
+      run: { type: 'string' },
       ...CAP_OPTION,
     },
   })
@@ -266,10 +280,21 @@ export function parseResearchOptions(argv: string[]): ResearchOptions {
   const size = positiveInt('--size', values.size, RESEARCH_DEFAULT_SIZE) ?? RESEARCH_DEFAULT_SIZE
   if (size > RESEARCH_MAX_SIZE) throw new Error(`--size must be at most ${RESEARCH_MAX_SIZE}`)
   const limit = positiveInt('--limit', values.limit)
+  const skip = values.skip === undefined ? 0 : Number(values.skip)
+  if (!Number.isInteger(skip) || skip < 0) throw new Error('--skip must be a whole number')
+  const run = positiveInt('--run', values.run, 1) ?? 1
+  if (run > 1 && values.replay === undefined) throw new Error('--run draws the article again in a replay: it needs --replay')
+  if (values.replay !== undefined) {
+    if (values['refresh-fixtures']) throw new Error("--replay takes the replayed folder's sample: drop --refresh-fixtures")
+    if (resolve(values.replay) === resolve(values.out)) throw new Error('--replay names another folder than --out: the replayed folder is never written')
+  }
   return {
     out: values.out,
     size,
     ...(limit !== undefined ? { limit } : {}),
+    ...(skip > 0 ? { skip } : {}),
+    ...(values.replay !== undefined ? { replay: values.replay } : {}),
+    ...(run > 1 ? { run } : {}),
     dryRun: values['dry-run'] ?? false,
     budget: budgetOf(values.budget, RESEARCH_DEFAULT_BUDGET_USD),
     concurrency: positiveInt('--concurrency', values.concurrency, 4) ?? 4,
@@ -345,6 +370,15 @@ export type RenderedFactSource = {
 }[OverviewFactSource]
 const isFactSource = (s: string): s is OverviewFactSource => Object.hasOwn(OVERVIEW_FACT_SOURCES, s)
 export const isRenderedSource = (s: OverviewFactSource): s is RenderedFactSource => OVERVIEW_FACT_SOURCES[s].rendered
+/**
+ * Which stories `pass-pool` researches (`--pool-stories`, `overviews/passPool.ts`'s
+ * `passPoolStories`): the stands' checkpoint stories of the half's developments (`checkpoints`, the
+ * default, what `stands` and `replay` read), or every must entry the `update` step reads in the half
+ * (`update`: by the slug's half, of every development key but the label keys), so `update` gets its
+ * cases from each of them instead of from the few checkpoint stories in its half.
+ */
+export const POOL_STORY_SCOPES = ['checkpoints', 'update'] as const
+export type PoolStoryScope = (typeof POOL_STORY_SCOPES)[number]
 const OVERVIEW_HALVES = ['tune', 'judge', 'all'] as const
 export type OverviewHalf = (typeof OVERVIEW_HALVES)[number]
 export const OVERVIEW_DEFAULT_BUDGET_USD = 3
@@ -390,6 +424,18 @@ export interface OverviewOptions {
   facts: OverviewFactSource
   /** The gap keys the `context` step runs on, and the answer keys' stories the `update` and linking steps run on: prompts are tuned on `tune`, the gate is read on `judge`. */
   half: OverviewHalf
+  /**
+   * Which stories `pass-pool` researches (`POOL_STORY_SCOPES`, `overviews/passPool.ts`): the stands'
+   * checkpoint stories (default), or every must entry `update` reads in the half, which only a run of
+   * `pass-pool` and `update` alone takes.
+   */
+  poolStories: PoolStoryScope
+  /**
+   * A folder whose saved first passes `update` replays (`overviews/firstPasses.ts`) instead of the
+   * legacy import, with `update` alone: the later pass measured on another run's first passes, paying
+   * only for the later pass and the note judge.
+   */
+  firstPasses?: string
   /** As in `EvalOptions`. */
   cap?: string
 }
@@ -426,6 +472,8 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
       'refresh-fixtures': { type: 'boolean', default: false },
       facts: { type: 'string' },
       half: { type: 'string' },
+      'pool-stories': { type: 'string' },
+      'first-passes': { type: 'string' },
       ...CAP_OPTION,
     },
   })
@@ -461,6 +509,17 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
   }
   const half = OVERVIEW_HALVES.find(h => h === (values.half ?? 'all'))
   if (!half) throw new Error(`--half must be one of ${OVERVIEW_HALVES.join(', ')}`)
+  const poolStories = POOL_STORY_SCOPES.find(s => s === (values['pool-stories'] ?? 'checkpoints'))
+  if (!poolStories) throw new Error(`--pool-stories must be one of ${POOL_STORY_SCOPES.join(', ')}`)
+  if (poolStories === 'update' && !(steps.length === 2 && steps.includes('pass-pool') && steps.includes('update'))) {
+    throw new Error(
+      "--pool-stories update researches the update step's stories instead of the stands' checkpoints: --steps takes pass-pool,update alone with it",
+    )
+  }
+  const firstPasses = values['first-passes']
+  if (firstPasses !== undefined && !(steps.length === 1 && steps[0] === 'update')) {
+    throw new Error('--first-passes replays saved first passes instead of running pass-pool: --steps takes update alone with it')
+  }
   return {
     out: values.out,
     steps,
@@ -476,6 +535,8 @@ export function parseOverviewOptions(argv: string[]): OverviewOptions {
     refreshFixtures: values['refresh-fixtures'] ?? false,
     facts,
     half,
+    poolStories,
+    ...(firstPasses !== undefined ? { firstPasses } : {}),
     cap: capOf(values.cap),
   }
 }

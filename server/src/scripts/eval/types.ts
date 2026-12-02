@@ -4,6 +4,7 @@
 import type { z } from 'zod'
 import type { ReasoningEffort } from '../../config.js'
 import type { Prompt } from '../../lib/promptCache.js'
+import type { FailedAttempt, RequestFailure } from '../../lib/requestFailure.js'
 import type { Fixtures } from './fixtures.js'
 
 import type { ModelId } from '../../lib/apiPrices.js'
@@ -47,6 +48,10 @@ export interface CallRecord<T = unknown> {
   costUsd: number
   latencyMs: number
   error?: string
+  /** Why the call failed (`error`), or why its last attempt did before the spend cap refused a retry (`skipped`). */
+  failure?: RequestFailure
+  /** This run's attempts that failed or settled at their reservation, each with what the task cap settled it at; never cached. */
+  failedAttempts?: FailedAttempt[]
   at: string
 }
 

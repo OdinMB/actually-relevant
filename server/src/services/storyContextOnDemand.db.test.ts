@@ -1,5 +1,6 @@
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ZERO_USAGE } from '../lib/llmUsage.js'
+import { promptText } from '../lib/promptCache.js'
 import prisma from '../lib/prisma.js'
 import { _setProcessStartedAt } from '../lib/runCutOff.js'
 import { recordOtherCost } from '../lib/runUsage.js'
@@ -32,22 +33,14 @@ function paidSearch(deps: ContextDeps): ContextDeps {
   }
 }
 
-/** As `fakeContextDeps()`, with a gap list that wants one search, so the run searches once. */
+/** As `fakeContextDeps()`, with the explainer asking nothing, so only the comparison's question searches: the run searches once. */
 function searchingDeps(base: ContextDeps = fakeContextDeps()): ContextDeps {
   return paidSearch({
     ...base,
     async call(step, schema, prompt) {
-      if (step !== 'gap-list') return base.call(step, schema, prompt)
-      const parsed = {
-        slots: [
-          { slot: 'response', needed: true, covered: 'yes' },
-          { slot: 'compared', needed: true, covered: 'no' },
-        ],
-        responseInStory: '',
-        responseSearches: { action: '', elsewhere: '' },
-        searches: [{ slot: 'compared', query: 'fires record years', wanted: 'earlier fire seasons', recent: false }],
-      }
-      return { parsed: parsed as never, outcome: 'ok', usage: ZERO_USAGE, costUsd: 0.002, model: 'model-gap-list' }
+      if (step !== 'question' || !promptText(prompt).includes('<CARD name="explainer">')) return base.call(step, schema, prompt)
+      const parsed = { ask: false, question: '', subject: '', query: '', factIds: [] }
+      return { parsed: parsed as never, outcome: 'ok', usage: ZERO_USAGE, costUsd: 0.002, model: 'model-question' }
     },
   })
 }
@@ -173,17 +166,19 @@ describeDb('story context on demand', () => {
 
   it('tries a failure that may pass once more on the same run row, and fails the task on a second failure', async () => {
     const s = await researched()
-    let writes = 0
+    let drafts = 0
     const flaky = fakeContextDeps()
-    const transient = fakeContextDeps({ writeError: 'transient' })
-    const once: ContextDeps = { ...flaky, call: (step, schema, prompt) => (step === 'write' && writes++ === 0 ? transient : flaky).call(step, schema, prompt) }
+    const transient = fakeContextDeps({ draftError: 'transient' })
+    const once: ContextDeps = { ...flaky, call: (step, schema, prompt) => (step === 'draft' && drafts++ === 0 ? transient : flaky).call(step, schema, prompt) }
     const { taskId, runId } = await startContextGathering(s.id, once)
     expect(await finished(taskId)).toMatchObject({ status: 'completed', completed: 1 })
-    expect(writes).toBe(2)
+    // Two drafts an attempt, the first attempt's first failing
+    expect(drafts).toBe(4)
     expect(await prisma.storyContextRun.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({ status: 'completed', outcome: 'built' })
     expect(await prisma.storyContextRun.count({ where: { storyId: s.id } })).toBe(1)
 
-    const again = await startContextGathering(s.id, fakeContextDeps({ writeError: 'transient' }))
+    // On a story of its own: this one's next run builds on its first, whose facts the fake's questions do not name
+    const again = await startContextGathering((await researched()).id, fakeContextDeps({ draftError: 'transient' }))
     const task = await finished(again.taskId)
     expect(task).toMatchObject({ status: 'failed', failed: 1 })
     expect(task.errors[0]).toMatch(/technical problem/)
@@ -193,10 +188,11 @@ describeDb('story context on demand', () => {
   it('fails the task on a failure that would fail the same way, without a second attempt', async () => {
     const s = await researched()
     const calls: string[] = []
-    const lasting = fakeContextDeps({ writeError: 'lasting' })
+    const lasting = fakeContextDeps({ draftError: 'lasting' })
     const { taskId } = await startContextGathering(s.id, { ...lasting, call: (step, schema, prompt) => (calls.push(step), lasting.call(step, schema, prompt)) })
     expect(await finished(taskId)).toMatchObject({ status: 'failed', failed: 1 })
-    expect(calls.filter(c => c === 'write')).toHaveLength(1)
+    // One attempt: its two drafts
+    expect(calls.filter(c => c === 'draft')).toHaveLength(2)
   })
 
   it('says whether the story can have context gathered, and why not now: web search off, not eligible, a run running', async () => {

@@ -90,3 +90,56 @@ Rule: a repair never touches an item that passed; only a rechecked item's text r
 - **Write a failing title, summary or blurb again from the facts.** It would put the sources'
   wording back in front of the writer for the very fields that copied it; the kept story paragraphs
   have already passed the copying checks.
+
+## Amendment 2026-12-01: the opening paragraph written again
+
+The owner's brief of 2026-12-01 asked two things of this decision:
+- write a first story paragraph that still fails after repair again, as the title, summary and
+  blurb are, checked like the rest, instead of falling back;
+- consider a cheap fix for repairs whose synonym swaps made a repaired item fail the fact check.
+
+- **A first paragraph still failing after the rounds is written again once** (`rewriteLead`), by a
+  `derive` call of its own (`buildLeadPrompt`, `leadSchema`), before the derived fields. It runs
+  only when nothing but it and the derivable fields ends the run. It is checked once more like any
+  rewritten item; still failing, the run falls back as before.
+- **Its input is the facts it cited, as their statements give them, and the kept later
+  paragraphs.** It never sees the sources' sentences, unlike a repair round. Unlike the derived
+  fields it must cite facts, so it gets its facts, and its answer keeps only their ids. Its prompt
+  names the code check's 12-word run against statements. Without that line, the first measured
+  version reused our statements' wording and the code check ended 9 runs on it.
+- The agent's placement, owner-confirmed 2026-12-01 (second amendment below): **it covers a
+  paragraph failing for any reason**, a fact or a key claim included. Its input is the facts' own statements, so a claim the facts do not make has nothing to
+  stand on. A failed or unparseable answer leaves the draft as it was, with no `technical`
+  fallback, since this step is a second chance and not part of the run's path.
+- **Measured** on 180 paired story-draws (`.context/eval-baselines.md`, "The article's judge and
+  the opening paragraph, 2026-12-01"): it kept 11 runs that fell back without it, 7 on the tuned
+  half and 4 on the held-out half. Most were a date taken from a source's publication day, or a
+  lead stating more than its facts. The rewritten leads often leave out the date.
+- **Not kept: a repair rule to keep a fact's own words** for its group, place or scope, its
+  qualifiers and its dates. Repairs then repeated our statements, and the code check's statement
+  runs ended 7 runs, against none without it.
+
+Rule: an opening paragraph gets one more try from its own facts before the run falls back.
+
+## Amendment 2026-12-01 (second): a summary or blurb failing on a fact is written again too
+
+The owner's decision of 2026-12-01, after the measurement above:
+
+- **A summary or blurb still failing after the repair rounds, for any reason**, a fact or a key
+  claim included, is written again once from the kept, checked story paragraphs (the `derive`
+  step, unchanged), then checked once more like every rewritten item; still failing, the run falls
+  back as before (`derivableLabels`, `researchRepair.ts`). This replaces, for these two fields, the
+  rule above that one failing on a fact is never written again: the kept paragraphs have passed
+  the fact check, so a field written from them alone can state only what they state.
+- **A title failing on a fact is still never written again.** The owner's decision names the
+  summary and blurb; a title keeps the first decision's copying-only rule.
+- **The opening paragraph's rewrite for any failure reason** (the first amendment's placement) is
+  part of the same owner-approved direction: owner-confirmed 2026-12-01.
+- **Measured** on the same 60 stories in 3 paired draws each (`.context/eval-baselines.md`, "A
+  summary or blurb written again on a fact, 2026-12-01"): it kept 2 of the 15 runs that fell
+  back on a summary or blurb and lost none, writing-step fallbacks 24 → 22 of 165. The other 13
+  were written again and failed the recheck, about half on a claim beyond the facts (the field is
+  judged against every fact, and the kept paragraphs' claims can still be joined into one they do
+  not make) and half on following a source's order or a fact's wording.
+
+Rule: a failing summary or blurb gets one more try from the kept story before the run falls back.

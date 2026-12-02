@@ -3,8 +3,9 @@
  * which old facts the newer ones demote, and which pairs are only a newer value (`demotions`); which
  * sections are rewritten and why, a section citing a demoted fact always, one the judge flags only on
  * a fact found since (`rewriteTargets`, the `unfounded` rule); what changed between two versions and
- * which sections stay as readers saw them (`versionChanges`); the Update note's code checks
- * (`checkNote`) and its fixed-line fallback (`fallbackNote`). No I/O and no model call:
+ * which sections stay as readers saw them (`versionChanges`); the facts the Update note is offered
+ * and how they relate (`noteFacts`), its code checks (`checkNote`), the closing sentence code serves
+ * after it (`servedNote`) and its fixed-line fallback (`fallbackNote`). No I/O and no model call:
  * `researchPassLater.ts` composes them with the judge, the rewrite and the note.
  */
 import type { JudgeAnswer, SectionVerdict } from '../schemas/researchPass.js'
@@ -125,13 +126,17 @@ const FOLLOWS_OPENING = new Set(['Title', 'Summary', 'Blurb'])
  * The sections a later pass rewrites, in the article's order. A section citing a demoted fact (`demoted`:
  * this pass's and any earlier pass's) is always a target. One the judge flags is a target only when
  * the facts it names include one this pass found (`fresh`) or one demoted; otherwise it is
- * `unfounded` and stays as it is, so a rewrite always rests on a fact found since. When the first
- * paragraph is a target, the title, summary and blurb are taken up too, to be checked against it.
+ * `unfounded` and stays as it is, so a rewrite always rests on a fact found since. A turning point
+ * the judge names (`turningPoints`), a fact this pass found that no rewritten section rests on, goes
+ * to the first paragraph, the one that says where the development stands (`routeTurningPoints`).
+ * When the first paragraph is a target, the title, summary and blurb are taken up too, to be checked
+ * against it.
  */
 export function rewriteTargets(
   article: ArticleText,
   judged: JudgeAnswer['sections'],
   facts: { fresh: ReadonlySet<string>; demoted: ReadonlyMap<string, string> },
+  turningPoints: JudgeAnswer['turningPoints'] = [],
 ): RewritePlan {
   const answers = new Map<string, JudgeAnswer['sections'][number]>()
   for (const s of judged) if (!answers.has(s.label)) answers.set(s.label, s)
@@ -163,6 +168,7 @@ export function rewriteTargets(
     targets.push(problem(`${what} for newer reporting (${founding.join(', ')}): ${base.reason || 'the newer facts change what it states'}`, 'judge'))
   }
 
+  routeTurningPoints(items, judgments, targets, turningPoints, facts.fresh)
   const standing = [...targets]
   if (targets.some(t => t.label === OPENING)) {
     for (const j of judgments) {
@@ -175,6 +181,45 @@ export function rewriteTargets(
   const order = new Map(items.map((i, n) => [i.label, n]))
   targets.sort((a, b) => order.get(a.label)! - order.get(b.label)!)
   return { judgments, targets, standing }
+}
+
+const REWRITTEN: ReadonlySet<SectionOutcome> = new Set(['rewrite', 'demoted-fact'])
+
+/**
+ * The judge's turning points that no rewritten section rests on, each a fact this pass found, sent to
+ * the first paragraph: a turning point leaves where the development stands outdated even when no
+ * sentence of the story becomes false, and the judge, asked section by section, often leaves every
+ * section unchanged for one (the update eval's misses of 2026-11-30, `.context/research-passes.md`).
+ * The paragraph becomes a `rewrite` resting on them, or an existing rewrite of it takes them on too.
+ */
+function routeTurningPoints(
+  items: { label: string; text: string }[],
+  judgments: SectionJudgment[],
+  targets: CitationProblem[],
+  turningPoints: JudgeAnswer['turningPoints'],
+  fresh: ReadonlySet<string>,
+) {
+  const resting = new Set(judgments.filter(j => REWRITTEN.has(j.outcome)).flatMap(j => j.founding))
+  const routed = new Map<string, string>()
+  for (const t of turningPoints) {
+    if (!fresh.has(t.factId) || resting.has(t.factId) || routed.has(t.factId)) continue
+    routed.set(t.factId, t.reason.trim() || 'the development has moved on')
+  }
+  const opening = judgments.find(j => j.label === OPENING)
+  if (routed.size === 0 || !opening) return
+  const why = [...routed].map(([id, reason]) => `a turning point since the story (${id}): ${reason}`).join('; ')
+  const ask = `${why}; say where the development stands now`
+  if (REWRITTEN.has(opening.outcome)) {
+    opening.founding.push(...routed.keys())
+    const target = targets.find(t => t.label === OPENING)!
+    target.problem = `${target.problem}; ${ask}`
+    return
+  }
+  opening.outcome = 'rewrite'
+  opening.founding = [...routed.keys()]
+  opening.reason = why
+  const item = items.find(i => i.label === OPENING)!
+  targets.push({ label: OPENING, text: item.text, problem: ask, kind: 'fact', by: 'judge' })
 }
 
 // ---------------------------------------------------------------------------
@@ -264,6 +309,59 @@ export function checkNote(
   return problems
 }
 
+/** A fact the Update note is offered, and how code relates it to the others (`noteFacts`). */
+export interface NoteFactLink {
+  ref: string
+  /** Shown wrong about its own moment by newer reporting: demoted. */
+  contradicted: boolean
+  /** The contradicted facts it gives another value for, for the same moment or event. */
+  corrects: string[]
+  /** The facts it gives a later value of the same measure for: superseded, not demoted. */
+  newerThan: string[]
+}
+
+/**
+ * The facts the Update note is offered, in order, each once: those the changed sections cite now
+ * (`after`), the demoted facts the rewrites rest on (`founding`), and those a rewritten section cited
+ * before (`before`), so the note can state and cite what a figure was; then each older fact a newer
+ * offered one supersedes. Each says what code knows of it: whether it was shown wrong, the facts it
+ * corrects (it contradicted them) and those it is a newer value for (`demotions`' superseded pairs).
+ * So the note can tell a correction for the same moment from a later value, which its wording and
+ * figures alone do not show.
+ */
+export function noteFacts(o: {
+  after: string[]
+  founding: string[]
+  before: string[]
+  /** Every demoted fact of the pool, with the facts that contradicted it. */
+  demoted: ReadonlyMap<string, readonly string[]>
+  superseded: Demotions['superseded']
+}): NoteFactLink[] {
+  const offered = [...new Set([...o.after, ...o.founding.filter(ref => o.demoted.has(ref)), ...o.before])]
+  const set = new Set(offered)
+  for (const s of o.superseded) {
+    if (!set.has(s.ref) && s.by.some(id => set.has(id))) {
+      offered.push(s.ref)
+      set.add(s.ref)
+    }
+  }
+  return offered.map(ref => ({
+    ref,
+    contradicted: o.demoted.has(ref),
+    corrects: offered.filter(d => o.demoted.get(d)?.includes(ref)),
+    newerThan: o.superseded.filter(s => s.by.includes(ref) && set.has(s.ref)).map(s => s.ref),
+  }))
+}
+
+/** The sentence code serves after an Update note that names not every change (the note's `namesEveryChange`). */
+export const OTHER_DETAILS = 'Other details were brought up to date.'
+
+/** The note as readers get it: its text, with `OTHER_DETAILS` after it when it names not every change and does not end with it already. */
+export function servedNote(text: string, namesEveryChange: boolean): string {
+  if (namesEveryChange || text.toLowerCase().endsWith(OTHER_DETAILS.toLowerCase())) return text
+  return `${text} ${OTHER_DETAILS}`
+}
+
 const listed = (items: string[]) => (items.length <= 1 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
 /**
@@ -273,13 +371,22 @@ const listed = (items: string[]) => (items.length <= 1 ? (items[0] ?? '') : `${i
  * changed, each by where it was, as the Update's earlier texts are. No new text then needs approval.
  */
 export function fallbackNote(changes: VersionChange[], outlets: string[]): string {
-  const shown = changes.filter(c => isPageSection(c.section))
-  const named = shown.length > 0 ? shown : changes
+  // A section whose text stayed the same changed its sources only: it is never called rewritten
+  const sourcesOnly = (c: VersionChange) => c.after !== null && c.after.text === c.before?.text
+  const textChanged = changes.filter(c => !sourcesOnly(c))
+  const pick = (cs: VersionChange[]) => {
+    const shown = cs.filter(c => isPageSection(c.section))
+    return shown.length > 0 ? shown : cs
+  }
+  const named = pick(textChanged)
   const rewritten = named.filter(c => c.after !== null).map(c => c.from)
   const removed = named.filter(c => c.after === null).map(c => c.from)
-  const what = [...(rewritten.length > 0 ? [`${listed(rewritten)} rewritten`] : []), ...(removed.length > 0 ? [`${listed(removed)} removed`] : [])].join(
-    ' and ',
-  )
+  const recited = textChanged.length === 0 ? pick(changes).map(c => c.from) : []
+  const what = [
+    ...(rewritten.length > 0 ? [`${listed(rewritten)} rewritten`] : []),
+    ...(removed.length > 0 ? [`${listed(removed)} removed`] : []),
+    ...(recited.length > 0 ? [`the sources of ${listed(recited)} revised`] : []),
+  ].join(' and ')
   const from = [...new Set(outlets.filter(Boolean))]
   return `Updated: ${what || 'the story revised'} after new reporting${from.length > 0 ? ` from ${listed(from)}` : ''}.`
 }

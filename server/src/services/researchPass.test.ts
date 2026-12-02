@@ -3,7 +3,7 @@ import { ZERO_USAGE } from '../lib/llmUsage.js'
 import { promptText } from '../lib/promptCache.js'
 import { AS_OF_RULE } from '../prompts/factRules.js'
 import { coverageExtractionSchema, type Draft, type Extraction, type FactCheck } from '../schemas/research.js'
-import type { FigureAnswer, FigureCheck, GapList } from '../schemas/storyContext.js'
+import type { CreditAnswer, FigureAnswer, FigureCheck, PlaceAnswer, RecordCheck } from '../schemas/storyContext.js'
 import { articleOf } from './articleVersions.js'
 import { buildResearchedStory } from './researchedStory.js'
 import { runResearchPass, type PassDeps, type PassInput } from './researchPass.js'
@@ -126,14 +126,29 @@ const fields = {
   validity: 'fixed',
 }
 
-const gap = (): GapList => ({
-  slots: [
-    { slot: 'compared', needed: true, covered: 'partly' },
-    { slot: 'response', needed: true, covered: 'yes' },
-  ],
-  responseInStory: '',
-  responseSearches: { action: '', elsewhere: '' },
-  searches: [],
+const NO_QUESTION = { ask: false, question: '', subject: '', query: '', factIds: [] }
+
+/** The comparison card asks how the growth compares, naming every fact it is shown; the explainer asks nothing. */
+const comparisonAsks = (prompt: string) =>
+  prompt.includes('<CARD name="comparison">')
+    ? {
+        ask: true,
+        question: 'How does 22 GW in two years compare with earlier growth?',
+        subject: 'rooftop solar',
+        query: 'pakistan rooftop solar growth',
+        factIds: [...prompt.matchAll(/<FACT id="([^"]+)"/g)].map(m => m[1]!),
+      }
+    : NO_QUESTION
+
+/** A card's draft of one sentence citing `factIds`. */
+const cardDraft = (factIds: string[], over: Record<string, unknown> = {}) => ({
+  answered: true,
+  heading: 'Twice as fast',
+  teaser: '',
+  place: 'P1',
+  sentences: [{ text: 'Solar grew twice as fast.', factIds }],
+  visual: { kind: 'none', measure: '', unit: '', points: [] },
+  ...over,
 })
 
 /** The figure check's answer: `given` for every figure in the prompt but those `answers` names. */
@@ -145,29 +160,16 @@ const figuresAnswered =
 
 type Responder = Partial<Record<PassStep, (prompt: string) => unknown>>
 
-const noVisual = { kind: 'none', tiles: [], measure: '', unit: '', points: [], apart: null }
-
 const responders = (over: Responder = {}): Responder => ({
   queries: () => ({ queries: [{ query: 'Pakistan rooftop solar 22 GW', language: 'en' }] }),
   extract: () => extraction(),
   write: () => draft(),
   'fact-check': checking(),
   structure: prompt => ({ facts: [...prompt.matchAll(/<FACT id="([^"]+)"/g)].map(m => ({ id: m[1], ...fields })) }),
-  'gap-list': () => gap(),
+  'card-question': comparisonAsks,
   'figure-check': figuresAnswered(),
   'facts-check': checking(),
-  'cards-write': () => ({
-    boxes: [
-      {
-        slot: 'compared',
-        heading: 'Twice as fast',
-        teaser: '',
-        place: 'P1',
-        sentences: [{ text: 'Solar grew twice as fast.', factIds: ['S1F2'] }],
-        visual: noVisual,
-      },
-    ],
-  }),
+  'card-draft': () => cardDraft(['S1F2']),
   'box-check': checking(),
   ...over,
 })
@@ -292,7 +294,11 @@ describe('runResearchPass, a first pass', () => {
     expect(passItemTally(result.record)).toEqual({ checked: 3, failed: 0 })
     expect(result.record.cards).toBe('written')
     expect(result.boxes.map(b => b.type)).toEqual(['compared'])
-    expect(result.pool.searches.map(s => [s.kind, s.query, s.passId])).toEqual([['coverage', 'Pakistan rooftop solar 22 GW', 'pass-1']])
+    // Research's coverage search, then the comparison card's question's
+    expect(result.pool.searches.map(s => [s.kind, s.slot, s.query, s.passId])).toEqual([
+      ['coverage', null, 'Pakistan rooftop solar 22 GW', 'pass-1'],
+      ['gap', 'compared', 'pakistan rooftop solar growth', 'pass-1'],
+    ])
     // Every call under its pass step's name, research's first; the cards' facts as context reads them
     expect(new Set(passCalls(result.record).map(c => c.step))).toEqual(new Set(fake.stepsCalled()))
     expect(passCalls(result.record)[0]?.step).toBe('queries')
@@ -382,7 +388,7 @@ describe('runResearchPass, a first pass', () => {
       [() => null, 'failed'],
       [() => SKIP, 'budget'],
     ] as const) {
-      const result = await runResearchPass(input(), fakeDeps({ 'cards-write': answer }).deps)
+      const result = await runResearchPass(input(), fakeDeps({ 'card-draft': answer }).deps)
       expect(result, cards).toMatchObject({ status: 'completed', outcome: 'written', record: { cards }, boxes: [] })
       expect(result.version, cards).not.toBeNull()
     }
@@ -394,15 +400,13 @@ describe('runResearchPass, a first pass', () => {
     expect(result).toMatchObject({ outcome: 'budget', verdict: { kind: 'fallback', reason: 'budget' }, version: null, boxes: [] })
     expect(result.record.research.verdict).toEqual(result.verdict)
     expect(fake.stepsCalled()).not.toContain('write')
-    expect(fake.stepsCalled()).not.toContain('cards-write')
+    expect(fake.stepsCalled()).not.toContain('card-question')
   })
 
   it('still writes cards from the original’s facts when no other report held up', async () => {
     const fake = fakeDeps({
       extract: prompt => (prompt.includes('dawn.com') ? { ...extraction(), usable: false } : extraction()),
-      'cards-write': () => ({
-        boxes: [{ slot: 'compared', heading: 'H', teaser: '', place: 'section', sentences: [{ text: 'S.', factIds: ['S0F2'] }], visual: noVisual }],
-      }),
+      'card-draft': () => cardDraft(['S0F2'], { heading: 'H', place: 'section', sentences: [{ text: 'S.', factIds: ['S0F2'] }] }),
     })
     const result = await runResearchPass(input(), fake.deps)
     expect(result).toMatchObject({ outcome: 'fallback', version: null, record: { cards: 'written' } })
@@ -454,9 +458,7 @@ describe('runResearchPass, a first pass', () => {
     const unlinked = Array.from({ length: 30 }, (_, i) => ({ storyId: 'earlier-b', fact: offeredFact(`fact-b${i}`, `https://b.example/${i}`) }))
     const fake = fakeDeps({
       earlier: () => ({ stories: [{ number: 1, relation: 'background', facts: [{ statement: 'Earlier A.', supportingSentence: 'Summary of earlier-a.' }] }] }),
-      'cards-write': () => ({
-        boxes: [{ slot: 'compared', heading: 'H', teaser: '', place: 'section', sentences: [{ text: 'S.', factIds: ['S2F1'] }], visual: noVisual }],
-      }),
+      'card-draft': () => cardDraft(['S2F1'], { heading: 'H', place: 'section', sentences: [{ text: 'S.', factIds: ['S2F1'] }] }),
     })
     const result = await runResearchPass(
       {
@@ -467,7 +469,7 @@ describe('runResearchPass, a first pass', () => {
       fake.deps,
     )
 
-    const write = fake.calls.find(c => c.step === 'cards-write')!.prompt
+    const write = fake.calls.find(c => c.step === 'card-draft')!.prompt
     expect(write).toContain('Statement of fact-a.')
     expect(write).not.toContain('Statement of fact-b0.')
     const joined = result.pool.facts.find(f => f.reusedFromId === 'fact-a')
@@ -477,15 +479,43 @@ describe('runResearchPass, a first pass', () => {
     expect(result.boxFacts.get('S2F1')?.reusedFromId).toBe('fact-a')
   })
 
+  it("checks the facts a card's search finds and joins them to the pool with their verdicts, after the article, which never reads them", async () => {
+    const page = { url: 'https://agency.example/solar', title: 'Solar statistics', date: '2026-11-01', text: 'Solar grew 9 GW in 2023. Panels cost less.' }
+    const fake = fakeDeps({
+      'gap-extract': () => ({
+        usable: true,
+        kind: 'official-body',
+        outlet: 'Agency',
+        facts: [
+          { statement: 'Solar grew 9 GW in 2023.', supportingSentence: 'Solar grew 9 GW in 2023.', slot: 'compared', ...fields },
+          { statement: 'Panels cost less.', supportingSentence: 'Panels cost less.', slot: 'compared', ...fields },
+        ],
+      }),
+      'facts-check': checking(['S2F2']),
+    })
+    const result = await runResearchPass(input(), { ...fake.deps, search: async () => ({ results: [page], credits: 1, cached: false }) })
+
+    expect(fake.stepsCalled().indexOf('write')).toBeLessThan(fake.stepsCalled().indexOf('card-question'))
+    expect(fake.calls.find(c => c.step === 'write')!.prompt).not.toContain('Solar grew 9 GW')
+    expect(result.pool.sources.find(s => s.ref === 'S2')).toMatchObject({ url: page.url, origin: 'search', firstPassId: 'pass-1' })
+    expect(result.pool.facts.filter(f => f.sourceRef === 'S2').map(f => [f.ref, f.verdict, f.slot, f.checkedBy?.passId])).toEqual([
+      ['S2F1', 'supported', 'compared', 'pass-1'],
+      ['S2F2', 'rejected', 'compared', 'pass-1'],
+    ])
+    // The draft is offered the supported one only
+    const draftPrompt = fake.calls.find(c => c.step === 'card-draft')!.prompt
+    expect(draftPrompt).toContain('<FACT id="S2F1"')
+    expect(draftPrompt).not.toContain('<FACT id="S2F2"')
+  })
+
   it('shows the cards an undated key-term explainer a gap search found as current, and an undated figure from the same page as expired', async () => {
     const explains = 'Net metering credits a household for the power its panels send to the grid.'
     const counts = 'Net metering serves about 300,000 households in Pakistan.'
     const fake = fakeDeps({
-      'gap-list': () => ({
-        ...gap(),
-        slots: [...gap().slots, { slot: 'key_term', needed: true, covered: 'no' }],
-        searches: [{ slot: 'key_term', wanted: 'What net metering is', query: 'what is net metering', recent: false }],
-      }),
+      'card-question': prompt =>
+        prompt.includes('<CARD name="explainer">')
+          ? { ask: true, question: 'What is net metering?', subject: 'net metering', query: 'what is net metering', factIds: [] }
+          : NO_QUESTION,
       'gap-extract': () => ({
         usable: true,
         kind: 'analysis',
@@ -515,7 +545,7 @@ describe('runResearchPass, a first pass', () => {
     const page = { url: 'https://explainer.example/net-metering', title: 'What is net metering', date: null, text: `${explains} ${counts}` }
     await runResearchPass(input(), { ...fake.deps, search: async () => ({ results: [page], credits: 1, cached: false }) })
 
-    const write = fake.calls.find(c => c.step === 'cards-write')!.prompt
+    const write = fake.calls.find(c => c.step === 'card-draft')!.prompt
     expect(write).toMatch(/ current="true">Net metering pays households/)
     expect(write).toMatch(/ expired="true">About 300,000 Pakistani households/)
   })
@@ -606,6 +636,72 @@ describe('runResearchPass: the figure check before the fact check', () => {
   })
 })
 
+describe('runResearchPass: the record check before the fact check', () => {
+  // Both pages' first fact, S0F1 and S1F1, carries a credit and a place; the second facts carry neither
+  const extractWithRecords = () => ({
+    ...extraction(),
+    facts: extraction().facts.map((f, i) => ({
+      ...f,
+      ...fields,
+      ...(i === 0 ? { credited: 'the energy ministry', creditedKind: 'official', place: 'Pakistan' } : {}),
+    })),
+  })
+  /** The record check's answer: `stated` for every field in the prompt but those `answers` names. */
+  const recordsAnswered =
+    (answers: Record<string, { credited?: CreditAnswer; place?: PlaceAnswer }> = {}) =>
+    (prompt: string): RecordCheck => ({
+      facts: [...prompt.matchAll(/<FACT id="([^"]+)">/g)].map(m => ({
+        id: m[1]!,
+        credited: answers[m[1]!]?.credited ?? 'stated',
+        place: answers[m[1]!]?.place ?? 'stated',
+      })),
+    })
+  const poolFact = (result: { pool: Pool }, ref: string) => result.pool.facts.find(f => f.ref === ref)!
+
+  it("writes a blanked credit into the pool with the fact's verdict, its kind blanked with it, its place and who structured it kept", async () => {
+    const fake = fakeDeps({ extract: extractWithRecords, 'record-check': recordsAnswered({ S1F1: { credited: 'actor' } }) })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(result).toMatchObject({ status: 'completed', outcome: 'written' })
+    expect(poolFact(result, 'S1F1')).toMatchObject({
+      verdict: 'supported',
+      structured: { credited: '', creditedKind: null, place: 'Pakistan', by: { model: 'model-extract', promptVersion: 'research-extract' } },
+    })
+    expect(poolFact(result, 'S0F1')).toMatchObject({
+      verdict: 'supported',
+      structured: { credited: 'the energy ministry', creditedKind: 'official', place: 'Pakistan' },
+    })
+    expect(result.record.context.blankedFields).toEqual([{ ref: 'S1F1', field: 'credited', value: 'the energy ministry', answer: 'actor' }])
+    expect(fake.stepsCalled().indexOf('record-check')).toBeLessThan(fake.stepsCalled().indexOf('facts-check'))
+    const check = fake.calls.find(c => c.step === 'facts-check')!.prompt
+    expect(check.split('the energy ministry').length - 1).toBe(1)
+  })
+
+  it('leaves the fields of a fact the fact check leaves unjudged in the pool, and out of the blanks', async () => {
+    const leavesOutS1F1 = (prompt: string): FactCheck => ({ items: checking()(prompt).items.filter(i => items(prompt)[i.number - 1]?.label !== 'Fact S1F1') })
+    const fake = fakeDeps({
+      extract: extractWithRecords,
+      'record-check': recordsAnswered({ S0F1: { place: 'other-place' }, S1F1: { credited: 'not-stated', place: 'not-stated' } }),
+      'facts-check': leavesOutS1F1,
+    })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(poolFact(result, 'S1F1')).toMatchObject({ verdict: 'unjudged', checkedBy: null, structured: { credited: 'the energy ministry', place: 'Pakistan' } })
+    expect(poolFact(result, 'S0F1')).toMatchObject({ verdict: 'supported', structured: { credited: 'the energy ministry', place: '' } })
+    expect(result.record.context.blankedFields).toEqual([{ ref: 'S0F1', field: 'place', value: 'Pakistan', answer: 'other-place' }])
+  })
+
+  it('fails the pass when the record call gives no answer, with the pool’s facts unjudged and their fields kept', async () => {
+    const fake = fakeDeps({ extract: extractWithRecords, 'record-check': () => null })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(result).toMatchObject({ status: 'failed', outcome: 'technical', error: 'record-check: error', version: null })
+    expect(fake.stepsCalled()).not.toContain('facts-check')
+    for (const ref of ['S0F1', 'S1F1'])
+      expect(poolFact(result, ref), ref).toMatchObject({ verdict: 'unjudged', structured: { credited: 'the energy ministry' } })
+  })
+})
+
 describe('runResearchPass, a later pass', () => {
   const pageSource = (ref: string, url: string, outlet: string, origin: PoolSource['origin']): PoolSource => ({
     id: `src-${ref}`,
@@ -674,11 +770,7 @@ describe('runResearchPass, a later pass', () => {
   }
   const reuters = { ...original, storyId: 'member-2', url: 'https://reuters.com/solar', outlet: 'Reuters', content: `Reuters on the boom. ${words('reuters')}` }
   // A card on the new source's fact, which this pass adds as S2F2
-  const laterCards = () => ({
-    boxes: [
-      { slot: 'compared', heading: 'Less demand', teaser: '', place: 'P1', sentences: [{ text: 'Grid demand fell.', factIds: ['S2F2'] }], visual: noVisual },
-    ],
-  })
+  const laterCards = () => cardDraft(['S2F2'], { heading: 'Less demand', sentences: [{ text: 'Grid demand fell.', factIds: ['S2F2'] }] })
   const later = (over: Partial<PassInput> = {}): PassInput => ({
     ...input(pool),
     passId: 'pass-2',
@@ -691,7 +783,7 @@ describe('runResearchPass, a later pass', () => {
 
   it('searches only since the last pass, and with nothing flagged makes no version and refreshes the cards', async () => {
     const requests: unknown[] = []
-    const fake = fakeDeps({ judge: () => ({ sections: [], contradicted: [] }), 'cards-write': laterCards })
+    const fake = fakeDeps({ judge: () => ({ sections: [], contradicted: [] }), 'card-draft': laterCards })
     fake.deps.tavily = { search: async request => (requests.push(request), { results: [], credits: 2 }) }
     const result = await runResearchPass(later(), fake.deps)
 
@@ -732,7 +824,7 @@ describe('runResearchPass, a later pass', () => {
 
     expect(requests).toEqual([expect.objectContaining({ query: 'Pakistan rooftop solar 22 GW', startDate: '2026-11-15', endDate: '2026-11-20' })])
     expect(result.record.skippedQueries).toEqual([])
-    expect(result.pool.searches.filter(s => s.passId === 'pass-2')).toEqual([
+    expect(result.pool.searches.filter(s => s.passId === 'pass-2' && s.kind === 'coverage')).toEqual([
       expect.objectContaining({ kind: 'coverage', windowStart: '2026-11-15', windowEnd: '2026-11-20' }),
     ])
   })
@@ -742,7 +834,7 @@ describe('runResearchPass, a later pass', () => {
     const result = await runResearchPass(later({ story }), fake.deps)
     expect(result).toMatchObject({ outcome: 'unchanged', version: null, boxes: [], record: { cards: 'kept' } })
     expect(fake.stepsCalled()).not.toContain('judge')
-    expect(fake.stepsCalled()).not.toContain('cards-write')
+    expect(fake.stepsCalled()).not.toContain('card-question')
   })
 
   it('rewrites what new facts make substantially different as the next version, demotes the contradicted fact, and rewrites the cards', async () => {
@@ -757,8 +849,8 @@ describe('runResearchPass, a later pass', () => {
         quoteAttribution: '',
         quoteSourceId: '',
       }),
-      note: () => ({ text: 'Grid demand fell as rooftop panels spread, Reuters reported.', factIds: ['S2F2'] }),
-      'cards-write': laterCards,
+      note: () => ({ lines: ['L1'], namesEveryChange: true }),
+      'card-draft': laterCards,
     })
     const result = await runResearchPass(later(), fake.deps)
 
@@ -766,7 +858,8 @@ describe('runResearchPass, a later pass', () => {
     expect(result.version).toMatchObject({ number: 2, kind: 'update', passId: 'pass-2', relevanceReasons: '- Rooftop panels cut grid demand.' })
     expect(result.version!.changes.map(c => c.section)).toEqual(['Why This Matters 1'])
     expect(result.version!.research.paragraphs[0]).toEqual(v1.research.paragraphs[0])
-    expect(result.version!.note?.text).toBe('Grid demand fell as rooftop panels spread, Reuters reported.')
+    // Code's line from the fact's statement and credit; the model only chose it
+    expect(result.version!.note?.text).toBe('The boom cut grid demand, according to Reuters.')
     expect(result.pool.facts.find(f => f.ref === 'S1F1')).toMatchObject({
       status: 'demoted',
       drop: { passId: 'pass-2', reason: 'contradicted', contradictedBy: ['S2F1'] },
@@ -774,8 +867,8 @@ describe('runResearchPass, a later pass', () => {
     expect(result.changed).toContain('S1F1')
     // The failure share's items: the one rewritten section the update's checks ran on, and no first-pass draft
     expect(passItemTally(result.record)).toEqual({ checked: 1, failed: 0 })
-    // The cards are written for the new version's places, from facts the demoted one is no longer among
-    const cards = fake.calls.find(c => c.step === 'cards-write')!.prompt
+    // The cards' questions are framed against the new version, from facts the demoted one is no longer among
+    const cards = fake.calls.find(c => c.step === 'card-question')!.prompt
     expect(cards).toContain('Rooftop panels cut grid demand.')
     expect(cards).not.toContain('Imports of panels doubled.')
   })
@@ -788,7 +881,7 @@ describe('runResearchPass, a later pass', () => {
             sections: [{ label: 'Why This Matters 1', verdict: 'wrong', factIds: ['S2F2'], reason: 'The boom now cuts grid demand.' }],
             contradicted: [],
           }),
-          'cards-write': laterCards,
+          'card-draft': laterCards,
         }
         answers[failing] = () => null
         const fake = fakeDeps(answers)
@@ -809,7 +902,7 @@ describe('runResearchPass, a later pass', () => {
           transient,
           record: { cards: 'kept' },
         })
-        expect(fake.stepsCalled()).not.toContain('cards-write')
+        expect(fake.stepsCalled()).not.toContain('card-question')
       }
     }
   })
@@ -831,7 +924,7 @@ describe('runResearchPass, a later pass', () => {
         'fact-check': () => {
           throw thrown
         },
-        'cards-write': laterCards,
+        'card-draft': laterCards,
       })
       fake.deps.transient = err => err === thrown && transient
       const result = await runResearchPass(later(), fake.deps)
@@ -878,7 +971,7 @@ describe('runResearchPass, a later pass', () => {
     const result = await runResearchPass(later(), fake.deps)
     expect(result).toMatchObject({ outcome: 'budget', version: null, boxes: [] })
     expect(result.pool.facts.find(f => f.ref === 'S1F1')?.status).toBe('demoted')
-    expect(fake.stepsCalled()).not.toContain('cards-write')
+    expect(fake.stepsCalled()).not.toContain('card-question')
   })
 
   describe('the coverage plan', () => {
@@ -987,34 +1080,21 @@ describe('runResearchPass, a later pass', () => {
         promptVersion: 'v',
       },
     }
-    /** A card citing every fact the write offers whose text holds `needle`, under whichever ref it was offered. */
-    const citing = (needle: string) => (prompt: string) => ({
-      boxes: [
-        {
-          slot: 'compared',
-          heading: 'As before',
-          teaser: '',
-          place: 'P1',
-          sentences: [
-            {
-              text: 'The earlier story reported it.',
-              factIds: [...prompt.matchAll(/<FACT id="([^"]+)"[^>]*>([^<]*)<\/FACT>/g)].filter(m => m[2]!.includes(needle)).map(m => m[1]!),
-            },
-          ],
-          visual: noVisual,
-        },
-      ],
-    })
+    /** A card citing every fact the draft is offered whose text holds `needle`, under whichever ref it was offered. */
+    const citing = (needle: string) => (prompt: string) => {
+      const factIds = [...prompt.matchAll(/<FACT id="([^"]+)"[^>]*>([^<]*)<\/FACT>/g)].filter(m => m[2]!.includes(needle)).map(m => m[1]!)
+      return cardDraft(factIds, { heading: 'As before', sentences: [{ text: 'The earlier story reported it.', factIds }] })
+    }
     const secondLater = (over: Partial<PassInput> = {}) => later({ pool: joinedPool, reusable: [reusedA], ...over })
     const unchangedJudge = () => ({ sections: [], contradicted: [] })
     const occurrences = (prompt: string, text: string) => prompt.split(text).length - 1
 
     it('offers that fact once, under its pool ref, and every ref a card cites is a fact of the pool', async () => {
-      const fake = fakeDeps({ judge: unchangedJudge, 'cards-write': citing('Statement of fact-a.') })
+      const fake = fakeDeps({ judge: unchangedJudge, 'card-draft': citing('Statement of fact-a.') })
       const result = await runResearchPass(secondLater(), fake.deps)
 
       expect(result.record.cards).toBe('written')
-      for (const step of ['gap-list', 'cards-write'] as const)
+      for (const step of ['card-question', 'card-draft'] as const)
         expect(occurrences(fake.calls.find(c => c.step === step)!.prompt, 'Statement of fact-a.'), step).toBe(1)
       const refs = new Set(result.pool.facts.map(f => f.ref))
       for (const box of result.boxes) for (const ref of boxRefs(box)) expect(refs, ref).toContain(ref)
@@ -1030,15 +1110,15 @@ describe('runResearchPass, a later pass', () => {
           f.ref === 'S2F1' ? { ...f, status: 'demoted', drop: { passId: 'pass-1', reason: 'contradicted', contradictedBy: ['S1F1'] } } : f,
         ),
       }
-      const fake = fakeDeps({ judge: unchangedJudge, 'cards-write': citing('Statement of fact-a.') })
+      const fake = fakeDeps({ judge: unchangedJudge, 'card-draft': citing('Statement of fact-a.') })
       const result = await runResearchPass(secondLater({ pool: demoted }), fake.deps)
 
-      expect(occurrences(fake.calls.find(c => c.step === 'cards-write')!.prompt, 'Statement of fact-a.')).toBe(0)
+      expect(occurrences(fake.calls.find(c => c.step === 'card-question')!.prompt, 'Statement of fact-a.')).toBe(0)
       expect(result.boxes.flatMap(boxRefs)).toEqual([])
     })
 
     it('leaves the cards citing the facts they were written from when a later pass adds a source and keeps them', async () => {
-      const second = await runResearchPass(secondLater(), fakeDeps({ judge: unchangedJudge, 'cards-write': citing('Statement of fact-a.') }).deps)
+      const second = await runResearchPass(secondLater(), fakeDeps({ judge: unchangedJudge, 'card-draft': citing('Statement of fact-a.') }).deps)
       expect(second.boxes.flatMap(boxRefs).length).toBeGreaterThan(0)
 
       // A third pass reads one more report, whose facts its fact check rejects: the pool gains no supported fact, so the cards stay
