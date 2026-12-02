@@ -84,3 +84,30 @@ hidden from readers until the cards meet their own bar.
   readers would see now.
 - **Keep one gate:** research passes and overviews would wait for the production changes the cards
   need (dating search results, the key-term card), which their own bars do not depend on.
+
+## Amendment 2026-12-02: a pass builds no cards while the card gate is closed
+
+The owner, 2026-12-02: don't spend money on things that don't work yet. **This replaces the decision
+above that a pass still writes its cards**, and takes the alternative it set aside (skipping the card
+steps), with one rule and no new setting:
+
+- **While `CARD_EVAL_GATE` holds a reason, a pass makes no card call, search or draft and writes no
+  card rows** (`PassDeps.cardGate`, set from the gate by `productionPassDeps`). Its record says so
+  (`cards: gated`, shown in the admin's pass view), and so does its log line. Its article, checks,
+  pool, outcome and failure share are as before: the structure call and the fact check stay, since
+  the article and the pool read their fields and verdicts.
+- **When the gate opens, passes build cards again by themselves.** A story's cards are owed while the
+  newest pass that settled them was gated (`PassInput.cardsOwed`), so its next later pass writes them
+  even when the pool did not change, where "cards kept when the pool did not change" would have left
+  it with none.
+- **The eval still measures the cards:** `eval:overviews --steps context` builds them whatever the
+  gate (`cardGate: null`); every other eval pass runs as production does.
+- **Not changed:** the pass's ceilings ($0.40 first, $0.25 later) are about twice a whole pass's
+  target, not a sum with a card share in it, so they stay; a gated pass simply spends less of its
+  reservation. Cards an earlier pass wrote stay as they were, hidden from readers by the same gate.
+
+Consequences: no card spend until the gate opens (about $0.02–0.03 a pass in model calls at flex plus
+up to 2 basic search credits, by the 2026-11-29 measurements), nothing for an editor to check before
+the cards go live (the first night after the gate opens writes them unseen beside it), and the
+production pass differs from the one the `context` step measures by this one branch, which goes away
+when the gate does.

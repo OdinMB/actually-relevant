@@ -84,6 +84,8 @@ const ALLOWED_SERVICE_IMPORTS: Record<string, string[] | '*'> = {
   'services/researchPool.js': '*',
   // A later pass's article step, so the `update` step runs what a later pass runs; held below to doing no I/O of its own.
   'services/researchPassLater.js': '*',
+  // The card gate, a constant: the eval's passes build cards only where production's do, but in the `context` step.
+  'services/cardGate.js': ['CARD_EVAL_GATE'],
   // The Update note as readers get it (pure): the `update` step finds the answer behind a served note.
   'services/researchPassUpdate.js': ['servedNote', 'NOTE_LABEL'],
   // A version's article and its sections as readers see them (pure): the `update` step's fixtures and its identity bar.

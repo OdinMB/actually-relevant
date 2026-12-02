@@ -122,6 +122,8 @@ export async function runPipeline(stories: ContextStory[], o: PipelineOptions): 
             latestDate: story.input.storyDay,
             run,
             log: e => out.searches.push({ slug: story.slug, run, ...e }),
+            // The cards are what this step measures: built whatever the card gate, which they are measured to open
+            cardGate: null,
           })
           return { slug: story.slug, run, key: story.key, input: judgedInput(story.input, pass), result: cardsResult(pass) }
         },

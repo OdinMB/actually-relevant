@@ -30,14 +30,15 @@ interface StoryRow {
  * uncapped: the pass offers those of the stories it links, at most `maxReusedFacts`.
  */
 export async function loadPassInput(db: ResearchDb, storyId: string, passId: string, now: Date = new Date()): Promise<PassInput | null> {
-  const [pool, version, lastPassDay, carried, plan] = await Promise.all([
+  const [pool, version, lastPassDay, carried, plan, cardsOwed] = await Promise.all([
     loadPool(db, storyId),
     currentVersion(db, storyId),
     lastPassDayOf(db, storyId, passId),
     carriedPasses(db, storyId, passId),
     lastPlanOf(db, storyId, passId),
+    cardsOwedOf(db, storyId, passId),
   ])
-  return storyInput(db, storyId, passId, now, pool, version, { lastPassDay, carried, plan })
+  return storyInput(db, storyId, passId, now, pool, version, { lastPassDay, carried, plan, cardsOwed })
 }
 
 /**
@@ -45,7 +46,22 @@ export async function loadPassInput(db: ResearchDb, storyId: string, passId: str
  * version and the story's own columns. The eval's replay of a first pass on a story of any history.
  */
 export async function loadFirstPassInput(db: ResearchDb, storyId: string, passId: string, now: Date = new Date()): Promise<PassInput | null> {
-  return storyInput(db, storyId, passId, now, EMPTY_POOL, null, { lastPassDay: null, carried: [], plan: null })
+  return storyInput(db, storyId, passId, now, EMPTY_POOL, null, { lastPassDay: null, carried: [], plan: null, cardsOwed: false })
+}
+
+/**
+ * Whether the story's cards are owed: the newest pass that settled them (completed or failed, not
+ * stopped by the budget) built none because the card gate was closed (`cards: gated`). A pass settles
+ * them when it wrote them, found none to write or was gated; one that kept them as they were, failed
+ * them or was stopped before them leaves them as the pass before it did. The running pass never counts.
+ */
+async function cardsOwedOf(db: ResearchDb, storyId: string, passId: string): Promise<boolean> {
+  const [row] = await db.$queryRaw<{ cards: string }[]>`
+    SELECT p.record->>'cards' AS cards FROM research_passes p
+    WHERE p.story_id = ${storyId} AND p.id <> ${passId} AND p.status IN ('completed', 'failed')
+      AND p.outcome IS DISTINCT FROM 'budget' AND p.record->>'cards' IN ('written', 'none', 'gated')
+    ORDER BY p.number DESC LIMIT 1`
+  return row?.cards === 'gated'
 }
 
 /**
@@ -102,7 +118,7 @@ async function storyInput(
   now: Date,
   pool: Pool,
   version: ArticleVersionData | null,
-  history: Pick<PassInput, 'lastPassDay' | 'carried' | 'plan'>,
+  history: Pick<PassInput, 'lastPassDay' | 'carried' | 'plan' | 'cardsOwed'>,
 ): Promise<PassInput | null> {
   const [story] = await researchStoriesByIds(db, [storyId])
   if (!story) return null

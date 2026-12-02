@@ -17,6 +17,7 @@ import { createRunScope, runInScope, settleRun, type RunScope } from '../lib/run
 import { Semaphore } from '../lib/semaphore.js'
 import { taskRegistry } from '../lib/taskRegistry.js'
 import { ConflictError, NotFoundError, ServiceError } from '../utils/errors.js'
+import { CARD_EVAL_GATE } from './cardGate.js'
 import { researchSourcePolicy } from './publisherOptOut.js'
 import { createRunMeter, type RunMeter } from './researchCalls.js'
 import { RESEARCHABLE_STATUSES, researchStoriesByIds } from './researchInput.js'
@@ -53,6 +54,8 @@ export function productionPassDeps(meter: RunMeter): PassDeps {
     relevanceMin: config.selection.relevanceMin,
     // The pass's time caps the coverage window, so a fresh story never asks for a future date
     latestDate: new Date().toISOString(),
+    // No money on cards readers cannot see (owner, 2026-12-02): none is built while the gate is closed
+    cardGate: CARD_EVAL_GATE,
   }
 }
 
@@ -126,7 +129,10 @@ export async function executePass(storyId: string, claim: PassClaim, options: Ex
       spentUsd: meter.spentUsd(),
       applies,
     })
-    log.info({ storyId, passId: claim.passId, kind: result.kind, outcome: result.outcome, applied, costUsd: meter.spentUsd() }, 'research pass finished')
+    log.info(
+      { storyId, passId: claim.passId, kind: result.kind, outcome: result.outcome, cards: result.record.cards, applied, costUsd: meter.spentUsd() },
+      'research pass finished',
+    )
     return { ended: result.status, outcome: result.outcome, applied, why, triedTwice, tally: passItemTally(result.record) }
   } catch (err) {
     const error = sanitizedError(err)

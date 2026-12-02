@@ -197,6 +197,8 @@ function fakeDeps(over: Responder = {}, search: ResearchSearchAnswer = { results
     tavily: { search: async () => search },
     search: async () => ({ results: [], credits: 1, cached: false }),
     relevanceMin: 5,
+    // The card gate open, so the card steps run; the tests below close it where they need it closed
+    cardGate: null,
   }
   return { deps, calls, stepsCalled: () => calls.map(c => c.step) }
 }
@@ -216,8 +218,12 @@ const input = (pool: Pool = EMPTY_POOL): PassInput => ({
   lastPassDay: null,
   carried: [],
   plan: null,
+  cardsOwed: false,
   today: '2026-11-13',
 })
+
+/** The card steps' pass names: none of them runs while the card gate is closed. */
+const CARD_RUNNER_STEPS: PassStep[] = ['card-question', 'gap-extract', 'card-draft', 'box-check']
 
 describe('runResearchPass, a first pass', () => {
   it("makes version 1 of a draft rated below the publish bar too, as research's step applies one", async () => {
@@ -270,6 +276,28 @@ describe('runResearchPass, a first pass', () => {
     const fake = fakeDeps()
     await runResearchPass(input(), fake.deps)
     expect(fake.stepsCalled()).toContain('structure')
+  })
+
+  it('builds no cards while the card gate is closed: no card call, no gap search, no box, and the record says why', async () => {
+    const fake = fakeDeps()
+    let gapSearches = 0
+    const result = await runResearchPass(input(), {
+      ...fake.deps,
+      search: async () => (gapSearches++, { results: [], credits: 1, cached: false }),
+      cardGate: 'their evals are pending',
+    })
+
+    // The article is as with the gate open: checked facts, version 1, a completed pass
+    expect(result).toMatchObject({ kind: 'first', status: 'completed', outcome: 'written', error: null, boxes: [], writer: null })
+    expect(result.version).toMatchObject({ number: 1, kind: 'first' })
+    expect(result.record).toMatchObject({ cards: 'gated', cardsError: null })
+    expect(fake.stepsCalled()).toEqual(expect.arrayContaining(['structure', 'facts-check', 'write']))
+    expect(fake.stepsCalled().filter(s => CARD_RUNNER_STEPS.includes(s))).toEqual([])
+    expect(gapSearches).toBe(0)
+    expect(result.pool.searches.map(s => s.kind)).toEqual(['coverage'])
+    expect(result.boxFacts.size).toBe(0)
+    // Nothing is spent on cards: the credits are research's coverage search's alone
+    expect(result.credits).toBe(2)
   })
 
   it('checks each fact once, writes the article from the supported ones only, and makes it version 1 with its cards', async () => {
@@ -835,6 +863,40 @@ describe('runResearchPass, a later pass', () => {
     expect(result).toMatchObject({ outcome: 'unchanged', version: null, boxes: [], record: { cards: 'kept' } })
     expect(fake.stepsCalled()).not.toContain('judge')
     expect(fake.stepsCalled()).not.toContain('card-question')
+  })
+
+  describe('the card gate', () => {
+    const GATE = 'their evals are pending'
+
+    it('builds no cards while it is closed, though the pool changed, and the article step runs as before', async () => {
+      const fake = fakeDeps({ judge: () => ({ sections: [], contradicted: [] }), 'card-draft': laterCards })
+      const result = await runResearchPass(later(), { ...fake.deps, cardGate: GATE })
+      expect(result).toMatchObject({ kind: 'later', status: 'completed', outcome: 'unchanged', boxes: [], record: { cards: 'gated', cardsError: null } })
+      expect(fake.stepsCalled()).toContain('judge')
+      expect(fake.stepsCalled().filter(s => CARD_RUNNER_STEPS.includes(s))).toEqual([])
+      expect(result.pool.searches.filter(s => s.kind === 'gap')).toEqual([])
+    })
+
+    it('keeps the cards as they are while it is closed when the pool did not change and none are owed', async () => {
+      const fake = fakeDeps()
+      const result = await runResearchPass(later({ story }), { ...fake.deps, cardGate: GATE })
+      expect(result.record.cards).toBe('kept')
+    })
+
+    it('writes the cards a gated pass left owed once it is open, though the pool did not change', async () => {
+      const fake = fakeDeps({ 'card-draft': () => cardDraft(['S0F1']) })
+      const result = await runResearchPass(later({ story, cardsOwed: true }), fake.deps)
+      expect(fake.stepsCalled()).toContain('card-question')
+      expect(result.record.cards).toBe('written')
+      expect(result.boxes.length).toBeGreaterThan(0)
+    })
+
+    it('leaves owed cards owed while it is still closed', async () => {
+      const fake = fakeDeps()
+      const result = await runResearchPass(later({ story, cardsOwed: true }), { ...fake.deps, cardGate: GATE })
+      expect(result.record.cards).toBe('gated')
+      expect(fake.stepsCalled().filter(s => CARD_RUNNER_STEPS.includes(s))).toEqual([])
+    })
   })
 
   it('rewrites what new facts make substantially different as the next version, demotes the contradicted fact, and rewrites the cards', async () => {

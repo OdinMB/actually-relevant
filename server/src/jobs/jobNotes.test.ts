@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 
 vi.mock('../lib/prisma.js', () => ({ default: {} }))
+const cardGate = vi.hoisted(() => ({ value: 'their evals are pending' as string | null }))
+vi.mock('../services/cardGate.js', () => ({
+  get CARD_EVAL_GATE() {
+    return cardGate.value
+  },
+}))
 
 const { jobNotes, failureShareWarning } = await import('./jobNotes.js')
 const { emptyUsage } = await import('../lib/runUsage.js')
@@ -150,6 +156,18 @@ describe('jobNotes', () => {
     expect(note).toMatch(/can be enabled only once web search is set up/)
     expect(note).not.toMatch(/cannot be enabled until its quality checks/)
     expect(note).toMatch(/"Run now" does nothing while the job is disabled/)
+  })
+
+  it('says the research pass builds no context cards while the card gate is closed, and builds them once it opens', () => {
+    expect(jobNotes('research_pass').note).toMatch(/builds no context cards until their own quality checks meet their bars/)
+    cardGate.value = null
+    try {
+      const { note } = jobNotes('research_pass')
+      expect(note).toMatch(/builds its context cards/)
+      expect(note).not.toMatch(/builds no context cards/)
+    } finally {
+      cardGate.value = 'their evals are pending'
+    }
   })
 
   it('has neither for a job it does not know', () => {

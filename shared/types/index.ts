@@ -1448,7 +1448,8 @@ export interface PassUpdateRecord {
 export interface PassRecord {
   research: Omit<ResearchResult, 'models' | 'prices'>
   context: Partial<ContextRunRecord>
-  cards: 'written' | 'none' | 'failed' | 'budget' | 'kept'
+  /** `gated`: not built while the card gate was closed (server: `CardsOutcome`). */
+  cards: 'written' | 'none' | 'failed' | 'budget' | 'kept' | 'gated'
   cardsError: string | null
   /** Coverage queries not searched: an earlier pass made them. */
   skippedQueries: string[]

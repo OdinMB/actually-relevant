@@ -210,6 +210,42 @@ describeDb('loadPassInput', () => {
     expect(await carried()).toEqual([updateFailed.id])
   })
 
+  it("owes the cards while the newest pass that settled them was held back by the card gate, never the running pass's", async () => {
+    const feedId = await feed()
+    const story = await createStory({ feedId, status: 'published', ...assessed, datePublished: ago(10) })
+    const pass = (number: number, status: 'completed' | 'failed' | 'skipped' | 'running', outcome: string | null, cards: string | null) =>
+      prisma.researchPass.create({
+        data: {
+          storyId: story.id,
+          number,
+          trigger: 'editor',
+          kind: number === 1 ? 'first' : 'later',
+          status,
+          outcome,
+          costUsd: 0,
+          ...(cards ? { record: { cards } } : {}),
+        },
+      })
+    const owed = async (passId: string) => (await loadPassInput(prisma, story.id, passId, NOW))?.cardsOwed
+    expect(await owed('none-yet')).toBe(false)
+
+    await pass(1, 'completed', 'written', 'gated')
+    expect(await owed('none-yet')).toBe(true)
+    // Neither settles them: cards kept as they were, a card failure, a budget stop before the cards, a skipped pass
+    await pass(2, 'completed', 'unchanged', 'kept')
+    await pass(3, 'completed', 'updated', 'failed')
+    await pass(4, 'completed', 'budget', 'none')
+    await pass(5, 'skipped', 'budget', null)
+    const running = await pass(6, 'running', null, 'written')
+    expect(await owed(running.id)).toBe(true)
+
+    // A pass that wrote them, or found none to write, settles them
+    await pass(7, 'completed', 'unchanged', 'none')
+    expect(await owed('none-yet')).toBe(false)
+    await pass(8, 'completed', 'updated', 'gated')
+    expect(await owed('none-yet')).toBe(true)
+  })
+
   it('loads nothing for a story research cannot run on', async () => {
     const feedId = await feed()
     const fetched = await createStory({ feedId, status: 'fetched', ...assessed })

@@ -55,9 +55,12 @@ function researchPassNote(): string {
   const switchOn = PASS_EVAL_GATE
     ? 'It cannot be enabled until its quality checks meet their bars and the owner switches it on.'
     : 'It can be enabled only once web search is set up.'
-  const cards = CARD_EVAL_GATE ? 'Readers do not see its context cards until their own quality checks meet their bars; the admin shows them. ' : ''
+  // No money on cards readers cannot see (owner, 2026-12-02): the pass builds none while the card gate is closed
+  const cards = CARD_EVAL_GATE
+    ? 'It builds no context cards until their own quality checks meet their bars, so nothing is spent on them; once they do, passes build them again. '
+    : ''
   return (
-    'Researches each selected story in one pass: it searches the web, checks every fact against its source, rewrites the story from what holds up and builds its context cards, ' +
+    `Researches each selected story in one pass: it searches the web, checks every fact against its source, rewrites the story from what holds up${CARD_EVAL_GATE ? '' : ' and builds its context cards'}, ` +
     `taking the place of Research Stories and Build Story Context. ${cards}A story is rejected only when the pass finds it is old news or its main claim is contradicted, ` +
     'and when the pass cannot produce a usable version, the story publishes as it was. ' +
     `While this job is enabled, Publish Stories waits for a story's pass, in the daily edition too, but only up to ${count(config.research.pipeline.maxWaitMinutes, 'minute')} after the story was selected. ` +
