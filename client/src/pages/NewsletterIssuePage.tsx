@@ -40,7 +40,7 @@ function textOf(node: unknown): string {
 }
 
 /**
- * A story's publisher line ("Publisher · original article · relevance analysis"), a paragraph linking
+ * A story's publisher line ("Publisher · original article", the story page linked from its heading), a paragraph linking
  * "original article", or the "Based on N sources: …" line under it (`isBasedOnLine` on the server).
  */
 function isMetaLine(node: unknown): boolean {

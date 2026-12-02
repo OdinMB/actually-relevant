@@ -75,6 +75,11 @@ describe('story headings', () => {
 })
 
 describe('toWebMarkdown', () => {
+  it('drops the relevance analysis link, which the linked story heading replaces', () => {
+    const md = `## Title {story:${ID}}\n{feed:f} P · [original article](https://x) · [relevance analysis](https://s/stories/t) · [ongoing story timeline](https://s/ongoing/o)\n`
+    expect(toWebMarkdown(md)).toBe('## Title\nP · [original article](https://x) · [ongoing story timeline](https://s/ongoing/o)\n')
+  })
+
   it('keeps the timeline link, which is a link for readers, not a marker', () => {
     const md = `## Title {story:${ID}}\n{feed:f} P · [original article](https://x) · [ongoing story timeline](https://s/ongoing/o)\n`
     expect(toWebMarkdown(md)).toBe('## Title\nP · [original article](https://x) · [ongoing story timeline](https://s/ongoing/o)\n')

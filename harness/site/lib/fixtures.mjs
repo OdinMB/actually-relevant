@@ -660,11 +660,8 @@ export function buildFixtures(now, apiOrigin) {
     let position = 0
     const storyBlock = (/** @type {FixtureStory} */ story) => {
       const useQuote = position++ % 3 === 2 && story.quote && story.quoteAttribution
-      const meta = [
-        story.feed.displayTitle ?? story.feed.title,
-        `[original article](${story.sourceUrl})`,
-        `[relevance analysis](https://actuallyrelevant.news/stories/${story.slug})`,
-      ].join(' · ')
+      // toWebMarkdown() also drops the "relevance analysis" link: the heading links the story page
+      const meta = [story.feed.displayTitle ?? story.feed.title, `[original article](${story.sourceUrl})`].join(' · ')
       const body = useQuote ? `> "${story.quote}"\n> — ${story.quoteAttribution}` : story.summary
       return `## ${story.title}\n${meta}\n\n${body}`
     }

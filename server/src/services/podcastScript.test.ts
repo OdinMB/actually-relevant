@@ -266,7 +266,7 @@ describe('buildShowNotes', () => {
 
   it('ends with the donation ask and its link', () => {
     const lastLine = buildShowNotes('The summary.', stories, false, 'weekly', 'full').split('\n').at(-1)
-    expect(lastLine).toContain('Donate $5 toward running the site')
+    expect(lastLine).toContain('Donate $5: https://ko-fi.com/odinmb')
     expect(lastLine).toContain('https://ko-fi.com/odinmb')
   })
 

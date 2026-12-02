@@ -18,19 +18,14 @@ interface StoryCardProps {
   variant?: 'featured' | 'compact' | 'horizontal' | 'equal'
 }
 
-/**
- * The source line (with a researched story's extra sources: icons on large cards, the count alone on
- * compact ones), and under it the chip of the ongoing story the story belongs to, while it is public.
- */
-function StoryMeta({ story, size = 'sm', compact = false }: { story: PublicStory; size?: 'sm' | 'xs'; compact?: boolean }) {
-  return (
-    <>
-      <SourceLine story={story} size={size} sourceIcons={!compact} />
-      <OngoingChip overview={story.overview} className="mt-2" />
-    </>
-  )
-}
+/** The card's intro: the relevance summary, or the plain summary when it has none. */
+const introOf = (story: PublicStory) => story.relevanceSummary || story.summary
 
+/**
+ * The source line, with a researched story's extra sources: icons on large cards, the count alone on
+ * compact ones. The chip of the ongoing story the story belongs to goes below the card's intro (the
+ * owner, 2026-12-02), or under this line on a card that shows no intro.
+ */
 function SourceLine({ story, size, sourceIcons }: { story: PublicStory; size: 'sm' | 'xs'; sourceIcons: boolean }) {
   const dateStr = story.datePublished ? formatDate(story.datePublished) : null
   return (
@@ -84,13 +79,15 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
               </Link>
               {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
             </div>
-            <StoryMeta story={story} />
+            <SourceLine story={story} size="sm" sourceIcons />
+            {!introOf(story) && <OngoingChip overview={story.overview} className="mt-2" />}
           </div>
 
-          {/* Right: relevance summary or plain summary */}
-          {(story.relevanceSummary || story.summary) && (
-            <div className="px-6 pb-6 md:p-8 md:flex-1 md:border-l md:border-neutral-200/50 flex items-center">
-              <p className="text-neutral-600 leading-relaxed">{story.relevanceSummary || story.summary}</p>
+          {/* Right: relevance summary or plain summary, the ongoing chip below it */}
+          {introOf(story) && (
+            <div className="px-6 pb-6 md:p-8 md:flex-1 md:border-l md:border-neutral-200/50 flex flex-col justify-center">
+              <p className="text-neutral-600 leading-relaxed">{introOf(story)}</p>
+              <OngoingChip overview={story.overview} className="mt-3" />
             </div>
           )}
         </div>
@@ -118,9 +115,10 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
             {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
           </div>
 
-          <StoryMeta story={story} />
+          <SourceLine story={story} size="sm" sourceIcons />
 
-          {(story.relevanceSummary || story.summary) && <p className="text-neutral-600 leading-relaxed mt-3">{story.relevanceSummary || story.summary}</p>}
+          {introOf(story) && <p className="text-neutral-600 leading-relaxed mt-3">{introOf(story)}</p>}
+          <OngoingChip overview={story.overview} className="mt-3" />
         </div>
       </article>
     )
@@ -142,11 +140,10 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
             {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
           </div>
 
-          <StoryMeta story={story} size="xs" />
+          <SourceLine story={story} size="xs" sourceIcons />
 
-          {(story.relevanceSummary || story.summary) && (
-            <p className="text-sm text-neutral-600 leading-relaxed mt-2">{story.relevanceSummary || story.summary}</p>
-          )}
+          {introOf(story) && <p className="text-sm text-neutral-600 leading-relaxed mt-2">{introOf(story)}</p>}
+          <OngoingChip overview={story.overview} className="mt-2" />
         </div>
       </article>
     )
@@ -166,7 +163,9 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
               {getHeadline(story)}
             </h3>
           </Link>
-          <StoryMeta story={story} size="xs" compact />
+          {/* No intro on a compact card: the chip stays under the source line */}
+          <SourceLine story={story} size="xs" sourceIcons={false} />
+          <OngoingChip overview={story.overview} className="mt-2" />
         </div>
         {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
       </div>

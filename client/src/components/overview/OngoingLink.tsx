@@ -14,7 +14,8 @@ import { storyCount } from './overviewCopy'
 const ongoingPath = (overview: PublicOverviewLink) => `/ongoing/${encodeURIComponent(overview.slug)}`
 
 /**
- * The ongoing row on a story card, under its source line (the owner's variant of 2026-12-02, proposal
+ * The ongoing row on a story card, below its intro (under the source line on a card without one; the
+ * owner moved it there on 2026-12-02) (the owner's variant of 2026-12-02, proposal
  * `2026-12-02_cards-timelines-sources.md`, topic 2, Option B): one link in two lines, "Ongoing · 30
  * stories", then the development's title behind its badge, cut with an ellipsis to the card's width.
  * The same two lines on every screen: on a phone a single line would leave the title two words. No
