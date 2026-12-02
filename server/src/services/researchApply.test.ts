@@ -26,6 +26,7 @@ vi.mock('./sourceFavicons.js', () => ({ fetchSourceFaviconsInBackground: mockFav
 // The real config: the key is its only research switch (owner decision 2026-11-14)
 const { applyResearchRun, applyRefusal, applyVerdict } = await import('./researchApply.js')
 const { buildResearchedStory } = await import('./researchedStory.js')
+const { sourceSummaryOf } = await import('./storySources.js')
 
 const STORY = 'story-1'
 const RUN = 'run-1'
@@ -162,6 +163,7 @@ describe('applyResearchRun', () => {
         antifactors: '- A caveat.',
         research: buildResearchedStory(result()),
         preResearch: singleSource,
+        sourceSummary: sourceSummaryOf(buildResearchedStory(result())),
       },
       where: { updatedAt: READ_AT },
       embedding: EMBEDDING,

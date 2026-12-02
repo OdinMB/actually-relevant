@@ -15,7 +15,7 @@ import { relatedStoriesResultSchema } from '../schemas/llm.js'
 import { TTLCache, cached } from '../lib/cache.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { PUBLIC_STORY_SELECT } from './storySelect.js'
-import { withOverview } from './overviewPublic.js'
+import { withPublicFields } from './overviewPublic.js'
 import { relatedCandidate, relatedNeedsRanking, relatedSource, type RelatedRow } from './promptInputs.js'
 
 const log = createLogger('story')
@@ -65,7 +65,7 @@ export async function getRelatedStories(slug: string, limit: number = config.rel
     return []
   }
   // The ids are cached, the stories and their `overview` field read fresh
-  return withOverview(
+  return withPublicFields(
     entry.ids
       .map(id => storyMap.get(id))
       .filter((s): s is NonNullable<typeof s> => s != null)

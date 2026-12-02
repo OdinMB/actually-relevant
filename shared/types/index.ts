@@ -157,6 +157,20 @@ export interface PublicStory extends Story {
    * overviews are switched off or it belongs to none. Absent from a backend before overviews.
    */
   overview?: PublicOverviewLink | null
+  /**
+   * A researched story's outside sources besides the one it was found on (server:
+   * services/storySources.ts): their count and the first three. Null unless at least two back it;
+   * absent from a backend before the field.
+   */
+  sources?: PublicStorySources | null
+}
+
+/** `PublicStory.sources`: the outside outlets a researched story cites besides the original. */
+export interface PublicStorySources {
+  /** Outside outlets besides the original, each counted once; at least 2. */
+  count: number
+  /** The first three, in the order the story lists its sources. */
+  outlets: { name: string; host: string | null; url: string | null }[]
 }
 
 // --- Researched story (public; a hand-written mirror of server/src/services/researchedStory.ts) ---

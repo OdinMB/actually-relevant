@@ -3,6 +3,7 @@
 ## Code
 
 - Add link to /feedback to newsletter
+- Story link-preview image (`og.png`): the outlets' icons along its bottom edge, as the cards show a researched story's extra sources (proposal `2026-12-02_cards-timelines-sources.md`, topic 3, Option E). Left out on 2026-12-02: it puts outlet logos inside an image we publish, a brand-use question for the owner first
 - Post-build check that prerendered pages contain real content (e.g. dist/developers has its h1, not the spinner), since unit tests can't see the prerender timing
 - Newsletter: unique constraint on the automatic issue's week (`newsletters.week_key`, or the title), so two overlapping instances cannot both create the weekly issue
 - Podcast: re-voice only the chunks whose text changed after a script edit (today a rewind to `scripted` re-voices the whole episode)

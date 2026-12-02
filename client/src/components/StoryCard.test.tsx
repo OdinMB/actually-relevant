@@ -59,6 +59,51 @@ describe('StoryCard ongoing story chip', () => {
   })
 })
 
+describe('StoryCard extra sources', () => {
+  const sources = {
+    count: 4,
+    outlets: [
+      { name: 'DW', host: 'dw.com', url: 'https://www.dw.com/a' },
+      { name: 'BBC', host: 'bbc.co.uk', url: 'https://www.bbc.co.uk/b' },
+      { name: 'PBS', host: 'pbs.org', url: 'https://www.pbs.org/c' },
+    ],
+  }
+
+  it.each(['featured', 'horizontal', 'equal'] as const)(
+    '%s: shows the first outlets’ icons from our own API, then "+N sources", one link to the Sources list',
+    variant => {
+      renderCard(variant, makeStory({ sources }))
+      const link = screen.getByRole('link', { name: '+4 sources: DW, BBC, PBS and 1 more, see the list' })
+      expect(link).toHaveAttribute('href', '/stories/story-1#sources')
+      expect(link).toHaveTextContent('+4 sources')
+      const icons = [...link.querySelectorAll('img')]
+      expect(icons.map(i => i.getAttribute('src'))).toEqual(['/api/source-favicons/dw.com', '/api/source-favicons/bbc.co.uk', '/api/source-favicons/pbs.org'])
+      expect(link.querySelector('[aria-hidden="true"]')).toContainElement(icons[0]!)
+      expect(focusRingProblems(link)).toEqual([])
+    },
+  )
+
+  it('compact: shows the count alone', () => {
+    renderCard('compact', makeStory({ sources }))
+    const link = screen.getByRole('link', { name: /^\+4 sources/ })
+    expect(link).toHaveTextContent('+4 sources')
+    expect(link.querySelector('img')).toBeNull()
+  })
+
+  it.each(VARIANTS)('%s: centers every item of the row on one line', variant => {
+    renderCard(variant, makeStory({ sources }))
+    const link = screen.getByRole('link', { name: /^\+4 sources/ })
+    expect(link).toHaveClass('items-center')
+    expect(link.parentElement).toHaveClass('items-center')
+    expect(link.parentElement!.parentElement).toHaveClass('items-center')
+  })
+
+  it.each(VARIANTS)('%s: shows nothing for a story without served sources', variant => {
+    renderCard(variant, makeStory({ sources: null }))
+    expect(screen.queryByTestId('card-sources')).toBeNull()
+  })
+})
+
 describe('StoryCard focus', () => {
   it.each(VARIANTS)('%s: shows keyboard focus on the story link, the source link and the bookmark as the brand ring alone', variant => {
     renderCard(variant)

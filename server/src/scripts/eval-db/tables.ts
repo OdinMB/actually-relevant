@@ -136,6 +136,7 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       'relevance_calculation',
       'research',
       'pre_research',
+      'source_summary',
       'crawl_method',
       'access_tier',
       'cluster_id',

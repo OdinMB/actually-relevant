@@ -20,6 +20,7 @@ import type { GateKind } from './researchChecks.js'
 import type { ResearchedStory } from './researchedStory.js'
 import { restoredValues, SWAPPED_SELECT, type SwappedValues } from './researchSwap.js'
 import { fetchSourceFaviconsInBackground } from './sourceFavicons.js'
+import { sourceSummaryColumn } from './storySources.js'
 import { analysisFrom, recordAnalysis, transition, type Actor, type AnalysisRow } from './storyLifecycle.js'
 
 const log = createLogger('research-apply')
@@ -82,7 +83,15 @@ export async function fencedWrite(
     summary: values.summary,
     embeddingContentHash: null,
   })
-  const row: AnalysisRow = { id: storyId, data: { ...values, ...versions }, where: { updatedAt: read.updatedAt }, embedding, ...(also ? { also } : {}) }
+  // Listings' summary of the version's sources goes with it, set or cleared (`storySources.ts`)
+  const sources = 'research' in versions ? { sourceSummary: sourceSummaryColumn(versions.research) } : {}
+  const row: AnalysisRow = {
+    id: storyId,
+    data: { ...values, ...versions, ...sources },
+    where: { updatedAt: read.updatedAt },
+    embedding,
+    ...(also ? { also } : {}),
+  }
   const outcomes = await recordAnalysis('research', actor, [row], new Map([[storyId, read.status]]))
   return outcomes.get(storyId) !== 'skipped'
 }

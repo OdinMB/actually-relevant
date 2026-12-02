@@ -8,6 +8,7 @@
 import type { Prisma } from '@prisma/client'
 import { buildResearchedStory } from '../../services/researchedStory.js'
 import type { ResearchSource } from '../../services/researchPipeline.js'
+import { sourceSummaryOf } from '../../services/storySources.js'
 
 /** What the researched version is written from: a synthetic story's texts and where it was found. */
 export interface ResearchedSeed {
@@ -113,5 +114,5 @@ export function researchedRow(row: Prisma.StoryCreateManyInput, seed: Researched
     },
   })
   const preResearch = Object.fromEntries(SWAPPED_FIELDS.map(field => [field, row[field] ?? null]))
-  return { research, preResearch, relevanceSummary: null }
+  return { research, preResearch, sourceSummary: sourceSummaryOf(research), relevanceSummary: null }
 }

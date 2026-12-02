@@ -25,6 +25,8 @@ export const PUBLIC_STORY_SELECT = {
   relevanceReasons: true,
   relevanceSummary: true,
   antifactors: true,
+  // Served as `sources` (`withSources`, services/storySources.ts), never as stored
+  sourceSummary: true,
   issue: {
     select: { name: true, slug: true },
   },

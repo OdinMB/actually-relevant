@@ -16,7 +16,15 @@ const BOX = 'inline-block h-4 w-4 shrink-0 align-middle'
  * (the header's sources link), where a white favicon would otherwise run into the next; the initial
  * and our ringed icon look the same either way. Decorative: what holds the icon names the outlet.
  */
-export function SourceIcon({ source, framed = false, className = '' }: { source: ResearchedSource; framed?: boolean; className?: string }) {
+export function SourceIcon({
+  source,
+  framed = false,
+  className = '',
+}: {
+  source: Pick<ResearchedSource, 'origin' | 'host' | 'outlet'>
+  framed?: boolean
+  className?: string
+}) {
   const [failedHost, setFailedHost] = useState<string | null>(null)
 
   if (source.origin === 'earlier') {

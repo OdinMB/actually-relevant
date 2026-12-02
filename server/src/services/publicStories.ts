@@ -8,7 +8,8 @@ import { Prisma, EmotionTag } from '@prisma/client'
 import { paginate } from '../lib/paginate.js'
 import { storyInIssueWhere } from '../lib/issueFilter.js'
 import { createLogger } from '../lib/logger.js'
-import { overviewOfStories, withOverview, type StoryOverviewLink } from './overviewPublic.js'
+import { overviewOfStories, withPublicFields, type StoryOverviewLink } from './overviewPublic.js'
+import { withSources, type StorySources } from './storySources.js'
 import { publicVersions } from './passRecords.js'
 import { publicUpdates, updatesEarlierStoryIds, updatesForReaders, type PublicUpdate } from './publicUpdates.js'
 import { earlierStoryIds, forReaders, researchedStorySchema, type ResearchedStory } from './researchedStory.js'
@@ -72,7 +73,7 @@ export async function getPublishedStories(options: {
 
   return paginate({
     findMany: async () =>
-      withOverview(
+      withPublicFields(
         await prisma.story.findMany({
           where,
           select: PUBLIC_STORY_SELECT,
@@ -102,7 +103,7 @@ export async function getPublishedStoryBySlug(slug: string) {
   })
   if (!row) return null
   const { research, preResearch, ...rest } = row
-  const [story] = await withOverview([rest])
+  const [story] = await withPublicFields([rest])
   return { ...story!, ...(await researchForReaders(rest.id, research)), researched: preResearch !== null }
 }
 
@@ -188,7 +189,7 @@ export async function getClusterMembers(slug: string): Promise<{
 const NEGATIVE_EMOTIONS: EmotionTag[] = [EmotionTag.frustrating, EmotionTag.scary]
 
 type PublicStoryRow = Prisma.StoryGetPayload<{ select: typeof PUBLIC_STORY_SELECT }>
-type HomepageStory = PublicStoryRow & { overview: StoryOverviewLink | null }
+type HomepageStory = Omit<PublicStoryRow, 'sourceSummary'> & { sources: StorySources | null; overview: StoryOverviewLink | null }
 
 /**
  * Get all data needed for the homepage.
@@ -232,7 +233,7 @@ export async function getHomepageData(issueSlugs: string[], storiesPerIssue = 7)
   const issueResults = await Promise.all(storiesPromises)
   // One read for the `overview` field of every story on the page
   const links = await overviewOfStories(issueResults.flatMap(r => [...r.uplifting, ...r.calm, ...r.negative].map(s => s.id)))
-  const linked = (stories: PublicStoryRow[]): HomepageStory[] => stories.map(s => ({ ...s, overview: links.get(s.id) ?? null }))
+  const linked = (stories: PublicStoryRow[]): HomepageStory[] => withSources(stories).map(s => ({ ...s, overview: links.get(s.id) ?? null }))
 
   const storiesByIssue: Record<string, { uplifting: HomepageStory[]; calm: HomepageStory[]; negative: HomepageStory[] }> = {}
   for (const { slug, uplifting, calm, negative } of issueResults) {

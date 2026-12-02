@@ -316,6 +316,7 @@
           "slug": { "type": ["null", "string"] },
           "sourceTitle": { "type": "string" },
           "sourceUrl": { "format": "uri", "type": "string" },
+          "sources": { "oneOf": [{ "$ref": "#/components/schemas/StorySources" }, { "type": "null" }] },
           "status": { "enum": ["published"], "type": "string" },
           "summary": { "type": ["null", "string"] },
           "title": { "type": ["null", "string"] },
@@ -341,6 +342,7 @@
           "slug",
           "sourceTitle",
           "sourceUrl",
+          "sources",
           "status",
           "summary",
           "title",
@@ -487,6 +489,7 @@
           "slug": { "type": ["null", "string"] },
           "sourceTitle": { "type": "string" },
           "sourceUrl": { "format": "uri", "type": "string" },
+          "sources": { "oneOf": [{ "$ref": "#/components/schemas/StorySources" }, { "type": "null" }] },
           "status": { "enum": ["published"], "type": "string" },
           "summary": { "type": ["null", "string"] },
           "title": { "type": ["null", "string"] },
@@ -585,6 +588,7 @@
           "slug",
           "sourceTitle",
           "sourceUrl",
+          "sources",
           "status",
           "summary",
           "title",
@@ -602,6 +606,21 @@
           "totalPages": { "type": "integer" }
         },
         "required": ["data", "page", "pageSize", "total", "totalPages"],
+        "type": "object"
+      },
+      "StorySources": {
+        "properties": {
+          "count": { "minimum": 2, "type": "integer" },
+          "outlets": {
+            "items": {
+              "properties": { "host": { "type": ["null", "string"] }, "name": { "type": "string" }, "url": { "type": ["null", "string"] } },
+              "required": ["host", "name", "url"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["count", "outlets"],
         "type": "object"
       }
     },

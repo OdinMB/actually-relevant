@@ -10,6 +10,7 @@ import FeedFavicon from './FeedFavicon'
 import BookmarkButton from './BookmarkButton'
 import StoryTitleLabel from './StoryTitleLabel'
 import { OngoingChip } from './overview/OngoingLink'
+import { CardSources } from './research/CardSources'
 import { FOCUS_RING } from '../lib/control-classes'
 
 interface StoryCardProps {
@@ -17,20 +18,23 @@ interface StoryCardProps {
   variant?: 'featured' | 'compact' | 'horizontal' | 'equal'
 }
 
-/** The source line, and under it the chip of the ongoing story the story belongs to, while it is public. */
-function StoryMeta({ story, size = 'sm' }: { story: PublicStory; size?: 'sm' | 'xs' }) {
+/**
+ * The source line (with a researched story's extra sources: icons on large cards, the count alone on
+ * compact ones), and under it the chip of the ongoing story the story belongs to, while it is public.
+ */
+function StoryMeta({ story, size = 'sm', compact = false }: { story: PublicStory; size?: 'sm' | 'xs'; compact?: boolean }) {
   return (
     <>
-      <SourceLine story={story} size={size} />
+      <SourceLine story={story} size={size} sourceIcons={!compact} />
       <OngoingChip overview={story.overview} className="mt-2" />
     </>
   )
 }
 
-function SourceLine({ story, size }: { story: PublicStory; size: 'sm' | 'xs' }) {
+function SourceLine({ story, size, sourceIcons }: { story: PublicStory; size: 'sm' | 'xs'; sourceIcons: boolean }) {
   const dateStr = story.datePublished ? formatDate(story.datePublished) : null
   return (
-    <div className={`flex flex-wrap items-center gap-x-2 text-neutral-500 ${size === 'xs' ? 'text-xs' : 'text-sm'}`}>
+    <div className={`flex flex-wrap items-center gap-x-1 text-neutral-500 ${size === 'xs' ? 'text-xs' : 'text-sm'}`}>
       <span className="inline-flex items-center gap-1.5">
         <FeedFavicon feedId={story.feed.id} size={size === 'xs' ? 14 : 16} />
         <a
@@ -44,6 +48,7 @@ function SourceLine({ story, size }: { story: PublicStory; size: 'sm' | 'xs' }) 
         </a>
         {dateStr && <> · {dateStr}</>}
       </span>
+      <CardSources slug={story.slug} sources={story.sources} icons={sourceIcons} />
     </div>
   )
 }
@@ -161,7 +166,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
               {getHeadline(story)}
             </h3>
           </Link>
-          <StoryMeta story={story} size="xs" />
+          <StoryMeta story={story} size="xs" compact />
         </div>
         {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
       </div>

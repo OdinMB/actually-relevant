@@ -50,6 +50,28 @@ const overviewRefSchema = z
   })
   .openapi({ ref: 'OverviewRef' })
 
+const storySourcesSchema = z
+  .object({
+    count: z.number().int().min(2).openapi({
+      description: 'How many outside outlets the researched story cites besides the one it was found on, each outlet counted once.',
+      example: 4,
+    }),
+    outlets: z
+      .array(
+        z.object({
+          name: z.string().openapi({
+            description:
+              "The outlet's name: its feed's name for an article we crawled; for a source found by search, the name an AI model read from its page, else its web address.",
+            example: 'DW',
+          }),
+          host: z.string().nullable().openapi({ description: 'Host name of the source, without `www.`.', example: 'dw.com' }),
+          url: z.string().nullable().openapi({ description: 'The cited article, an http(s) address.', example: 'https://www.dw.com/en/article' }),
+        }),
+      )
+      .openapi({ description: 'The first three of those outlets, in the order the researched story lists its sources.' }),
+  })
+  .openapi({ ref: 'StorySources' })
+
 const aiGeneratedSchema = z
   .object({
     fields: z.array(z.enum(AI_GENERATED_STORY_MARKER_FIELDS)).openapi({
@@ -152,6 +174,11 @@ export const publicStorySchema = z
       }),
     issue: issueRefSchema.nullable(),
     feed: feedRefSchema,
+    sources: storySourcesSchema.nullable().openapi({
+      description:
+        'The outside sources of a researched story (one an AI model wrote from several sources): how many outlets it cites besides the one in `feed`, and the first three. ' +
+        'Our own earlier stories never count. Null unless at least two such outlets back the story.',
+    }),
     overview: overviewRefSchema.nullable().openapi({
       description: aiField(
         'The ongoing story this story is part of, its title written by an AI model: a development our stories follow over time, with its page at `https://actuallyrelevant.news/ongoing/{slug}`. Null for a story in none, or in one that is not public.',

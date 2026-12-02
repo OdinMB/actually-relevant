@@ -31,6 +31,7 @@ import { hostOf, type CitedText, type ResearchedSource } from './researchedStory
 import { normalizedUrl } from './researchFilter.js'
 import { contextFact, usable, type PoolSource } from './researchPool.js'
 import { oneOf } from './storyContextRecords.js'
+import { withSources } from './storySources.js'
 
 /** The `overview` field of a public story: the public overview it is in. */
 export interface StoryOverviewLink {
@@ -56,6 +57,14 @@ export async function overviewOfStories(storyIds: readonly string[]): Promise<Ma
 export async function withOverview<T extends { id: string }>(stories: readonly T[]): Promise<(T & { overview: StoryOverviewLink | null })[]> {
   const links = await overviewOfStories(stories.map(s => s.id))
   return stories.map(s => ({ ...s, overview: links.get(s.id) ?? null }))
+}
+
+/**
+ * Listed stories as every public path serves them: `sources` (the stored summary of a researched
+ * story's outside sources, `storySources.ts`) in place of the stored column, and `overview`.
+ */
+export async function withPublicFields<T extends { id: string; sourceSummary: Prisma.JsonValue }>(stories: readonly T[]) {
+  return withOverview(withSources(stories))
 }
 
 const HEAD_SELECT = {
