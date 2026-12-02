@@ -39,14 +39,34 @@ export interface StoryOverviewLink {
   title: string
 }
 
+/**
+ * The `overview` field of a public story: the public overview it is in, with how many stories readers
+ * see in it (the cards' "Ongoing · N stories"; the same count as its page and the index).
+ */
+export interface StoryOverviewField extends StoryOverviewLink {
+  stories: number
+}
+
 /** The public overview of each of these stories that is in one, by story id; none while the step is off. */
-export async function overviewOfStories(storyIds: readonly string[]): Promise<Map<string, StoryOverviewLink>> {
+export async function overviewOfStories(storyIds: readonly string[]): Promise<Map<string, StoryOverviewField>> {
   if (storyIds.length === 0 || !(await overviewStepOn())) return new Map()
   const entries = await prisma.overviewEntry.findMany({
     where: { storyId: { in: [...new Set(storyIds)] }, status: 'active', overview: PUBLIC },
-    select: { storyId: true, overview: { select: { slug: true, title: true } } },
+    select: { storyId: true, overviewId: true, overview: { select: { slug: true, title: true } } },
   })
-  return new Map(entries.flatMap(e => (e.storyId && e.overview.slug ? [[e.storyId, { slug: e.overview.slug, title: e.overview.title }] as const] : [])))
+  if (entries.length === 0) return new Map()
+  // One count per overview, of the entries readers see (`SHOWN_ENTRY`), as the page and the index count
+  const groups = await prisma.overviewEntry.groupBy({
+    by: ['overviewId'],
+    where: { overviewId: { in: [...new Set(entries.map(e => e.overviewId))] }, ...SHOWN_ENTRY },
+    _count: { _all: true },
+  })
+  const counts = new Map(groups.map(g => [g.overviewId, g._count._all]))
+  return new Map(
+    entries.flatMap(e =>
+      e.storyId && e.overview.slug ? [[e.storyId, { slug: e.overview.slug, title: e.overview.title, stories: counts.get(e.overviewId) ?? 0 }] as const] : [],
+    ),
+  )
 }
 
 /**
@@ -54,7 +74,7 @@ export async function overviewOfStories(storyIds: readonly string[]): Promise<Ma
  * public overview each is in, else null. Every service that serves public stories calls it, so every
  * path serves the field.
  */
-export async function withOverview<T extends { id: string }>(stories: readonly T[]): Promise<(T & { overview: StoryOverviewLink | null })[]> {
+export async function withOverview<T extends { id: string }>(stories: readonly T[]): Promise<(T & { overview: StoryOverviewField | null })[]> {
   const links = await overviewOfStories(stories.map(s => s.id))
   return stories.map(s => ({ ...s, overview: links.get(s.id) ?? null }))
 }

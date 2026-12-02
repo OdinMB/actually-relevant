@@ -39,7 +39,14 @@ describe('getOpenAPIDocument', () => {
   it('documents the ongoing story a story is part of, nullable, its AI title labeled', () => {
     expect(schemas.PublicStory.required).toContain('overview')
     expect(schemas.OverviewRef.properties.title.description.startsWith('AI-generated. ')).toBe(true)
-    expect(schemas.OverviewRef.required).toEqual(['slug', 'title'])
+    expect(schemas.OverviewRef.required).toEqual(['slug', 'title', 'stories'])
+    expect(schemas.OverviewRef.properties.stories.type).toBe('integer')
+  })
+
+  it("documents a researched story's extra sources, nullable and outside the AI marker", () => {
+    expect(schemas.PublicStory.required).toContain('sources')
+    expect(schemas.StorySources.required).toEqual(['count', 'outlets'])
+    expect(AI_GENERATED_STORY_DETAIL_FIELDS).not.toContain('sources' as never)
   })
 
   it('serves the researched version and its flag on the single story only, labeled and listed in its marker', () => {

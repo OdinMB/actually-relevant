@@ -202,7 +202,7 @@ describeDb('public overviews (PostgreSQL)', () => {
     await overview([d!.id, e!.id], { scope: 'forming', slug: null })
     await overview([f!.id], { scope: 'single', slug: null })
     await overview([g!.id], { hidden: true })
-    const link = { slug: pub.slug, title: 'Ebola in Ituri' }
+    const link = { slug: pub.slug, title: 'Ebola in Ituri', stories: 3 }
 
     const linked = await withOverview([a!, d!, f!, g!])
     expect(linked.map(s => s.overview)).toEqual([link, null, null, null])
@@ -353,6 +353,8 @@ describeDb('public overviews (PostgreSQL)', () => {
     expect(page!.stories).toBe(3)
     expect((await publicOverviewHead(o.slug!))!.stories).toBe(3)
     expect((await publicOverviewList()).overviews.find(x => x.slug === 'counted')!.stories).toBe(3)
+    // The story's field gives the same count
+    expect((await withOverview([a!]))[0]!.overview).toEqual({ slug: 'counted', title: 'Ebola in Ituri', stories: 3 })
   })
 
   it('serves the list from memory until a link-removing write or the switch-off empties it; limit 0 answers only whether it is on', async () => {

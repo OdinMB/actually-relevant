@@ -156,7 +156,7 @@ export interface PublicStory extends Story {
    * The public ongoing story it belongs to (the story page's callout, the card's chip); null while
    * overviews are switched off or it belongs to none. Absent from a backend before overviews.
    */
-  overview?: PublicOverviewLink | null
+  overview?: PublicStoryOverview | null
   /**
    * A researched story's outside sources besides the one it was found on (server:
    * services/storySources.ts): their count and the first three. Null unless at least two back it;
@@ -315,6 +315,11 @@ export interface StoryContextView {
 export interface PublicOverviewLink {
   slug: string
   title: string
+}
+
+/** A story's `overview` field: the link, with how many stories readers see in it (absent from a backend before the count). */
+export interface PublicStoryOverview extends PublicOverviewLink {
+  stories?: number
 }
 
 export type PublicOverviewStatus = 'open' | 'quiet' | 'closed'

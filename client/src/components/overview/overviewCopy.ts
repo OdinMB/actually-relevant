@@ -49,11 +49,13 @@ export function statusLine(o: Pick<PublicOverviewHead, 'status' | 'since' | 'clo
   return `Ongoing story · since ${monthYear(o.since)}`
 }
 
+/** "12 stories", "1 story". */
+export const storyCount = (n: number): string => `${n} ${n === 1 ? 'story' : 'stories'}`
+
 /** "12 stories · last change Nov 18, 2026". */
 export function countLine(o: Pick<PublicOverviewHead, 'stories' | 'lastChange'>): string {
-  return `${o.stories} ${o.stories === 1 ? 'story' : 'stories'} · last change ${dayOf(o.lastChange)}`
+  return `${storyCount(o.stories)} · last change ${dayOf(o.lastChange)}`
 }
-
 const { lead, tail } = AI_DISCLOSURE_COPY.overviewLabel
 
 /** The AI label as one line of text, the badge as the word "AI": the server's OVERVIEW_AI_LABEL. */

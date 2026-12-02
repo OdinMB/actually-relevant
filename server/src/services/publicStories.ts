@@ -8,7 +8,7 @@ import { Prisma, EmotionTag } from '@prisma/client'
 import { paginate } from '../lib/paginate.js'
 import { storyInIssueWhere } from '../lib/issueFilter.js'
 import { createLogger } from '../lib/logger.js'
-import { overviewOfStories, withPublicFields, type StoryOverviewLink } from './overviewPublic.js'
+import { overviewOfStories, withPublicFields, type StoryOverviewField } from './overviewPublic.js'
 import { withSources, type StorySources } from './storySources.js'
 import { publicVersions } from './passRecords.js'
 import { publicUpdates, updatesEarlierStoryIds, updatesForReaders, type PublicUpdate } from './publicUpdates.js'
@@ -189,7 +189,7 @@ export async function getClusterMembers(slug: string): Promise<{
 const NEGATIVE_EMOTIONS: EmotionTag[] = [EmotionTag.frustrating, EmotionTag.scary]
 
 type PublicStoryRow = Prisma.StoryGetPayload<{ select: typeof PUBLIC_STORY_SELECT }>
-type HomepageStory = Omit<PublicStoryRow, 'sourceSummary'> & { sources: StorySources | null; overview: StoryOverviewLink | null }
+type HomepageStory = Omit<PublicStoryRow, 'sourceSummary'> & { sources: StorySources | null; overview: StoryOverviewField | null }
 
 /**
  * Get all data needed for the homepage.

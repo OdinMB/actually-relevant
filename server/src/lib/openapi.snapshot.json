@@ -116,7 +116,11 @@
         "required": ["edition", "publishedAt", "slug", "storyCount", "title"],
         "type": "object"
       },
-      "OverviewRef": { "properties": { "slug": { "type": "string" }, "title": { "type": "string" } }, "required": ["slug", "title"], "type": "object" },
+      "OverviewRef": {
+        "properties": { "slug": { "type": "string" }, "stories": { "minimum": 1, "type": "integer" }, "title": { "type": "string" } },
+        "required": ["slug", "stories", "title"],
+        "type": "object"
+      },
       "PodcastEpisode": {
         "properties": {
           "aiGenerated": {

@@ -47,6 +47,10 @@ const overviewRefSchema = z
       ),
       example: 'Ebola in Ituri',
     }),
+    stories: z.number().int().min(1).openapi({
+      description: 'How many published stories the ongoing story holds, this one included (the count its page gives).',
+      example: 30,
+    }),
   })
   .openapi({ ref: 'OverviewRef' })
 
