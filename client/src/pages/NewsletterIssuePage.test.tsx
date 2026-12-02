@@ -33,6 +33,8 @@ const ISSUE: PublicNewsletterIssue = {
     '## Cities cut smog',
     'Nation · [original article](https://news.example/1) · [relevance analysis](https://actuallyrelevant.news/stories/clean-air) · [ongoing story timeline](https://actuallyrelevant.news/ongoing/clean-air-push)',
     '',
+    'Based on 4 sources: Nation, DW, BBC +1',
+    '',
     'Why it matters for millions.',
     '',
     '## Old story',
@@ -177,6 +179,8 @@ describe('NewsletterIssuePage', () => {
     const meta = (await screen.findAllByRole('link', { name: 'original article' }))[0]!.closest('p')!
     expect(meta.textContent).toContain('Nation')
     expect(meta.className).toContain('text-sm')
+    // A researched story's sources line, under it, in the same small type
+    expect(screen.getByText('Based on 4 sources: Nation, DW, BBC +1').className).toContain('text-sm')
     expect(screen.getByText('Why it matters for millions.').className).not.toContain('text-sm')
   })
 

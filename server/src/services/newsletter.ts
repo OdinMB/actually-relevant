@@ -19,8 +19,9 @@ import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
 import { escapeHtml } from '../lib/xml.js'
 import { feedFaviconUrl } from '../lib/feedFaviconUrl.js'
 import { topicColor } from '../lib/topicColors.js'
-import { parseStoryHeading, storyHeading, storyMetaLines, TIMELINE_LINK_TEXT } from './newsletterContent.js'
+import { isBasedOnLine, parseStoryHeading, storyHeading, storyMetaLines, TIMELINE_LINK_TEXT } from './newsletterContent.js'
 import { overviewOfStories } from './overviewPublic.js'
+import { basedOnLine, servedSources } from './storySources.js'
 import { editionCopy, switchLinkUrl } from './newsletterEdition.js'
 import { newsletterIssue, newsletterOrder, newsletterSelectInput } from './promptInputs.js'
 import { buildNewsletterSelectPrompt } from '../prompts/index.js'
@@ -151,6 +152,7 @@ export async function buildContent(newsletter: { selectedStoryIds: string[] }): 
       emotionTag: true,
       sourceDatePublished: true,
       dateCrawled: true,
+      sourceSummary: true,
       feed: {
         select: {
           id: true,
@@ -195,8 +197,10 @@ export async function buildContent(newsletter: { selectedStoryIds: string[] }): 
       sourceUrl: story.sourceUrl,
       storyUrl: relevanceUrl || null,
       timelineUrl: overview ? `${config.siteUrl}/ongoing/${encodeURIComponent(overview.slug)}` : null,
+      basedOn: basedOnLine(publisher, servedSources(story.sourceSummary)),
     })
-    content += `${metaLines.join('\n')}\n\n`
+    // Paragraphs of their own, so the web edition's Markdown does not run the sources line into the publisher line
+    content += `${metaLines.join('\n\n')}\n\n`
 
     // Alternate between relevanceSummary (2/3) and quote (1/3)
     const useQuote = i % 3 === 2 && story.quote && story.quoteAttribution
@@ -340,6 +344,8 @@ export function renderHtml(
     for (const storyLines of storyChunks) {
       let title = ''
       let metaLine = ''
+      // "Based on N sources: …", right under the publisher line, set as small as it
+      let basedOn = ''
       const bodyParts: string[] = []
 
       for (const trimmed of storyLines) {
@@ -349,6 +355,8 @@ export function renderHtml(
           continue
         } else if (!metaLine && trimmed.match(/\[.*\]\(https?:\/\//)) {
           metaLine = trimmed
+        } else if (metaLine && !basedOn && bodyParts.length === 0 && isBasedOnLine(trimmed)) {
+          basedOn = trimmed
         } else if (trimmed.startsWith('> "') || trimmed.startsWith('> \u201C')) {
           const quoteText = trimmed
             .slice(2)
@@ -412,8 +420,9 @@ export function renderHtml(
             parts.push(
               `<a href="${escapeHtml(timelineUrl)}" style="color: #2563eb; text-decoration: none; vertical-align: middle;">${escapeHtml(TIMELINE_LINK_TEXT)}</a>`,
             )
-          metaHtml = `<p style="margin: 0 0 12px; font-size: 13px; color: #737373; line-height: 20px;">${parts.join(' <span style="vertical-align: middle;">&middot;</span> ')}</p>`
+          metaHtml = `<p style="margin: 0 0 ${basedOn ? 2 : 12}px; font-size: 13px; color: #737373; line-height: 20px;">${parts.join(' <span style="vertical-align: middle;">&middot;</span> ')}</p>`
         }
+        if (basedOn) metaHtml += `\n        <p style="margin: 0 0 12px; font-size: 13px; color: #737373; line-height: 20px;">${escapeHtml(basedOn)}</p>`
 
         htmlBlocks.push(`
     <tr>

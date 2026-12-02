@@ -253,8 +253,14 @@ describeDb('public overviews (PostgreSQL)', () => {
     const link = `[ongoing story timeline](${config.siteUrl}/ongoing/${o.slug})`
     expect(await buildContent({ selectedStoryIds: [a!.id] })).not.toContain('ongoing story timeline')
     await switchOn(true)
+    // A researched story's sources line follows, as its own paragraph (the cards' count: the original and its outside sources)
+    const outlets = ['DW', 'BBC', 'PBS'].map(name => ({ name, host: `${name.toLowerCase()}.example`, url: null }))
+    await prisma.story.update({ where: { id: a!.id }, data: { sourceSummary: { count: 3, outlets } } })
     const content = await buildContent({ selectedStoryIds: [a!.id] })
-    expect(content.split('\n').find(l => l.includes('[original article]'))).toMatch(new RegExp(`· ${link.replace(/[[\]().?/]/g, '\\$&')}$`))
+    const lines = content.split('\n')
+    const meta = lines.findIndex(l => l.includes('[original article]'))
+    expect(lines[meta]).toMatch(new RegExp(`· ${link.replace(/[[\]().?/]/g, '\\$&')}$`))
+    expect(lines.slice(meta + 1, meta + 3)).toEqual(['', expect.stringMatching(/^Based on 4 sources: .+, DW, BBC \+1$/)])
   })
 
   it("lists the homepage sections' open ongoing stories, each in its issue's section or its parent's, with its newest story's tone", async () => {

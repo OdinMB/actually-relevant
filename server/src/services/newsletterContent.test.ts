@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseStoryHeading, storyHeading, storyHeadings, storyHeadlines, storyMetaLines, toWebMarkdown } from './newsletterContent.js'
+import { isBasedOnLine, parseStoryHeading, storyHeading, storyHeadings, storyHeadlines, storyMetaLines, toWebMarkdown } from './newsletterContent.js'
 
 const ID = '3f2b8c1e-0000-4000-8000-000000000001'
 
@@ -11,6 +11,18 @@ describe('storyMetaLines', () => {
       '{feed:f1} Daily Maverick · [original article](https://dm.example/a) · [relevance analysis](https://s/stories/a)',
     ])
     expect(storyMetaLines({ ...base, feedId: null, storyUrl: null, timelineUrl: null })).toEqual(['Daily Maverick · [original article](https://dm.example/a)'])
+  })
+
+  it('follows the publisher line with the sources line of a story that has one', () => {
+    expect(storyMetaLines({ ...base, timelineUrl: null, basedOn: 'Based on 5 sources: Daily Maverick, DW, BBC +2' })).toEqual([
+      '{feed:f1} Daily Maverick · [original article](https://dm.example/a) · [relevance analysis](https://s/stories/a)',
+      'Based on 5 sources: Daily Maverick, DW, BBC +2',
+    ])
+  })
+
+  it('recognizes its sources line, not a sentence that happens to start alike', () => {
+    expect(isBasedOnLine('Based on 5 sources: Daily Maverick, DW, BBC +2')).toBe(true)
+    expect(isBasedOnLine('Based on what we know, prices rise.')).toBe(false)
   })
 
   it('ends the publisher line with the link to the timeline of the ongoing story it is in', () => {

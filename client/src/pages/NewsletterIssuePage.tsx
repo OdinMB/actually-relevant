@@ -39,10 +39,16 @@ function textOf(node: unknown): string {
   return (n.children ?? []).map(textOf).join('')
 }
 
-/** A story's publisher line ("Publisher · original article · relevance analysis"): a paragraph linking "original article". */
+/**
+ * A story's publisher line ("Publisher · original article · relevance analysis"), a paragraph linking
+ * "original article", or the "Based on N sources: …" line under it (`isBasedOnLine` on the server).
+ */
 function isMetaLine(node: unknown): boolean {
   const children = (node as { children?: { type?: string; tagName?: string }[] } | undefined)?.children ?? []
-  return children.some(child => child.type === 'element' && child.tagName === 'a' && textOf(child).trim() === 'original article')
+  return (
+    children.some(child => child.type === 'element' && child.tagName === 'a' && textOf(child).trim() === 'original article') ||
+    /^Based on \d+ sources: \S/.test(textOf(node).trim())
+  )
 }
 
 /** A `# ` section heading as in the email: short rule, the category's colored dot, its name in capitals, short rule. */
