@@ -79,10 +79,14 @@ export function isBasedOnLine(line: string): boolean {
   return BASED_ON.test(line.trim())
 }
 
-/** The stored markdown as the web edition shows it: without any of the markers above. */
+/**
+ * The stored markdown as the web edition shows it: without any of the markers above, and without the
+ * publisher line's "relevance analysis" link, since the story's heading already links its story page.
+ */
 export function toWebMarkdown(content: string): string {
   return content
     .replace(/\{feed:[^}\s]*\}[ \t]*/g, '')
+    .replace(/[ \t]*·[ \t]*\[relevance analysis\]\(https?:\/\/[^)\s]*\)/g, '')
     .replace(/^(##[ \t].*?)[ \t]*\{story:[^}\s]*\}[ \t]*$/gm, '$1')
     .replace(/^(#[ \t].*?)[ \t]*\{[a-z0-9-]+\}[ \t]*$/gm, '$1')
 }

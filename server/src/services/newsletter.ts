@@ -374,7 +374,8 @@ export function renderHtml(
       }
 
       if (title) {
-        // Parse meta: "Publisher · [original article](sourceUrl) · [relevance analysis](relevanceUrl)", then "· [ongoing story timeline](url)" for a story in one
+        // Parse meta: "Publisher · [original article](sourceUrl) · [relevance analysis](relevanceUrl)", then "· [ongoing story timeline](url)" for a story in one.
+        // The relevance analysis URL becomes the title's link, not a link of its own in the line.
         let originalUrl = ''
         let relevanceUrl = ''
         let timelineUrl = ''
@@ -401,8 +402,11 @@ export function renderHtml(
           }
         }
 
-        const titleHtml = originalUrl
-          ? `<a href="${escapeHtml(originalUrl)}" style="color: #171717; text-decoration: none;">${escapeHtml(title)}</a>`
+        // The title leads to our story page (the "relevance analysis" link, which the publisher line no
+        // longer repeats); a story without one keeps its title on the original article
+        const titleUrl = relevanceUrl || originalUrl
+        const titleHtml = titleUrl
+          ? `<a href="${escapeHtml(titleUrl)}" style="color: #171717; text-decoration: none;">${escapeHtml(title)}</a>`
           : escapeHtml(title)
 
         let metaHtml = ''
@@ -414,8 +418,6 @@ export function renderHtml(
           if (publisherName) parts.push(`${faviconHtml}<span style="vertical-align: middle;">${escapeHtml(publisherName)}</span>`)
           if (originalUrl)
             parts.push(`<a href="${escapeHtml(originalUrl)}" style="color: #2563eb; text-decoration: none; vertical-align: middle;">original article</a>`)
-          if (relevanceUrl)
-            parts.push(`<a href="${escapeHtml(relevanceUrl)}" style="color: #2563eb; text-decoration: none; vertical-align: middle;">relevance analysis</a>`)
           if (timelineUrl)
             parts.push(
               `<a href="${escapeHtml(timelineUrl)}" style="color: #2563eb; text-decoration: none; vertical-align: middle;">${escapeHtml(TIMELINE_LINK_TEXT)}</a>`,

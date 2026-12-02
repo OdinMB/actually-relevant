@@ -51,6 +51,21 @@ describe('StoryCard ongoing story chip', () => {
     expect(focusRingProblems(chip)).toEqual([])
   })
 
+  const follows = (later: Element, earlier: Element) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it.each(['featured', 'horizontal', 'equal'] as const)('%s: puts the chip below the card’s intro', variant => {
+    renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 } }))
+    const chip = screen.getByRole('link', { name: /^Ongoing/ })
+    expect(follows(chip, screen.getByText('AI relevance summary.'))).toBe(true)
+  })
+
+  it.each(VARIANTS)('%s: puts the chip under the source line when the card shows no intro', variant => {
+    renderCard(variant, makeStory({ relevanceSummary: null, summary: null, overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 } }))
+    const chip = screen.getByRole('link', { name: /^Ongoing/ })
+    const source = screen.getByRole('link', { name: /opens in new tab/ })
+    expect(follows(chip, source)).toBe(true)
+  })
+
   it.each(VARIANTS)('%s: says "1 story", and only "Ongoing" from a backend without the count', variant => {
     const { unmount } = renderCard(variant, makeStory({ overview: { slug: 'a', title: 'T', stories: 1 } }))
     expect(screen.getByRole('link', { name: /^Ongoing · 1 story AI/ })).toBeInTheDocument()

@@ -143,7 +143,23 @@ describe('renderHtml', () => {
     }
   })
 
-  it('links story title to source URL', async () => {
+  it('links the story title to the story page, with no separate relevance analysis link in the publisher line', () => {
+    const content = storyBlock({
+      title: 'Linked story title',
+      publisher: 'Publisher',
+      url: 'https://example.com/linked',
+      relevanceUrl: 'https://s.example/stories/linked',
+      body: 'Body text.',
+    })
+    const doc = new JSDOM(render(content)).window.document
+    const heading = doc.querySelector('h2 a')!
+    expect([heading.textContent, heading.getAttribute('href')]).toEqual(['Linked story title', 'https://s.example/stories/linked'])
+    const meta = [...doc.querySelectorAll('p')].find(p => p.textContent?.includes('original article'))!
+    expect([...meta.querySelectorAll('a')].map(a => a.textContent)).toEqual(['original article'])
+    expect(doc.body.textContent).not.toContain('relevance analysis')
+  })
+
+  it('links the title of a story without a story page to the source URL', async () => {
     const content = storyBlock({
       title: 'Linked story title',
       publisher: 'Publisher',
@@ -167,7 +183,6 @@ describe('renderHtml', () => {
     const meta = [...doc.querySelectorAll('p')].find(p => p.textContent?.includes('original article'))!
     expect([...meta.querySelectorAll('a')].map(a => [a.textContent, a.getAttribute('href')])).toEqual([
       ['original article', 'https://example.com/o'],
-      ['relevance analysis', 'https://s.example/stories/o'],
       ['ongoing story timeline', 'https://s.example/ongoing/ebola'],
     ])
     expect(meta.textContent).not.toContain('AI')

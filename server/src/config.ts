@@ -227,7 +227,7 @@ export const config = {
    * copy in the client.
    */
   donation: {
-    cta: 'Donate $5 toward running the site',
+    cta: 'Donate $5',
     pitch: 'Actually Relevant is free, with no ads and no investors, but running it costs money.',
   },
   /**
