@@ -239,29 +239,18 @@ describe('StoryEditForm saving', () => {
 })
 
 describe('StoryEditForm on a researched story', () => {
-  const swapped = [
-    'Title Label',
-    'Title',
-    'Summary',
-    'Quote',
-    'Quote Attribution',
-    'Marketing Blurb',
-    'Relevance Reasons',
-    'Relevance Summary',
-    'Antifactors',
-    'Emotion',
-  ]
+  const swapped = ['Title Label', 'Title', 'Summary', 'Quote', 'Quote Attribution', 'Marketing Blurb', 'Relevance Reasons', 'Relevance Summary', 'Antifactors']
   const field = (label: string) => screen.getByLabelText(label, { exact: true })
 
-  it('locks the fields its researched version wrote, says why, and leaves the others editable, the rating among them', () => {
+  it('locks the fields its researched version wrote, says why, and leaves the others editable, the rating and the emotion tag among them', () => {
     renderPage({ ...story, preResearch: { title: 'Single-source headline' } })
     for (const label of swapped) {
       expect(field(label)).toBeDisabled()
       expect(field(label)).toHaveAccessibleDescription(/Revert to single-source first/)
     }
     expect(screen.getByText(/Revert to single-source first/)).toBeInTheDocument()
-    // Research never writes the rating or its calculation
-    for (const label of ['Rating', 'Relevance Calculation', 'Pre-rating', 'Status']) expect(field(label)).toBeEnabled()
+    // Research never writes the rating, its calculation or the emotion tag
+    for (const label of ['Rating', 'Relevance Calculation', 'Pre-rating', 'Status', 'Emotion']) expect(field(label)).toBeEnabled()
   })
 
   it('locks nothing on a single-source story', () => {
@@ -271,15 +260,19 @@ describe('StoryEditForm on a researched story', () => {
   })
 
   describe('when a revert or an apply lands while other edits are unsaved', () => {
+    // Research never changes the story's emotion tag: both sides carry the same one
     const singleSource = { ...story, title: 'Single-source headline', summary: 'Single-source summary.', emotionTag: 'frustrating', preResearch: null } as Story
     const researched = {
       ...story,
       title: 'Researched headline',
       summary: 'Researched summary.',
-      emotionTag: 'uplifting',
-      preResearch: { title: 'Single-source headline', emotionTag: 'frustrating' },
+      emotionTag: 'frustrating',
+      preResearch: { title: 'Single-source headline' },
     } as Story
-    const editRating = () => fireEvent.change(field('Rating'), { target: { value: '9' } })
+    const editOwnFields = () => {
+      fireEvent.change(field('Rating'), { target: { value: '9' } })
+      fireEvent.change(field('Emotion'), { target: { value: 'scary' } })
+    }
     const save = async () => {
       mockApi.update.mockResolvedValue(story)
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
@@ -287,28 +280,29 @@ describe('StoryEditForm on a researched story', () => {
       return mockApi.update.mock.calls[0]![1] as Partial<Story>
     }
 
-    it('after a revert, shows and saves the single-source fields and emotion tag, keeping the other edits', async () => {
+    it('after a revert, shows and saves the single-source fields, keeping the other edits, the emotion tag among them', async () => {
       renderPage(researched, singleSource)
-      editRating()
+      editOwnFields()
       fireEvent.click(screen.getByRole('button', { name: 'Refetch' }))
 
       expect(field('Title')).toHaveValue('Single-source headline')
       expect(field('Title')).toBeEnabled()
-      expect(field('Emotion')).toHaveValue('frustrating')
+      expect(field('Emotion')).toHaveValue('scary')
       expect(field('Rating')).toHaveValue(9)
-      expect(await save()).toMatchObject({ title: 'Single-source headline', summary: 'Single-source summary.', emotionTag: 'frustrating', relevance: 9 })
+      expect(await save()).toMatchObject({ title: 'Single-source headline', summary: 'Single-source summary.', emotionTag: 'scary', relevance: 9 })
     })
 
-    it('after an apply, shows and saves the researched fields and emotion tag, keeping the other edits', async () => {
+    it('after an apply, shows and saves the researched fields, keeping the other edits, the emotion tag among them', async () => {
       renderPage(singleSource, researched)
-      editRating()
+      editOwnFields()
       fireEvent.click(screen.getByRole('button', { name: 'Refetch' }))
 
       expect(field('Title')).toHaveValue('Researched headline')
       expect(field('Title')).toBeDisabled()
-      expect(field('Emotion')).toHaveValue('uplifting')
+      expect(field('Emotion')).toHaveValue('scary')
+      expect(field('Emotion')).toBeEnabled()
       expect(field('Rating')).toHaveValue(9)
-      expect(await save()).toMatchObject({ title: 'Researched headline', summary: 'Researched summary.', emotionTag: 'uplifting', relevance: 9 })
+      expect(await save()).toMatchObject({ title: 'Researched headline', summary: 'Researched summary.', emotionTag: 'scary', relevance: 9 })
     })
   })
 })

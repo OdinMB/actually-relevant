@@ -1276,7 +1276,7 @@ export interface ResearchDraft {
   quoteAttribution: string
   quoteSourceId: string
   marketingBlurb: string
-  /** The tag the write step gave the text it wrote, which an apply gives the story; absent on runs stored before 2026-11-14. */
+  /** The tag the write step gave the text it wrote, recorded only: the story keeps its own (owner decision 2026-11-30); absent on runs stored before 2026-11-14. */
   emotionTag?: EmotionTag
   relevanceCalculation: string[]
   rating: number

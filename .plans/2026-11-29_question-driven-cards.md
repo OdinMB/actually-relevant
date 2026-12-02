@@ -25,5 +25,5 @@ The must-needs bar is 7.4% (2 of 27) against 60%. Needs vanish in two model judg
 
 - Tests first: runner (question none -> no search; search -> extract -> check -> draft; nothing found -> no card; not answered -> no card; a query made before skipped; visual kinds a type lacks dropped), pass (cards after article, gap facts in the pool with verdicts), record check prompt shows the statement.
 - Implement; remove the gap list, the boxes write, `planSearches`, `gapSearches`.
-- Docs: `.context/story-context.md`, `research-passes.md`, `model-eval.md`, `ai-transparency.md` (model of the card text: large tier), ADR-0085, BACKLOG.
+- Docs: `.context/story-context.md`, `research-passes.md`, `model-eval.md`, `ai-transparency.md` (model of the card text: large tier), ADR-0086, BACKLOG.
 - Measure once with `eval:overviews --steps context --half judge` into `DOCS/2026-11-29_context-questions` seeded with the rescore's caches, under cap `context-questions-2026-11-29` ($5).

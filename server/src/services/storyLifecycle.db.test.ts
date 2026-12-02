@@ -317,15 +317,11 @@ describeDb('story lifecycle (PostgreSQL)', () => {
     expect(statuses.map(v => v.status)).toEqual(['reverted', 'reverted'])
   })
 
-  it("a re-assess that a first apply overtakes during its model call is skipped: research's version, tag and snapshot stay", async () => {
+  it("a re-assess that a first apply overtakes during its model call is skipped: research's version and snapshot stay", async () => {
     const s = await story({ status: 'published', slug: 'applied-meanwhile', datePublished: new Date() })
-    await prisma.story.update({ where: { id: s.id }, data: { emotionTag: 'frustrating' } })
-    const snapshot = { title: 'single-source', emotionTag: 'frustrating' }
+    const snapshot = { title: 'single-source' }
     mockInvoke.mockImplementation(async () => {
-      await prisma.story.update({
-        where: { id: s.id },
-        data: { title: 'Researched', emotionTag: 'uplifting', research: { paragraphs: [] }, preResearch: snapshot },
-      })
+      await prisma.story.update({ where: { id: s.id }, data: { title: 'Researched', research: { paragraphs: [] }, preResearch: snapshot } })
       return assessAnswer()
     })
 
@@ -333,31 +329,24 @@ describeDb('story lifecycle (PostgreSQL)', () => {
 
     expect(await prisma.story.findUniqueOrThrow({ where: { id: s.id } })).toMatchObject({
       title: 'Researched',
-      emotionTag: 'uplifting',
       research: { paragraphs: [] },
       preResearch: snapshot,
     })
   })
 
-  it("re-assessing a researched story gives it back the tag its snapshot keeps; a re-screen and a reclassify write theirs into the snapshot and leave research's", async () => {
+  it("a researched story's tag is its single-source analysis's: a re-screen and a reclassify write theirs into its column, and a re-assess keeps it", async () => {
     const s = await story({ status: 'published', slug: 'researched-tag', datePublished: new Date() })
+    // A snapshot stored while applies still swapped the tag keeps a stale copy, which nothing reads
     const snapshot = { title: 'single-source', emotionTag: 'frustrating' }
     await prisma.story.update({ where: { id: s.id }, data: { emotionTag: 'uplifting', research: { paragraphs: [] }, preResearch: snapshot } })
 
     mockInvoke.mockResolvedValueOnce({ articles: [{ articleId: s.id, issueSlug, rating: 6, emotionTag: 'scary' }] })
     await preAssessStories([s.id], undefined, 'editor')
-    expect(await prisma.story.findUniqueOrThrow({ where: { id: s.id } })).toMatchObject({
-      relevancePre: 6,
-      emotionTag: 'uplifting',
-      preResearch: { ...snapshot, emotionTag: 'scary' },
-    })
+    expect(await prisma.story.findUniqueOrThrow({ where: { id: s.id } })).toMatchObject({ relevancePre: 6, emotionTag: 'scary', preResearch: snapshot })
 
     mockInvoke.mockResolvedValueOnce({ articles: [{ articleId: s.id, issueSlug, emotionTag: 'calm' }] })
     await reclassifyStories([s.id])
-    expect(await prisma.story.findUniqueOrThrow({ where: { id: s.id } })).toMatchObject({
-      emotionTag: 'uplifting',
-      preResearch: { ...snapshot, emotionTag: 'calm' },
-    })
+    expect(await prisma.story.findUniqueOrThrow({ where: { id: s.id } })).toMatchObject({ emotionTag: 'calm', preResearch: snapshot })
 
     mockInvoke.mockResolvedValueOnce(assessAnswer())
     expect(await assessStory(s.id, 'editor')).toBe('refreshed')

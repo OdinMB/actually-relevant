@@ -1,18 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type {
-  ArticleVersionView,
-  EmotionTag,
-  PassUsage,
-  ResearchPass,
-  ResearchResult,
-  ResearchRun,
-  ResearchUsage,
-  ResearchVerdict,
-  Story,
-  StoryPasses,
-} from '@shared/types'
+import type { ArticleVersionView, PassUsage, ResearchPass, ResearchResult, ResearchRun, ResearchUsage, ResearchVerdict, StoryPasses } from '@shared/types'
 import { ToastProvider } from '../ui/Toast'
 import { BackgroundTaskProvider } from '../../hooks/useBackgroundTasks'
 
@@ -25,7 +14,7 @@ vi.mock('../../lib/admin-api', async importOriginal => ({
 }))
 
 import { ApiError } from '../../lib/admin-api'
-import { singleSourceEmotion, StoryResearch } from './StoryResearch'
+import { StoryResearch } from './StoryResearch'
 
 const usage = (over: Partial<ResearchUsage> = {}): ResearchUsage => ({
   enabled: true,
@@ -210,20 +199,15 @@ describe('StoryResearch', () => {
       renderSection('published')
       fireEvent.click(await screen.findByRole('button', { name: 'Use this version' }))
       const dialog = await screen.findByRole('dialog')
-      expect(dialog).toHaveTextContent(/blurb, analysis and emotion tag become this run's researched version/)
-      expect(dialog).toHaveTextContent(/The story keeps its own rating\./)
       expect(mockResearch.apply).not.toHaveBeenCalled()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Use this version' }))
       await waitFor(() => expect(mockResearch.apply).toHaveBeenCalledWith('story-1', 'run-1'))
     })
 
-    it('names no emotion tag in the confirmation for a run stored before research tagged its text', async () => {
-      const run = completed()
-      const { emotionTag: _none, ...untagged } = run.result!.draft!
-      mockResearch.runs.mockResolvedValue([{ ...run, result: { ...run.result!, draft: untagged } }])
-      renderSection('published')
-      fireEvent.click(await screen.findByRole('button', { name: 'Use this version' }))
-      expect(await screen.findByRole('dialog')).toHaveTextContent(/quote, blurb and analysis become this run's researched version/)
+    it("names the story's own emotion tag beside research's, which it keeps, though a snapshot stored while applies swapped the tag still holds one", async () => {
+      mockResearch.runs.mockResolvedValue([completed()])
+      renderSection('published', { title: 'Single-source headline', emotionTag: 'frustrating' })
+      expect(await screen.findByRole('heading', { name: "Research's emotion: uplifting (recorded; the story keeps its own: calm)" })).toBeInTheDocument()
     })
 
     it('keeps "Use this version" visible but disabled, with its reason, on a trashed story', async () => {
@@ -253,18 +237,11 @@ describe('StoryResearch', () => {
     })
 
     it('reverts a researched story once the editor confirms', async () => {
-      renderSection('published', { title: 'Single-source headline', emotionTag: 'frustrating' })
-      fireEvent.click(await screen.findByRole('button', { name: 'Revert to single-source' }))
-      const dialog = await screen.findByRole('dialog')
-      expect(dialog).toHaveTextContent(/gets back the headline, summary, analysis and emotion tag it had before research/)
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Revert' }))
-      await waitFor(() => expect(mockResearch.revert).toHaveBeenCalledWith('story-1'))
-    })
-
-    it('names no emotion tag in the revert confirmation when the snapshot keeps none (applied before research tagged its text)', async () => {
       renderSection('published', { title: 'Single-source headline' })
       fireEvent.click(await screen.findByRole('button', { name: 'Revert to single-source' }))
-      expect(await screen.findByRole('dialog')).toHaveTextContent(/gets back the headline, summary and analysis it had before research/)
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Revert' }))
+      await waitFor(() => expect(mockResearch.revert).toHaveBeenCalledWith('story-1'))
     })
   })
 
@@ -497,20 +474,5 @@ describe('StoryResearch with research passes', () => {
     expect(await screen.findByText(/a run you start changes nothing on the story until you use its version/)).toBeInTheDocument()
     expect(screen.queryByRole('combobox', { name: 'Pass or run' })).toBeNull()
     expect(screen.queryByText(/research pass/i)).toBeNull()
-  })
-})
-
-describe('singleSourceEmotion', () => {
-  it.each<[string, Pick<Story, 'emotionTag' | 'preResearch'>, EmotionTag | null]>([
-    ['its own on a single-source story', { emotionTag: 'calm', preResearch: null }, 'calm'],
-    [
-      'the one its snapshot keeps on a researched story',
-      { emotionTag: 'uplifting', preResearch: { title: 'Headline', emotionTag: 'frustrating' } },
-      'frustrating',
-    ],
-    ['none when the snapshot keeps none', { emotionTag: 'uplifting', preResearch: { title: 'Headline', emotionTag: null } }, null],
-    ['its own on a story researched before research tagged its text, which kept it', { emotionTag: 'scary', preResearch: { title: 'Headline' } }, 'scary'],
-  ])("is the story's tag: %s", (_name, story, tag) => {
-    expect(singleSourceEmotion(story)).toBe(tag)
   })
 })

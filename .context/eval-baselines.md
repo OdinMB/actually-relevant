@@ -321,7 +321,7 @@ Two runs on the 13 judged gap keys, one run each, under the task cap `context-qu
 
 ## Context cards from questions, 2026-11-29
 
-The needs row here is the yes-or-no judge on all of `accepts`; the section above judges this run again on main points. Run in a cloud session on branch `claude/project-thread-egeer5` at commit d20270d0 (question-driven cards: an explainer and a comparison, each one question, one search, the checks and one large-tier draft; ADR-0085, `.context/story-context.md`, "The cards"; the record check reading the statement beside the support since c0c0a936) against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `context-questions-2026-11-29` ($5), in a copy of `DOCS/2026-11-29_context-rescore` (so `--budget` covers its $5.03 too). Every call before the cards answers from that folder's cache; the cards, the record check and the judges are paid. 13 judged gap keys, one run, no story failed, no failed call. Measured on the first 4 keys first (`--limit 4`, $0.42), then all 13. Command, after `npm run eval:overviews --prefix server --`: `--out ../DOCS/2026-11-29_context-questions --steps context --half judge --budget 10 --cap context-questions-2026-11-29 --concurrency 1`. The before column is "Story context's record check, 2026-11-29" below.
+The needs row here is the yes-or-no judge on all of `accepts`; the section above judges this run again on main points. Run in a cloud session on branch `claude/project-thread-egeer5` at commit d20270d0 (question-driven cards: an explainer and a comparison, each one question, one search, the checks and one large-tier draft; ADR-0086, `.context/story-context.md`, "The cards"; the record check reading the statement beside the support since c0c0a936) against the 11-month stories-only eval copy exported 2026-11-27, under the task cap `context-questions-2026-11-29` ($5), in a copy of `DOCS/2026-11-29_context-rescore` (so `--budget` covers its $5.03 too). Every call before the cards answers from that folder's cache; the cards, the record check and the judges are paid. 13 judged gap keys, one run, no story failed, no failed call. Measured on the first 4 keys first (`--limit 4`, $0.42), then all 13. Command, after `npm run eval:overviews --prefix server --`: `--out ../DOCS/2026-11-29_context-questions --steps context --half judge --budget 10 --cap context-questions-2026-11-29 --concurrency 1`. The before column is "Story context's record check, 2026-11-29" below.
 
 | Measure | Bar | Before (d270e020, rescored 830499fd) | Now (d20270d0) | Verdict |
 |---|---|---|---|---|
@@ -331,7 +331,7 @@ The needs row here is the yes-or-no judge on all of `accepts`; the section above
 | Invented numbers the fact check passed | none | 2 | 2 | missed |
 | Box items found unsupported | none | 2 of 33 | 1 of 12 | missed |
 | Wasted searches a story | ≤ 1 | 1.31 (25 searches) | 1.15 (21 searches) | missed |
-| A response card where findable | ≥ 70% | 0 of 1 | 0 of 1 (no response card since ADR-0085) | missed |
+| A response card where findable | ≥ 70% | 0 of 1 | 0 of 1 (no response card since ADR-0086) | missed |
 | Notes `model` places that add to the text | ≥ 85% | 94.7% of 19 | 100% of 7 | met |
 | Cost a story, the whole first pass at flex | ≤ $0.20 | $0.040 | $0.041 | met |
 

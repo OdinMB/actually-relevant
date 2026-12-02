@@ -1,7 +1,7 @@
 /**
  * Turning a research run into the story's state (`.context/story-research.md`, "Applying a run" and
  * "The pipeline step"): the legacy research runs' applies, which research passes replace. An apply
- * writes the run's researched texts and emotion tag into the story's own columns
+ * writes the run's researched texts into the story's own columns, never its rating or emotion tag
  * (`researchSwap.ts`), keeps what they held in `pre_research`, written once so that a revert always
  * returns to the single-source analysis, and stores the cited version readers see in `research`.
  * Every write goes through `researchWrites.ts`, the story's research writes, fenced on the status and

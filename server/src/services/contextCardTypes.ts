@@ -1,5 +1,5 @@
 /**
- * The context card types (`.context/story-context.md`, "The cards"; ADR-0085): each a small
+ * The context card types (`.context/story-context.md`, "The cards"; ADR-0086): each a small
  * declarative definition, registered in `CARD_TYPES`, which the one runner (`runCards`,
  * `contextCards.ts`) takes through question, search, draft and checks without knowing any of them.
  * Adding a type is a definition here and its two prompt blocks in `prompts/contextCards.ts`; the

@@ -65,7 +65,7 @@ export type ContextStep = (typeof CONTEXT_STEPS)[number]
 
 /**
  * The starting tier of each step: small throughout, a card's question at medium and its draft at
- * large, the one strong call that writes what a reader sees (ADR-0085). The eval moves a step up.
+ * large, the one strong call that writes what a reader sees (ADR-0086). The eval moves a step up.
  */
 export const CONTEXT_STEP_TIERS: Record<ContextStep, ModelTier> = {
   structure: 'small',

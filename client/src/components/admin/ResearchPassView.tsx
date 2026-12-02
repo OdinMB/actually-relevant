@@ -156,19 +156,11 @@ function VersionChanges({ version }: { version: ArticleVersionView }) {
   )
 }
 
-function WhatChanged({
-  pass,
-  version,
-  singleSourceEmotion,
-}: {
-  pass: ResearchPass
-  version: ArticleVersionView | null
-  singleSourceEmotion?: EmotionTag | null
-}) {
+function WhatChanged({ pass, version, storyEmotion }: { pass: ResearchPass; version: ArticleVersionView | null; storyEmotion?: EmotionTag | null }) {
   const record = pass.record
   if (pass.kind === 'first') {
     if (!record?.research) return null
-    return <ResearchDraftView result={record.research} singleSourceEmotion={singleSourceEmotion} />
+    return <ResearchDraftView result={record.research} storyEmotion={storyEmotion} />
   }
   const update = record?.update
   return (
@@ -440,8 +432,8 @@ function Cost({ pass }: { pass: ResearchPass }) {
   )
 }
 
-/** `singleSourceEmotion`: the story's single-source emotion tag, shown beside the one a first pass gave its text. */
-export function ResearchPassView({ pass, view, singleSourceEmotion }: { pass: ResearchPass; view: StoryPasses; singleSourceEmotion?: EmotionTag | null }) {
+/** `storyEmotion`: the story's own emotion tag, which it keeps, shown beside the one a first pass gave its text. */
+export function ResearchPassView({ pass, view, storyEmotion }: { pass: ResearchPass; view: StoryPasses; storyEmotion?: EmotionTag | null }) {
   const version = view.versions.find(v => v.id === pass.versionId) ?? null
   const outcome = outcomeText(pass)
   return (
@@ -458,7 +450,7 @@ export function ResearchPassView({ pass, view, singleSourceEmotion }: { pass: Re
       </div>
       <PassStatus pass={pass} />
       {outcome && <p className="text-sm font-medium text-neutral-900">{outcome}</p>}
-      <WhatChanged pass={pass} version={version} singleSourceEmotion={singleSourceEmotion} />
+      <WhatChanged pass={pass} version={version} storyEmotion={storyEmotion} />
       <Searches pass={pass} view={view} />
       <Sources pass={pass} view={view} />
       <Facts pass={pass} view={view} />

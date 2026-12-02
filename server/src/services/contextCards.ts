@@ -1,5 +1,5 @@
 /**
- * The context cards' one runner (`.context/story-context.md`, "The cards"; ADR-0085): for each
+ * The context cards' one runner (`.context/story-context.md`, "The cards"; ADR-0086): for each
  * registered card type (`contextCardTypes.ts`) it frames one question about the story, searches for
  * its answer, extracts and checks what it finds, and drafts the card from that, then runs the box
  * code checks and the box check over every card. It knows no type: a type's question, search hint,

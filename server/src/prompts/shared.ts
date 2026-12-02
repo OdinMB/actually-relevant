@@ -20,12 +20,14 @@ export function buildGuidelinesXml(g: Guidelines): string {
 /**
  * Prompt block for emotion tag guidance.
  * Include in any prompt that asks the LLM to assign emotion tags.
+ * Uplifting judges the main development and leans glass half full: real progress with a
+ * caveat is uplifting, not calm (owner, 2026-11-30; `.context/llm-analysis.md`, "Emotion tags").
  */
 export const EMOTION_TAGS_PROMPT_BLOCK = `<EMOTION TAGS>
-- uplifting: Clearly positive or inspiring. The positivity should be obvious and unambiguous — not dependent on a particular viewpoint or bias. A story can be mildly positive and still be uplifting, as long as the positive nature is clear. If there is any real debate about whether it's good news, use calm instead.
+- uplifting: The main development is progress: something improved, was achieved, or took a credible step toward getting better. Remaining obstacles, unfinished goals or open questions don't change that; the tag judges the main development, not what is still left to do. A story that can be read as progress or as shortfall is uplifting when the progress is real. An election result, a party's or team's win, or a new government is never uplifting, whatever it may lead to.
 - frustrating: Negative, disappointing, or angering.
 - scary: Frightening (e.g. increased existential risks, wars, threats).
-- calm: Neutral, mixed, or ambiguously positive. Use this as the default when the emotional tone is debatable, when the positivity depends on a specific perspective, or when the story is too nuanced to call clearly positive or negative.
+- calm: Neutral, or mixed where the main development is not progress (a report published, a plan debated, routine product or business updates, gains and losses roughly balanced).
 </EMOTION TAGS>`
 
 /**
@@ -33,10 +35,10 @@ export const EMOTION_TAGS_PROMPT_BLOCK = `<EMOTION TAGS>
  * an emotion tag shares them, so its guidance stays consistent with the prompt block.
  */
 export const EMOTION_TAG_DEFINITIONS =
-  'uplifting: clearly positive or inspiring — the positivity should be obvious and not dependent on a particular viewpoint. A story can be mildly positive and still be uplifting, as long as it is clearly good news. When in doubt, use calm. ' +
+  "uplifting: the main development is progress (something improved, was achieved, or took a credible step toward getting better); remaining obstacles, unfinished goals or open questions don't change that, since the tag judges the main development, not what is still left to do. A story that can be read as progress or as shortfall is uplifting when the progress is real. An election result, a party's or team's win, or a new government is never uplifting, whatever it may lead to. " +
   'frustrating: negative, disappointing, or angering. ' +
   'scary: frightening (e.g. increased existential risks, wars, threats). ' +
-  'calm: neutral, mixed, or ambiguously positive — use as the default when the emotional tone is debatable or depends on perspective.'
+  'calm: neutral, or mixed where the main development is not progress (a report published, a plan debated, routine product or business updates, gains and losses roughly balanced).'
 
 /** The emotion tag of an article, as pre-assessment and reclassification ask for it. */
 export const EMOTION_TAG_SCHEMA_DESCRIPTION = 'Emotion tag based on how the article affects readers. ' + EMOTION_TAG_DEFINITIONS

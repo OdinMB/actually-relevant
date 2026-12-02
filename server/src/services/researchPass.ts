@@ -140,7 +140,7 @@ const outcomeOf = (verdict: GateVerdict): PassOutcome =>
 /** Research's budget fallback: its stop's reason, a technical category. */
 const isBudgetFallback = (verdict: GateVerdict) => verdict.kind === 'fallback' && verdict.reason === 'budget'
 
-/** A kept draft as version 1: the columns an apply writes, and the reader projection. */
+/** A kept draft as version 1: the columns an apply writes, the emotion tag it records only, and the reader projection. */
 function firstVersion(r: StoryResearch, passId: string): ArticleVersionData | null {
   if (!r.draft) return null
   const values = researchedValues(r.draft)
@@ -158,7 +158,7 @@ function firstVersion(r: StoryResearch, passId: string): ArticleVersionData | nu
     quoteAttribution: values.quoteAttribution,
     relevanceReasons: values.relevanceReasons,
     antifactors: values.antifactors,
-    emotionTag: values.emotionTag ?? null,
+    emotionTag: r.draft.emotionTag ?? null,
     research: buildResearchedStory({ draft: r.draft, sources: r.sources, earlier: r.earlier }),
     article: articleOf(r.draft),
     changes: [],

@@ -1,5 +1,5 @@
 ---
-id: ADR-0085
+id: ADR-0086
 title: "Context cards are question-driven: at most an explainer and a comparison card a story, each from one question, one search and one strong-tier draft"
 status: accepted
 date: 2026-11-29
@@ -9,7 +9,7 @@ themes: [ai-risk, testing]
 tags: ["story-context", "research-passes", "cards", "eval", "prompts"]
 ---
 
-# ADR-0085 · Context cards are question-driven: at most an explainer and a comparison card a story, each from one question, one search and one strong-tier draft
+# ADR-0086 · Context cards are question-driven: at most an explainer and a comparison card a story, each from one question, one search and one strong-tier draft
 
 ## Context
 

@@ -69,12 +69,12 @@ export function bulkResearchConfirmation(count: number, usage: ResearchUsage): {
   }
 }
 
-/** The confirmation: the count, what each story's texts and emotion tag become, and how to take it back. */
+/** The confirmation: the count, what each story's texts become, and how to take it back. */
 export function bulkApplyConfirmation(count: number): { title: string; description: string } {
   return {
     title: `Use the researched version of ${storyCount(count)}?`,
     description: [
-      `Each story takes the version of its newest research run, as "Use this version" would: the researched headline, summary, analysis and emotion tag replace its own, with the run's sources and the researched label, and it keeps its own rating.`,
+      `Each story takes the version of its newest research run, as "Use this version" would: the researched headline, summary and analysis replace its own, with the run's sources and the researched label, and it keeps its own rating and emotion tag.`,
       `Published stories change for readers at once.`,
       `A story is skipped with the reason when its newest run can't be applied, is already applied, or found the story old news or contradicted by other reports: review such a run on the story's own page.`,
       `"Revert to single-source" on a story gives back its earlier version.`,

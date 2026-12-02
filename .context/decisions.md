@@ -86,4 +86,5 @@ its file, `.context/decisions/NNNN-<short-slug>.md`; and add its line at the bot
 - [ADR-0082 · Eval spend is held by a strict per-task cap, enforced at the HTTP layer by worst-case reservation](decisions/0082-strict-per-task-eval-spend-cap.md)
 - [ADR-0083 · Research passes no longer wait for their cards' bars; a pass's cards stay hidden from readers behind a card gate of their own until those bars hold](decisions/0083-research-passes-without-card-bars-card-gate.md)
 - [ADR-0084 · Overviews ship as a timeline of our stories without waiting for research passes; "Where this stands" waits behind a stands gate of its own](decisions/0084-overviews-ship-as-timeline-stands-gate.md)
-- [ADR-0085 · Context cards are question-driven: at most an explainer and a comparison card a story, each from one question, one search and one strong-tier draft](decisions/0085-question-driven-context-cards.md)
+- [ADR-0085 · Research never decides a story's emotion tag: a story keeps the tag its single-source analysis gave, and research's tag is recorded in the run only](decisions/0085-research-never-decides-emotion-tag.md)
+- [ADR-0086 · Context cards are question-driven: at most an explainer and a comparison card a story, each from one question, one search and one strong-tier draft](decisions/0086-question-driven-context-cards.md)

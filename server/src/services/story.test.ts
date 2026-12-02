@@ -177,18 +177,18 @@ describe('updateStory on a researched story', () => {
     ['the headline', { title: 'Edited headline' }],
     ['the relevance summary, which the researched version leaves empty', { relevanceSummary: 'A new one.' }],
     ['the blurb, by clearing it among unchanged fields', { ...stored, marketingBlurb: null }],
-    ['the emotion tag, which research tagged for the text it wrote', { emotionTag: 'scary' as const }],
   ])('refuses an edit of %s: revert to single-source first', async (_name, edit) => {
     await expect(updateStory('story-1', edit)).rejects.toThrow(/Revert to single-source first/)
     expect(mockPrisma.story.update).not.toHaveBeenCalled()
   })
 
-  it('saves an edit of the rating or its calculation, which research never writes', async () => {
-    await updateStory('story-1', { relevance: 8, relevanceCalculation: '- **Scale:** 8' })
-    expect(mockPrisma.story.update).toHaveBeenCalledWith({
-      where: { id: 'story-1' },
-      data: expect.objectContaining({ relevance: 8, relevanceCalculation: '- **Scale:** 8' }),
-    })
+  it.each([
+    ['the rating and its calculation', { relevance: 8, relevanceCalculation: '- **Scale:** 8' }],
+    ['the emotion tag', { emotionTag: 'scary' as const }],
+    ['the emotion tag, cleared, among unchanged researched fields', { ...stored, emotionTag: null }],
+  ])('saves an edit of %s, which research never writes', async (_name, edit) => {
+    await updateStory('story-1', edit)
+    expect(mockPrisma.story.update).toHaveBeenCalledWith({ where: { id: 'story-1' }, data: expect.objectContaining(edit) })
   })
 
   it('saves an edit that sends the researched fields unchanged, as the edit form does, with other fields changed', async () => {
