@@ -335,6 +335,101 @@ describe('researchStory', () => {
     expect(r.drops).toMatchObject({ [drop]: 1 })
   })
 
+  describe('a second search when the first left no usable report', () => {
+    const second = (p: string): Queries | null =>
+      p.includes('<TRIED>') ? { queries: [{ query: 'Zimbabwe Constitutional Court delays term challenge', language: 'en' }] } : queries()
+
+    /** A Tavily stand-in answering each query with its own results. */
+    function byQuery(answers: Record<string, string[]>) {
+      const requests: TavilySearch[] = []
+      return {
+        requests,
+        async search(r: TavilySearch) {
+          requests.push(r)
+          return searchResponse(answers[r.query] ?? [])
+        },
+      }
+    }
+
+    it('writes a second query from our story and the queries tried, searches it without social sites, and keeps what it finds', async () => {
+      const prompts: string[] = []
+      const tavily = byQuery({ 'Zimbabwe Constitutional Court delays term challenge': ['https://www.reuters.com/court'] })
+      const { deps: d } = deps({
+        tavily,
+        responders: baseResponders({
+          queries: p => {
+            prompts.push(p)
+            return second(p)
+          },
+        }),
+      })
+      const r = await researchStory(story({ clusterMembers: [] }), d)
+      expect(r.verdict).toEqual({ kind: 'keep' })
+      expect(prompts).toHaveLength(2)
+      expect(prompts[1]).toContain('<QUERY>Pakistan rooftop solar 22 GW</QUERY>')
+      expect(prompts[1]).toContain('<TITLE>Pakistan adds 22 GW of rooftop solar</TITLE>')
+      expect(tavily.requests.map(q => q.query)).toEqual(['Pakistan rooftop solar 22 GW', 'Zimbabwe Constitutional Court delays term challenge'])
+      expect(tavily.requests[0]).not.toHaveProperty('excludeDomains')
+      expect(tavily.requests[1]).toMatchObject({ startDate: '2026-10-29', endDate: '2026-11-19', excludeDomains: expect.arrayContaining(['linkedin.com']) })
+      expect(r.searches.map(s => [s.query, s.second])).toEqual([
+        ['Pakistan rooftop solar 22 GW', undefined],
+        ['Zimbabwe Constitutional Court delays term challenge', true],
+      ])
+      expect(r.sources.map(s => s.url)).toEqual(['https://www.pakistantoday.com.pk/solar', 'https://www.reuters.com/court'])
+    })
+
+    it('reads only pages the first search did not find, and extracts the original and our earlier stories once', async () => {
+      const tavily = byQuery({
+        'Pakistan rooftop solar 22 GW': ['https://www.nation.com.pk/solar'],
+        'Zimbabwe Constitutional Court delays term challenge': ['https://www.nation.com.pk/solar', 'https://www.reuters.com/court'],
+      })
+      const extracted: string[] = []
+      const { deps: d, fake } = deps({
+        tavily,
+        responders: baseResponders({
+          queries: second,
+          extract: p => {
+            extracted.push(/<URL>(.*?)<\/URL>/.exec(p)?.[1] ?? '')
+            return p.includes('nation.com.pk') ? extraction({ relation: 'off-topic', facts: [] }) : extraction()
+          },
+        }),
+      })
+      const r = await researchStory(story({ clusterMembers: [] }), d)
+      expect(r.verdict).toEqual({ kind: 'keep' })
+      expect(extracted).toEqual(['https://www.pakistantoday.com.pk/solar', 'https://www.nation.com.pk/solar', 'https://www.reuters.com/court'])
+      expect(fake.steps.filter(s => s === 'earlier')).toHaveLength(1)
+      expect(r.sources.map(s => s.id)).toEqual(['S0', 'S1'])
+      expect(r.drops).toMatchObject({ 'off-topic': 1 })
+      // The page found again is not seen twice
+      expect(r.candidates).toBe(2)
+    })
+
+    it('ends with the stop the first search had when the second finds nothing new, and never searches a query tried before', async () => {
+      const { deps: none, tavily } = deps({ responders: baseResponders({ queries: second }) })
+      const r = await researchStory(story({ clusterMembers: [] }), none)
+      expect(r.verdict).toEqual({ kind: 'fallback', reason: 'no usable source', category: 'no_other_coverage' })
+      expect(tavily.requests).toHaveLength(2)
+
+      // The second query repeats the first: no second search
+      const { deps: same, tavily: once } = deps()
+      expect((await researchStory(story({ clusterMembers: [] }), same)).verdict).toMatchObject({ category: 'no_other_coverage' })
+      expect(once.requests).toHaveLength(1)
+
+      // Other reports were read and none kept, before and after
+      const { deps: read } = deps({
+        responders: baseResponders({ queries: second, extract: p => (p.includes('Dawn') ? extraction({ usable: false, facts: [] }) : extraction()) }),
+      })
+      expect((await researchStory(story(), read)).verdict).toEqual({ kind: 'fallback', reason: 'no usable source', category: 'not_confirmed' })
+    })
+
+    it('makes no second search once a report is kept', async () => {
+      const { deps: d, fake, tavily } = deps({ responders: baseResponders({ queries: second }) })
+      expect((await researchStory(story(), d)).verdict).toEqual({ kind: 'keep' })
+      expect(fake.steps.filter(s => s === 'queries')).toHaveLength(1)
+      expect(tavily.requests).toHaveLength(1)
+    })
+  })
+
   it('falls back as technical when every other report’s extraction failed', async () => {
     const { deps: d } = deps({ responders: baseResponders({ extract: p => (p.includes('Dawn') ? null : extraction()) }) })
     const r = await researchStory(story(), d)

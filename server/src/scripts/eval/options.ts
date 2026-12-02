@@ -249,6 +249,12 @@ export interface ResearchOptions {
   replay?: string
   /** A replay's draw k ≥ 2 of the article's steps, under their own cache keys (`repeats.ts`): run-to-run noise at the article's cost alone. */
   run?: number
+  /**
+   * Another eval:research folder whose sample this run measures the coverage steps on, its caches read
+   * and never written: own sources, queries, searches, filter and extraction, and nothing after them
+   * (`research/coverage.ts`). A call or search its caches lack is made and paid for.
+   */
+  coverage?: string
   dryRun: boolean
   /** Cap on the folder's model ledger plus its Tavily credits. */
   budget: number
@@ -273,6 +279,7 @@ export function parseResearchOptions(argv: string[]): ResearchOptions {
       skip: { type: 'string' },
       replay: { type: 'string' },
       run: { type: 'string' },
+      coverage: { type: 'string' },
       ...CAP_OPTION,
     },
   })
@@ -288,6 +295,11 @@ export function parseResearchOptions(argv: string[]): ResearchOptions {
     if (values['refresh-fixtures']) throw new Error("--replay takes the replayed folder's sample: drop --refresh-fixtures")
     if (resolve(values.replay) === resolve(values.out)) throw new Error('--replay names another folder than --out: the replayed folder is never written')
   }
+  if (values.coverage !== undefined) {
+    if (values.replay !== undefined) throw new Error('--coverage measures the steps before the article and --replay the article: name one')
+    if (values['refresh-fixtures']) throw new Error("--coverage takes the named folder's sample: drop --refresh-fixtures")
+    if (resolve(values.coverage) === resolve(values.out)) throw new Error('--coverage names another folder than --out: that folder is never written')
+  }
   return {
     out: values.out,
     size,
@@ -295,6 +307,7 @@ export function parseResearchOptions(argv: string[]): ResearchOptions {
     ...(skip > 0 ? { skip } : {}),
     ...(values.replay !== undefined ? { replay: values.replay } : {}),
     ...(run > 1 ? { run } : {}),
+    ...(values.coverage !== undefined ? { coverage: values.coverage } : {}),
     dryRun: values['dry-run'] ?? false,
     budget: budgetOf(values.budget, RESEARCH_DEFAULT_BUDGET_USD),
     concurrency: positiveInt('--concurrency', values.concurrency, 4) ?? 4,

@@ -69,6 +69,12 @@ describe('searchTavily', () => {
     expect(tavilyRequestBody({ query: 'q', startDate: '2026-10-15', endDate: '2026-11-14', depth: 'basic' })).toMatchObject({ start_date: '2026-10-15' })
   })
 
+  it("leaves domains out when asked (research's second search), after every other field", () => {
+    const body = tavilyRequestBody({ ...search, excludeDomains: ['linkedin.com', 'facebook.com'] })
+    expect(body).toMatchObject({ exclude_domains: ['linkedin.com', 'facebook.com'] })
+    expect(Object.keys(body).at(-1)).toBe('exclude_domains')
+  })
+
   it('counts a basic search without usage at one credit, and its credits reach the run it is made in', async () => {
     post.mockResolvedValue(okResponse())
     const scope = createRunScope({ jobName: 'build_story_context', flex: false })

@@ -22,6 +22,7 @@ const DROP_KINDS: DropKind[] = [
   'undated',
   'original',
   'blocklist',
+  'social',
   'syndicated',
   'same-domain',
   'cap',
@@ -101,7 +102,7 @@ export function verdictCounts(results: StoryResearch[]): { kinds: Record<GateKin
 }
 
 /** Wilson 95% interval of `x` of `n`; null bounds for no runs. */
-function wilson(x: number, n: number): { low: number | null; high: number | null } {
+export function wilson(x: number, n: number): { low: number | null; high: number | null } {
   if (n === 0) return { low: null, high: null }
   const z = 1.96
   const center = (x + (z * z) / 2) / (n + z * z)
@@ -149,7 +150,7 @@ function writingLines(results: StoryResearch[]): string[] {
   return [rate, `Stopped before the write, not counted above: ${stopped} of ${results.length} runs${stopped > 0 ? ` (${by})` : ''}.`]
 }
 
-export function dropTotals(results: StoryResearch[]): Partial<Record<DropKind, number>> {
+export function dropTotals(results: Pick<StoryResearch, 'drops'>[]): Partial<Record<DropKind, number>> {
   const out: Partial<Record<DropKind, number>> = {}
   for (const r of results) for (const [k, v] of Object.entries(r.drops) as [DropKind, number][]) out[k] = (out[k] ?? 0) + v
   return out

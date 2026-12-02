@@ -22,7 +22,8 @@ import { failedCallsSection } from './failedCalls.js'
 import { createEvalContext } from './models.js'
 import { parseResearchOptions, type ResearchOptions } from './options.js'
 import { classifyDb, openReadOnlyDb, readOnlyStatus } from './readOnlyDb.js'
-import { deskEstimateUsd, expectedCredits, replayStoryBudgetUsd, storyBudgetUsd } from './research/costs.js'
+import { coverageStoryBudgetUsd, deskEstimateUsd, expectedCredits, replayStoryBudgetUsd, storyBudgetUsd } from './research/costs.js'
+import { coverageInEval, renderCoverageReport } from './research/coverage.js'
 import { loadResearchFixtures, reusableResearchFixtures, type ResearchFixtures, type ResearchStory } from './research/fixtures.js'
 import { researchStoryInEval, STEP_ESTIMATES, STEPS } from './research/pipeline.js'
 import { renderDrafts, renderResearchReport, researchFileNames } from './research/report.js'
@@ -34,12 +35,13 @@ const usd = (v: number) => `$${v.toFixed(v < 1 ? 4 : 2)}`
 const presence = (value: string | undefined) => (value ? 'present' : 'missing')
 
 async function getFixtures(opts: ResearchOptions, cacheDir: string): Promise<ResearchFixtures> {
-  if (opts.replay !== undefined) {
-    // A replay takes the replayed folder's sample as it is, or nothing: its caches answer only those prompts
-    const replayed = join(resolve(opts.replay), '.cache', 'research-fixtures.json')
+  const from = opts.replay ?? opts.coverage
+  if (from !== undefined) {
+    // A replay or coverage run takes the other folder's sample as it is, or nothing: its caches answer only those prompts
+    const replayed = join(resolve(from), '.cache', 'research-fixtures.json')
     const fx = existsSync(replayed) ? reusableResearchFixtures(JSON.parse(readFileSync(replayed, 'utf8')), opts.size) : null
-    if (!fx) throw new Error(`--replay: no sample of size ${opts.size} and this version in ${replayed}`)
-    console.log(`fixtures: replayed from ${fx.createdAt} (${opts.replay})`)
+    if (!fx) throw new Error(`${opts.replay !== undefined ? '--replay' : '--coverage'}: no sample of size ${opts.size} and this version in ${replayed}`)
+    console.log(`fixtures: taken from ${fx.createdAt} (${from})`)
     return fx
   }
   const file = join(cacheDir, 'research-fixtures.json')
@@ -98,6 +100,7 @@ async function main(): Promise<void> {
   const fx = await getFixtures(opts, cacheDir)
   const skip = opts.skip ?? 0
   const stories = fx.stories.slice(skip, opts.limit === undefined ? undefined : skip + opts.limit)
+  if (opts.coverage !== undefined) return runCoverage(opts, fx, stories, cacheDir, cap)
   const replayCache = opts.replay === undefined ? null : join(resolve(opts.replay), '.cache')
   const tavily = createTavilyClient({
     cacheFile: join(cacheDir, 'tavily.jsonl'),
@@ -184,6 +187,86 @@ async function main(): Promise<void> {
   writeFileSync(join(out, names.drafts), renderDrafts({ stories, results: run.results, siteUrl: config.siteUrl }))
   console.log(cap.line())
   console.log(`wrote ${join(out, names.report)} and ${names.drafts}; Tavily requests this run: ${tavily.liveRequests()}, model calls: ${ctx.liveCalls()}`)
+}
+
+/**
+ * `--coverage <folder>`: the coverage steps alone on that folder's sample, its caches as the base
+ * (read, never written); a call or search they lack is made, paid for and cached in --out.
+ */
+async function runCoverage(
+  opts: ResearchOptions,
+  fx: ResearchFixtures,
+  stories: ResearchStory[],
+  cacheDir: string,
+  cap: ReturnType<typeof installEvalCap>,
+): Promise<void> {
+  const base = join(resolve(opts.coverage!), '.cache')
+  const tavily = createTavilyClient({
+    cacheFile: join(cacheDir, 'tavily.jsonl'),
+    apiKey: process.env.TAVILY_API_KEY,
+    offline: opts.dryRun,
+    baseCacheFile: join(base, 'tavily.jsonl'),
+  })
+  const ctx = createEvalContext({
+    cacheFile: join(cacheDir, 'calls.jsonl'),
+    baseCacheFile: join(base, 'calls.jsonl'),
+    budgetUsd: opts.budget,
+    concurrency: opts.concurrency,
+    offline: opts.dryRun,
+    externalSpendUsd: () => tavily.creditsRecorded() * TAVILY_USD_PER_CREDIT,
+  })
+  const perStory = (s: ResearchStory) => coverageStoryBudgetUsd(s.original.language)
+  console.log(
+    `coverage of ${opts.coverage}: ${stories.length} stories, the steps before the article only, ${usd(perStory(stories[0]!))} a story at most by the desk estimate; folder spend so far ${usd(ctx.spentUsd())} of ${usd(opts.budget)}`,
+  )
+  if (opts.dryRun) return
+  if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY is missing')
+  if (!process.env.TAVILY_API_KEY) throw new Error('TAVILY_API_KEY is missing')
+  const run = await runStories(stories, {
+    concurrency: opts.concurrency,
+    budgetUsd: opts.budget,
+    spentUsd: () => ctx.spentUsd(),
+    storyUsd: perStory,
+    run: s => coverageInEval(s, { ctx, tavily, latestDate: fx.createdAt }),
+    onDone: (s, r, finished) => console.log(`[${finished}/${stories.length}] ${s.id}: ${r.outcome}; folder spend ${usd(ctx.spentUsd())}`),
+  })
+  for (const s of run.skipped) console.log(`${s.storyId}: skipped, ${s.reason}`)
+  const tag = researchFileNames({
+    ...(opts.skip !== undefined ? { skip: opts.skip } : {}),
+    ...(opts.limit !== undefined ? { limit: opts.limit } : {}),
+  }).report.replace('research-report', 'coverage-report')
+  const file = join(resolve(opts.out), tag)
+  writeFileSync(
+    file,
+    renderCoverageReport({
+      generatedAt: new Date().toISOString(),
+      from: opts.coverage!,
+      runs: run.results,
+      thisRunUsd: ctx.spentThisRunUsd(),
+      liveSearches: tavily.liveRequests(),
+      liveCredits: tavily.creditsRecorded(),
+    }) +
+      failedCallsSection(ctx.failures()) +
+      cap.section(),
+  )
+  // Each story's kept sources, for comparing with another run's
+  writeFileSync(
+    file.replace(/\.md$/, '.json'),
+    JSON.stringify(
+      run.results.map(r => ({
+        id: r.story.id,
+        slug: r.story.slug,
+        outcome: r.outcome,
+        stop: r.stop,
+        searches: r.research.searches,
+        sources: r.research.sources.map(s => s.url),
+      })),
+      null,
+      1,
+    ),
+  )
+  console.log(cap.line())
+  console.log(`wrote ${file}; Tavily requests this run: ${tavily.liveRequests()}, model calls: ${ctx.liveCalls()}`)
 }
 
 main().catch(err => {
