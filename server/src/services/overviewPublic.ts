@@ -198,6 +198,55 @@ export async function servedOverviewList(limit?: number): Promise<PublicOverview
   return limit === undefined ? list : { on: list.on, overviews: list.overviews.slice(0, limit) }
 }
 
+/** The tone of a story as the homepage's mood dial sorts it: uplifting, calm, or negative (frustrating, scary). */
+export type StoryTone = 'uplifting' | 'calm' | 'negative'
+
+const toneOf = (emotionTag: string | null): StoryTone | null =>
+  emotionTag === 'uplifting' || emotionTag === 'calm' ? emotionTag : emotionTag === 'frustrating' || emotionTag === 'scary' ? 'negative' : null
+
+/** An open ongoing story the homepage may show in the section of its area (`.context/public-website.md`, "Homepage"). */
+export interface HomepageOngoing {
+  slug: string
+  title: string
+  /** The homepage section it belongs to: its issue, or that issue's parent. */
+  section: string
+  /** Its stories readers see. */
+  stories: number
+  /** Its newest story's publication date. */
+  lastEntryAt: Date | null
+  /** Its newest story's tone, which the "Only uplifting" mix asks to be uplifting; null for a story without one. */
+  latestTone: StoryTone | null
+}
+
+/**
+ * The open public ongoing stories of the homepage's sections, the most recently changed first, at
+ * most `perSection` a section (the client picks what each section shows, `ongoingForSection`). Quiet
+ * and closed ones are not "ongoing" on the homepage; one with no issue has no section. None while off.
+ */
+export async function homepageOngoing(sections: readonly string[], perSection = 6): Promise<HomepageOngoing[]> {
+  const open = (await servedOverviewList()).overviews.filter(o => o.status === 'open' && o.area)
+  if (open.length === 0) return []
+  const [issues, newest] = await Promise.all([
+    prisma.issue.findMany({ where: { slug: { in: [...new Set(open.map(o => o.area!.slug))] } }, select: { slug: true, parent: { select: { slug: true } } } }),
+    // One newest shown entry per overview: its story's tone
+    prisma.overviewEntry.findMany({
+      where: { ...SHOWN_ENTRY, overview: { slug: { in: open.map(o => o.slug) } } },
+      orderBy: [{ story: { datePublished: 'desc' } }, { id: 'asc' }],
+      distinct: ['overviewId'],
+      select: { overview: { select: { slug: true } }, story: { select: { emotionTag: true } } },
+    }),
+  ])
+  const sectionOf = new Map(issues.map(i => [i.slug, sections.includes(i.slug) ? i.slug : i.parent && sections.includes(i.parent.slug) ? i.parent.slug : null]))
+  const tones = new Map(newest.map(e => [e.overview.slug, toneOf(e.story?.emotionTag ?? null)]))
+  const taken = new Map<string, number>()
+  return open.flatMap(o => {
+    const section = sectionOf.get(o.area!.slug)
+    if (!section || (taken.get(section) ?? 0) >= perSection) return []
+    taken.set(section, (taken.get(section) ?? 0) + 1)
+    return [{ slug: o.slug, title: o.title, section, stories: o.stories, lastEntryAt: o.lastEntryAt, latestTone: tones.get(o.slug) ?? null }]
+  })
+}
+
 /** One public overview's header (its link preview), or null when there is no such public overview. */
 export async function publicOverviewHead(slug: string): Promise<PublicOverviewHead | null> {
   if (!(await overviewStepOn())) return null

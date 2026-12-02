@@ -37,6 +37,8 @@ const other = makeStory({ id: 'other', slug: 'other', title: 'Other headline', t
 
 /** The hero's analysis points: none by default, so the hero shows its quote. */
 const heroReasons = vi.hoisted(() => ({ current: null as string | null }))
+/** The homepage's open ongoing stories: none by default. */
+const homepageOngoing = vi.hoisted(() => ({ current: [] as unknown[] }))
 
 vi.mock('../hooks/useHomepageData', () => ({
   useHomepageData: () => ({
@@ -50,6 +52,7 @@ vi.mock('../hooks/useHomepageData', () => ({
         'human-development': { uplifting: [], calm: [{ ...hero, relevanceReasons: heroReasons.current }, card], negative: [] },
         'planet-climate': { uplifting: [], calm: [other], negative: [] },
       },
+      ongoing: homepageOngoing.current,
     },
   }),
 }))
@@ -78,6 +81,7 @@ beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   mockApi.newsletterArchive.mockReset().mockResolvedValue(archive())
   heroReasons.current = null
+  homepageOngoing.current = []
 })
 
 afterEach(() => {
@@ -217,6 +221,48 @@ describe('HomePage hero teaser', () => {
     const teaser = container.querySelector<HTMLElement>('.hero-section p.text-lg')!
     expect(teaser).toHaveTextContent(/^Power is one of the largest sources of CO_2 and NO_x\. It is growing\.$/)
     expect(within(container.querySelector<HTMLElement>('.hero-section')!).queryByText('Words from the hero story.', { exact: false })).toBeNull()
+  })
+})
+
+describe('HomePage ongoing-story card', () => {
+  const dev = (slug: string, section: string, latestTone = 'calm') => ({
+    slug,
+    title: `Development ${slug}`,
+    section,
+    stories: 5,
+    lastEntryAt: '2026-10-20T08:00:00.000Z',
+    latestTone,
+  })
+
+  it("names the area's open ongoing stories in its section, each title behind its badge, linking its timeline", () => {
+    homepageOngoing.current = [dev('glaciers', 'planet-climate')]
+    renderHome()
+    const card = screen.getByRole('article', { name: 'Ongoing stories' })
+    expect(card).toHaveAttribute('data-ai-generated', 'overview')
+    const link = within(card).getByRole('link', { name: /Development glaciers/ })
+    expect(link).toHaveAttribute('href', '/ongoing/glaciers')
+    expect(announcedText(link)).toBe('AI-generated Development glaciers 5 stories · latest Oct 20')
+    expect(focusRingProblems(link)).toEqual([])
+    expect(within(card).getByRole('link', { name: 'All ongoing stories' })).toHaveAttribute('href', '/ongoing')
+    // In the Planet & Climate section, after its stories
+    const section = screen.getByRole('heading', { level: 2, name: 'Planet & Climate' }).closest('section')!
+    expect(section).toContainElement(card)
+  })
+
+  it('shows no card where no ongoing story qualifies (which ones do is section-ongoing.test.ts)', () => {
+    homepageOngoing.current = [dev('elsewhere', 'science-technology')]
+    renderHome()
+    expect(screen.queryByRole('article', { name: 'Ongoing stories' })).toBeNull()
+    expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
+  })
+
+  it('takes the place of the last compact story, so the section keeps its size', () => {
+    homepageOngoing.current = [dev('people', 'human-development')]
+    renderHome()
+    const section = screen.getByRole('heading', { level: 2, name: 'Human Development' }).closest('section')!
+    // The hero is out of the section; its one remaining story is the featured card, the ongoing card beside it
+    expect(within(section).getByRole('article', { name: 'Ongoing stories' })).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: /Card headline/ })).toBeInTheDocument()
   })
 })
 

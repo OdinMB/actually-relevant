@@ -1,6 +1,6 @@
 /**
  * The homepage's data (issues plus the newest published stories of each top-level issue in three
- * emotion buckets), kept warm in memory: rebuilt every `config.homepage.refreshMs` and at startup,
+ * emotion buckets, and the open ongoing stories its sections may show), kept warm in memory: rebuilt every `config.homepage.refreshMs` and at startup,
  * so a visitor gets the last copy at once instead of waiting for the database (.context/public-website.md).
  */
 import { config } from '../config.js'
@@ -8,6 +8,7 @@ import { withAiGeneratedMarker, type AiStoryText } from '../lib/aiProvenance.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { RefreshingValue } from '../lib/refreshingValue.js'
 import * as issueService from './issue.js'
+import { homepageOngoing } from './overviewPublic.js'
 import { getHomepageData } from './publicStories.js'
 
 // Issue slugs in display order for homepage
@@ -35,8 +36,13 @@ function markBuckets<S extends AiStoryText>(storiesByIssue: Record<string, Emoti
 }
 
 async function buildHomepage() {
-  const [issues, storyData] = await Promise.all([issueService.getPublicIssues(), getHomepageData(HOMEPAGE_ISSUE_SLUGS, STORIES_PER_BUCKET)])
-  return { issues, storiesByIssue: markBuckets(storyData.storiesByIssue) }
+  const [issues, storyData, ongoing] = await Promise.all([
+    issueService.getPublicIssues(),
+    getHomepageData(HOMEPAGE_ISSUE_SLUGS, STORIES_PER_BUCKET),
+    homepageOngoing(HOMEPAGE_ISSUE_SLUGS),
+  ])
+  // `ongoing`, the sections' ongoing-story cards, in the same answer: the prerendered page and the client's draw them at once, no later shift
+  return { issues, storiesByIssue: markBuckets(storyData.storiesByIssue), ongoing }
 }
 
 const homepage = new RefreshingValue('homepage', config.homepage.refreshMs, buildHomepage)

@@ -33,7 +33,7 @@ vi.mock('../lib/publicCaches.js', async importOriginal => {
 
 const { clearPublicCaches } = await import('../lib/publicCaches.js')
 const { editorAction } = await import('./overviewLifecycle.js')
-const { publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, storyTimeline, withOverview } =
+const { homepageOngoing, publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, storyTimeline, withOverview } =
   await import('./overviewPublic.js')
 const { OVERVIEW_LINK_CACHES, forgetOverviewLinks } = await import('./overviewCaches.js')
 const { overviewReport } = await import('./overviewReport.js')
@@ -242,6 +242,36 @@ describeDb('public overviews (PostgreSQL)', () => {
     expect(await storyTimeline('no-such-story')).toBeNull()
     const [alone] = await stories(1)
     expect(await storyTimeline(alone!.slug!)).toBeNull()
+  })
+
+  it("lists the homepage sections' open ongoing stories, each in its issue's section or its parent's, with its newest story's tone", async () => {
+    await switchOn(false)
+    const [a, b] = await stories(2, 'planet-climate')
+    const climate = await overview([a!.id, b!.id])
+    expect(await homepageOngoing(['planet-climate'])).toEqual([])
+
+    await switchOn(true)
+    const parent = await prisma.issue.findUniqueOrThrow({ where: { slug: 'planet-climate' } })
+    await prisma.overview.update({ where: { id: climate.id }, data: { issueId: parent.id } })
+    const [c] = await stories(1, 'oceans')
+    await prisma.issue.update({ where: { slug: 'oceans' }, data: { parentId: parent.id } })
+    await prisma.story.update({ where: { id: c!.id }, data: { emotionTag: 'scary' } })
+    const oceans = await overview([c!.id])
+    await prisma.overview.update({ where: { id: oceans.id }, data: { issueId: (await prisma.issue.findUniqueOrThrow({ where: { slug: 'oceans' } })).id } })
+    const [d] = await stories(1, 'elsewhere')
+    const quiet = await overview([d!.id], { slug: `quiet-${seq}` })
+    await prisma.overview.update({ where: { id: quiet.id }, data: { status: 'quiet' } })
+    clearPublicCaches(OVERVIEW_LINK_CACHES)
+    vi.mocked(clearPublicCaches).mockClear()
+
+    const listed = await homepageOngoing(['planet-climate', 'human-development'])
+    expect(listed.map(o => [o.slug, o.section, o.stories, o.latestTone]).sort()).toEqual(
+      [
+        [climate.slug, 'planet-climate', 2, 'calm'],
+        [oceans.slug, 'planet-climate', 1, 'negative'],
+      ].sort(),
+    )
+    expect(await homepageOngoing(['planet-climate'], 1)).toHaveLength(1)
   })
 
   it('serves the page: header, timeline newest first with summaries, roles and Updates, and the stands as served now with their sources', async () => {

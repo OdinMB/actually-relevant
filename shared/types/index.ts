@@ -369,6 +369,19 @@ export interface PublicOverviewEntry {
   updates: { date: string; note: string }[]
 }
 
+/** An open ongoing story a homepage section may show (`GET /api/homepage`'s `ongoing`). */
+export interface HomepageOngoing {
+  slug: string
+  /** AI-written. */
+  title: string
+  /** The homepage section (top-level issue slug). */
+  section: string
+  stories: number
+  lastEntryAt: string | null
+  /** Its newest story's tone; the "Only uplifting" mix shows only those whose newest story is uplifting. */
+  latestTone: 'uplifting' | 'calm' | 'negative' | null
+}
+
 /** A row of a story page's compact timeline: a story of the ongoing story, marked when it began it or is the page's own. */
 export interface PublicTimelineRow extends Omit<PublicOverviewEntry, 'summary' | 'updates'> {
   began: boolean

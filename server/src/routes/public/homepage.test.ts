@@ -93,6 +93,8 @@ describe('Homepage API', () => {
       expect(res.body).toHaveProperty('storiesByIssue')
       expect(res.body).not.toHaveProperty('heroPositive')
       expect(res.body).not.toHaveProperty('heroNegative')
+      // The sections' ongoing stories: none while overviews are off
+      expect(res.body.ongoing).toEqual([])
     })
 
     it('returns issues list', async () => {

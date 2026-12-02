@@ -38,9 +38,22 @@
         "required": ["displayTitle", "id", "issue", "title"],
         "type": "object"
       },
+      "HomepageOngoing": {
+        "properties": {
+          "lastEntryAt": { "format": "date-time", "type": ["null", "string"] },
+          "latestTone": { "enum": ["calm", "negative", "uplifting", null], "type": ["null", "string"] },
+          "section": { "type": "string" },
+          "slug": { "type": "string" },
+          "stories": { "minimum": 1, "type": "integer" },
+          "title": { "type": "string" }
+        },
+        "required": ["lastEntryAt", "latestTone", "section", "slug", "stories", "title"],
+        "type": "object"
+      },
       "HomepageResponse": {
         "properties": {
           "issues": { "items": { "$ref": "#/components/schemas/PublicIssue" }, "type": "array" },
+          "ongoing": { "items": { "$ref": "#/components/schemas/HomepageOngoing" }, "type": "array" },
           "storiesByIssue": {
             "additionalProperties": {
               "properties": {
@@ -54,7 +67,7 @@
             "type": "object"
           }
         },
-        "required": ["issues", "storiesByIssue"],
+        "required": ["issues", "ongoing", "storiesByIssue"],
         "type": "object"
       },
       "IssueRef": { "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }, "required": ["name", "slug"], "type": "object" },

@@ -13,6 +13,7 @@ import type {
   PublicOverview,
   PublicOverviewList,
   PublicStoryTimeline,
+  HomepageOngoing,
 } from '@shared/types'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
@@ -115,6 +116,8 @@ export interface PublicIssue {
 export interface HomepageData {
   issues: PublicIssue[]
   storiesByIssue: Record<string, { uplifting: PublicStory[]; calm: PublicStory[]; negative: PublicStory[] }>
+  /** The open ongoing stories the sections may show (absent from a backend before them; empty while off). */
+  ongoing?: HomepageOngoing[]
 }
 
 export const publicApi = {

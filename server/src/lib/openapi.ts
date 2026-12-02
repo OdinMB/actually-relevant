@@ -269,10 +269,31 @@ const emotionBucketSchema = z.object({
   negative: z.array(publicStorySchema),
 })
 
+const homepageOngoingSchema = z
+  .object({
+    slug: z.string().openapi({ description: 'Its page: `/ongoing/<slug>`.', example: 'ebola-in-ituri' }),
+    title: z.string().openapi({
+      description: aiField('Title of the ongoing story, written by an AI model; a later AI review or an editor may change it.'),
+      example: 'Ebola in Ituri',
+    }),
+    section: z.string().openapi({ description: 'The homepage section (top-level issue slug) it belongs to.', example: 'human-development' }),
+    stories: z.number().int().min(1).openapi({ description: 'How many published stories it holds.', example: 30 }),
+    lastEntryAt: z.string().datetime().nullable().openapi({ description: 'When its newest story was published.' }),
+    latestTone: z.enum(['uplifting', 'calm', 'negative']).nullable().openapi({
+      description:
+        "Its newest story's tone: `negative` is frustrating or scary. The homepage's only-uplifting mix shows only those whose newest story is uplifting.",
+    }),
+  })
+  .openapi({ ref: 'HomepageOngoing' })
+
 const homepageResponseSchema = z
   .object({
     issues: z.array(publicIssueSchema),
     storiesByIssue: z.record(z.string(), emotionBucketSchema),
+    ongoing: z.array(homepageOngoingSchema).openapi({
+      description:
+        'Open ongoing stories (developments followed across our stories) per homepage section, the most recently changed first, up to six a section; empty while ongoing stories are switched off.',
+    }),
   })
   .openapi({ ref: 'HomepageResponse' })
 
