@@ -217,7 +217,7 @@ export default function MethodologyPage() {
             feed. For those, we read the article from the feed and never fetch the page.
           </p>
 
-          {/* Researched Stories (owner-approved wording, 2026-11-12; the own-words sentences approved 2026-11-13, the headline, summary and blurb check 2026-11-14); the label it quotes comes from the label copy */}
+          {/* Researched Stories (owner-approved wording, 2026-11-12; the own-words sentences approved 2026-11-13, the headline, summary and blurb check 2026-11-14, the rewrites of the first paragraph, summary and blurb 2026-12-02); the label it quotes comes from the label copy */}
           <h2 id="researched-stories" className="section-heading mt-10 scroll-mt-20">
             Researched Stories
           </h2>
@@ -233,13 +233,23 @@ export default function MethodologyPage() {
             Each paragraph and point is then checked against the sources it cites, and the headline, summary and blurb against everything the research found,
             first by code and then by a second AI check. Both checks also look for text that follows a source&apos;s wording too closely, in the headline and
             summary too, and the AI check catches close translations. A paragraph or point that fails is rewritten, up to twice, and removed if it still fails.
-            A headline, summary or blurb that stays too close to a source&apos;s wording is written again from the paragraphs that passed. When later reports
-            show that the story has moved on, for example that a plan was dropped or a figure revised, AI writes it around the latest news, with the earlier
-            report as context. If the research shows that the story is old news with nothing new since, or that reports from the same time contradict its main
-            claim and no later report settles it, we don&apos;t publish it. If the story&apos;s main development can&apos;t be confirmed, or the research fails
-            or would exceed our monthly research budget, we publish the single-source version instead. Researched stories carry the label &quot;
+            If the first paragraph still fails, it is written again from the facts that passed and the rest of the story. A headline that stays too close to a
+            source&apos;s wording, or a summary or blurb that does so or claims more than the facts support, is written again from the paragraphs that passed
+            and checked again. When later reports show that the story has moved on, for example that a plan was dropped or a figure revised, AI writes it around
+            the latest news, with the earlier report as context. If the research shows that the story is old news with nothing new since, or that reports from
+            the same time contradict its main claim and no later report settles it, we don&apos;t publish it. If the story&apos;s main development can&apos;t be
+            confirmed, or the research fails or would exceed our monthly research budget, we publish the single-source version instead. Researched stories carry
+            the label &quot;
             {AI_DISCLOSURE_COPY.researchedStoryLabel.lead} AI{AI_DISCLOSURE_COPY.researchedStoryLabel.tail}&quot; and list all their sources at the end,
             starting with the article where we first found the story.
+          </p>
+          {/* Updates after publishing (owner-approved wording, 2026-12-02) */}
+          <p>
+            After a story is published, AI may research it again as new reports come in. When a later report revises a figure, corrects an earlier one or marks
+            a turning point, such as a new decision or an escalation, the affected paragraphs are rewritten and checked the same way, and the rest of the story
+            stays word for word. The story then shows an Update with its date and a short note on what changed. Each line of that note is built from a checked
+            fact and checked again against its source, and a line that fails is left out. When no specific line passes, the note only says that details were
+            brought up to date. If an update fails its checks, the story stays as it was.
           </p>
           {/* The context-cards paragraph goes here when build_story_context is switched on (.context/story-context.md, "Before switching on") */}
 
