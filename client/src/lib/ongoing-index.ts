@@ -1,4 +1,5 @@
 import type { OverviewActivity, PublicOverviewListItem } from '@shared/types'
+import { completeListItem, type ServedOverviewListItem } from './ongoing-served'
 
 /*
  * How `/ongoing` arranges the developments (`.context/public-website.md`, "Ongoing stories"; the
@@ -41,7 +42,9 @@ const lastTime = (o: Pick<PublicOverviewListItem, 'lastEntryAt'>) => (o.lastEntr
 /** The newest last story first. */
 export const byLastStory = (a: Pick<PublicOverviewListItem, 'lastEntryAt'>, b: Pick<PublicOverviewListItem, 'lastEntryAt'>) => lastTime(b) - lastTime(a)
 
-export function arrangeOngoing(overviews: readonly PublicOverviewListItem[], now: Date): OngoingArrangement {
+/** The arrangement; a development an older API listed without its activity counts as having none (`ongoing-served.ts`). */
+export function arrangeOngoing(served: readonly ServedOverviewListItem[], now: Date): OngoingArrangement {
+  const overviews = served.map(completeListItem)
   const recent = new Map(overviews.map(o => [o.slug, newInWeeks(o.activity, now)]))
   const heat = (o: PublicOverviewListItem) => recent.get(o.slug) ?? 0
   const open = overviews.filter(o => o.status === 'open')

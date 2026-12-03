@@ -75,7 +75,7 @@ export function OngoingCallout({ overview, accent, className = '' }: { overview:
         <span className="block text-xs font-bold uppercase tracking-widest text-neutral-500">Part of an ongoing story</span>{' '}
         {/* Inline, not flex: a wrapped title flows back under the badge instead of indenting */}
         <span className="mt-1 block text-lg font-semibold leading-snug text-neutral-900 group-hover:text-brand-800">
-          <AiBadge className="mr-1.5 align-middle" /> {overview.title}
+          {OVERVIEW_TITLE_BADGE && <AiBadge className="mr-1.5 align-middle" />} {overview.title}
         </span>{' '}
         <span className="mt-1 block text-sm text-brand-700">See the timeline</span>
       </span>

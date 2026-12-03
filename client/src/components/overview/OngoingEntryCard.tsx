@@ -23,6 +23,9 @@ function DotsIcon({ color }: { color: string }) {
  * 2026-12-03): sized like a compact story card, so the layout can put it in any story slot (today the
  * section's last compact slot): "Ongoing · N stories", its title as the link to its page, the three-
  * month strip, and its latest story. `data-ai-generated="overview"` marks it, as its predecessor.
+ * Sized by its content, as a compact card: in Layout A's stacked column a full height would stretch it
+ * past the section. A grid row stretches it to the row's height, and the latest story then sits at
+ * the bottom.
  */
 export function OngoingEntryCard({ ongoing, color }: { ongoing: HomepageOngoing; color: CategoryColor }) {
   const headingId = useId()
@@ -31,7 +34,7 @@ export function OngoingEntryCard({ ongoing, color }: { ongoing: HomepageOngoing;
       aria-labelledby={headingId}
       data-ai-generated="overview"
       data-testid="section-ongoing"
-      className={`relative flex h-full flex-col border-l-4 ${color.border} rounded-r-lg bg-white px-4 py-3.5`}
+      className={`relative flex flex-col border-l-4 ${color.border} rounded-r-lg bg-white px-4 py-3.5`}
     >
       <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider" style={{ color: color.textHex }}>
         <DotsIcon color={color.hex} /> Ongoing · {storyCount(ongoing.stories)}

@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PaginatedResponse, PublicNewsletterIssueSummary } from '@shared/types'
 import HomePage from './HomePage'
 import { makeStory, announcedText } from '../test/stories'
-import { homepageDev } from '../test/overviews'
+import { homepageDev, oldHomepageDev } from '../test/overviews'
 import { focusRingProblems } from '../test/classes'
 import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
 
@@ -252,6 +252,14 @@ describe('HomePage ongoing stories', () => {
     const glaciers = within(sectionOf('Planet & Climate')).getByRole('article', { name: /Development glaciers/ })
     expect(glaciers.parentElement).toHaveClass('md:grid-cols-3')
     expect(glaciers.parentElement!.lastElementChild).toBe(glaciers)
+  })
+
+  it('shows no ongoing block, and does not fail, for developments an older API served during a deploy', () => {
+    homepageOngoing.current = [oldHomepageDev('old-a'), oldHomepageDev('old-b')]
+    renderHome()
+    expect(screen.getByRole('heading', { level: 2, name: 'Planet & Climate' })).toBeInTheDocument()
+    expect(screen.queryByTestId('section-ongoing')).toBeNull()
+    expect(screen.queryByRole('complementary', { name: /More ongoing/ })).toBeNull()
   })
 
   it("lists the section's next developments under its grid, with every open one counted", () => {

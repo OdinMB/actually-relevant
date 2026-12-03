@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { announcedText } from '../test/stories'
-import { activityAt, listItem } from '../test/overviews'
+import { activityAt, listItem, oldListItem } from '../test/overviews'
 
 const mockApi = vi.hoisted(() => ({ overviews: { list: vi.fn(), get: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -111,6 +111,16 @@ describe('OverviewsIndexPage', () => {
     expect(more).toHaveAttribute('aria-expanded', 'true')
     expect(more).toHaveAccessibleName(/Show fewer in Planet & Climate/)
     expect(cards.some(c => c.classList.contains('hidden'))).toBe(false)
+  })
+
+  it('shows a development an older API listed (during a deploy) without its activity, and does not fail', async () => {
+    mockApi.overviews.list.mockResolvedValue({
+      on: true,
+      overviews: [oldListItem('old-open', { title: 'Old open one' }), oldListItem('old-quiet', { title: 'Old quiet one', status: 'quiet' })],
+    })
+    renderPage()
+    expect(await screen.findByRole('link', { name: /Old open one/ })).toHaveAttribute('href', '/ongoing/old-open')
+    expect(screen.getByRole('link', { name: /Old quiet one/ })).toHaveAttribute('href', '/ongoing/old-quiet')
   })
 
   it('says so when none is public right now', async () => {

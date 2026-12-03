@@ -1,11 +1,13 @@
 import type { HomepageOngoing, PublicOverviewListItem, PublicStory } from '@shared/types'
 import { ongoingShowsAt } from './mix-stories'
 import { byLastStory, newInWeeks } from './ongoing-index'
+import { type ServedHomepageOngoing, type ServedOverviewListItem, wholeHomepageOngoing, wholeListItem } from './ongoing-served'
 
 /*
  * Which developments the homepage's and the issue pages' ongoing blocks show (`.context/public-website.md`,
  * "Homepage" and "Issue pages"; the owner's H5 and I4 of 2026-12-03). Both apply the dial's tone rule
- * (`ongoingShowsAt`) to every development, and a block left with none is not shown. Pure.
+ * (`ongoingShowsAt`) to every development, and a block left with none is not shown. Both leave out a
+ * development an older API served without the fields they draw (`ongoing-served.ts`). Pure.
  */
 
 /** How many developments the homepage's list under a section names, after its card. */
@@ -30,7 +32,7 @@ export interface HomepageOngoingBlock {
  * story in the list. Null when none qualifies: the section shows neither.
  */
 export function homepageOngoingBlock(
-  ongoing: readonly HomepageOngoing[] | undefined,
+  ongoing: readonly ServedHomepageOngoing[] | undefined,
   section: string,
   stories: readonly PublicStory[],
   positivity: number,
@@ -39,7 +41,7 @@ export function homepageOngoingBlock(
 ): HomepageOngoingBlock | null {
   const inSection = (ongoing ?? []).filter(d => d.section === section)
   const featured = new Set([...stories.map(s => s.overview?.slug), heroOverviewSlug].filter(Boolean))
-  const eligible = inSection.filter(d => !featured.has(d.slug) && ongoingShowsAt(d.latestTone, positivity))
+  const eligible = inSection.filter(wholeHomepageOngoing).filter(d => !featured.has(d.slug) && ongoingShowsAt(d.latestTone, positivity))
   const busiest = [...eligible].sort((a, b) => newInWeeks(b.activity, now) - newInWeeks(a.activity, now) || byLastStory(a, b))[0]
   if (!busiest) return null
   return {
@@ -68,8 +70,10 @@ export interface IssueOngoingBlock {
  * the quiet ones. With none open, the newest quiet one stands alone and the other quiet ones fold.
  * Null when the issue has none the dial shows.
  */
-export function issueOngoingBlock(overviews: readonly PublicOverviewListItem[], issueSlug: string, positivity: number): IssueOngoingBlock | null {
-  const shown = overviews.filter(o => (o.area?.slug === issueSlug || o.section?.slug === issueSlug) && ongoingShowsAt(o.latestTone, positivity))
+export function issueOngoingBlock(overviews: readonly ServedOverviewListItem[], issueSlug: string, positivity: number): IssueOngoingBlock | null {
+  const shown = overviews
+    .filter(wholeListItem)
+    .filter(o => (o.area?.slug === issueSlug || o.section?.slug === issueSlug) && ongoingShowsAt(o.latestTone, positivity))
   if (shown.length === 0) return null
   const open = shown.filter(o => o.status === 'open').sort(byLastStory)
   const quiet = shown.filter(o => o.status !== 'open').sort(byLastStory)

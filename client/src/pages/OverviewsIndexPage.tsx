@@ -1,11 +1,11 @@
 import { Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import type { PublicOverviewListItem } from '@shared/types'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { sectionOgImage } from '../lib/api'
 import { FOCUS_RING } from '../lib/control-classes'
 import { loadStateOf } from '../lib/loadState'
 import { arrangeOngoing } from '../lib/ongoing-index'
+import type { ServedOverviewListItem } from '../lib/ongoing-served'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { usePublicOverviews } from '../hooks/usePublicOverviews'
 import StructuredData from '../components/StructuredData'
@@ -54,7 +54,7 @@ function NotFound() {
 }
 
 /** The developments, arranged: "Most active now", "Also developing" by area, "Gone quiet". */
-function Arranged({ overviews, now }: { overviews: PublicOverviewListItem[]; now: Date }) {
+function Arranged({ overviews, now }: { overviews: ServedOverviewListItem[]; now: Date }) {
   const { leaders, groups, quiet } = arrangeOngoing(overviews, now)
   const developing = groups.reduce((sum, g) => sum + g.overviews.length, 0)
   return (

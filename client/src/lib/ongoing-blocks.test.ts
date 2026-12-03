@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { homepageOngoingBlock, issueOngoingBlock } from './ongoing-blocks'
 import { makeStory } from '../test/stories'
-import { activityAt, daysBefore, homepageDev, listItem } from '../test/overviews'
+import { activityAt, daysBefore, homepageDev, listItem, oldHomepageDev, oldListItem } from '../test/overviews'
 
 const NOW = new Date('2026-12-03T12:00:00Z')
 
@@ -49,6 +49,14 @@ describe('homepageOngoingBlock', () => {
     expect(block([dev('a', [1])], { positivity: 0 })).toBeNull()
     expect(block([dev('elsewhere', [1], { section: 'human-development' })])).toBeNull()
     expect(block(undefined)).toBeNull()
+  })
+
+  // During a deploy the browser's cached /api/homepage can still be the older shape
+  it('leaves out a development an older API served without its activity or latest story', () => {
+    const result = block([oldHomepageDev('old-busy'), dev('new', [9]), oldHomepageDev('old-other', { stories: 30 })])
+    expect(result?.card.slug).toBe('new')
+    expect(result?.more).toEqual([])
+    expect(block([oldHomepageDev('only-old')])).toBeNull()
   })
 })
 
@@ -98,5 +106,13 @@ describe('issueOngoingBlock', () => {
   it('gives no block when the issue has none the dial shows', () => {
     expect(issueOngoingBlock([], 'planet-climate', 50)).toBeNull()
     expect(issueOngoingBlock([item('alarming', 1, { latestTone: 'negative' })], 'planet-climate', 100)).toBeNull()
+  })
+
+  // During a deploy the browser's cached /api/overviews can still be the older shape, every issue's, unfiltered
+  it('leaves out a development an older API listed without its activity or recent stories', () => {
+    const result = issueOngoingBlock([oldListItem('old-open'), item('new', 3), oldListItem('old-quiet', { status: 'quiet' })], 'planet-climate', 50)
+    expect(result?.visible.map(o => o.slug)).toEqual(['new'])
+    expect(result?.folded).toEqual([])
+    expect(issueOngoingBlock([oldListItem('only-old')], 'planet-climate', 50)).toBeNull()
   })
 })

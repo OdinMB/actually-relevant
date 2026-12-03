@@ -6,7 +6,8 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import type { PublicOverviewList, PublicStory } from '@shared/types'
 import { makeStory } from '../test/stories'
-import { listItem } from '../test/overviews'
+import { listItem, oldListItem } from '../test/overviews'
+import type { ServedOverviewListItem } from '../lib/ongoing-served'
 import { focusRingProblems } from '../test/classes'
 import { inPrerenderer } from '../test/prerenderer'
 
@@ -319,7 +320,7 @@ describe('IssuePage in the prerenderer', () => {
 
 describe('IssuePage ongoing stories', () => {
   const block = () => screen.findByRole('complementary', { name: 'Ongoing in Planet & Climate' })
-  const answer = (overviews: PublicOverviewList['overviews']) => mockApi.overviews.list.mockResolvedValue({ on: true, overviews })
+  const answer = (overviews: ServedOverviewListItem[]) => mockApi.overviews.list.mockResolvedValue({ on: true, overviews })
   const stories = (n: number) => Array.from({ length: n }, (_, i) => makeStory({ id: `s${i}`, slug: `s${i}`, title: `Story ${i}` }))
 
   it("asks for the issue's own developments and shows them after the first group of stories, before its divider", async () => {
@@ -374,6 +375,13 @@ describe('IssuePage ongoing stories', () => {
     const aside = await block()
     expect(within(aside).getByText('Nothing in this issue is developing right now. The last one we followed:')).toBeInTheDocument()
     expect(within(aside).getByRole('link', { name: /European heat records/ })).toBeInTheDocument()
+  })
+
+  it('shows no block, and the stories, for developments an older API listed during a deploy (every issue, no activity)', async () => {
+    answer([oldListItem('old-floods', { title: 'Floods in Pakistan' })])
+    renderIssue()
+    expect(await screen.findByText('Climate headline')).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: /Ongoing in/ })).toBeNull()
   })
 
   it('shows no block, and the stories, when the developments could not load', async () => {

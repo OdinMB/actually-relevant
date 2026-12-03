@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { arrangeOngoing, newInWeeks } from './ongoing-index'
-import { activityAt, daysBefore, listItem } from '../test/overviews'
+import { activityAt, daysBefore, listItem, oldListItem } from '../test/overviews'
 
 const NOW = new Date('2026-12-03T12:00:00Z')
 const climate = { name: 'Planet & Climate', slug: 'planet-climate' }
@@ -79,5 +79,22 @@ describe('arrangeOngoing', () => {
     const { quiet, groups } = arrangeOngoing(list, NOW)
     expect(quiet.map(o => o.slug)).toEqual(['ended', 'quiet', 'faded'])
     expect(groups.flatMap(g => g.overviews.map(o => o.slug))).toEqual(['open'])
+  })
+
+  // During a deploy the browser's cached /api/overviews can still be the older shape
+  it('arranges developments an older API listed as having no activity and no recent stories', () => {
+    const list = [oldListItem('old-open'), dev('busy', [1, 2]), oldListItem('old-quiet', { status: 'quiet' }), oldListItem('old-ai', { area: ai })]
+    const { leaders, groups, quiet } = arrangeOngoing(list, NOW)
+    expect(leaders.map(o => o.slug)).toEqual(['busy'])
+    expect(groups.map(g => [g.area?.slug, g.overviews.map(o => o.slug)])).toEqual([
+      ['planet-climate', ['old-open']],
+      ['artificial-intelligence', ['old-ai']],
+    ])
+    expect(quiet.map(o => o.slug)).toEqual(['old-quiet'])
+    for (const o of [...groups.flatMap(g => g.overviews), ...quiet]) {
+      expect(o.activity).toEqual({ earlier: 0, stories: [] })
+      expect(o.recent).toEqual([])
+      expect(o.latestSummary).toBeNull()
+    }
   })
 })
