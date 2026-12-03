@@ -34,3 +34,14 @@ Source: the owner's yes of 2026-12-03 to the explainer after the glossary; Direc
 - Client: `ResearchedStory` rendering of the section; tests.
 - Docs: `.context/research-passes.md` (step and rules), `.context/story-research.md` (projection field), `.context/ai-transparency.md`, `.context/public-website.md`; retire the card step's docs only when the card code is removed (Direction 6, separate).
 - Eval: keep `scripts/eval/explainer.ts` as the measurement (add a `--check-tier` flag for step 1 above).
+
+## Outcome (2026-12-03)
+
+Built as above (`.context/research-passes.md`, "Background"), with these choices made in the build:
+
+- **Check tier: small**, research's own. The medium tier missed both unsupported sentences and dropped 6 supported ones (`.context/eval-baselines.md`, "The build's two checks").
+- **Prompt: the central figure first, taken** on a hand reading of the needs (the strong re-judge was cut off by a timed-out call the cap counted in full).
+- **The glossary skip is decided when the story is read**, not when the pass writes: `build_glossary` runs after the pass in the daily edition, so a first pass would rarely see the entry. The story route drops a `term` item an entry beside the story covers.
+- **No Update for a changed background**: cards never carried one, and an Update names article sections. The plan's "Background 1 rewritten" change was left out.
+- **Limit kept**: a later pass that makes no version leaves the background as it is, also when it demoted a fact a sentence cites.
+- **Fallback stories**: none (owner, 2026-12-03). **Methodology sentence**: drafted in `.context/ai-transparency.md`, §11, for the owner; not on the page.

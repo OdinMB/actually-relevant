@@ -7,6 +7,7 @@
  * It keeps the cited text and the sources a reader needs, never the run's calls, drops or facts.
  */
 import { z } from 'zod'
+import { BACKGROUND_KINDS, type BackgroundKind } from '../schemas/background.js'
 import { SOURCE_KINDS, type Draft } from '../schemas/research.js'
 import { citationsOf, type QuotedFact } from './readerQuotes.js'
 import { publishedFact } from './researchChecks.js'
@@ -67,6 +68,16 @@ export const researchedSourceSchema = z.object({
   slug: z.string().nullable().describe('Story page slug of the earlier story; null for any other source.'),
 })
 
+/** One background item as readers get it: its sentences as one cited passage (`.context/research-passes.md`, "Background"). */
+export const backgroundItemSchema = citedTextSchema.extend({
+  subject: z.string().describe('What the item explains, in a few words, as the AI writer named it.'),
+  kind: z
+    .enum(BACKGROUND_KINDS)
+    .describe(
+      "`term`: what a named thing is. `baseline`: how the story's central figure compares. `precedent`: what came before, or the stated reason behind a decision.",
+    ),
+})
+
 export const researchedStorySchema = z.object({
   // `sentences` holds one passage per paragraph since 2026-11-13: renaming it would break the public API
   paragraphs: z
@@ -78,9 +89,16 @@ export const researchedStorySchema = z.object({
   caveats: z.array(citedTextSchema).describe('The "Caveats" bullets, cited.'),
   quoteSourceId: z.string().nullable().describe('Id of the source the key quote comes from.'),
   sources: z.array(researchedSourceSchema).describe('The cited sources: the original article first, earlier Actually Relevant stories last.'),
+  background: z
+    .array(backgroundItemSchema)
+    .optional()
+    .describe(
+      'The "Background" section: up to 3 short items the article relies on but does not explain, written by AI from the facts research checked, each sentence fact-checked against them. Absent or empty when none passed; absent on versions made before 2026-12-03.',
+    ),
 })
 
 export type ResearchedStory = z.infer<typeof researchedStorySchema>
+export type ResearchedBackgroundItem = z.infer<typeof backgroundItemSchema>
 export type ResearchedSource = z.infer<typeof researchedSourceSchema>
 export type Citation = z.infer<typeof citationSchema>
 export type CitedText = z.infer<typeof citedTextSchema>
@@ -178,6 +196,51 @@ export function buildResearchedStory(run: ResearchRunForReaders): ResearchedStor
   return { ...text, quoteSourceId, sources: [...sources, ...run.earlier.filter(e => cited.has(e.id)).map(fromEarlier)] }
 }
 
+/** A background item as a pass stores it on its version: its sentences with every fact each cites. */
+export interface BackgroundItem {
+  subject: string
+  kind: BackgroundKind
+  sentences: { text: string; factIds: string[] }[]
+}
+
+/**
+ * The background items as readers get them, each one cited passage (its sentences joined, one
+ * citation per source as a paragraph has), with the sources they cite under the pool's ids, the
+ * original first and our earlier stories last. The version's projection takes them in
+ * (`withBackground`, `articleVersions.ts`).
+ */
+export function buildBackground(
+  items: BackgroundItem[],
+  run: Pick<ResearchRunForReaders, 'sources' | 'earlier'>,
+): { background: ResearchedBackgroundItem[]; sources: ResearchedSource[] } {
+  const pool = factPool({ draft: { story: [], whyThisMatters: [], caveats: [], quoteSourceId: '' }, ...run })
+  const background = items.map(item => ({
+    subject: item.subject,
+    kind: item.kind,
+    ...cite({ text: item.sentences.map(s => s.text).join(' '), factIds: item.sentences.flatMap(s => s.factIds) }, pool),
+  }))
+  const cited = new Set(background.flatMap(b => b.citations.map(c => c.sourceId)))
+  const pages = run.sources.filter(s => cited.has(s.id))
+  return {
+    background,
+    sources: [
+      ...pages.filter(s => s.origin === 'original').map(fromSource),
+      ...pages.filter(s => s.origin !== 'original').map(fromSource),
+      ...run.earlier.filter(e => cited.has(e.id)).map(fromEarlier),
+    ],
+  }
+}
+
+/**
+ * The projection without the Background's term items that `covered` says another surface explains
+ * (a glossary entry shown beside the story). Its sources stay listed: an item's sources may be cited
+ * elsewhere, and the list is the version's.
+ */
+export function withoutTerms(research: ResearchedStory, covered: (subject: string) => boolean): ResearchedStory {
+  if (!research.background) return research
+  return { ...research, background: research.background.filter(b => b.kind !== 'term' || !covered(b.subject)) }
+}
+
 /** The ids of the earlier stories the projection cites, for the read-time lookup. */
 export function earlierStoryIds(research: ResearchedStory): string[] {
   return research.sources.flatMap(s => (s.origin === 'earlier' && s.storyId ? [s.storyId] : []))
@@ -191,13 +254,14 @@ export function earlierStoryIds(research: ResearchedStory): string[] {
 export function forReaders(research: ResearchedStory, publishedSlugs: ReadonlyMap<string, string>): ResearchedStory {
   const slugOf = (s: ResearchedSource) => (s.origin === 'earlier' && s.storyId ? publishedSlugs.get(s.storyId) : undefined)
   const gone = new Set(research.sources.filter(s => s.origin === 'earlier' && slugOf(s) === undefined).map(s => s.id))
-  const keep = (t: CitedText): CitedText => ({ ...t, citations: t.citations.filter(c => !gone.has(c.sourceId)) })
+  const keep = <T extends CitedText>(t: T): T => ({ ...t, citations: t.citations.filter(c => !gone.has(c.sourceId)) })
   return {
     paragraphs: research.paragraphs.map(p => ({ sentences: p.sentences.map(keep) })),
     whyThisMatters: research.whyThisMatters.map(keep),
     caveats: research.caveats.map(keep),
     quoteSourceId: research.quoteSourceId && gone.has(research.quoteSourceId) ? null : research.quoteSourceId,
     sources: research.sources.filter(s => !gone.has(s.id)).map(s => ({ ...s, slug: slugOf(s) ?? s.slug })),
+    ...(research.background ? { background: research.background.map(keep) } : {}),
   }
 }
 

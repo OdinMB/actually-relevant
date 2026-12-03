@@ -311,6 +311,7 @@ export const EXPORTED_TABLES: readonly ExportedTable[] = [
       'draft',
       'changes',
       'note',
+      'background',
       'created_at',
     ],
     scrub: {},

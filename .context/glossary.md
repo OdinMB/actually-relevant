@@ -40,6 +40,7 @@ The failure share counts entry sentences drafted and dropped by the checks (`rec
 
 `services/glossaryPublic.ts`, SELECT only. An entry is shown while the glossary is on, it is `active`, and it has at least one `helps` match not removed on a published story (`SHOWN_ENTRY_WHERE`).
 
+- **A researched story's Background** (`.context/research-passes.md`, "Background") leaves out a `term` item that one of the entries beside the story explains (`coveredByEntry`: the same key as the headword or an alias, or one of them in the item's subject), read from the same cache as the entries (`servedStoryGlossaryNames`), so the entry shows instead. The aliases stay on the server.
 - **Beside a story**: `GET /api/stories/:slug/glossary`, at most 3 entries, most widely shown first; the story page shows them after the body (`StoryGlossary`): headword, the AI label, the sentences with their source numbers, the sources, "Checked Dec 2026 · Explains N stories", the ongoing story's timeline, and a link to the entry's page. Not waited for: the cards sit below the text.
 - **`/glossary`**: `GET /api/glossary`, every entry shown by headword. "Page Not Found" (`noindex`) while off or while no entry is shown.
 - **`/glossary/<slug>`**: `GET /api/glossary/:slug` (404 with `no-store` when not shown), the entry plus its 20 newest stories and the `aiGenerated` marker (`headword`, `sentences`, `storyList`; the writer model).

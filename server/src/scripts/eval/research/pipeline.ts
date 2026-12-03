@@ -22,6 +22,7 @@ import {
   repairSchema,
   writeSchema,
 } from '../../../schemas/research.js'
+import { backgroundSchema } from '../../../schemas/background.js'
 import { judgeSchema, noteSchema } from '../../../schemas/researchPass.js'
 import { CARD_EVAL_GATE } from '../../../services/cardGate.js'
 import type { ResearchStory } from '../../../services/researchInput.js'
@@ -101,16 +102,21 @@ export const STEP_ESTIMATES: Record<StepName, StepEstimate> = {
   judge: { input: 6000, output: 1500, inDesign: false },
   update: { input: 12000, output: 3000, inDesign: false },
   note: { input: 2500, output: 400, inDesign: false },
+  // The background after the article: measured 2026-12-03 at about $0.0125 a story for the write (large tier) and well under a cent for its check
+  background: { input: 9000, output: 1500, inDesign: false },
+  'background-check': { input: 4000, output: 1000, inDesign: false },
 }
 
-/** The later pass's steps: neither research's nor a card step. */
+/** The later pass's steps and the background's: neither research's nor a card step. */
 type LaterStep = Exclude<StepName, ResearchStep | CardStep>
 
-/** The later pass's steps, under their own names. */
+/** The later pass's and the background's steps, under their own names. */
 const LATER_SCHEMA_NAMES = {
   judge: versionedSchemaName('pass-judge', judgeSchema),
   update: versionedSchemaName('pass-update', repairSchema),
   note: versionedSchemaName('pass-note', noteSchema),
+  background: versionedSchemaName('pass-background', backgroundSchema),
+  'background-check': versionedSchemaName('pass-background-check', factCheckSchema),
 } satisfies Record<LaterStep, string>
 
 const RESEARCH_SCHEMA_NAMES = {

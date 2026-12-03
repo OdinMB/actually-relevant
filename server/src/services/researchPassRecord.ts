@@ -5,6 +5,7 @@
  * failure share (`passItemTally`). Pure.
  */
 import { draftItems } from './researchChecks.js'
+import type { BackgroundRecord } from './researchPassBackground.js'
 import type { UpdateRecord } from './researchPassLater.js'
 import type { PlanRecord } from './researchPassPlan.js'
 import { CARD_STEP_OF, type PassStep } from './researchPassSteps.js'
@@ -38,6 +39,8 @@ export interface PassRecord {
   plan: PlanRecord
   /** A later pass's article step: the judgments, demotions, checks and note (`researchPassLater.ts`); null on a first pass. */
   update: UpdateRecord | null
+  /** The background step (`researchPassBackground.ts`); null when the pass made no version, absent on a record stored before 2026-12-03. */
+  background?: BackgroundRecord | null
 }
 
 /**
@@ -65,6 +68,7 @@ export interface PassCallsRecord {
   research: Pick<StoryResearch, 'calls'>
   update: Pick<UpdateRecord, 'calls'> | null
   context: Pick<ContextRunRecord, 'calls'>
+  background?: Pick<BackgroundRecord, 'calls'> | null
 }
 
 /** The pass names of the card steps before the question-driven cards (2026-11-29), which a stored record may still hold. */
@@ -73,5 +77,10 @@ const RETIRED_CARD_STEPS: Record<string, string> = { 'gap-list': 'gap-list', wri
 /** Every call the pass made, research's steps first, each under its pass step's name (a retired step's under its old one). */
 export function passCalls(record: PassCallsRecord): (Omit<StoryResearch['calls'][number], 'step'> & { step: PassStep })[] {
   const cardStep = (step: string) => (CARD_STEP_OF[step as keyof typeof CARD_STEP_OF] ?? RETIRED_CARD_STEPS[step] ?? step) as PassStep
-  return [...record.research.calls, ...(record.update?.calls ?? []), ...record.context.calls.map(c => ({ ...c, step: cardStep(c.step) }))]
+  return [
+    ...record.research.calls,
+    ...(record.update?.calls ?? []),
+    ...(record.background?.calls ?? []),
+    ...record.context.calls.map(c => ({ ...c, step: cardStep(c.step) })),
+  ]
 }

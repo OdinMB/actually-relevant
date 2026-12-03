@@ -48,6 +48,9 @@ const STEP_OUTPUT_TOKENS: Record<PassStep, number> = {
   judge: 1500,
   update: 3000,
   note: 400,
+  // The background's write (up to 3 items of 2 sentences, the large tier) and its one fact check
+  background: 1500,
+  'background-check': 1000,
 }
 
 const HAN = /\p{Script=Han}/gu

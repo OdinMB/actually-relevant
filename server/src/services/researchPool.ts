@@ -6,7 +6,7 @@
  * fact seen as research's and context's code reads a fact. No I/O: `passRecords.ts` maps the rows.
  */
 import type { Extraction } from '../schemas/research.js'
-import type { ResearchedStory, CitedText } from './researchedStory.js'
+import type { BackgroundItem, ResearchedStory, CitedText } from './researchedStory.js'
 import type { ContextSlot } from '../schemas/storyContext.js'
 import type { ContextFactData, FactVerdict } from './storyContextChecks.js'
 import { normalizedUrl } from './researchFilter.js'
@@ -163,6 +163,13 @@ export interface ArticleVersionData extends VersionFields {
   article: Article | null
   changes: VersionChange[]
   note: CitedText | null
+  /**
+   * The Background items the pass's background step kept, each sentence with every fact it cites
+   * (`article_versions.background`): what a later pass keeps or writes again. Null (or absent) when
+   * none was written: a legacy version, one made before 2026-12-03, or a step that failed; empty when
+   * none passed. The projection (`research.background`) is what readers get of them.
+   */
+  background?: BackgroundItem[] | null
 }
 
 /** A fact's identity in its story's pool: context's `factKey` on its page, supporting sentence and statement. */

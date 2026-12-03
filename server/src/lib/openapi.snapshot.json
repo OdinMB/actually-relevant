@@ -414,6 +414,26 @@
           "relevanceSummary": { "type": ["null", "string"] },
           "research": {
             "properties": {
+              "background": {
+                "items": {
+                  "properties": {
+                    "citations": {
+                      "items": {
+                        "properties": { "sentence": { "type": ["null", "string"] }, "sourceId": { "type": "string" } },
+                        "required": ["sentence", "sourceId"],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "kind": { "enum": ["baseline", "precedent", "term"], "type": "string" },
+                    "subject": { "type": "string" },
+                    "text": { "type": "string" }
+                  },
+                  "required": ["citations", "kind", "subject", "text"],
+                  "type": "object"
+                },
+                "type": "array"
+              },
               "caveats": {
                 "items": {
                   "properties": {

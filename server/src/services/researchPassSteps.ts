@@ -8,6 +8,7 @@ import type { z } from 'zod'
 import { config, type ReasoningEffort } from '../config.js'
 import type { Prompt } from '../lib/promptCache.js'
 import { unescapeXmlDeep } from '../lib/xml.js'
+import { BACKGROUND_STEP_TIERS, BACKGROUND_STEPS, type BackgroundCall } from './researchPassBackground.js'
 import { LATER_STEP_TIERS, LATER_STEPS, type LaterCall } from './researchPassLater.js'
 import { STEP_TIERS, STEPS, type ResearchCall, type StepResult } from './researchPipeline.js'
 import { CONTEXT_STEP_TIERS, type ContextCall, type ContextStep } from './storyContextPipeline.js'
@@ -27,8 +28,8 @@ export const CARD_STEPS = {
 
 export type CardStep = keyof typeof CARD_STEPS
 
-/** Research's steps, context's under their pass names, and the later pass's judge, update and note. */
-export const PASS_STEPS = [...STEPS, ...(Object.keys(CARD_STEPS) as CardStep[]), ...LATER_STEPS] as const
+/** Research's steps, context's under their pass names, the later pass's judge, update and note, and the background's write and check. */
+export const PASS_STEPS = [...STEPS, ...(Object.keys(CARD_STEPS) as CardStep[]), ...LATER_STEPS, ...BACKGROUND_STEPS] as const
 export type PassStep = (typeof PASS_STEPS)[number]
 
 /** A context step's pass name. */
@@ -39,6 +40,7 @@ export const PASS_STEP_TIERS: Record<PassStep, ModelTier> = {
   ...STEP_TIERS,
   ...(Object.fromEntries(Object.entries(CARD_STEPS).map(([pass, step]) => [pass, CONTEXT_STEP_TIERS[step]])) as Record<CardStep, ModelTier>),
   ...LATER_STEP_TIERS,
+  ...BACKGROUND_STEP_TIERS,
 }
 
 /** The steps that only copy what a source states into fields: they run at `config.research.extractionEffort`. */
@@ -60,6 +62,7 @@ export interface PassCaller {
   research: ResearchCall
   cards: ContextCall
   later: LaterCall
+  background: BackgroundCall
   /** A call was skipped: the budget is used up. */
   readonly budget: boolean
   /** The last call that failed may pass on a second attempt. */
@@ -77,13 +80,16 @@ export function passCaller(call: PassCall): PassCaller {
     else if (res.outcome !== 'ok') lastTransient = res.transient === true
     return res
   }
+  // The prompts escape every stored text, and the model copies the escapes into its answer
+  const unescaped = async <T>(step: PassStep, schema: z.ZodType<T>, prompt: Prompt) => {
+    const { transient: _transient, ...res } = await noted(step, schema, prompt)
+    return { ...res, parsed: res.outcome === 'ok' ? unescapeXmlDeep(res.parsed) : null }
+  }
   return {
     research: (step, schema, prompt) => noted(step, schema, prompt),
     cards: ((step: ContextStep, schema: z.ZodType<unknown>, prompt: Prompt) => noted(CARD_STEP_OF[step], schema, prompt)) as ContextCall,
-    later: async (step, schema, prompt) => {
-      const { transient: _transient, ...res } = await noted(step, schema, prompt)
-      return { ...res, parsed: res.outcome === 'ok' ? unescapeXmlDeep(res.parsed) : null }
-    },
+    later: unescaped,
+    background: unescaped,
     get budget() {
       return budget
     },

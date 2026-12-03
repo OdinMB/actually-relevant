@@ -9,6 +9,7 @@ import {
   versionArticle,
   versionForReaders,
   versionValues,
+  withBackground,
   withFrozen,
 } from './articleVersions.js'
 import { publicUpdates } from './publicUpdates.js'
@@ -241,6 +242,29 @@ describe('withFrozen', () => {
     ])
     // The original is the same article under the same id: nothing renamed
     expect(merged.paragraphs[0]!.sentences[0]!.citations.map(c => c.sourceId)).toEqual(['S0'])
+  })
+})
+
+describe('withBackground', () => {
+  const other = { ...source('S1'), url: 'https://elsewhere.example/b', host: 'elsewhere.example' }
+  const built = {
+    background: [{ subject: 'Peat', kind: 'term' as const, ...cited('Peat is soaked plant matter.', 'S1', 'S2', 'E1') }],
+    sources: [other, source('S2'), source('E1', 'earlier')],
+  }
+
+  it('lists the sources the items cite, and cites one the projection gives another source under an id of its own', () => {
+    const story = withBackground(projection(), built)
+    expect(story.background![0]!.citations.map(c => c.sourceId)).toEqual(['S3', 'S2', 'E1'])
+    expect(story.sources.map(s => s.id)).toEqual(['S0', 'S1', 'S3', 'S2', 'E1'])
+    expect(story.sources.find(s => s.id === 'S3')!.url).toBe('https://elsewhere.example/b')
+    // The article's text and sources stay as they were
+    expect(story.paragraphs).toEqual(projection().paragraphs)
+    expect(story.sources.find(s => s.id === 'S1')).toEqual(source('S1'))
+  })
+
+  it('replaces any background the projection held, empty included', () => {
+    expect(withBackground(projection(), built).background).toHaveLength(1)
+    expect(withBackground({ ...projection(), background: built.background }, { background: [], sources: [] }).background).toEqual([])
   })
 })
 

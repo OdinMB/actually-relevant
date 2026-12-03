@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
+  buildBackground,
   buildResearchedStory,
+  withoutTerms,
   earlierStoryIds,
   forReaders,
   researchedStorySchema,
@@ -246,5 +248,63 @@ describe('storedResearchText', () => {
   it('gives null for a story without one, or one that fails its schema, as the story page serves it', () => {
     expect(storedResearchText(null)).toBeNull()
     expect(storedResearchText({ ...story, sources: 'none' })).toBeNull()
+  })
+})
+
+describe('buildBackground', () => {
+  const items = [
+    {
+      subject: 'Peat',
+      kind: 'term' as const,
+      sentences: [
+        { text: 'Peat is soaked plant matter.', factIds: ['S2F1'] },
+        { text: 'It burns for weeks.', factIds: ['S2F2', 'E1F1'] },
+      ],
+    },
+  ]
+
+  it('makes each item one cited passage, one citation per source, and lists only the sources it cites', () => {
+    const built = buildBackground(items, run())
+    expect(built.background).toEqual([
+      {
+        subject: 'Peat',
+        kind: 'term',
+        text: 'Peat is soaked plant matter. It burns for weeks.',
+        citations: [
+          { sourceId: 'S2', sentence: 'Sentence 1 of S2.' },
+          { sourceId: 'E1', sentence: 'Earlier sentence of E1.' },
+        ],
+      },
+    ])
+    expect(built.sources.map(s => s.id)).toEqual(['S2', 'E1'])
+  })
+
+  it('reads in the schema, and a version without it still does', () => {
+    const story = { ...buildResearchedStory(run()), background: buildBackground(items, run()).background }
+    expect(researchedStorySchema.parse(story).background).toHaveLength(1)
+    expect(researchedStorySchema.parse(buildResearchedStory(run())).background).toBeUndefined()
+  })
+
+  it('leaves out, for readers, the citations of an earlier story no longer published', () => {
+    const built = buildBackground(items, run())
+    const article = buildResearchedStory(run())
+    const story = { ...article, sources: [...article.sources, ...built.sources], background: built.background }
+    expect(earlierStoryIds(story)).toEqual(['story-e1'])
+    expect(citationsOf(forReaders(story, new Map()).background![0]!)).toEqual(['S2'])
+  })
+})
+
+describe('withoutTerms', () => {
+  const story = {
+    ...buildResearchedStory(run()),
+    background: [
+      { subject: 'Peat', kind: 'term' as const, text: 'Peat is soaked plant matter.', citations: [] },
+      { subject: 'Peat fires of 2015', kind: 'baseline' as const, text: 'They burned more.', citations: [] },
+    ],
+  }
+
+  it('drops only the term items another surface explains', () => {
+    expect(withoutTerms(story, s => s.includes('Peat')).background!.map(b => b.subject)).toEqual(['Peat fires of 2015'])
+    expect(withoutTerms(story, () => false)).toEqual(story)
   })
 })
