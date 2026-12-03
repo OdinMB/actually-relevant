@@ -7,6 +7,7 @@ import { quoteAttributionLine } from '../ai/aiDisclosureCopy'
 import { Citation, type SourcesById } from '../research/Citation'
 import { CitedParagraphs, CitedSentences } from '../research/CitedText'
 import { SourcesList } from '../research/SourcesList'
+import { StoryBackground } from '../research/StoryBackground'
 import { StoryUpdates, UpdatedMark } from '../research/StoryUpdates'
 import { updateMarks, type UpdateMarks } from '../research/updateMarks'
 
@@ -109,8 +110,8 @@ function analysisOf(
 
 /**
  * The story's body, from the text under the header to the end of the analysis: the researched
- * paragraphs or the summary, the key quote (cited in the researched format), Why This Matters and
- * Caveats, and a researched story's Sources list. Story context comes in from the page: a note after
+ * paragraphs or the summary, the key quote (cited in the researched format), a researched story's
+ * Background, Why This Matters and Caveats, and a researched story's Sources list. Story context comes in from the page: a note after
  * a paragraph (the single-source summary counts as one) or inside a Why This Matters point, by index,
  * and the More context section (`context`) after Caveats. A researched story's Updates (ADR-0068)
  * follow Caveats, before the context, and every paragraph and point an Update rewrote ends with an
@@ -188,6 +189,9 @@ export function StoryBody({
           </div>
         </div>
       )}
+
+      {/* Background: a researched article's short explanations, inside the article and under its AI label */}
+      {research?.background && <StoryBackground items={research.background} sources={sources} accentColor={shiftHex(colors.hex, 0.25)} />}
 
       {/* Why This Matters */}
       {reasons.points.length > 0 && (

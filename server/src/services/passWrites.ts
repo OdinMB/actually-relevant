@@ -270,6 +270,7 @@ export async function insertVersion(tx: Prisma.TransactionClient, storyId: strin
       draft: v.article === null ? Prisma.DbNull : (v.article as unknown as Prisma.InputJsonObject),
       changes: v.changes as unknown as Prisma.InputJsonArray,
       note: v.note === null ? Prisma.DbNull : (v.note as unknown as Prisma.InputJsonObject),
+      background: v.background ? (v.background as unknown as Prisma.InputJsonArray) : Prisma.DbNull,
     },
     select: { id: true },
   })

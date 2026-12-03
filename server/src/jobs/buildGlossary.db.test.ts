@@ -13,6 +13,7 @@ const { runBuildGlossaryJob } = await import('./buildGlossary.js')
 const { forgetGlossarySwitch } = await import('../services/glossarySwitch.js')
 const { publicGlossaryHead, publicGlossaryList, publicGlossaryPage, publicGlossarySitemap, publicStoryGlossary } = await import('../services/glossaryPublic.js')
 const { adminGlossary, adminGlossaryMatches, removeGlossaryEntry, removeGlossaryMatch } = await import('../services/glossaryAdmin.js')
+const { getPublishedStoryBySlug } = await import('../services/publicStories.js')
 
 const DAY = 86_400_000
 const NOW = new Date('2026-12-03T02:00:00Z')
@@ -168,6 +169,23 @@ describeDb('the glossary job and what readers get (PostgreSQL)', () => {
     expect(page!.aiGenerated).toMatchObject({ fields: ['headword', 'sentences', 'storyList'], models: ['large-model'] })
     expect(await publicGlossarySitemap()).toEqual([{ slug: 'el-nino', checkedAt: NOW }])
     expect(await publicGlossaryHead('el-nino')).toEqual({ headword: 'El Niño', first: 'El Niño is a warming of the central Pacific.' })
+
+    // A researched story's Background leaves out a term item the entry beside it explains; the entry shows instead
+    const item = (subject: string, kind: 'term' | 'precedent') => ({ subject, kind, text: `${subject}.`, citations: [] })
+    await prisma.story.update({
+      where: { id: a!.id },
+      data: {
+        research: {
+          paragraphs: [{ sentences: [{ text: 'P.', citations: [] }] }],
+          whyThisMatters: [],
+          caveats: [],
+          quoteSourceId: null,
+          sources: [],
+          background: [item('The El Nino pattern', 'term'), item('El Niño in 2015', 'precedent'), item('Trade winds', 'term')],
+        },
+      },
+    })
+    expect((await getPublishedStoryBySlug(a!.slug!))!.research!.background!.map(b => b.subject)).toEqual(['El Niño in 2015', 'Trade winds'])
 
     // A second run finds nothing new: no call is made again
     const before = { ...counts }

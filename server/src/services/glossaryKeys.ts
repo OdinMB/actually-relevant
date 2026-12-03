@@ -51,6 +51,16 @@ export function matchesText(matchers: readonly RegExp[], text: string): boolean 
   return matchers.some(m => m.test(plain))
 }
 
+/**
+ * Whether a research pass's Background item about `subject` explains what the entry with these
+ * names (its headword and aliases) explains: the same key, or one of its names in the subject, as
+ * the lookup finds it. Such an item is not served beside the entry (`.context/research-passes.md`, "Background").
+ */
+export function coveredByEntry(subject: string, names: readonly string[]): boolean {
+  const key = termKey(subject)
+  return names.some(n => termKey(n) === key) || matchesText(aliasMatchers(names), subject)
+}
+
 /** Whether `min` of the dates fall within `windowDays` of each other. */
 export function reachesThreshold(dates: readonly Date[], min: number, windowDays: number): boolean {
   const sorted = dates.map(d => d.getTime()).sort((a, b) => a - b)

@@ -10,9 +10,11 @@ import { storyInIssueWhere } from '../lib/issueFilter.js'
 import { createLogger } from '../lib/logger.js'
 import { overviewOfStories, withPublicFields, type StoryOverviewField } from './overviewPublic.js'
 import { withSources, type StorySources } from './storySources.js'
+import { coveredByEntry } from './glossaryKeys.js'
+import { servedStoryGlossaryNames } from './glossaryPublic.js'
 import { publicVersions } from './passRecords.js'
 import { publicUpdates, updatesEarlierStoryIds, updatesForReaders, type PublicUpdate } from './publicUpdates.js'
-import { earlierStoryIds, forReaders, researchedStorySchema, type ResearchedStory } from './researchedStory.js'
+import { earlierStoryIds, forReaders, researchedStorySchema, withoutTerms, type ResearchedStory } from './researchedStory.js'
 import { PUBLIC_STORY_SELECT } from './storySelect.js'
 import { hybridSearch } from './storySearch.js'
 
@@ -104,7 +106,19 @@ export async function getPublishedStoryBySlug(slug: string) {
   if (!row) return null
   const { research, preResearch, ...rest } = row
   const [story] = await withPublicFields([rest])
-  return { ...story!, ...(await researchForReaders(rest.id, research)), researched: preResearch !== null }
+  const served = await researchForReaders(rest.id, research)
+  return { ...story!, ...served, research: served.research && (await besideGlossary(served.research, slug)), researched: preResearch !== null }
+}
+
+/**
+ * The Background without a term item that a glossary entry shown beside the story explains
+ * (`coveredByEntry`): the entry shows instead. The entries are read only when such an item exists.
+ */
+async function besideGlossary(research: ResearchedStory, slug: string): Promise<ResearchedStory> {
+  if (!research.background?.some(b => b.kind === 'term')) return research
+  const names = await servedStoryGlossaryNames(slug)
+  if (names.length === 0) return research
+  return withoutTerms(research, subject => names.some(n => coveredByEntry(subject, n)))
 }
 
 /** The stored version, checked against its schema, and the Updates, both without earlier stories no longer published. */

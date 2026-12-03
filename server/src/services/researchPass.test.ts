@@ -233,6 +233,44 @@ describe('runResearchPass, a first pass', () => {
     expect(result.version).toMatchObject({ number: 1, kind: 'first', passId: 'pass-1' })
   })
 
+  it('writes the background of version 1 after the article, cited like its paragraphs, and records it', async () => {
+    const background = [
+      { subject: 'Rooftop solar', kind: 'term' as const, sentences: [{ text: 'Panels on roofs make power where it is used.', factIds: ['S0F2'] }] },
+    ]
+    const fake = fakeDeps({ background: () => ({ items: background }), 'background-check': checking() })
+    const result = await runResearchPass(input(), fake.deps)
+
+    expect(result).toMatchObject({ outcome: 'written', record: { background: { outcome: 'written', error: null } } })
+    expect(result.version!.background).toEqual(background)
+    expect(result.version!.research.background).toEqual([
+      {
+        subject: 'Rooftop solar',
+        kind: 'term',
+        text: 'Panels on roofs make power where it is used.',
+        citations: [{ sourceId: 'S0', sentence: 'The boom cut grid demand.' }],
+      },
+    ])
+    // After the article, before the cards; both calls priced with the pass's others
+    const steps = fake.stepsCalled()
+    expect(steps.indexOf('background')).toBeGreaterThan(steps.lastIndexOf('fact-check'))
+    expect(steps.indexOf('background-check')).toBeGreaterThan(steps.indexOf('background'))
+    expect(steps.indexOf('card-question')).toBeGreaterThan(steps.indexOf('background-check'))
+    expect(passCalls(result.record).map(c => c.step)).toEqual(expect.arrayContaining(['background', 'background-check']))
+  })
+
+  it('keeps version 1 without background when the background step fails, and makes none for a fallback', async () => {
+    const failed = await runResearchPass(input(), fakeDeps({ background: () => null }).deps)
+    expect(failed).toMatchObject({ outcome: 'written', record: { background: { outcome: 'failed' } } })
+    expect(failed.version!.background).toBeUndefined()
+    expect(failed.version!.research.background).toBeUndefined()
+
+    const fallback = fakeDeps({ write: () => null })
+    const none = await runResearchPass(input(), fallback.deps)
+    expect(none.version).toBeNull()
+    expect(none.record.background).toBeNull()
+    expect(fallback.stepsCalled()).not.toContain('background')
+  })
+
   it("takes each fact's structured fields from its extraction and makes no structure call for them", async () => {
     const schemas: unknown[] = []
     // The original article is dated 2026-11-12: its first fact's as-of is a day later, its others' that day
@@ -933,6 +971,67 @@ describe('runResearchPass, a later pass', () => {
     const cards = fake.calls.find(c => c.step === 'card-question')!.prompt
     expect(cards).toContain('Rooftop panels cut grid demand.')
     expect(cards).not.toContain('Imports of panels doubled.')
+  })
+
+  describe('the background', () => {
+    const rewriting = {
+      judge: () => ({
+        sections: [{ label: 'Why This Matters 1', verdict: 'substantially_different', factIds: ['S2F2'], reason: 'The boom now cuts grid demand.' }],
+        contradicted: [{ factId: 'S1F1', byFactIds: ['S2F1'], reason: 'Imports did not double.' }],
+      }),
+      update: () => ({
+        items: [{ label: 'Why This Matters 1', text: 'Rooftop panels cut grid demand.', factIds: ['S2F2'] }],
+        quote: '',
+        quoteAttribution: '',
+        quoteSourceId: '',
+      }),
+      note: () => ({ lines: ['L1'], namesEveryChange: true }),
+    }
+    const v1Background = [
+      { subject: 'Rooftop solar', kind: 'term' as const, sentences: [{ text: 'Panels on roofs make power where it is used.', factIds: ['S0F1'] }] },
+      { subject: 'Panel imports', kind: 'baseline' as const, sentences: [{ text: 'Panel imports grew fast.', factIds: ['S1F1'] }] },
+    ]
+
+    it("writes the update's background again when the pool changed, from the facts still usable", async () => {
+      const fake = fakeDeps({
+        ...rewriting,
+        background: () => ({
+          items: [{ subject: 'Grid demand', kind: 'baseline', sentences: [{ text: 'Demand on the grid fell as panels spread.', factIds: ['S2F2'] }] }],
+        }),
+        'background-check': checking(),
+      })
+      const result = await runResearchPass(later({ version: { ...v1, background: v1Background } }), fake.deps)
+
+      expect(result.record.background?.outcome).toBe('written')
+      expect(result.version!.background).toEqual([
+        { subject: 'Grid demand', kind: 'baseline', sentences: [{ text: 'Demand on the grid fell as panels spread.', factIds: ['S2F2'] }] },
+      ])
+      expect(result.version!.research.background).toEqual([
+        expect.objectContaining({ subject: 'Grid demand', kind: 'baseline', citations: [expect.objectContaining({ sourceId: 'S2' })] }),
+      ])
+      expect(result.version!.research.sources.map(s => s.id)).toContain('S2')
+      // Written from the new version, and never from the demoted fact
+      const prompt = fake.calls.find(c => c.step === 'background')!.prompt
+      expect(prompt).toContain('Rooftop panels cut grid demand.')
+      expect(prompt).not.toContain('Imports of panels doubled.')
+    })
+
+    it("keeps the version before's background, without a sentence on a demoted fact, when its own step fails", async () => {
+      const fake = fakeDeps(rewriting)
+      const result = await runResearchPass(later({ version: { ...v1, background: v1Background } }), fake.deps)
+
+      expect(result).toMatchObject({ outcome: 'updated', record: { background: { outcome: 'failed' } } })
+      expect(result.version!.background).toEqual([v1Background[0]])
+      expect(result.version!.research.background?.map(b => b.subject)).toEqual(['Rooftop solar'])
+    })
+
+    it('makes no background call when the pass makes no version', async () => {
+      const fake = fakeDeps({ judge: () => ({ sections: [], contradicted: [] }) })
+      const result = await runResearchPass(later({ version: { ...v1, background: v1Background } }), fake.deps)
+
+      expect(result).toMatchObject({ outcome: 'unchanged', version: null, record: { background: null } })
+      expect(fake.stepsCalled()).not.toContain('background')
+    })
   })
 
   it('fails a later pass whose judge or rewrite call failed, saying whether the failure may pass, with no version and the cards kept', async () => {

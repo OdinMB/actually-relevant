@@ -351,6 +351,42 @@ describe('ResearchPassView', () => {
     expect(screen.getByText('Dropped Next: expired')).toBeInTheDocument()
   })
 
+  it('shows the Background the version carries and each sentence the checks dropped, with why', () => {
+    const background = [{ subject: 'Starfish Prime', kind: 'precedent' as const, text: 'A 1962 test.', citations: [] }]
+    renderPass(
+      pass({
+        versionId: 'v2',
+        record: {
+          background: {
+            outcome: 'written',
+            promptVersion: 'abc',
+            error: null,
+            drafted: [
+              { item: 0, subject: 'Starfish Prime', kind: 'precedent', text: 'A 1962 test.', factIds: ['S1F1'], problems: [] },
+              {
+                item: 1,
+                subject: 'Van Allen belts',
+                kind: 'term',
+                text: 'Belts circle Earth.',
+                factIds: ['S1F2'],
+                problems: ['fails the fact check: not stated'],
+              },
+            ],
+          },
+        },
+      }),
+      view({ versions: [version({ research: { ...projection, background } })] }),
+    )
+    expect(screen.getByText(/Background written from the pool’s checked facts/)).toBeInTheDocument()
+    expect(screen.getByText('Starfish Prime').closest('li')).toHaveTextContent('Starfish Prime (precedent): A 1962 test.')
+    expect(screen.getByText(/Van Allen belts: “Belts circle Earth\.” \(S1F2\): fails the fact check: not stated/)).toBeInTheDocument()
+  })
+
+  it('says nothing of a Background for a pass that recorded none', () => {
+    renderPass(pass({ record: { background: null } }))
+    expect(screen.queryByText('Background')).toBeNull()
+  })
+
   it('lists the checks’ problems the server gives with their causes, and the cost per step of the calls as the server names them', () => {
     renderPass(
       pass({

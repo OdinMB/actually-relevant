@@ -697,6 +697,34 @@ describe('StoryPage researched format', () => {
     }
   })
 
+  it('shows the Background inside the researched article, after the story and before Why This Matters, cited like a paragraph and with no label of its own', () => {
+    const background = [
+      {
+        subject: 'Starfish Prime',
+        kind: 'precedent' as const,
+        text: 'A 1962 test released 1.4 megatons in orbit.',
+        citations: [{ sourceId: 'S1', sentence: 'The test.' }],
+      },
+    ]
+    renderStory({ ...researched, research: { ...research, background } })
+    const heading = screen.getByRole('heading', { level: 2, name: 'Background' })
+    const section = heading.closest('section')!
+    expect(section).toHaveAttribute('data-ai-generated', 'research')
+    expect(announcedText(section)).toContain('Starfish Prime. A 1962 test released 1.4 megatons in orbit.')
+    expect(within(section).getByRole('button', { name: 'Source: Coverage Outlet' })).toBeInTheDocument()
+    expect(within(section).queryByText(/AI/)).toBeNull()
+    const why = screen.getByRole('heading', { level: 2, name: 'Why This Matters' })
+    expect(heading.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Researched first sentence.').compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows no Background section when the pass kept none', () => {
+    renderStory({ ...researched, research: { ...research, background: [] } })
+    expect(screen.queryByRole('heading', { name: 'Background' })).toBeNull()
+    renderStory(researched)
+    expect(screen.queryByRole('heading', { name: 'Background' })).toBeNull()
+  })
+
   it('names each citation after its sources and opens a card with the supporting sentence and a link to read the source', async () => {
     renderStory(researched)
     const citation = screen.getByRole('button', { name: 'Sources: Coverage Outlet, Earlier on Actually Relevant' })

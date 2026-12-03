@@ -116,13 +116,24 @@ async function entryViews(rows: EntryRow[]): Promise<PublicGlossaryEntry[]> {
 
 /** The entries shown beside one story, most widely shown first, at most `maxPerStory`; none while the glossary is off. */
 export async function publicStoryGlossary(storySlug: string): Promise<{ entries: PublicGlossaryEntry[] }> {
-  if (!(await glossaryOn())) return { entries: [] }
+  const { entries } = await storyGlossary(storySlug)
+  return { entries }
+}
+
+/**
+ * The entries shown beside one story, and the names of each (its headword and aliases), which stay
+ * on the server: the story's Background drops a term item one of them covers (`coveredByEntry`).
+ */
+async function storyGlossary(storySlug: string): Promise<{ entries: PublicGlossaryEntry[]; names: string[][] }> {
+  if (!(await glossaryOn())) return { entries: [], names: [] }
   const rows = await prisma.glossaryEntry.findMany({
     where: { ...SHOWN_ENTRY_WHERE, matches: { some: { ...SHOWN_MATCH, story: { ...SHOWN_MATCH.story, slug: storySlug } } } },
-    select: ENTRY_SELECT,
+    select: { ...ENTRY_SELECT, aliases: true },
   })
+  const aliasesOf = new Map(rows.map(r => [r.slug, Array.isArray(r.aliases) ? r.aliases.filter((a): a is string => typeof a === 'string') : []]))
   const views = await entryViews(rows)
-  return { entries: views.sort((a, b) => b.stories - a.stories || a.headword.localeCompare(b.headword)).slice(0, config.glossary.maxPerStory) }
+  const entries = views.sort((a, b) => b.stories - a.stories || a.headword.localeCompare(b.headword)).slice(0, config.glossary.maxPerStory)
+  return { entries, names: entries.map(e => [e.headword, ...(aliasesOf.get(e.slug) ?? [])]) }
 }
 
 /** The index: every entry shown, by headword. */
@@ -181,7 +192,7 @@ const listCache = new TTLCache<PublicGlossaryList>(config.glossary.listCacheSeco
 registerPublicCache('glossary-list', listCache)
 const pageCache = new TTLCache<PublicGlossaryPage | null>(config.glossary.pageCacheSeconds * 1000, { maxEntries: 500 })
 registerPublicCache('glossary-page', pageCache)
-const storyCache = new TTLCache<{ entries: PublicGlossaryEntry[] }>(config.glossary.pageCacheSeconds * 1000, { maxEntries: 500 })
+const storyCache = new TTLCache<{ entries: PublicGlossaryEntry[]; names: string[][] }>(config.glossary.pageCacheSeconds * 1000, { maxEntries: 500 })
 registerPublicCache('glossary-story', storyCache)
 
 export const servedGlossaryList = (): Promise<PublicGlossaryList> => cached(listCache, 'list', publicGlossaryList)
@@ -192,5 +203,9 @@ export const servedGlossaryPage = (slug: string): Promise<PublicGlossaryPage | n
     () => publicGlossaryPage(slug),
     page => page !== null,
   )
-export const servedStoryGlossary = (storySlug: string): Promise<{ entries: PublicGlossaryEntry[] }> =>
-  cached(storyCache, storySlug, () => publicStoryGlossary(storySlug))
+const servedStory = (storySlug: string) => cached(storyCache, storySlug, () => storyGlossary(storySlug))
+export const servedStoryGlossary = async (storySlug: string): Promise<{ entries: PublicGlossaryEntry[] }> => ({
+  entries: (await servedStory(storySlug)).entries,
+})
+/** The names of each entry shown beside the story (`storyGlossary`), from the same cache. */
+export const servedStoryGlossaryNames = async (storySlug: string): Promise<string[][]> => (await servedStory(storySlug)).names
