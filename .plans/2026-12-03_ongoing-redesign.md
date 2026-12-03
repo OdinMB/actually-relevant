@@ -1,5 +1,5 @@
 ---
-status: draft
+status: approved
 type: feature
 complexity: complex
 ---
@@ -11,6 +11,8 @@ complexity: complex
 The owner approved round-3 mockups (`/mnt/project-files/2026-12-03_ongoing-mockups/`: `round3/B3-ongoing.html`, `round3/H5-home.js` boxed, `round2/I-issue.js` timeline branch, `round3/S2-story-related.js`, helpers `round2/shared.js` `strip()`/`axisLabels()`). Today `/ongoing` is a flat list, the homepage shows a small two-title card, issue pages show nothing, and the story page's box links out through "See the full timeline". No public read carries the dates and turning points the shared activity strip needs, sub-area stories and overviews take brand pink (color and pattern) instead of their section's, and Related Stories repeats the development's own stories.
 
 ## Approach
+
+Approved by Odin, 2026-12-03, as written (development titles keep their AI badge; the slider rule "same as stories" is Odin's choice of the same day).
 
 **One data shape, one strip.** A new pure server helper computes an overview's *activity*: `{ earlier: number; stories: { datePublished, turningPoint }[] }`, its shown stories (`SHOWN_ENTRY`) of the last `config.overviews.activityDays` (183) oldest first, and the count before that window. Every read that names an overview serves it (additive):
 
