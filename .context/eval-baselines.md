@@ -4,6 +4,27 @@ The measured results a later change is compared against. One section per baselin
 
 **Which gate a bar belongs to** (the owner, 2026-11-28; ADR-0083): research passes' gate (`PASS_EVAL_GATE`) waits for `eval:research`'s and the `update` step's bars only; **it is open since 2026-12-02** (the owner, ADR-0087), on "Update bars, 2026-12-01" below and the writing step's numbers in "A summary or blurb written again on a fact, 2026-12-01". The `context` step's bars, figure fields and cost included, are the card gate's (`CARD_EVAL_GATE`), which keeps a pass's cards from readers and holds no switch. The sections below keep the names they were measured under, so "the research-pass gate" in one written before that day counts the `context` bars too. **Overviews** (the owner, 2026-11-28; ADR-0084): their gate (`OVERVIEW_EVAL_GATE`) is open, on the linking, review, re-center and replay bars of "Overviews and research facts" below; the stands' bars (steps 4 and 5 there: `pass-pool`'s evidence, `stands`, `fact-check --facts stands`) belong to the stands gate (`OVERVIEW_STANDS_GATE`), which keeps "Where this stands" off and needs research passes' facts as well.
 
+## Background in the article, 2026-12-03
+
+A one-off measurement before the build, not a gate (`server/src/scripts/eval/explainer.ts` on the local branch `explainer-eval`, at 2aaf6c22; `DOCS/2026-12-03_explainer` and, with `--fallback`, `DOCS/2026-12-03_explainer-fallback`). The 30 gap keys' stories in the 11-month eval copy: each story's pool and version as `readLegacyImport` reads them (its newest research run's facts, all unjudged, and its researched text); 24 have a researched text, 6 fell back (written beside title, summary and relevance line). Writing on the large tier (gpt-6.1-sol, medium effort), research's checks on the small tier (code citation and copying checks, then the fact check with its copying rules), the strong judge (gpt-6.1-sol, high) once per story on every `compared`/`key_term` need and every `term` need, each kept sentence and each item's glossary overlap (the glossary measurement's per-story terms of groups in 3 or more stories). Spend: $2.27 of the cap `explainer` ($4): writing $0.375, checks $0.009, judge $1.89.
+
+| Measure | 24 researched | 6 fallback | All 30 |
+|---|---|---|---|
+| Stories with an item kept | 16 | 5 | 21 |
+| Items kept (term / baseline / precedent) | 24 (6/5/13) | 6 (3/2/1) | 30 (9/7/14) |
+| Sentences drafted / kept by our checks | 33 / 28 | 9 / 6 | 42 / 34 |
+| Kept sentences, strong judge: supported / partly / unsupported | 24 / 2 / 2 | 6 / 0 / 0 | 30 / 2 / 2 |
+| Open background must needs met (article alone met none) | 5 of 21 | 1 of 9 | 6 of 30 (20%), 12 partial |
+| … where a pool fact states the main point | 5 of 13 | 1 of 7 | 6 of 20 met, 9 partial |
+| … where no pool fact states it (correctly unanswered) | 5 | 1 | 6, and 4 where the pool holds part |
+| `term` needs met | 6 of 26 | 0 of 8 | 6 of 34, 18 partial (the glossary measurement: 0 met, 4 partial) |
+| Items the judge said repeat a glossary entry | 6 | 2 | 8; by hand 2 to 4, all `term` items |
+| Cost a story (writing + checks) | | | $0.0128 |
+
+- **Unsupported kept sentences** both add general knowledge the small-tier fact check let through ("a platform for open-source AI"; "an unusually weak magnetic field"). The build measures the medium tier on the cached drafts first.
+- **Misses with the answer in the pool** are mostly figures and scopes the writer did not pick (a loan's repayment condition, a Centre/state split, a consumer-savings estimate, a child fatality share); it favored precedents (14 of 30 items).
+- The judge's glossary field sometimes answers the text "null"; the script counts that as none.
+
 ## Glossary, fully automatic, 2026-12-02
 
 A one-off measurement, not a gate (`server/src/scripts/eval/glossary.ts` on the local branch `glossary-test`, at 3238e8c5; `DOCS/2026-12-02_glossary`). The eval copy's 2,731 published stories (January to November 2026), their reader-visible text only (title, label, summary, relevance line); the 30 gap keys' 34 `term` needs (27 of the stories). No person reviewed anything. Spend: $1.16 settled of the cap `glossary-test` ($3), plus $0.51 still reserved by a run cut off at its time limit (counted in full, mostly unspent).
