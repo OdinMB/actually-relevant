@@ -63,6 +63,7 @@ export type JobName =
   | 'build_story_context'
   | 'research_pass'
   | 'link_overviews'
+  | 'build_glossary'
   | 'social_auto_post'
   | 'bluesky_update_metrics'
   | 'mastodon_update_metrics'
@@ -413,6 +414,94 @@ export interface PublicOverview extends PublicOverviewHead {
   /** Newest first. */
   entries: PublicOverviewEntry[]
   aiGenerated: { fields: string[]; models: string[]; digitalSourceType: string }
+}
+
+// --- Glossary (.context/glossary.md; site routes, not in the OpenAPI contract) ---
+
+/** A source a glossary entry's sentences cite. */
+export interface GlossarySource {
+  id: string
+  url: string
+  title: string
+  outlet: string
+  date: string | null
+}
+
+/** A glossary entry as a story page shows it beside the story, and as its own page heads it. */
+export interface PublicGlossaryEntry {
+  slug: string
+  /** AI-chosen. */
+  headword: string
+  /** AI-written, each checked against the sources it cites. */
+  sentences: { text: string; sourceIds: string[] }[]
+  sources: GlossarySource[]
+  /** When it was written and checked against its sources. */
+  checkedAt: string
+  /** Published stories it is shown beside. */
+  stories: number
+  /** The public ongoing story whose timeline holds the most of those stories, when one holds enough. */
+  timeline: { slug: string; title: string } | null
+}
+
+/** `GET /api/stories/:slug/glossary`: the entries shown beside the story; empty while the glossary is off. */
+export interface PublicStoryGlossary {
+  entries: PublicGlossaryEntry[]
+}
+
+/** `GET /api/glossary`: `on` while the glossary is switched on, its entries by headword. */
+export interface PublicGlossaryList {
+  on: boolean
+  entries: { slug: string; headword: string; stories: number }[]
+}
+
+/** `GET /api/glossary/:slug`; 404 while switched off or not shown. */
+export interface PublicGlossaryPage extends PublicGlossaryEntry {
+  /** The newest stories it is shown beside. */
+  storyList: { slug: string; title: string; titleLabel: string | null; datePublished: string }[]
+  aiGenerated: { fields: string[]; models: string[]; digitalSourceType: string }
+}
+
+export type GlossaryEntryStatus = 'active' | 'too_few' | 'retired' | 'removed'
+
+/** An entry in the admin's glossary list. */
+export interface AdminGlossaryEntry {
+  id: string
+  slug: string | null
+  headword: string
+  aliases: string[]
+  status: GlossaryEntryStatus
+  sentences: { text: string; sourceIds: string[] }[]
+  sources: GlossarySource[]
+  /** Every drafted sentence with what the checks found. */
+  drafted: { text: string; kept: boolean; problems: string[] }[]
+  why: string | null
+  checkedAt: string
+  costUsd: number
+  writerModel: string
+  helps: number
+  judged: number
+  removedAt: string | null
+}
+
+/** `GET /api/admin/glossary`. */
+export interface AdminGlossary {
+  on: boolean
+  entries: AdminGlossaryEntry[]
+  /** Terms named and waiting for their threshold, and stories named. */
+  terms: number
+  storiesNamed: number
+}
+
+/** One judged story of an entry (`GET /api/admin/glossary/:id/matches`). */
+export interface AdminGlossaryMatch {
+  id: string
+  storyId: string
+  storySlug: string | null
+  storyTitle: string
+  verdict: 'helps' | 'passing' | 'wrong_sense'
+  via: 'text' | 'named'
+  judgedAt: string
+  removedAt: string | null
 }
 
 export interface Feed {

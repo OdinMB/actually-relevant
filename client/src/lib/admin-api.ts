@@ -55,6 +55,8 @@ import type {
   OverviewRoleKind,
   OverviewScope,
   OverviewStatus,
+  AdminGlossary,
+  AdminGlossaryMatch,
 } from '@shared/types'
 import { getAccessToken, setAccessToken, refreshSession, notifySessionExpired } from './session'
 
@@ -440,6 +442,14 @@ export const adminApi = {
     setHidden: (id: string, hidden: boolean) => request<OverviewActionResult>(`/overviews/${id}/hidden`, { method: 'PUT', body: JSON.stringify({ hidden }) }),
     setClosed: (id: string, closed: boolean) => request<OverviewActionResult>(`/overviews/${id}/closed`, { method: 'PUT', body: JSON.stringify({ closed }) }),
     undo: (decisionId: string) => request<OverviewActionResult>(`/overviews/decisions/${decisionId}/undo`, { method: 'POST' }),
+  },
+
+  // The automatic glossary (.context/glossary.md, "Admin"): nothing waits on an editor; a removal is after the fact and final
+  glossary: {
+    get: () => request<AdminGlossary>('/glossary'),
+    matches: (entryId: string) => request<AdminGlossaryMatch[]>(`/glossary/${entryId}/matches`),
+    removeEntry: (entryId: string) => request<void>(`/glossary/${entryId}/remove`, { method: 'POST' }),
+    removeMatch: (matchId: string) => request<void>(`/glossary/matches/${matchId}/remove`, { method: 'POST' }),
   },
 
   // Jobs

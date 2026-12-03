@@ -62,6 +62,7 @@ describeDb('spending (PostgreSQL)', () => {
         'research_pass',
         'publish_stories',
         'link_overviews',
+        'build_glossary',
       ])
       expect(overview.groups.map(g => g.chain)).toEqual(['intake_chain', 'daily_edition_chain', 'newsletter_chain', 'podcast_chain', null])
       expect(overview.groups.at(-1)?.rows.map(r => r.scope)).toEqual(['editor_research', 'social_auto_post'])

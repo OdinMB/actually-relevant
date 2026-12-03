@@ -32,6 +32,9 @@ export const FAILURE_SHARE_MESSAGES: Readonly<Record<string, string>> = {
   link_overviews:
     'Code refused more of the links the AI proposed than usual: their quotes did not match the stories or the development. Nothing paused, and those stories stay unlinked. ' +
     'Switch the step off on the Jobs page if it keeps happening.',
+  build_glossary:
+    'The checks dropped more of the glossary sentences the AI wrote than usual. Nothing paused, and readers see only sentences that passed; an entry with fewer than two is never shown. ' +
+    'The Glossary page shows what was dropped and why; switch the step off on the Jobs page if it keeps happening.',
 }
 
 const PLAIN_MESSAGE = 'Its checks failed more of what it wrote than usual. Nothing paused; switch it off on the Jobs page if it keeps happening.'

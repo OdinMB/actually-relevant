@@ -91,6 +91,17 @@ async function main() {
       update: {},
       create: { scope: 'link_overviews', levelUsd: 10 },
     }),
+    // Disabled: the owner switches the glossary on (.context/glossary.md)
+    prisma.jobRun.upsert({
+      where: { jobName: 'build_glossary' },
+      update: {},
+      create: { jobName: 'build_glossary', cronExpression: '30 1 * * *', enabled: false },
+    }),
+    prisma.spendWarning.upsert({
+      where: { scope: 'build_glossary' },
+      update: {},
+      create: { scope: 'build_glossary', levelUsd: 10 },
+    }),
     prisma.jobRun.upsert({
       where: { jobName: 'social_auto_post' },
       update: {},

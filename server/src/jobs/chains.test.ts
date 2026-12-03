@@ -50,6 +50,7 @@ vi.mock('./handlers.js', () => ({
     research_pass: vi.fn(),
     publish_stories: vi.fn(),
     link_overviews: vi.fn(),
+    build_glossary: vi.fn(),
   },
   SPLIT_STEPS: { build_story_context: contextParts },
 }))
@@ -148,10 +149,20 @@ describe('chains', () => {
       rows.set('research_pass', step({ enabled: false }))
       // Seeded disabled, and switched on only after the research pass
       rows.set('link_overviews', step({ enabled: false }))
+      // Seeded disabled: the owner switches the glossary on
+      rows.set('build_glossary', step({ enabled: false }))
     })
 
     it('builds the context cards after research and before publishing, the research pass in their place once it is on', async () => {
-      expect(daily()).toEqual(['select_stories', 'research_stories', 'build_story_context', 'research_pass', 'publish_stories', 'link_overviews'])
+      expect(daily()).toEqual([
+        'select_stories',
+        'research_stories',
+        'build_story_context',
+        'research_pass',
+        'publish_stories',
+        'link_overviews',
+        'build_glossary',
+      ])
       await runChain('daily_edition_chain')
       expect(ranSteps()).not.toContain('research_pass')
 
@@ -222,6 +233,18 @@ describe('chains', () => {
       expect(ranSteps()).toEqual(['select_stories', 'research_stories', 'build_story_context', 'publish_stories', 'link_overviews', 'build_story_context'])
       expect(edition()).toMatchObject({ resumeStep: null, resumeReason: null })
       // No chain notice on top of the step's own
+      expect(mockNotify).not.toHaveBeenCalled()
+    })
+
+    it('builds the glossary last, after linking, and a failed glossary run leaves the chain a success', async () => {
+      rows.get('link_overviews')!.enabled = true
+      rows.get('build_glossary')!.enabled = true
+      mockRunJob.mockImplementation(async (name: string) =>
+        name === 'build_glossary' ? { result: 'failed', error: 'database gone' } : { result: 'succeeded' },
+      )
+      await runChain('daily_edition_chain')
+      expect(ranSteps()).toEqual(['select_stories', 'research_stories', 'build_story_context', 'publish_stories', 'link_overviews', 'build_glossary'])
+      expect(edition()).toMatchObject({ resumeStep: null, resumeReason: null })
       expect(mockNotify).not.toHaveBeenCalled()
     })
 

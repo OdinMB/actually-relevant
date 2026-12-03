@@ -549,4 +549,10 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   feed_favicons: 'images no eval reads',
   source_favicons: 'images no eval reads',
   story_archive_counts: 'counts of deleted stories, which no eval reads',
+  // The glossary's own output, rebuilt from the stories by its job; no eval reads it
+  glossary_story_terms: "the glossary's named terms, which no eval reads",
+  glossary_terms: "the glossary's terms, which no eval reads",
+  glossary_keys: "the glossary's term keys, which no eval reads",
+  glossary_entries: "the glossary's entries, which no eval reads",
+  glossary_matches: "the glossary's placements, which no eval reads",
 }

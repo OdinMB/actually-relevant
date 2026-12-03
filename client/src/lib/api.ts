@@ -14,6 +14,9 @@ import type {
   PublicOverviewList,
   PublicStoryTimeline,
   HomepageOngoing,
+  PublicStoryGlossary,
+  PublicGlossaryList,
+  PublicGlossaryPage,
 } from '@shared/types'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
@@ -44,7 +47,7 @@ export interface OgImage {
  * podcast's and the ongoing story's with the website's "AI" badge, served by the API). The server's
  * link-preview pages name the same (server/src/services/sectionPreview.ts).
  */
-export function sectionOgImage(section: 'newsletter' | 'podcast' | 'ongoing'): OgImage {
+export function sectionOgImage(section: 'newsletter' | 'podcast' | 'ongoing' | 'glossary'): OgImage {
   return { image: `${API_BASE}/section-images/${section}.png`, imageType: 'image/png' }
 }
 
@@ -135,6 +138,15 @@ export const publicApi = {
     context: (slug: string) => request<StoryContextView>(`/stories/${slug}/context`),
     /** The compact timeline of the ongoing story the story is in; `timeline: null` when there is none or overviews are off. */
     timeline: (slug: string) => request<{ timeline: PublicStoryTimeline | null }>(`/stories/${slug}/timeline`),
+    /** The glossary entries shown beside the story; none while the glossary is off. */
+    glossary: (slug: string) => request<PublicStoryGlossary>(`/stories/${slug}/glossary`),
+  },
+
+  /** The glossary (`.context/glossary.md`, "Public"): `on: false` and no entry while switched off. */
+  glossary: {
+    list: () => request<PublicGlossaryList>('/glossary'),
+    /** 404 while switched off, or for an entry not shown. */
+    get: (slug: string) => request<PublicGlossaryPage>(`/glossary/${encodeURIComponent(slug)}`),
   },
 
   issues: {

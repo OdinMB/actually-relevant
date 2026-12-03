@@ -18,6 +18,8 @@ import { MetaSeparator, StoryMetaRow } from '../components/story/StoryMetaRow'
 import { OngoingCallout } from '../components/overview/OngoingLink'
 import { OngoingTimeline } from '../components/overview/OngoingTimeline'
 import { StoryBody } from '../components/story/StoryBody'
+import { StoryGlossary } from '../components/glossary/GlossaryEntry'
+import { useStoryGlossary } from '../hooks/usePublicGlossary'
 import { ContextNote } from '../components/context/ContextNote'
 import { StoryContext } from '../components/context/StoryContext'
 import { hasNotes, placeContext, placeCounts } from '../components/context/contextPlaces'
@@ -55,6 +57,8 @@ export default function StoryPage() {
   // The compact timeline of its ongoing story, alongside too, waited for like the context
   const timelineQuery = useStoryTimeline(slug)
   const timeline = timelineQuery.data?.timeline ?? null
+  // Its glossary entries, after the body; not waited for, since they sit below the text and never shift it
+  const glossary = useStoryGlossary(slug).data?.entries
   const placed = useMemo(() => (story && context ? placeContext(context.boxes, placeCounts(story, story.research ?? null)) : null), [story, context])
   const noted = placed !== null && hasNotes(placed)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -218,6 +222,9 @@ export default function StoryPage() {
               Report an error
             </button>
           </p>
+
+          {/* The terms the story uses that a reader may not know, each checked against its own sources */}
+          <StoryGlossary entries={glossary} className="mt-10" />
 
           {/* The issue and episode this story was in */}
           <StoryAppearances appearances={appearances} className="mt-6" />

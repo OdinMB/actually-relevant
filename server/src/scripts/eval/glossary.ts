@@ -18,7 +18,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
-import { getLLMAtEffort } from '../../services/llm.js'
+import { createChatModel } from '../../services/llm.js'
 import { searchTavily, type TavilyResult } from '../../lib/tavily.js'
 import { findUnsupportedNumbers } from '../../lib/numbers.js'
 import { config } from '../../config.js'
@@ -53,9 +53,9 @@ interface TermNeed {
   accepts: string
 }
 
-const small = () => getLLMAtEffort('small', 'low')
-const medium = () => getLLMAtEffort('medium', 'low')
-const large = () => getLLMAtEffort('large', 'medium')
+const small = () => createChatModel({ name: config.llm.models.small.name, reasoningEffort: 'low' })
+const medium = () => createChatModel({ name: config.llm.models.medium.name, reasoningEffort: 'low' })
+const large = () => createChatModel({ name: config.llm.models.large.name, reasoningEffort: 'medium' })
 
 const norm = (s: string) =>
   s
@@ -92,7 +92,13 @@ function capitalizedPhrases(text: string): Set<string> {
     let run: string[] = []
     const flush = () => {
       while (run.length && STOP.has(run[0]!)) run.shift()
-      if (run.length) found.add(run.join(' ').replace(/[,;:.()"“”]+$/g, '').replace(/^[("“]+/, ''))
+      if (run.length)
+        found.add(
+          run
+            .join(' ')
+            .replace(/[,;:.()"“”]+$/g, '')
+            .replace(/^[("“]+/, ''),
+        )
       run = []
     }
     words.forEach((w, i) => {
@@ -128,7 +134,9 @@ const entrySchema = z.object({
   headword: z.string(),
   aliases: z
     .array(z.string())
-    .describe('Other ways news text names it, including abbreviations, exactly as they would appear in text. Leave out forms that commonly mean something else.'),
+    .describe(
+      'Other ways news text names it, including abbreviations, exactly as they would appear in text. Leave out forms that commonly mean something else.',
+    ),
   definition: z
     .array(z.object({ sentence: z.string(), sources: z.array(z.number()) }))
     .describe('2 to 4 plain sentences that stay true for years: what it is, how it works, why it matters. Each cites the numbered sources that state it.'),
@@ -152,7 +160,8 @@ const SENSE_PROMPT = `A news story's text is shown with glossary entries that ma
 const judgeSchema = z.object({ verdict: z.enum(['met', 'partly', 'not_met']), why: z.string() })
 const JUDGE_PROMPT = `A reader of a news story needed something explained. Glossary entries are shown beside the story. Decide whether the entries meet the need: "met" when what they say meets the acceptance rule; "partly" when they cover a real part of it; "not_met" otherwise. Judge only by what the entries say.`
 
-const withSchema = <S extends z.ZodTypeAny>(model: ReturnType<typeof small>, schema: S) => model.withStructuredOutput(schema)
+const withSchema = <S extends z.ZodTypeAny>(model: ReturnType<typeof small>, schema: S) =>
+  model.withStructuredOutput(schema) as unknown as { invoke: (messages: { role: string; content: string }[]) => Promise<z.infer<S>> }
 
 async function main() {
   const cap = installEvalCap(arg('cap'))
@@ -182,12 +191,17 @@ async function main() {
     const key = JSON.parse(readFileSync(join(KEYS_DIR, f), 'utf8')) as { slug: string; needs: { kind: string; need: string; accepts: string }[] }
     for (const n of key.needs.filter(n => n.kind === 'term')) needs.push({ slug: key.slug, need: n.need, accepts: n.accepts })
   }
-  console.log(`term needs: ${needs.length}; key stories in the DB: ${new Set(needs.map(n => n.slug)).size} of which found ${[...new Set(needs.map(n => n.slug))].filter(s => bySlug.has(s)).length}`)
+  console.log(
+    `term needs: ${needs.length}; key stories in the DB: ${new Set(needs.map(n => n.slug)).size} of which found ${[...new Set(needs.map(n => n.slug))].filter(s => bySlug.has(s)).length}`,
+  )
 
   // 1a
   const capCounts = new Map<string, number>()
   for (const s of stories) for (const p of capitalizedPhrases(s.text)) capCounts.set(p, (capCounts.get(p) ?? 0) + 1)
-  const capTop = [...capCounts.entries()].filter(([p]) => p.length > 2).sort((a, b) => b[1] - a[1]).slice(0, 50)
+  const capTop = [...capCounts.entries()]
+    .filter(([p]) => p.length > 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 50)
 
   // 1b
   const batches: Story[][] = []
@@ -197,7 +211,12 @@ async function main() {
     const answers = await pool(batches, 6, async batch => {
       const text = batch.map(s => `<story id="${s.id}">\n${s.text}\n</story>`).join('\n')
       try {
-        return (await m.invoke([{ role: 'system', content: TERMS_PROMPT }, { role: 'user', content: text }])).stories
+        return (
+          await m.invoke([
+            { role: 'system', content: TERMS_PROMPT },
+            { role: 'user', content: text },
+          ])
+        ).stories
       } catch (err) {
         console.log(`batch failed: ${(err as Error).message}`)
         return []
@@ -217,7 +236,12 @@ async function main() {
   const candidates = [...rawCounts.values()].sort((a, b) => b.ids.size - a.ids.size).slice(0, 250)
   const groups = await cached('1b-merge', async () => {
     const list = candidates.map(c => `${c.label} (${c.ids.size})`).join('\n')
-    return (await withSchema(medium(), mergeSchema).invoke([{ role: 'system', content: MERGE_PROMPT }, { role: 'user', content: list }])).groups
+    return (
+      await withSchema(medium(), mergeSchema).invoke([
+        { role: 'system', content: MERGE_PROMPT },
+        { role: 'user', content: list },
+      ])
+    ).groups
   })
   mark('1b merge')
   const labelToIds = new Map(candidates.map(c => [norm(c.label), c.ids]))
@@ -235,10 +259,21 @@ async function main() {
   const mapNeeds = async (name: string, terms: string[]) =>
     cached(name, async () => {
       const text = `Needs:\n${needs.map((n, i) => `${i}. ${n.need}`).join('\n')}\n\nHeadwords:\n${terms.join('\n')}`
-      return (await withSchema(large(), mapSchema).invoke([{ role: 'system', content: MAP_PROMPT }, { role: 'user', content: text }])).needs
+      return (
+        await withSchema(large(), mapSchema).invoke([
+          { role: 'system', content: MAP_PROMPT },
+          { role: 'user', content: text },
+        ])
+      ).needs
     })
-  const mapAuto = await mapNeeds('1-map-auto', autoTop.map(t => t.headword))
-  const mapCap = await mapNeeds('1-map-capitalized', capTop.map(([p]) => p))
+  const mapAuto = await mapNeeds(
+    '1-map-auto',
+    autoTop.map(t => t.headword),
+  )
+  const mapCap = await mapNeeds(
+    '1-map-capitalized',
+    capTop.map(([p]) => p),
+  )
   mark('1 map')
 
   // 2: 25 entries: the auto terms that meet a key need first, then by frequency
@@ -247,10 +282,13 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10)
   const entries = await cached('2-entries', async () =>
     pool(chosen, 4, async t => {
-      let results: TavilyResult[] = []
-      let credits = 0
+      let results: TavilyResult[]
+      let credits: number
       try {
-        const a = await searchTavily({ query: `what is ${t.headword}`, endDate: today, topic: 'general', depth: 'advanced', maxResults: 5 }, config.research.tavilyApiKey)
+        const a = await searchTavily(
+          { query: `what is ${t.headword}`, endDate: today, topic: 'general', depth: 'advanced', maxResults: 5 },
+          config.research.tavilyApiKey,
+        )
         results = a.results
         credits = a.credits
       } catch (err) {
@@ -262,10 +300,11 @@ async function main() {
           { role: 'system', content: ENTRY_PROMPT },
           { role: 'user', content: `Headword: ${t.headword}\nToday: ${today}\n\n${sources.join('\n\n')}` },
         ])
-        const lines = [...entry.definition.map(d => ({ ...d, part: 'definition' })), ...(entry.whereItStands ? [{ ...entry.whereItStands, part: 'stands' }] : [])]
-        const checkText = lines
-          .map((l, i) => `${i}. ${l.sentence}\n   cites: ${l.sources.join(', ')}`)
-          .join('\n')
+        const lines = [
+          ...entry.definition.map(d => ({ ...d, part: 'definition' })),
+          ...(entry.whereItStands ? [{ ...entry.whereItStands, part: 'stands' }] : []),
+        ]
+        const checkText = lines.map((l, i) => `${i}. ${l.sentence}\n   cites: ${l.sources.join(', ')}`).join('\n')
         const check = await withSchema(medium(), checkSchema).invoke([
           { role: 'system', content: CHECK_PROMPT },
           { role: 'user', content: `Sentences:\n${checkText}\n\nSources:\n${sources.join('\n\n')}` },
@@ -291,7 +330,11 @@ async function main() {
   const groupOf = new Map<string, string>()
   for (const g of merged) for (const m of g.members) groupOf.set(norm(m.replace(/\s*\(\d+\)$/, '')), norm(g.headword))
   const namedBy = (id: string) => new Set(((perStory as Record<string, string[]>)[id] ?? []).map(t => groupOf.get(norm(t)) ?? norm(t)))
-  const lookups = usable.map(e => ({ headword: e.headword, res: [e.headword, ...e.entry!.aliases].filter(a => a.length > 1).map(aliasRe), first: e.entry!.definition[0]?.sentence ?? '' }))
+  const lookups = usable.map(e => ({
+    headword: e.headword,
+    res: [e.headword, ...e.entry!.aliases].filter(a => a.length > 1).map(aliasRe),
+    first: e.entry!.definition[0]?.sentence ?? '',
+  }))
   const seenHead = new Set<string>()
   const uniqueLookups = lookups.filter(l => !seenHead.has(norm(l.headword)) && seenHead.add(norm(l.headword)))
   let byText = 0
@@ -309,13 +352,18 @@ async function main() {
       return { story: s, terms }
     })
     .filter(m => m.terms.length)
-  console.log(`lookup: ${matches.length} stories match at least one of ${uniqueLookups.length} entries (${byText} pairs by text, ${byNaming} more by the story's named terms)`)
+  console.log(
+    `lookup: ${matches.length} stories match at least one of ${uniqueLookups.length} entries (${byText} pairs by text, ${byNaming} more by the story's named terms)`,
+  )
   const senses = await cached('3-senses', async () =>
     Object.fromEntries(
       await pool(matches, 8, async m => {
         const text = `Story:\n${m.story.text}\n\nEntries:\n${m.terms.map(t => `- ${t.headword}: ${t.first}`).join('\n')}`
         try {
-          const a = await withSchema(getLLMAtEffort('small', 'medium'), senseSchema).invoke([{ role: 'system', content: SENSE_PROMPT }, { role: 'user', content: text }])
+          const a = await withSchema(createChatModel({ name: config.llm.models.small.name, reasoningEffort: 'medium' }), senseSchema).invoke([
+            { role: 'system', content: SENSE_PROMPT },
+            { role: 'user', content: text },
+          ])
           return [m.story.id, a.terms] as const
         } catch {
           return [m.story.id, []] as const
@@ -359,14 +407,25 @@ async function main() {
       if (v.verdict === 'helps') helpsBy.set(id, (helpsBy.get(id) ?? 0) + 1)
     }
   }
-  const entryRows = entries as { headword: string; error?: string; entry?: z.infer<typeof entrySchema>; check?: { verdict: string }[]; numbers?: string[][]; credits?: number }[]
+  const entryRows = entries as {
+    headword: string
+    error?: string
+    entry?: z.infer<typeof entrySchema>
+    check?: { verdict: string }[]
+    numbers?: string[][]
+    credits?: number
+  }[]
   const summary = {
     stories: stories.length,
     needs: needs.length,
     capTop: capTop.map(([p, n]) => ({ p, n })),
     capReach50: reach(capTop.map(([p]) => new Set(stories.filter(s => s.text.includes(p)).map(s => s.id)))),
     autoTop: autoTop.map(t => ({ headword: t.headword, stories: t.ids.size, members: t.members })),
-    autoReach: { top10: reach(autoTop.slice(0, 10).map(t => t.ids)), top25: reach(autoTop.slice(0, 25).map(t => t.ids)), top50: reach(autoTop.map(t => t.ids)) },
+    autoReach: {
+      top10: reach(autoTop.slice(0, 10).map(t => t.ids)),
+      top25: reach(autoTop.slice(0, 25).map(t => t.ids)),
+      top50: reach(autoTop.map(t => t.ids)),
+    },
     mapAuto: mapAuto.map(m => ({ need: needs[m.index]?.need, term: m.term })),
     mapCap: mapCap.map(m => ({ need: needs[m.index]?.need, term: m.term })),
     entries: entryRows.map(e => ({
@@ -381,12 +440,32 @@ async function main() {
     pairs,
     verdictCounts,
     storiesHelped: helpsBy.size,
-    judged: (judged as { need: string; verdict: string; attached: string[]; matched: string[] }[]).map(j => ({ need: j.need, verdict: j.verdict, attached: j.attached, matched: j.matched })),
+    judged: (judged as { need: string; verdict: string; attached: string[]; matched: string[] }[]).map(j => ({
+      need: j.need,
+      verdict: j.verdict,
+      attached: j.attached,
+      matched: j.matched,
+    })),
     costs,
     total: spent(),
   }
   writeFileSync(join(OUT, 'summary.json'), JSON.stringify(summary, null, 2))
-  console.log(JSON.stringify({ autoReach: summary.autoReach, capReach50: summary.capReach50, lookupStories: matches.length, pairs, verdictCounts, storiesHelped: helpsBy.size, costs, total: summary.total }, null, 2))
+  console.log(
+    JSON.stringify(
+      {
+        autoReach: summary.autoReach,
+        capReach50: summary.capReach50,
+        lookupStories: matches.length,
+        pairs,
+        verdictCounts,
+        storiesHelped: helpsBy.size,
+        costs,
+        total: summary.total,
+      },
+      null,
+      2,
+    ),
+  )
   cap.close()
 }
 

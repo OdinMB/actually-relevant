@@ -75,6 +75,10 @@ vi.mock('../hooks/usePublicStories', () => ({
   useStoryTimeline: () => ({ data: mockTimeline.current, isLoading: mockTimeline.isLoading, error: mockTimeline.error }),
 }))
 
+/** What useStoryGlossary answers: `{ entries }` in `current` (undefined while it loads or when it failed). */
+const mockGlossary = vi.hoisted(() => ({ current: undefined as unknown }))
+vi.mock('../hooks/usePublicGlossary', () => ({ useStoryGlossary: () => ({ data: mockGlossary.current }) }))
+
 // jsdom has no modal dialog support: opening and closing only toggle the `open` attribute here.
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
@@ -103,6 +107,7 @@ beforeEach(() => {
   mockTimeline.current = undefined
   mockTimeline.isLoading = false
   mockTimeline.error = null
+  mockGlossary.current = undefined
 })
 
 afterEach(() => {
@@ -905,6 +910,47 @@ describe('StoryPage researched format', () => {
       const { container } = renderStory(updated)
       expect(await axe(container)).toHaveNoViolations()
     })
+  })
+})
+
+describe('StoryPage glossary', () => {
+  const entry = {
+    slug: 'el-nino',
+    headword: 'El Niño',
+    sentences: [
+      { text: 'El Niño is a warming of the central Pacific.', sourceIds: ['S1'] },
+      { text: 'It recurs every few years.', sourceIds: ['S2'] },
+    ],
+    sources: [
+      { id: 'S1', url: 'https://noaa.example/enso', title: 'What is ENSO?', outlet: 'NOAA', date: null },
+      { id: 'S2', url: 'https://met.example/el-nino', title: 'El Niño explained', outlet: 'Met Office', date: null },
+    ],
+    checkedAt: '2026-10-02T00:00:00.000Z',
+    stories: 3,
+    timeline: { slug: 'el-nino-2026', title: 'The 2026 El Niño' },
+  }
+
+  it('shows nothing while the story has no entries or the glossary is off', () => {
+    renderStory(story)
+    expect(screen.queryByRole('heading', { name: 'Glossary' })).toBeNull()
+    mockGlossary.current = { entries: [] }
+    renderStory(story)
+    expect(screen.queryByRole('heading', { name: 'Glossary' })).toBeNull()
+  })
+
+  it('shows each entry after the body: the AI label, the checked sentences citing their sources, the timeline, and a link to its page', async () => {
+    mockGlossary.current = { entries: [entry] }
+    const { container } = renderStory(story)
+    const section = screen.getByRole('region', { name: 'Glossary' })
+    const card = within(section).getByRole('article', { name: 'El Niño' })
+    expect(within(card).getByRole('heading', { level: 3, name: 'El Niño' })).toHaveAttribute('data-ai-generated', 'headword')
+    expect(announcedText(within(card).getByText(/^Researched and written by/))).toBe('Researched and written by AI.')
+    expect(card.querySelector('[data-ai-generated="sentences"]')!.textContent).toBe('El Niño is a warming of the central Pacific.1 It recurs every few years.2')
+    expect(within(card).getByRole('link', { name: 'What is ENSO?' })).toHaveAttribute('href', 'https://noaa.example/enso')
+    expect(within(card).getByText('Checked Oct 2026 · Explains 3 stories')).toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'AI-generated The 2026 El Niño' })).toHaveAttribute('href', '/ongoing/el-nino-2026')
+    expect(within(card).getByRole('link', { name: /The stories it explains/ })).toHaveAttribute('href', '/glossary/el-nino')
+    expect(await axe(container)).toHaveNoViolations()
   })
 })
 

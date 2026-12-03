@@ -71,6 +71,17 @@ export const AI_DISCLOSURE_COPY = {
     lead: 'Timeline by',
     tail: ', from our stories.',
   },
+  /**
+   * A glossary entry's label, on its card beside a story and under its headword on `/glossary/<slug>`:
+   * "Researched and written by [AI]." PLACEHOLDER pending the owner's confirmation: it reuses the
+   * approved researched-story wording (researchedStoryLabel) on a new surface; no new wording was
+   * written. The link preview's description ends with the same line (GLOSSARY_AI_LABEL in
+   * server/src/lib/aiLabelCopy.ts); change both together once he confirms or rewords it.
+   */
+  glossaryLabel: {
+    lead: 'Researched and written by',
+    tail: '.',
+  },
   /** Header of the /embed iframe (widget.js carries the same line). */
   embedHeader: 'AI-generated headlines from Actually Relevant',
   /** Appended to the AI blurb that the share buttons prefill. */

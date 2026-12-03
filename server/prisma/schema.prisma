@@ -131,6 +131,8 @@ model Story {
   passBoxes              PassBox[]
   overviewEntries        OverviewEntry[]
   overviewDecisions      OverviewDecision[]
+  glossaryTerms          GlossaryStoryTerms?
+  glossaryMatches        GlossaryMatch[]
   createdAt              DateTime     @default(now()) @map("created_at")
   updatedAt              DateTime     @updatedAt @map("updated_at")
 
@@ -1124,6 +1126,121 @@ model OverviewDecision {
   @@index([storyId, kind])
   @@index([overviewId, createdAt])
   @@map("overview_decisions")
+}
+
+// --- Glossary of recurring terms (.context/glossary.md) ---
+
+/// A story's named terms, written once by the `build_glossary` job's naming part; `placedAt` is when its glossary matches were last looked for
+model GlossaryStoryTerms {
+  storyId  String    @id @map("story_id")
+  story    Story     @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  /// The terms as the model named them
+  terms    Json      @default("[]")
+  /// Their normalized keys (`glossaryKeys.ts`, `termKey`), in the same order
+  keys     Json      @default("[]")
+  model    String
+  namedAt  DateTime  @map("named_at")
+  placedAt DateTime? @map("placed_at")
+
+  @@index([placedAt])
+  @@map("glossary_story_terms")
+}
+
+/// One recurring term: the group of keys that mean the same thing (the merge call's), with its headword. At most one entry
+model GlossaryTerm {
+  id        String         @id @default(uuid())
+  headword  String
+  /// A name or topic nearly every reader knows: never gets an entry
+  household Boolean        @default(false)
+  createdAt DateTime       @default(now()) @map("created_at")
+  keys      GlossaryKey[]
+  entry     GlossaryEntry?
+
+  @@map("glossary_terms")
+}
+
+/// A normalized term key and the term it belongs to; a key belongs to one term at most
+model GlossaryKey {
+  key       String       @id
+  termId    String       @map("term_id")
+  term      GlossaryTerm @relation(fields: [termId], references: [id], onDelete: Cascade)
+  /// headword, merge (the merge call grouped it) or alias (the entry's own)
+  source    String
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  @@index([termId])
+  @@map("glossary_keys")
+}
+
+enum GlossaryEntryStatus {
+  /// Shown: at least two sentences passed the checks
+  active
+  /// Written, but fewer than two sentences passed: never shown, never written again
+  too_few
+  /// Rarely helps where it matches: no longer shown
+  retired
+  /// An editor removed it: never shown, never written again
+  removed
+}
+
+/// One AI-written entry, written once from one web search and checked sentence by sentence
+model GlossaryEntry {
+  id            String              @id @default(uuid())
+  termId        String              @unique @map("term_id")
+  term          GlossaryTerm        @relation(fields: [termId], references: [id], onDelete: Cascade)
+  /// Given when it is written active, never changed after
+  slug          String?             @unique
+  headword      String
+  /// Other ways text names it, as the writer gave them
+  aliases       Json                @default("[]")
+  /// The sentences readers see: [{ text, sourceIds }]
+  sentences     Json                @default("[]")
+  /// The sources the kept sentences cite: [{ id, url, title, outlet, date }]
+  sources       Json                @default("[]")
+  /// What the writing did: the search, the sources read, every sentence with its problems
+  record        Json                @default("{}")
+  status        GlossaryEntryStatus
+  writerModel   String              @map("writer_model")
+  checkModel    String              @map("check_model")
+  promptVersion String              @map("prompt_version")
+  costUsd       Float               @default(0) @map("cost_usd")
+  /// When it was written and checked against its sources
+  checkedAt     DateTime            @map("checked_at")
+  retiredAt     DateTime?           @map("retired_at")
+  removedAt     DateTime?           @map("removed_at")
+  removedBy     String?             @map("removed_by")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+  matches       GlossaryMatch[]
+
+  @@index([status])
+  @@map("glossary_entries")
+}
+
+enum GlossaryVerdict {
+  helps
+  passing
+  wrong_sense
+}
+
+/// One judged pair of an entry and a story: shown beside the story only when it helps and no editor removed it
+model GlossaryMatch {
+  id        String          @id @default(uuid())
+  entryId   String          @map("entry_id")
+  entry     GlossaryEntry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  storyId   String          @map("story_id")
+  story     Story           @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  verdict   GlossaryVerdict
+  /// text (the lookup found its name) or named (the story's named terms)
+  via       String
+  model     String
+  judgedAt  DateTime        @map("judged_at")
+  removedAt DateTime?       @map("removed_at")
+  removedBy String?         @map("removed_by")
+
+  @@unique([entryId, storyId])
+  @@index([storyId])
+  @@map("glossary_matches")
 }
 
 /// One row per show and ISO week whose Saturday publish slot found no weekly episode to publish: the claim that makes the missed-week alert go out once
