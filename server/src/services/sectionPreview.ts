@@ -28,6 +28,8 @@ const SECTION_LABELS = {
   podcast: { text: 'Podcast', badge: PREVIEW_IMAGE_AI_BADGE },
   // An ongoing story's title and timeline are AI-written (`OVERVIEW_AI_LABEL`)
   ongoing: { text: 'Ongoing story', badge: PREVIEW_IMAGE_AI_BADGE },
+  // A glossary entry is AI-written (`GLOSSARY_AI_LABEL`)
+  glossary: { text: 'Glossary', badge: PREVIEW_IMAGE_AI_BADGE },
 } as const satisfies Record<string, SectionLabel>
 
 export type ImageSection = keyof typeof SECTION_LABELS

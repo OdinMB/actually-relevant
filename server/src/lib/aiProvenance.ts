@@ -134,6 +134,25 @@ export function overviewAiMarker(o: { titleModel: string; standsModel: string | 
 }
 
 /**
+ * Fields of a glossary entry (`GET /api/glossary/:slug`, services/glossaryPublic.ts) with AI-generated
+ * content: its headword (the model's canonical form of the term), its `sentences` (written from one
+ * web search's facts and checked against them), and `storyList`, our stories' AI headlines and labels
+ * beside which an AI model judged it helps.
+ */
+export const AI_GENERATED_GLOSSARY_FIELDS = ['headword', 'sentences', 'storyList'] as const
+
+export interface AiGeneratedGlossaryMarker {
+  fields: (typeof AI_GENERATED_GLOSSARY_FIELDS)[number][]
+  /** The model that wrote the entry, as recorded with it. */
+  models: string[]
+  digitalSourceType: typeof IPTC_TRAINED_ALGORITHMIC_MEDIA
+}
+
+export function glossaryAiMarker(writerModel: string): AiGeneratedGlossaryMarker {
+  return { fields: [...AI_GENERATED_GLOSSARY_FIELDS], models: [writerModel], digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA }
+}
+
+/**
  * Fields of a public podcast episode (`GET /api/podcast`) whose content an AI model generated: the
  * written title and summary, and the voiced audio and its transcript. Every episode carries all of
  * them, so the marker lists them all; openapi.test.ts checks each is described as AI-generated.

@@ -33,6 +33,8 @@ export const RESUMABLE_JOBS: ReadonlySet<string> = new Set([
   'research_pass',
   // Takes only published stories with no settling link decision, each written in one transaction
   'link_overviews',
+  // Names only unnamed stories, writes only terms with no entry, judges only pairs not judged yet
+  'build_glossary',
   // A chain resumes from the step it was cut off in when that step is resumable, else after it, so a
   // cut-off send, post or publish is never repeated (chains.ts startStep)
   'intake_chain',

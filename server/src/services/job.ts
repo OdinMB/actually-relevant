@@ -10,6 +10,7 @@ import { SWITCHED_OFF_BY } from '../jobs/jobEnableChecks.js'
 import { emptyUsage, type RunUsage } from '../lib/runUsage.js'
 import { forgetOverviewLinks } from './overviewCaches.js'
 import { LINK_OVERVIEWS_JOB, forgetOverviewStep } from './overviewQueue.js'
+import { BUILD_GLOSSARY_JOB, forgetGlossarySwitch } from './glossarySwitch.js'
 
 /**
  * Every job with its running state: a run in this process, or a live lease held by any process. The
@@ -52,6 +53,7 @@ export async function updateJob(jobName: string, data: Parameters<typeof writeJo
   const result = await writeJob(jobName, data)
   if (jobName === LINK_OVERVIEWS_JOB && data.enabled !== undefined) forgetOverviewStep()
   if (data.enabled === false && jobName === LINK_OVERVIEWS_JOB) forgetOverviewLinks()
+  if (jobName === BUILD_GLOSSARY_JOB && data.enabled !== undefined) forgetGlossarySwitch(data.enabled === false)
   return result
 }
 

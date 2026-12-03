@@ -15,6 +15,7 @@ import { pagePreviewRouter } from './pagePreview.js'
 import { sectionImageRouter } from './sectionImages.js'
 import newslettersRouter from './newsletters.js'
 import overviewsRouter from './overviews.js'
+import glossaryRouter from './glossary.js'
 import feedFaviconRouter from './feedFavicon.js'
 import sourceFaviconRouter from './sourceFavicon.js'
 
@@ -50,5 +51,6 @@ router.use('/docs', docsRouter)
 router.use('/feedback', feedbackRouter)
 router.use('/newsletters', newslettersRouter)
 router.use('/overviews', overviewsRouter)
+router.use('/glossary', glossaryRouter)
 
 export default router

@@ -38,6 +38,8 @@ const PodcastPage = lazy(() => import('./pages/PodcastPage'))
 const PodcastTranscriptPage = lazy(() => import('./pages/PodcastTranscriptPage'))
 const OverviewsIndexPage = lazy(() => import('./pages/OverviewsIndexPage'))
 const OverviewPage = lazy(() => import('./pages/OverviewPage'))
+const GlossaryIndexPage = lazy(() => import('./pages/GlossaryIndexPage'))
+const GlossaryPage = lazy(() => import('./pages/GlossaryPage'))
 const FeedbackPagePublic = lazy(() => import('./pages/FeedbackPage'))
 const ThankYouPage = lazy(() => import('./pages/ThankYouPage'))
 const UpliftingPage = lazy(() => import('./pages/UpliftingPage'))
@@ -60,6 +62,7 @@ const JobsPage = lazy(() => import('./pages/admin/JobsPage'))
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'))
 const ClustersPage = lazy(() => import('./pages/admin/ClustersPage'))
 const OverviewsPage = lazy(() => import('./pages/admin/OverviewsPage'))
+const GlossaryAdminPage = lazy(() => import('./pages/admin/GlossaryAdminPage'))
 const OverviewDetailPage = lazy(() => import('./pages/admin/OverviewDetailPage'))
 const BlueskyPage = lazy(() => import('./pages/admin/BlueskyPage'))
 const MastodonPage = lazy(() => import('./pages/admin/MastodonPage'))
@@ -340,6 +343,23 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           </LazyPage>
         }
       />
+      {/* The glossary: not prerendered, "not found" while it is switched off or shows no entry (.context/glossary.md, "Public") */}
+      <Route
+        path="/glossary"
+        element={
+          <LazyPage>
+            <GlossaryIndexPage />
+          </LazyPage>
+        }
+      />
+      <Route
+        path="/glossary/:slug"
+        element={
+          <LazyPage>
+            <GlossaryPage />
+          </LazyPage>
+        }
+      />
       <Route
         path="/feedback"
         element={
@@ -415,6 +435,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
       <Route path="clusters" element={<ClustersPage />} />
       <Route path="overviews" element={<OverviewsPage />} />
       <Route path="overviews/:id" element={<OverviewDetailPage />} />
+      <Route path="glossary" element={<GlossaryAdminPage />} />
       <Route path="bluesky" element={<BlueskyPage />} />
       <Route path="mastodon" element={<MastodonPage />} />
       <Route path="users" element={<UsersPage />} />

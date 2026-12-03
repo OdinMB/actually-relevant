@@ -8,8 +8,9 @@
  */
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
-import { OVERVIEW_AI_LABEL, PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX } from '../lib/aiLabelCopy.js'
+import { GLOSSARY_AI_LABEL, OVERVIEW_AI_LABEL, PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX } from '../lib/aiLabelCopy.js'
 import { publicOverviewHead } from './overviewPublic.js'
+import { publicGlossaryHead } from './glossaryPublic.js'
 import type { PreviewedSection } from '../lib/linkPreviewPaths.js'
 import { SITE_NAME, type LinkPreview, type PreviewTarget } from './linkPreview.js'
 import { findStoryLinkPreview } from './storyPreview.js'
@@ -131,6 +132,27 @@ async function overviewPreview(slug: string): Promise<LinkPreview | null> {
   }
 }
 
+// --- A glossary entry, /glossary/<slug> (GlossaryPage.tsx), only while it is shown ---
+
+/** The page's title as its Helmet sets it, its first sentence then the AI label as the description, and the glossary image with the "AI" badge. */
+async function glossaryPreview(slug: string): Promise<LinkPreview | null> {
+  const g = await publicGlossaryHead(slug)
+  if (!g) return null
+  const title = `${g.headword}: glossary - ${SITE_NAME}`
+  // The first sentence cut so the 160-character cut never reaches the label
+  const room = 158 - GLOSSARY_AI_LABEL.length
+  const first = g.first.length > room ? `${g.first.slice(0, room - 1).trimEnd()}…` : g.first
+  return {
+    documentTitle: title,
+    title,
+    description: `${first} ${GLOSSARY_AI_LABEL}`,
+    url: `${config.siteUrl}/glossary/${encodeURIComponent(slug)}`,
+    canonical: true,
+    type: 'article',
+    image: sectionImage('glossary'),
+  }
+}
+
 // --- The table ---
 
 interface PagePreview {
@@ -148,6 +170,7 @@ const PAGES: Record<PreviewedSection, PagePreview> = {
   podcast: { keyOf: rest => (rest.length === 2 && rest[1] === 'transcript' ? (rest[0] ?? null) : null), find: podcastTranscriptPreview },
   issues: { keyOf: onlySegment, find: topicPreview },
   ongoing: { keyOf: onlySegment, find: overviewPreview },
+  glossary: { keyOf: onlySegment, find: glossaryPreview },
 }
 
 function decodeSegment(segment: string): string | null {

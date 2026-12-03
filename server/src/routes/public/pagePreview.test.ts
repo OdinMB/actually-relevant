@@ -23,8 +23,12 @@ vi.mock('../../services/overviewPublic.js', async importOriginal => {
   return { ...actual, publicOverviewHead: vi.fn(actual.publicOverviewHead) }
 })
 
+// The glossary's read, null unless a test shows an entry (its switch, the job row, is read in glossaryPublic.db.test.ts)
+vi.mock('../../services/glossaryPublic.js', () => ({ publicGlossaryHead: vi.fn(async () => null) }))
+
 const { storyPageRouter } = await import('./storyPreview.js')
 const { publicOverviewHead } = await import('../../services/overviewPublic.js')
+const { publicGlossaryHead } = await import('../../services/glossaryPublic.js')
 const { pagePreviewRouter } = await import('./pagePreview.js')
 const { default: publicRouter } = await import('./index.js')
 const { _resetStoryPreviewCaches } = await import('../../services/storyPreview.js')
@@ -390,6 +394,31 @@ describe('ongoing story pages', () => {
   it('returns the unchanged shell while overviews are switched off, or for a deeper path', async () => {
     expect((await request(app).get('/api/page/ongoing/ebola-in-ituri')).text).toBe(SHELL)
     expect((await request(app).get('/api/page/ongoing/ebola-in-ituri/more')).text).toBe(SHELL)
+  })
+})
+
+describe('glossary entry pages', () => {
+  it("previews a shown entry as GlossaryPage's Helmet sets it, its first sentence then the AI label, with the glossary image", async () => {
+    vi.mocked(publicGlossaryHead).mockResolvedValueOnce({ headword: 'Ebola', first: 'Ebola is a viral disease that spreads through bodily fluids.' })
+    const html = (await request(app).get('/api/page/glossary/ebola')).text
+    expect(html).toContain('<title>Ebola: glossary - Actually Relevant</title>')
+    expect(html).toContain(meta('name', 'description', 'Ebola is a viral disease that spreads through bodily fluids. Researched and written by AI.'))
+    expect(html).toContain(`<link data-rh="true" rel="canonical" href="${config.siteUrl}/glossary/ebola" />`)
+    expect(html).toContain(meta('property', 'og:image', `${config.apiUrl}/api/section-images/glossary.png`))
+    expect(vi.mocked(publicGlossaryHead)).toHaveBeenCalledWith('ebola')
+  })
+
+  it('cuts a long first sentence so the description still ends with the AI label', async () => {
+    vi.mocked(publicGlossaryHead).mockResolvedValueOnce({ headword: 'Ebola', first: 'word '.repeat(60).trim() })
+    const html = (await request(app).get('/api/page/glossary/ebola')).text
+    const description = html.match(/name="description" content="([^"]*)"/)![1]!
+    expect(description.length).toBeLessThanOrEqual(160)
+    expect(description.endsWith('… Researched and written by AI.')).toBe(true)
+  })
+
+  it('returns the unchanged shell for an entry not shown, or for a deeper path', async () => {
+    expect((await request(app).get('/api/page/glossary/ebola')).text).toBe(SHELL)
+    expect((await request(app).get('/api/page/glossary/ebola/more')).text).toBe(SHELL)
   })
 })
 

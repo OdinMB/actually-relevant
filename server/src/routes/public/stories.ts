@@ -3,6 +3,7 @@ import * as storyService from '../../services/story.js'
 import { getStoryAppearances } from '../../services/storyAppearances.js'
 import { getStoryContext } from '../../services/storyContextView.js'
 import { storyTimeline } from '../../services/overviewPublic.js'
+import { servedStoryGlossary } from '../../services/glossaryPublic.js'
 import { validateQuery } from '../../middleware/validate.js'
 import { searchLimiter } from '../../middleware/rateLimit.js'
 import { failsWith } from '../../middleware/routeErrors.js'
@@ -77,6 +78,14 @@ router.get('/:slug/timeline', failsWith('Failed to fetch story timeline'), async
   const timeline = await storyTimeline(req.params.slug!)
   res.set('Cache-Control', 'public, max-age=60')
   res.json({ timeline })
+})
+
+// The glossary entries shown beside the story (.context/glossary.md, "Public"); a site route, not in
+// the OpenAPI contract, as the timeline above. Empty while the glossary is off
+router.get('/:slug/glossary', failsWith('Failed to fetch story glossary'), async (req, res) => {
+  const glossary = await servedStoryGlossary(req.params.slug!)
+  res.set('Cache-Control', 'public, max-age=60')
+  res.json(glossary)
 })
 
 router.get('/:slug', failsWith('Failed to fetch story'), async (req, res) => {

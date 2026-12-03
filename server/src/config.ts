@@ -628,6 +628,59 @@ export const config = {
       recenterCheck: 'large' as const,
     },
   },
+  /** The glossary of recurring terms, the `build_glossary` step (.context/glossary.md). */
+  glossary: {
+    /** Stories named per call, and named per run at most (the backfill drains at this pace, oldest first). */
+    namingBatch: 12,
+    namingPerRun: 600,
+    /** Terms named in this many stories or more go to the merge call; at most `mergeKeysPerCall` a call, `mergeCallsPerRun` calls a run, and the `mergeHeadwords` most frequent headwords shown. */
+    mergeMinStories: 2,
+    mergeKeysPerCall: 150,
+    mergeCallsPerRun: 4,
+    mergeHeadwords: 600,
+    /** An entry is written once a term's stories reach `entryMinStories` within `entryWindowDays` (the owner's of 2026-12-03). */
+    entryMinStories: 3,
+    entryWindowDays: 90,
+    /** Entries written per run at most: about $0.03 each, so a run spends about $1.20 at most on them. */
+    entriesPerRun: 40,
+    /** The web search's sources read per entry, and the facts each may give. */
+    sourcesPerEntry: 4,
+    factsPerSource: 6,
+    /** An entry is shown only when at least this many of its sentences pass the checks. */
+    minSentences: 2,
+    /** "Helps" calls per run at most; a story with no candidate costs nothing and is not counted. */
+    placementCallsPerRun: 800,
+    /** Entries beside one story at most, and calls in flight at once. */
+    maxPerStory: 3,
+    concurrency: 4,
+    /** An entry judged in at least `retireMinJudged` stories with "helps" in under `retireHelpsShare` of them retires. */
+    retireMinJudged: 12,
+    retireHelpsShare: 0.2,
+    /** An entry links the public ongoing story that holds at least this many of the stories it helps. */
+    timelineMinStories: 3,
+    /** Stories an entry's page lists, newest first. */
+    pageStories: 20,
+    /** How long the job's enabled flag, an entry's page and the list are kept in memory. */
+    stepOnCacheSeconds: 30,
+    pageCacheSeconds: 60,
+    listCacheSeconds: 300,
+    /** The step records the failed-items notice when more than `jobs.failureShare.share` of a run's entries or calls failed technically, from this many on. */
+    failedItemsMin: 5,
+    tiers: {
+      naming: 'small' as const,
+      merge: 'medium' as const,
+      extract: 'small' as const,
+      entry: 'large' as const,
+      check: 'small' as const,
+      helps: 'small' as const,
+    },
+    /** The measured efforts (2026-12-02): naming and merge at low, the strict "helps" call at medium. */
+    efforts: {
+      naming: 'low' as const,
+      merge: 'low' as const,
+      helps: 'medium' as const,
+    },
+  },
   embedding: {
     model: process.env.EMBEDDING_MODEL || 'text-embedding-3-small',
     // Changing dimensions requires a DB migration to alter the vector(1536) column and rebuild the index

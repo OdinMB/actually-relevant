@@ -306,6 +306,11 @@ services:
       - type: rewrite
         source: /ongoing/*
         destination: https://api.actuallyrelevant.news/api/page/ongoing/*
+      # A glossary entry's page; while the glossary is switched off no page has a preview, and the
+      # shell comes back unchanged (.context/glossary.md, "Public")
+      - type: rewrite
+        source: /glossary/*
+        destination: https://api.actuallyrelevant.news/api/page/glossary/*
       # SPA catch-all, last: the remaining client routes get dist/index.html and the client router.
       - type: rewrite
         source: /*

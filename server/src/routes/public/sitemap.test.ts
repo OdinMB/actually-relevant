@@ -30,6 +30,8 @@ vi.mock('../../services/overviewPublic.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../services/overviewPublic.js')>()
   return { ...actual, publicOverviewList: vi.fn(actual.publicOverviewList) }
 })
+// The glossary's list, empty unless a test shows entries (its switch is read in glossaryPublic.db.test.ts)
+vi.mock('../../services/glossaryPublic.js', () => ({ publicGlossarySitemap: vi.fn(async () => []) }))
 vi.mock('../../services/crawler.js', () => ({
   crawlFeed: vi.fn(),
   crawlAllDueFeeds: vi.fn(),
@@ -40,6 +42,7 @@ const { default: app } = await import('../../app.js')
 const { sitemapCache } = await import('./sitemap.js')
 const { isEditionOpen } = await import('../../services/podcastEdition.js')
 const { publicOverviewList } = await import('../../services/overviewPublic.js')
+const { publicGlossarySitemap } = await import('../../services/glossaryPublic.js')
 
 const publishedStories = [
   { slug: 'ai-breakthrough-2024', datePublished: new Date('2024-06-15') },
@@ -75,6 +78,24 @@ describe('GET /api/sitemap.xml', () => {
     expect(res.text).toContain('<loc>https://actuallyrelevant.news/ongoing</loc>')
     expect(res.text).toContain(
       '<loc>https://actuallyrelevant.news/ongoing/ebola-in-ituri</loc>\n    <lastmod>2026-11-18</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>',
+    )
+  })
+
+  it('lists no glossary page while no entry is shown', async () => {
+    mockPrisma.story.findMany.mockResolvedValue([])
+    const res = await request(app).get('/api/sitemap.xml')
+    expect(res.text).not.toContain('/glossary')
+  })
+
+  it('lists the /glossary index and each shown entry, dated by its check', async () => {
+    mockPrisma.story.findMany.mockResolvedValue([])
+    vi.mocked(publicGlossarySitemap).mockResolvedValueOnce([{ slug: 'ebola', checkedAt: new Date('2026-12-01T10:00:00Z') }])
+
+    const res = await request(app).get('/api/sitemap.xml')
+
+    expect(res.text).toContain('<loc>https://actuallyrelevant.news/glossary</loc>')
+    expect(res.text).toContain(
+      '<loc>https://actuallyrelevant.news/glossary/ebola</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.5</priority>',
     )
   })
 

@@ -196,6 +196,16 @@ export const PREVIEW_IMAGE_AI_BADGE = 'AI'
  */
 export const OVERVIEW_AI_LABEL = 'Timeline by AI, from our stories.'
 
+/**
+ * A glossary entry's AI label (`/glossary/<slug>`), here for its link preview's description
+ * (`services/pagePreviews.ts`), after the entry's first sentence; the page shows the same words with
+ * the badge (`AI_DISCLOSURE_COPY.glossaryLabel` in client/src/components/ai/aiDisclosureCopy.ts).
+ * PLACEHOLDER pending the owner's confirmation: it reuses the approved researched-story label
+ * ("Researched and written by [AI].") on a new surface; no new wording was written. Replace it here
+ * and in the client together, and note his word and the date, once he confirms or rewords it.
+ */
+export const GLOSSARY_AI_LABEL = 'Researched and written by AI.'
+
 /** Carousel: pixel footer on every slide, the post text line, and the alt-text prefix. */
 export const CAROUSEL_COPY = {
   slideFooter: 'actuallyrelevant.news · AI-generated',

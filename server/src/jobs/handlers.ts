@@ -7,6 +7,7 @@ import { runPublishStories } from './publishStories.js'
 import { owesPublishedStories, runBuildStoryContext } from './buildStoryContext.js'
 import { runResearchPassJob } from './researchPass.js'
 import { runLinkOverviewsJob } from './linkOverviews.js'
+import { runBuildGlossaryJob } from './buildGlossary.js'
 import { runBlueskyUpdateMetrics } from './blueskyUpdateMetrics.js'
 import { runGenerateNewsletter, runGenerateUpliftingNewsletter } from './generateNewsletter.js'
 import { runPublishNewsletter, runPublishUpliftingNewsletter } from './publishNewsletter.js'
@@ -37,6 +38,10 @@ export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   research_pass: runResearchPassJob,
   // Seeded disabled; its enabling is refused only while its eval gate is closed (services/overviewGate.ts)
   link_overviews: () => runLinkOverviewsJob(),
+  // Seeded disabled; a run does nothing while it is (the owner enables it on the Jobs page)
+  build_glossary: async () => {
+    await runBuildGlossaryJob()
+  },
   social_auto_post: runSocialAutoPost,
   bluesky_update_metrics: runBlueskyUpdateMetrics,
   generate_newsletter: runGenerateNewsletter,
@@ -99,6 +104,7 @@ export const JOB_PIPELINE_ORDER: readonly string[] = [
   'build_story_context',
   'research_pass',
   'link_overviews',
+  'build_glossary',
   'social_auto_post',
   'bluesky_update_metrics',
   'mastodon_update_metrics',
