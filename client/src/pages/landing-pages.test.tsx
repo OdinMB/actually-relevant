@@ -97,6 +97,18 @@ describe('MethodologyPage', () => {
     expect(updates).toContain('If an update fails its checks, the story stays as it was.')
   })
 
+  it('names the Background section after the updates paragraph (owner-approved wording 2026-12-03)', () => {
+    renderPage(<MethodologyPage />)
+    const background = (
+      screen.getByRole('heading', { name: 'Researched Stories' }).nextElementSibling?.nextElementSibling?.nextElementSibling?.nextElementSibling?.textContent ??
+      ''
+    ).replace(/\s+/g, ' ')
+    expect(background).toBe(
+      'Some researched stories also carry a short Background section: up to three explanations of a term, a comparison or an earlier event the story ' +
+        'relies on, written by AI from the same checked sources, showing only sentences those sources back up.',
+    )
+  })
+
   describe('ongoing stories', () => {
     afterEach(() => {
       ongoing.on = false

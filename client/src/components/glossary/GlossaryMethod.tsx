@@ -5,7 +5,7 @@ import { AI_DISCLOSURE_COPY } from '../ai/aiDisclosureCopy'
  * The methodology page's "Glossary" section (`.context/glossary.md`, "Public"). It describes what the
  * `build_glossary` step does, so it shows only while the glossary is switched on (`useGlossaryOn`,
  * never while prerendering): switching the step on needs no change here. The label it quotes is
- * `AI_DISCLOSURE_COPY.glossaryLabel`. Wording pending owner approval (2026-12-03).
+ * `AI_DISCLOSURE_COPY.glossaryLabel`. Owner-approved wording, 2026-12-03.
  */
 export default function GlossaryMethod() {
   if (!useGlossaryOn()) return null
