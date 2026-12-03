@@ -6,6 +6,7 @@ import { buildBreadcrumbSchema } from '../lib/structured-data'
 import StructuredData from '../components/StructuredData'
 import LandingCta from '../components/LandingCta'
 import OngoingStoriesMethod from '../components/overview/OngoingStoriesMethod'
+import GlossaryMethod from '../components/glossary/GlossaryMethod'
 import ChevronIcon from '../components/icons/ChevronIcon'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { useSources } from '../hooks/useSources'
@@ -255,6 +256,9 @@ export default function MethodologyPage() {
 
           {/* Ongoing Stories: shown only while overviews are switched on, so their switch needs no change here */}
           <OngoingStoriesMethod />
+
+          {/* Glossary: shown only while the glossary is switched on (wording pending owner approval) */}
+          <GlossaryMethod />
 
           {/* What We Don't Do */}
           <h2 className="section-heading mt-10">What We Don't Do</h2>

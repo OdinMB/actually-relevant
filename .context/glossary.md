@@ -48,6 +48,7 @@ The failure share counts entry sentences drafted and dropped by the checks (`rec
 - These are site routes, not in the OpenAPI contract, as the story's `/context` and `/timeline`. Kept in memory 60 s (list) and 300 s (page and story entries), emptied as The switch says and after an editor's removal; a placement that shows an entry or a retirement empties them too.
 - **SEO**: neither page is prerendered or in `shared/routes.json`. The sitemap lists `/glossary` while any entry is shown and each shown entry's page (`lastmod` its check). Link previews: `/glossary/*` rewrites to `/api/page/glossary/*` (`render.yaml`, `linkPreviewPaths.ts`, `pagePreviews.ts`), with the "Glossary" section image and its "AI" badge (`.context/seo.md`).
 - **AI label**: "Researched and written by [AI]." on every card and page, the researched-story label, confirmed by the owner for this surface on 2026-12-03 (`.context/ai-transparency.md`, row 19).
+- **Methodology**: a "Glossary" section after "Ongoing Stories" (`GlossaryMethod.tsx`), shown only while the glossary is on (`useGlossaryOn`, the index's `on`; never while prerendering), so switching it on needs no change there. Its wording is a draft pending the owner's approval (row 19).
 
 ## Admin
 
