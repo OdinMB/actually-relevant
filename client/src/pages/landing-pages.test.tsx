@@ -27,6 +27,10 @@ vi.mock('../hooks/useSources', () => ({
 const ongoing = vi.hoisted(() => ({ on: false }))
 vi.mock('../hooks/usePublicOverviews', () => ({ useOngoingOn: () => ongoing.on }))
 
+// Whether the glossary is switched on: the methodology's section on it shows only then
+const glossary = vi.hoisted(() => ({ on: false }))
+vi.mock('../hooks/usePublicGlossary', () => ({ useGlossaryOn: () => glossary.on }))
+
 function renderPage(component: React.ReactElement) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -93,6 +97,18 @@ describe('MethodologyPage', () => {
     expect(updates).toContain('If an update fails its checks, the story stays as it was.')
   })
 
+  it('names the Background section after the updates paragraph (owner-approved wording 2026-12-03)', () => {
+    renderPage(<MethodologyPage />)
+    const background = (
+      screen.getByRole('heading', { name: 'Researched Stories' }).nextElementSibling?.nextElementSibling?.nextElementSibling?.nextElementSibling?.textContent ??
+      ''
+    ).replace(/\s+/g, ' ')
+    expect(background).toBe(
+      'Some researched stories also carry a short Background section: up to three explanations of a term, a comparison or an earlier event the story ' +
+        'relies on, written by AI from the same checked sources, showing only sentences those sources back up.',
+    )
+  })
+
   describe('ongoing stories', () => {
     afterEach(() => {
       ongoing.on = false
@@ -113,6 +129,31 @@ describe('MethodologyPage', () => {
       const section = heading.nextElementSibling!.nextElementSibling!
       expect(section.textContent!.replace(/\s+/g, ' ')).toContain(`carry the label "${lead} AI${tail}"`)
       expect(within(section as HTMLElement).getByRole('link')).toHaveAttribute('href', '/ongoing')
+    })
+  })
+
+  describe('the glossary', () => {
+    afterEach(() => {
+      glossary.on = false
+      ongoing.on = false
+    })
+
+    it('says nothing about it while it is switched off', () => {
+      renderPage(<MethodologyPage />)
+      expect(screen.queryByRole('heading', { name: 'Glossary' })).toBeNull()
+    })
+
+    it('explains it after ongoing stories while it is on, quoting the label its entries show', () => {
+      glossary.on = true
+      ongoing.on = true
+      const { container } = renderPage(<MethodologyPage />)
+      const heading = screen.getByRole('heading', { name: 'Glossary' })
+      expect(container.querySelector('#ongoing-stories')!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const { lead, tail } = AI_DISCLOSURE_COPY.glossaryLabel
+      expect(heading.nextElementSibling!.textContent!.replace(/\s+/g, ' ')).toBe(
+        'Some stories come with short explanations of terms that keep coming up in the news. AI writes them from reliable sources, and we show only ' +
+          `sentences those sources back up. Each one carries the label "${lead} AI${tail}"`,
+      )
     })
   })
 })
