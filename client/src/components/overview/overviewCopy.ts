@@ -65,6 +65,33 @@ export function statusLine(o: Pick<PublicOverviewHead, 'status' | 'since' | 'clo
 /** "12 stories", "1 story". */
 export const storyCount = (n: number): string => `${n} ${n === 1 ? 'story' : 'stories'}`
 
+/**
+ * Whether a development's AI title carries the "AI" badge wherever an ongoing element shows it
+ * (`OngoingTitleText`). The owner's decisions of 2026-12-02 keep it (`.context/ai-transparency.md`,
+ * row 17); the round-3 mockups drop it, which waits for the owner's confirmation: flipping it is this
+ * line and row 17.
+ */
+export const OVERVIEW_TITLE_BADGE: boolean = true
+
+const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const SHORT_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+
+/** "Nov 14" (UTC). */
+export const shortDay = (iso: string): string => SHORT_DAY.format(new Date(iso))
+
+/** "20 new": a leader card's count of stories in six weeks, in the area's color. */
+export const newCount = (n: number): string => `${n} new`
+
+/** "in 6 weeks · 92 stories since May": the rest of a leader card's line after its `newCount`. */
+export const newLine = (o: Pick<PublicOverviewHead, 'stories' | 'since'>): string =>
+  `in 6 weeks · ${storyCount(o.stories)} since ${SHORT_MONTH.format(new Date(o.since))}`
+
+/** "4 stories · latest Nov 14" (before a card's "· 2 new"); "4 stories · quiet since Nov 14" for one that is not open. */
+export function cardMeta(o: Pick<PublicOverviewHead, 'stories' | 'lastEntryAt' | 'status'>): string {
+  if (!o.lastEntryAt) return storyCount(o.stories)
+  return `${storyCount(o.stories)} · ${o.status === 'open' ? 'latest' : 'quiet since'} ${shortDay(o.lastEntryAt)}`
+}
+
 /** "12 stories · last change Nov 18, 2026". */
 export function countLine(o: Pick<PublicOverviewHead, 'stories' | 'lastChange'>): string {
   return `${storyCount(o.stories)} · last change ${dayOf(o.lastChange)}`

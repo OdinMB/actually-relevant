@@ -7,10 +7,11 @@ import { HeroSkeleton, IssueSectionSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
 import { loadStateOf } from '../lib/loadState'
 import type { PublicIssue } from '../lib/api'
-import type { HomepageOngoing, PublicStory } from '@shared/types'
-import { SectionOngoingCard } from '../components/overview/SectionOngoingCard'
-import { ongoingForSection } from '../lib/section-ongoing'
-import { getCategoryColor } from '../lib/category-colors'
+import type { PublicStory } from '@shared/types'
+import { OngoingEntryCard } from '../components/overview/OngoingEntryCard'
+import { MoreOngoingList } from '../components/overview/MoreOngoingList'
+import { homepageOngoingBlock, type HomepageOngoingBlock } from '../lib/ongoing-blocks'
+import { getCategoryColor, sectionSlugOf } from '../lib/category-colors'
 import { getCategoryPattern } from '../lib/category-patterns'
 import { parsePoints, stripPrefix, limitSentences } from '../lib/parse-points'
 import { markdownToPlainText } from '../lib/plainText'
@@ -38,8 +39,8 @@ export type FeedHeadingLevel = 1 | 2
 const HEADING_TAGS = { 1: 'h1', 2: 'h2' } as const
 
 function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel: FeedHeadingLevel }) {
-  const issueSlug = story.issue?.slug ?? story.feed?.issue?.slug ?? 'general-news'
-  const Pattern = getCategoryPattern(issueSlug)
+  // A sub-area's story takes its section's pattern, as its card does
+  const Pattern = getCategoryPattern(sectionSlugOf(story.issue ?? story.feed?.issue))
   const dateStr = story.datePublished ? formatDate(story.datePublished) : null
   const Heading = HEADING_TAGS[headingLevel]
 
@@ -123,13 +124,16 @@ function IssueSection({
   divider,
   quoteVariantIndex,
   flushTop = false,
-  ongoing = [],
+  ongoing = null,
 }: {
   issue: PublicIssue
   /** What the section shows, the hero already taken out (`mixHomepageSections`) */
   stories: PublicStory[]
-  /** The ongoing stories its card names (`ongoingForSection`); none, no card. The card takes the last compact slot */
-  ongoing?: HomepageOngoing[]
+  /**
+   * Its ongoing block (`homepageOngoingBlock`): the card, which takes the last compact slot, and the
+   * list under the section's grid; null, neither
+   */
+  ongoing?: HomepageOngoingBlock | null
   /** What the pull quote below the section is drawn from */
   quoteStories: PublicStory[]
   layout: LayoutVariant
@@ -140,8 +144,9 @@ function IssueSection({
 }) {
   const [featured, ...rest] = stories
   if (!featured) return null
+  const colors = getCategoryColor(issue.slug)
   // The ongoing card stands in for the last compact story, so the section keeps its size
-  const card = ongoing.length > 0 ? <SectionOngoingCard key="ongoing" ongoing={ongoing} section={issue.slug} /> : null
+  const card = ongoing ? <OngoingEntryCard key="ongoing" ongoing={ongoing.card} color={colors} /> : null
   const compacts = card ? 2 : 3
 
   return (
@@ -205,6 +210,8 @@ function IssueSection({
               )}
             </div>
           )}
+
+          {ongoing && <MoreOngoingList ongoing={ongoing.more} total={ongoing.total} sectionName={issue.name} color={colors} />}
         </div>
       </section>
 
@@ -323,6 +330,8 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
   // Only the sections this mix gives stories; layouts, dividers and banners count these
   const sections = mixHomepageSections(sortedIssues, storiesByIssueBuckets, 7, positivity, heroStory?.id ?? null)
   const showsStories = heroStory !== null || sections.length > 0
+  // The ongoing blocks' "busiest" and their strips count by the reader's clock
+  const now = new Date()
   // "No stories published yet" only when the API answered with none, never when it did not answer
   const hasPublishedStories = sortedIssues.some(issue => {
     const buckets = storiesByIssueBuckets[issue.slug]
@@ -369,7 +378,7 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
                     divider={divider}
                     quoteVariantIndex={currentQuoteIdx}
                     flushTop={idx === 0}
-                    ongoing={ongoingForSection(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null)}
+                    ongoing={homepageOngoingBlock(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null, now)}
                   />
                 )
               })

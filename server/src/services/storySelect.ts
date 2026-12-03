@@ -27,8 +27,9 @@ export const PUBLIC_STORY_SELECT = {
   antifactors: true,
   // Served as `sources` (`withSources`, services/storySources.ts), never as stored
   sourceSummary: true,
+  // With its parent, the homepage section a sub-area belongs to, whose color and pattern the site shows
   issue: {
-    select: { name: true, slug: true },
+    select: { name: true, slug: true, parent: { select: { name: true, slug: true } } },
   },
   feed: {
     select: {
@@ -36,7 +37,7 @@ export const PUBLIC_STORY_SELECT = {
       title: true,
       displayTitle: true,
       issue: {
-        select: { name: true, slug: true },
+        select: { name: true, slug: true, parent: { select: { name: true, slug: true } } },
       },
     },
   },

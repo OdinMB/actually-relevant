@@ -22,10 +22,20 @@ function aiField(details: string): string {
 
 // --- Reusable schemas ---
 
+const parentIssueRefSchema = z
+  .object({
+    name: z.string().openapi({ example: 'Existential Threats' }),
+    slug: z.string().openapi({ example: 'existential-threats' }),
+  })
+  .openapi({ ref: 'ParentIssueRef' })
+
 const issueRefSchema = z
   .object({
     name: z.string().openapi({ example: 'Planet & Climate' }),
     slug: z.string().openapi({ example: 'planet-climate' }),
+    parent: parentIssueRefSchema.nullable().openapi({
+      description: "The issue's parent: the top-level issue (homepage section) a sub-area belongs to. Null for a top-level issue.",
+    }),
   })
   .openapi({ ref: 'IssueRef' })
 
@@ -37,6 +47,25 @@ const feedRefSchema = z
     issue: issueRefSchema.nullable(),
   })
   .openapi({ ref: 'FeedRef' })
+
+const overviewActivitySchema = z
+  .object({
+    earlier: z.number().int().min(0).openapi({ description: 'How many of its published stories came out before the window.', example: 12 }),
+    stories: z
+      .array(
+        z.object({
+          datePublished: z.string().datetime(),
+          turningPoint: z.boolean().openapi({
+            description: aiField('Whether the story is a turning point of the ongoing story, as an AI model marked it (an editor may change it).'),
+          }),
+        }),
+      )
+      .openapi({ description: `Its published stories of the last ${config.overviews.activityDays} days, oldest first.` }),
+  })
+  .openapi({
+    ref: 'OverviewActivity',
+    description: `When the stories of an ongoing story came out: those of the last ${config.overviews.activityDays} days, and how many before them.`,
+  })
 
 const overviewRefSchema = z
   .object({
@@ -51,6 +80,7 @@ const overviewRefSchema = z
       description: 'How many published stories the ongoing story holds, this one included (the count its page gives).',
       example: 30,
     }),
+    activity: overviewActivitySchema,
   })
   .openapi({ ref: 'OverviewRef' })
 
@@ -281,8 +311,16 @@ const homepageOngoingSchema = z
     lastEntryAt: z.string().datetime().nullable().openapi({ description: 'When its newest story was published.' }),
     latestTone: z.enum(['uplifting', 'calm', 'negative']).nullable().openapi({
       description:
-        "Its newest story's tone: `negative` is frustrating or scary. The homepage's only-uplifting mix shows only those whose newest story is uplifting.",
+        "Its newest story's tone: `negative` is frustrating or scary. The homepage's mood dial shows it at the balanced mix, and at any other position only when this tone is one the position shows stories of; a null tone only at the balanced mix.",
     }),
+    activity: overviewActivitySchema,
+    latest: z
+      .object({
+        slug: z.string().openapi({ description: 'Its page: `/stories/<slug>`.', example: 'ebola-vaccine-trial-starts' }),
+        title: z.string().openapi({ description: aiField('Headline of the story, written by an AI model.'), example: 'Ebola vaccine trial starts in Ituri' }),
+        datePublished: z.string().datetime(),
+      })
+      .openapi({ description: 'Its newest published story.' }),
   })
   .openapi({ ref: 'HomepageOngoing' })
 
@@ -292,7 +330,7 @@ const homepageResponseSchema = z
     storiesByIssue: z.record(z.string(), emotionBucketSchema),
     ongoing: z.array(homepageOngoingSchema).openapi({
       description:
-        'Open ongoing stories (developments followed across our stories) per homepage section, the most recently changed first, up to six a section; empty while ongoing stories are switched off.',
+        'Every open ongoing story (a development followed across our stories) of each homepage section, the most recently changed first; empty while ongoing stories are switched off.',
     }),
   })
   .openapi({ ref: 'HomepageResponse' })

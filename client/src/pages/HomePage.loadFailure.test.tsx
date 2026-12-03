@@ -26,8 +26,13 @@ const ISSUES = [
 ]
 const noStories = { uplifting: [], calm: [], negative: [] }
 
-const lead = makeStory({ id: 'lead', slug: 'lead', title: 'Lead headline', issue: { id: 'i1', name: 'Human Development', slug: 'human-development' } })
-const second = makeStory({ id: 'second', slug: 'second', title: 'Second headline', issue: { id: 'i1', name: 'Human Development', slug: 'human-development' } })
+const lead = makeStory({ id: 'lead', slug: 'lead', title: 'Lead headline', issue: { name: 'Human Development', slug: 'human-development', parent: null } })
+const second = makeStory({
+  id: 'second',
+  slug: 'second',
+  title: 'Second headline',
+  issue: { name: 'Human Development', slug: 'human-development', parent: null },
+})
 const WITH_STORIES = {
   issues: ISSUES,
   storiesByIssue: { 'human-development': { ...noStories, calm: [lead, second] }, 'planet-climate': noStories },

@@ -23,8 +23,8 @@ export function makeStory(overrides: Partial<PublicStory> = {}): PublicStory {
     relevanceReasons: null,
     relevanceSummary: 'AI relevance summary.',
     antifactors: null,
-    issue: { id: 'issue-1', name: 'Planet & Climate', slug: 'planet-climate' },
-    feed: { id: 'feed-1', title: 'Example Feed', displayTitle: null, issue: { name: 'Planet & Climate', slug: 'planet-climate' } },
+    issue: { name: 'Planet & Climate', slug: 'planet-climate', parent: null },
+    feed: { id: 'feed-1', title: 'Example Feed', displayTitle: null, issue: { name: 'Planet & Climate', slug: 'planet-climate', parent: null } },
     ...overrides,
   } as PublicStory
 }

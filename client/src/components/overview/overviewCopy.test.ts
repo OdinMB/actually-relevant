@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countLine, overviewHead, OVERVIEW_LABEL_TEXT, roleLine, statusLine } from './overviewCopy'
+import { cardMeta, countLine, newCount, newLine, overviewHead, OVERVIEW_LABEL_TEXT, roleLine, shortDay, statusLine } from './overviewCopy'
 
 const head = { status: 'open' as const, since: '2026-03-04T08:00:00.000Z', closedAt: null, closedReason: null, lastEntryAt: '2026-11-18T08:00:00.000Z' }
 
@@ -22,6 +22,23 @@ describe('countLine', () => {
   it('counts the stories and names the last change', () => {
     expect(countLine({ stories: 12, lastChange: '2026-11-18T08:00:00.000Z' })).toBe('12 stories · last change Nov 18, 2026')
     expect(countLine({ stories: 1, lastChange: '2026-11-18T08:00:00.000Z' })).toBe('1 story · last change Nov 18, 2026')
+  })
+})
+
+describe('the card lines', () => {
+  it("writes a leader's line after its count of new stories", () => {
+    expect(newCount(20)).toBe('20 new')
+    expect(newLine({ stories: 92, since: '2026-05-17T08:00:00.000Z' })).toBe('in 6 weeks · 92 stories since May')
+  })
+
+  it("names an open development's latest story, and since when one that is not open is quiet", () => {
+    expect(cardMeta({ stories: 4, status: 'open', lastEntryAt: '2026-11-14T08:00:00.000Z' })).toBe('4 stories · latest Nov 14')
+    expect(cardMeta({ stories: 1, status: 'quiet', lastEntryAt: '2026-08-02T08:00:00.000Z' })).toBe('1 story · quiet since Aug 2')
+    expect(cardMeta({ stories: 3, status: 'closed', lastEntryAt: null })).toBe('3 stories')
+  })
+
+  it('writes a short day by UTC', () => {
+    expect(shortDay('2026-11-30T23:30:00.000Z')).toBe('Nov 30')
   })
 })
 

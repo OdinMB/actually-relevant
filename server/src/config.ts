@@ -579,6 +579,8 @@ export const config = {
     maxDoingSentences: 2,
     /** `GET /api/overviews` (the layout's "Ongoing" switch and the `/ongoing` index): kept this long in memory, and as the browser's max-age. */
     listCacheSeconds: 300,
+    /** The window of an overview's `activity` (services/overviewActivity.ts), the site's activity strip: its stories of this many days back, the rest only counted. */
+    activityDays: 183,
     /** `GET /api/overviews/:slug`: a public overview's page, kept this long in memory and as the browser's max-age (a 404 is never cached). */
     pageCacheSeconds: 60,
     /** Whether the step is on (`overviewStepOn`), kept this long in memory so public reads add no query each; a switch change forgets it at once. */

@@ -81,6 +81,23 @@ export function getCategoryColor(issueSlug: string): CategoryColor {
   return CATEGORY_COLORS[issueSlug] ?? DEFAULT_COLOR
 }
 
+/** An issue as a story names it: its slug and, for a sub-area, its parent. */
+type SectionIssue = { slug: string; parent?: { slug: string } | null } | null | undefined
+
+/**
+ * The homepage section an issue belongs to, whose color and pattern it shows: its parent's slug for a
+ * sub-area (Existential Threats' "Artificial Intelligence" is red, not the general pink), its own for a
+ * top-level issue, `general-news` without one.
+ */
+export function sectionSlugOf(issue: SectionIssue): string {
+  return issue?.parent?.slug ?? issue?.slug ?? 'general-news'
+}
+
+/** The color of the section an issue belongs to (`sectionSlugOf`). */
+export function sectionColor(issue: SectionIssue): CategoryColor {
+  return getCategoryColor(sectionSlugOf(issue))
+}
+
 /** Convert a hex color like '#fbbf24' to 'rgba(251,191,36,alpha)' */
 export function hexToRgba(hex: string, alpha: number): string {
   const r = parseInt(hex.slice(1, 3), 16)

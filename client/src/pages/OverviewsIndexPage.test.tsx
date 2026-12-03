@@ -1,10 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
-import type { PublicOverviewHead } from '@shared/types'
 import { announcedText } from '../test/stories'
+import { activityAt, listItem } from '../test/overviews'
 
 const mockApi = vi.hoisted(() => ({ overviews: { list: vi.fn(), get: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -14,19 +15,8 @@ vi.mock('../lib/api', async importOriginal => ({
 
 import OverviewsIndexPage from './OverviewsIndexPage'
 
-const head = (slug: string, title: string, overrides: Partial<PublicOverviewHead> = {}): PublicOverviewHead => ({
-  slug,
-  title,
-  area: { name: 'Human Development', slug: 'human-development' },
-  status: 'open',
-  closedReason: null,
-  closedAt: null,
-  since: '2026-10-01T08:00:00.000Z',
-  lastEntryAt: '2026-11-10T08:00:00.000Z',
-  lastChange: '2026-11-10T08:00:00.000Z',
-  stories: 4,
-  ...overrides,
-})
+const NOW = new Date('2026-12-03T12:00:00.000Z')
+const HUMAN = { name: 'Human Development', slug: 'human-development' }
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -41,26 +31,86 @@ function renderPage() {
   )
 }
 
+const section = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('section') as HTMLElement
+
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('OverviewsIndexPage', () => {
-  it('lists the public ongoing stories in the order the API gives, the most recently changed first, each AI title linking its page', async () => {
+  it('leads with the busiest open developments, groups the other open ones by area and lists the rest as gone quiet', async () => {
     mockApi.overviews.list.mockResolvedValue({
       on: true,
-      overviews: [head('ebola-in-ituri', 'Ebola in Ituri'), head('sudan-ceasefire', 'Sudan ceasefire talks', { status: 'quiet', area: null, stories: 1 })],
+      overviews: [
+        listItem('ebola', { title: 'Ebola in Ituri', area: HUMAN, section: HUMAN, activity: activityAt(NOW, [1, 2, 3, 9]) }),
+        listItem('floods', { title: 'Floods in Pakistan', activity: activityAt(NOW, [4]) }),
+        listItem('ceasefire', { title: 'Sudan ceasefire talks', activity: activityAt(NOW, [80, 120]) }),
+        listItem('heat', { title: 'European heat records', status: 'quiet', lastEntryAt: '2026-08-14T08:00:00.000Z' }),
+      ],
     })
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Ongoing Stories' })).toBeInTheDocument()
-    const titles = screen.getAllByRole('heading', { level: 2 })
-    expect(titles.map(t => announcedText(t))).toEqual(['AI-generated Ebola in Ituri', 'AI-generated Sudan ceasefire talks'])
-    expect(titles.every(t => t.getAttribute('data-ai-generated') === 'title')).toBe(true)
-    expect(screen.getByRole('link', { name: 'AI-generated Ebola in Ituri' })).toHaveAttribute('href', '/ongoing/ebola-in-ituri')
-    expect(screen.getByText('Ongoing story · since October 2026 · Human Development')).toBeInTheDocument()
-    expect(screen.getByText('No new reporting since Nov 10, 2026')).toBeInTheDocument()
-    expect(screen.getByText('1 story · last change Nov 10, 2026')).toBeInTheDocument()
+
+    const leaders = within(section('Most active now')).getAllByRole('heading', { level: 3 })
+    expect(leaders.map(h => announcedText(h))).toEqual(['AI-generated Ebola in Ituri', 'AI-generated Floods in Pakistan'])
+    expect(within(section('Most active now')).getByText('4 new')).toBeInTheDocument()
+
+    const developing = section('Also developing')
+    expect(within(developing).getByText('1 development in 1 issue area')).toBeInTheDocument()
+    expect(within(developing).getByRole('link', { name: /Sudan ceasefire talks/ })).toHaveAttribute('href', '/ongoing/ceasefire')
+
+    expect(within(section('Gone quiet')).getByRole('link', { name: /European heat records/ })).toHaveAttribute('href', '/ongoing/heat')
     await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://actuallyrelevant.news/ongoing'))
+  })
+
+  it('marks every AI-written title, each the link to its page', async () => {
+    mockApi.overviews.list.mockResolvedValue({
+      on: true,
+      overviews: [
+        listItem('ebola', { title: 'Ebola in Ituri', activity: activityAt(NOW, [1]) }),
+        listItem('heat', { title: 'European heat records', status: 'closed', closedReason: 'faded' }),
+      ],
+    })
+    renderPage()
+    const link = await screen.findByRole('link', { name: /Ebola in Ituri/ })
+
+    expect(link).toHaveAttribute('href', '/ongoing/ebola')
+    const titles = Array.from(document.querySelectorAll('[data-ai-generated="title"]')).map(t => announcedText(t))
+    expect(titles).toEqual(expect.arrayContaining(['AI-generated Ebola in Ituri', 'AI-generated European heat records', 'AI-generated Latest of ebola']))
+    expect(document.querySelectorAll('[data-ai-generated="overview"]').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('has no "Most active now" when no open development has a story in six weeks', async () => {
+    mockApi.overviews.list.mockResolvedValue({
+      on: true,
+      overviews: [listItem('ceasefire', { title: 'Sudan ceasefire talks', activity: activityAt(NOW, [60]) })],
+    })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Developing' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Most active now' })).toBeNull()
+  })
+
+  it('shows a phone two cards of an area and the rest behind its "more" button', async () => {
+    const quietFor = (slug: string) => listItem(slug, { title: `Story ${slug}`, activity: activityAt(NOW, [70]) })
+    mockApi.overviews.list.mockResolvedValue({ on: true, overviews: ['a', 'b', 'c', 'd'].map(quietFor) })
+    renderPage()
+    const more = await screen.findByRole('button', { name: /2 more in Planet & Climate/ })
+    const cards = within(section('Developing')).getAllByRole('listitem')
+    expect(cards.map(c => c.classList.contains('hidden'))).toEqual([false, false, true, true])
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    expect(document.getElementById(more.getAttribute('aria-controls') ?? '')).toContainElement(cards[3] ?? null)
+
+    await userEvent.click(more)
+
+    expect(more).toHaveAttribute('aria-expanded', 'true')
+    expect(more).toHaveAccessibleName(/Show fewer in Planet & Climate/)
+    expect(cards.some(c => c.classList.contains('hidden'))).toBe(false)
   })
 
   it('says so when none is public right now', async () => {

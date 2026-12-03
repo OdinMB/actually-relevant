@@ -20,10 +20,14 @@ import { relatedCandidate, relatedNeedsRanking, relatedSource, type RelatedRow }
 
 const log = createLogger('story')
 
-/** A source story's LLM-ranked related story ids (`displayCount` of them, best first). */
+/**
+ * A source story's LLM-ranked related story ids (`displayCount` of them, best first), and the rest of
+ * the cosine candidates in cosine order (`backups`), which fill a slot a ranked story leaves.
+ */
 interface RelatedEntry {
   sourceId: string
   ids: string[]
+  backups: string[]
 }
 
 // Per source slug. Every read re-checks that the source and each related story are still published,
@@ -43,7 +47,9 @@ export function forgetRelatedStories(storyIds: string[]): void {
 /**
  * Related stories for a published story: the cosine-nearest published stories, re-ranked by a
  * small-tier model and cached per slug (`.context/embeddings.md`). Concurrent misses for a slug share
- * one computation (one LLM call); only the published ones of the cached ids are returned.
+ * one computation (one LLM call). Of the cached ids only the published ones are returned, and none in
+ * the source's own ongoing story (its timeline already lists them); a slot either leaves goes to the
+ * next backup, in cosine order, that passes the same rules. Membership is read fresh on every request.
  */
 export async function getRelatedStories(slug: string, limit: number = config.relatedStories.displayCount) {
   const entry = await cached(
@@ -54,23 +60,21 @@ export async function getRelatedStories(slug: string, limit: number = config.rel
   )
   if (!entry || entry.ids.length === 0) return []
 
-  // One query checks the source is still published and fetches the published related stories
+  // One query checks the source is still published and fetches the published related stories and backups
   const rows = await prisma.story.findMany({
-    where: { id: { in: [entry.sourceId, ...entry.ids] }, status: 'published' },
+    where: { id: { in: [entry.sourceId, ...entry.ids, ...entry.backups] }, status: 'published' },
     select: PUBLIC_STORY_SELECT,
   })
   const storyMap = new Map(rows.map(s => [s.id, s]))
-  if (!storyMap.has(entry.sourceId)) {
+  const sourceRow = storyMap.get(entry.sourceId)
+  if (!sourceRow) {
     relatedCache.invalidate(slug)
     return []
   }
   // The ids are cached, the stories and their `overview` field read fresh
-  return withPublicFields(
-    entry.ids
-      .map(id => storyMap.get(id))
-      .filter((s): s is NonNullable<typeof s> => s != null)
-      .slice(0, limit),
-  )
+  const [source, ...candidates] = await withPublicFields([sourceRow, ...[...entry.ids, ...entry.backups].flatMap(id => storyMap.get(id) ?? [])])
+  const own = source?.overview?.slug
+  return candidates.filter(s => !own || s.overview?.slug !== own).slice(0, Math.min(limit, entry.ids.length))
 }
 
 /** Steps 2-5 of getRelatedStories: null when no published story with an embedding has this slug. */
@@ -98,7 +102,7 @@ async function rankRelatedStories(slug: string): Promise<RelatedEntry | null> {
     ORDER BY e.embedding <=> (SELECT embedding FROM story_embeddings WHERE story_id = ${source.id})
     LIMIT ${candidateCount}
   `)
-  if (candidates.length === 0) return { sourceId: source.id, ids: [] }
+  if (candidates.length === 0) return { sourceId: source.id, ids: [], backups: [] }
 
   // 4. If we have fewer candidates than needed, skip LLM and return all
   let selectedIds: string[]
@@ -133,5 +137,6 @@ async function rankRelatedStories(slug: string): Promise<RelatedEntry | null> {
     }
   }
 
-  return { sourceId: source.id, ids: selectedIds }
+  const selected = new Set(selectedIds)
+  return { sourceId: source.id, ids: selectedIds, backups: candidates.map(c => c.id).filter(id => !selected.has(id)) }
 }

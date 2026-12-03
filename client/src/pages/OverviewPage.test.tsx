@@ -40,6 +40,7 @@ const OVERVIEW: PublicOverview = {
   slug: 'ebola-in-ituri',
   title: 'Ebola in Ituri',
   area: { name: 'Human Development', slug: 'human-development' },
+  section: { name: 'Human Development', slug: 'human-development' },
   status: 'open',
   closedReason: null,
   closedAt: null,

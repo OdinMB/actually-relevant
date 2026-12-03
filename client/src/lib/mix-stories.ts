@@ -1,6 +1,6 @@
 // The mix rule here is copied in client/public/widget.js and server/src/lib/feedMix.ts: change all
 // three together (.context/public-website.md, "Widgets and the Mood Dial").
-import type { PublicStory } from '@shared/types'
+import type { OverviewTone, PublicStory } from '@shared/types'
 
 export interface StoryBuckets {
   uplifting: PublicStory[]
@@ -136,6 +136,22 @@ export function positivityToEmotionTags(positivity: number): string[] | undefine
     default:
       return undefined
   }
+}
+
+/** The emotion tags a development's latest tone stands for. */
+const TONE_TAGS: Record<OverviewTone, readonly string[]> = { uplifting: ['uplifting'], calm: ['calm'], negative: ['frustrating', 'scary'] }
+
+/**
+ * Whether the homepage and issue pages show an ongoing story at this dial position (the owner's rule
+ * of 2026-12-03, "same as stories"): always at the balanced mix; elsewhere only when its newest
+ * story's tone is one the position shows stories of (`positivityToEmotionTags`). A story without a
+ * tone shows only at the balanced mix, as untagged stories drop out of the mix. Strips and `/ongoing`
+ * are not filtered.
+ */
+export function ongoingShowsAt(latestTone: OverviewTone | null, positivity: number): boolean {
+  const tags = positivityToEmotionTags(positivity)
+  if (!tags) return true
+  return latestTone !== null && TONE_TAGS[latestTone].some(tag => tags.includes(tag))
 }
 
 function byDateDesc(a: PublicStory, b: PublicStory): number {

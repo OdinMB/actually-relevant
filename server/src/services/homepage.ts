@@ -8,7 +8,7 @@ import { withAiGeneratedMarker, type AiStoryText } from '../lib/aiProvenance.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { RefreshingValue } from '../lib/refreshingValue.js'
 import * as issueService from './issue.js'
-import { homepageOngoing } from './overviewPublic.js'
+import { homepageOngoing } from './overviewPublicList.js'
 import { getHomepageData } from './publicStories.js'
 
 // Issue slugs in display order for homepage
