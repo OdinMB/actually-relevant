@@ -6,6 +6,7 @@ import { buildBreadcrumbSchema } from '../lib/structured-data'
 import StructuredData from '../components/StructuredData'
 import LandingCta from '../components/LandingCta'
 import OngoingStoriesMethod from '../components/overview/OngoingStoriesMethod'
+import GlossaryMethod from '../components/glossary/GlossaryMethod'
 import ChevronIcon from '../components/icons/ChevronIcon'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { useSources } from '../hooks/useSources'
@@ -251,10 +252,18 @@ export default function MethodologyPage() {
             fact and checked again against its source, and a line that fails is left out. When no specific line passes, the note only says that details were
             brought up to date. If an update fails its checks, the story stays as it was.
           </p>
+          {/* Background (owner-approved wording, 2026-12-03) */}
+          <p>
+            Some researched stories also carry a short Background section: up to three explanations of a term, a comparison or an earlier event the story relies
+            on, written by AI from the same checked sources, showing only sentences those sources back up.
+          </p>
           {/* The context-cards paragraph goes here when build_story_context is switched on (.context/story-context.md, "Before switching on") */}
 
           {/* Ongoing Stories: shown only while overviews are switched on, so their switch needs no change here */}
           <OngoingStoriesMethod />
+
+          {/* Glossary: shown only while the glossary is switched on (wording pending owner approval) */}
+          <GlossaryMethod />
 
           {/* What We Don't Do */}
           <h2 className="section-heading mt-10">What We Don't Do</h2>

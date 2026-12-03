@@ -12,7 +12,7 @@ import { EMOTION_TAGS } from '../schemas/llm.js'
 import type { Draft } from '../schemas/research.js'
 import { quotedSentence } from './readerQuotes.js'
 import { draftItems, LABELS } from './researchChecks.js'
-import type { Citation, CitedText, ResearchedSource, ResearchedStory } from './researchedStory.js'
+import type { Citation, CitedText, ResearchedBackgroundItem, ResearchedSource, ResearchedStory } from './researchedStory.js'
 import type { ArticleText } from './researchPipeline.js'
 import type { Article, ArticleVersionData, Pool, VersionChange, VersionFields } from './researchPool.js'
 import { researchedValues, type SwappedValues } from './researchSwap.js'
@@ -194,6 +194,28 @@ export function withFrozen(next: ResearchedStory, old: ResearchedStory, frozen: 
     ...story,
     quoteSourceId: next.quoteSourceId,
     sources: [...listed.filter(s => s.origin === 'original'), ...listed.filter(s => s.origin === 'source'), ...listed.filter(s => s.origin === 'earlier')],
+  }
+}
+
+/**
+ * The version's projection with its Background section (`buildBackground`'s items and sources, under
+ * the pool's ids): each source id the projection gives another source is cited under a new id, as a
+ * rewritten section's is (`sourceRenames`), and each source the items cite is listed, the original
+ * first and our earlier stories last. Empty items replace any section the projection held.
+ */
+export function withBackground(research: ResearchedStory, built: { background: ResearchedBackgroundItem[]; sources: ResearchedSource[] }): ResearchedStory {
+  const renamed = sourceRenames(built, research)
+  const background = built.background.map(b => ({ ...b, ...renameCited(b, renamed) }))
+  const known = new Map(research.sources.map(s => [s.id, s]))
+  for (const s of built.sources) {
+    const id = renamed.get(s.id) ?? s.id
+    if (!known.has(id)) known.set(id, { ...s, id })
+  }
+  const all = [...known.values()]
+  return {
+    ...research,
+    sources: [...all.filter(s => s.origin === 'original'), ...all.filter(s => s.origin === 'source'), ...all.filter(s => s.origin === 'earlier')],
+    background,
   }
 }
 

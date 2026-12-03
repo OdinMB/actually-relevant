@@ -96,6 +96,8 @@ const version = (number: number, passId: string | null): ArticleVersionData => (
     quoteSourceId: null,
     sources: [],
   },
+  // Version 1 kept a Background item; a later one wrote none
+  background: number === 1 ? [{ subject: 'Peat', kind: 'term', sentences: [{ text: 'Peat is soaked plant matter.', factIds: ['S1F2'] }] }] : null,
   article: {
     titleLabel: 'Label',
     title: `Title v${number}`,

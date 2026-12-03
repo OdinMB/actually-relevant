@@ -883,6 +883,8 @@ model ArticleVersion {
   changes          Json          @default("[]")
   /// The Update readers see, with its citations; null for a first or legacy version
   note             Json?
+  /// The Background items the pass kept, each sentence with its cited pool facts ([{ subject, kind, sentences: [{ text, factIds }] }]); null when none was written (legacy, before 2026-12-03, or a failed step)
+  background       Json?
   createdAt        DateTime      @default(now()) @map("created_at")
 
   @@unique([storyId, number])

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   aliasMatchers,
+  coveredByEntry,
   dueTerms,
   keptSentences,
   matchesText,
@@ -191,5 +192,18 @@ describe('uniqueSlug', () => {
   it('slugs the headword, numbering it when taken', () => {
     expect(uniqueSlug('El Niño', new Set())).toBe('el-nino')
     expect(uniqueSlug('El Niño', new Set(['el-nino', 'el-nino-2']))).toBe('el-nino-3')
+  })
+})
+
+describe('coveredByEntry', () => {
+  it('matches a subject with the same key as a name, or one naming the entry', () => {
+    expect(coveredByEntry('the Autonomous weapons', ['autonomous weapon'])).toBe(true)
+    expect(coveredByEntry('Bundibugyo virus outbreaks', ['Ebola', 'Bundibugyo virus'])).toBe(true)
+    expect(coveredByEntry('What AMR means', ['antimicrobial resistance', 'AMR'])).toBe(true)
+  })
+
+  it('leaves a subject the entry does not name', () => {
+    expect(coveredByEntry('NATO Articles 4 and 5', ['NATO Article 5'])).toBe(false)
+    expect(coveredByEntry('Indonesia’s 2015 fire season', ['peat'])).toBe(false)
   })
 })

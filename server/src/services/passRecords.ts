@@ -9,6 +9,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client'
 import { z } from 'zod'
 import { utcDay } from '../lib/days.js'
+import { BACKGROUND_KINDS } from '../schemas/background.js'
 import { APPROX, CREDITED_KINDS, VALIDITY, isContextSlot } from '../schemas/storyContext.js'
 import { researchedStorySchema, citedTextSchema } from './researchedStory.js'
 import type { ResearchDb } from './researchInput.js'
@@ -294,10 +295,22 @@ const changesSchema = z
   )
   .catch([])
 
+/** A version's stored Background items; null when none were stored or they no longer read. */
+const backgroundSchema = z
+  .array(
+    z.object({
+      subject: z.string(),
+      kind: z.enum(BACKGROUND_KINDS),
+      sentences: z.array(z.object({ text: z.string(), factIds: z.array(z.string()) })),
+    }),
+  )
+  .nullable()
+  .catch(null)
+
 const VERSION_COLUMNS = Prisma.sql`v.id, v.number, v.kind::text AS kind, v.status::text AS status, v.pass_id AS "passId", v.title,
   v.title_label AS "titleLabel", v.summary, v.marketing_blurb AS "marketingBlurb", v.quote, v.quote_attribution AS "quoteAttribution",
   v.relevance_reasons AS "relevanceReasons", v.antifactors, v.emotion_tag::text AS "emotionTag", v.research, v.draft, v.changes, v.note,
-  v.created_at AS "createdAt"`
+  v.background, v.created_at AS "createdAt"`
 
 interface VersionRow {
   id: string
@@ -318,6 +331,7 @@ interface VersionRow {
   draft: unknown
   changes: unknown
   note: unknown
+  background: unknown
   createdAt: Date
 }
 
@@ -349,6 +363,7 @@ function versionFromRow(row: VersionRow): StoredVersion | null {
     article: article?.success ? article.data : null,
     changes: changesSchema.parse(row.changes) as VersionChange[],
     note: note?.success ? note.data : null,
+    background: backgroundSchema.parse(row.background ?? null),
     createdAt: row.createdAt,
   }
 }

@@ -40,6 +40,7 @@ The failure share counts entry sentences drafted and dropped by the checks (`rec
 
 `services/glossaryPublic.ts`, SELECT only. An entry is shown while the glossary is on, it is `active`, and it has at least one `helps` match not removed on a published story (`SHOWN_ENTRY_WHERE`).
 
+- **A researched story's Background** (`.context/research-passes.md`, "Background") leaves out a `term` item that one of the entries beside the story explains (`coveredByEntry`: the same key as the headword or an alias, or one of them in the item's subject), read from the same cache as the entries (`servedStoryGlossaryNames`), so the entry shows instead. The aliases stay on the server.
 - **Beside a story**: `GET /api/stories/:slug/glossary`, at most 3 entries, most widely shown first; the story page shows them after the body (`StoryGlossary`): headword, the AI label, the sentences with their source numbers, the sources, "Checked Dec 2026 · Explains N stories", the ongoing story's timeline, and a link to the entry's page. Not waited for: the cards sit below the text.
 - **`/glossary`**: `GET /api/glossary`, every entry shown by headword. "Page Not Found" (`noindex`) while off or while no entry is shown.
 - **`/glossary/<slug>`**: `GET /api/glossary/:slug` (404 with `no-store` when not shown), the entry plus its 20 newest stories and the `aiGenerated` marker (`headword`, `sentences`, `storyList`; the writer model).
@@ -47,6 +48,7 @@ The failure share counts entry sentences drafted and dropped by the checks (`rec
 - These are site routes, not in the OpenAPI contract, as the story's `/context` and `/timeline`. Kept in memory 60 s (list) and 300 s (page and story entries), emptied as The switch says and after an editor's removal; a placement that shows an entry or a retirement empties them too.
 - **SEO**: neither page is prerendered or in `shared/routes.json`. The sitemap lists `/glossary` while any entry is shown and each shown entry's page (`lastmod` its check). Link previews: `/glossary/*` rewrites to `/api/page/glossary/*` (`render.yaml`, `linkPreviewPaths.ts`, `pagePreviews.ts`), with the "Glossary" section image and its "AI" badge (`.context/seo.md`).
 - **AI label**: "Researched and written by [AI]." on every card and page, the researched-story label, confirmed by the owner for this surface on 2026-12-03 (`.context/ai-transparency.md`, row 19).
+- **Methodology**: a "Glossary" section after "Ongoing Stories" (`GlossaryMethod.tsx`), shown only while the glossary is on (`useGlossaryOn`, the index's `on`; never while prerendering), so switching it on needs no change there. Its wording is owner-approved (2026-12-03).
 
 ## Admin
 

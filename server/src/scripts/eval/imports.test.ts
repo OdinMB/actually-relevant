@@ -84,6 +84,8 @@ const ALLOWED_SERVICE_IMPORTS: Record<string, string[] | '*'> = {
   'services/researchPool.js': '*',
   // A later pass's article step, so the `update` step runs what a later pass runs; held below to doing no I/O of its own.
   'services/researchPassLater.js': '*',
+  // A pass's background step, so the background measurement checks sentences as the step does; held below to doing no I/O of its own.
+  'services/researchPassBackground.js': '*',
   // The card gate, a constant: the eval's passes build cards only where production's do, but in the `context` step.
   'services/cardGate.js': ['CARD_EVAL_GATE'],
   // The Update note as readers get it (pure): the `update` step finds the answer behind a served note.
@@ -91,7 +93,7 @@ const ALLOWED_SERVICE_IMPORTS: Record<string, string[] | '*'> = {
   // A version's article and its sections as readers see them (pure): the `update` step's fixtures and its identity bar.
   'services/articleVersions.js': ['versionArticle', 'sectionTexts'],
   // What the legacy import makes of a story's runs, read with SELECTs through the client it is given (held below), never written.
-  'services/legacyPool.js': ['readLegacyImport'],
+  'services/legacyPool.js': ['readLegacyImport', 'LegacyImport'],
   // The text readers see of an applied research version (pure): eval:overviews finds the answer keys' quotes in it.
   'services/researchedStory.js': ['storedResearchText'],
   // Production's story context steps, so the `context` step of eval:overviews runs what the job
@@ -189,6 +191,7 @@ const RESEARCH_SERVICE_MODULES = [
   'researchPassCards.ts',
   'researchPool.ts',
   'researchPassLater.ts',
+  'researchPassBackground.ts',
 ]
 
 /** Constants a research module may take from the Tavily module, which makes the HTTP request: never its request function. */

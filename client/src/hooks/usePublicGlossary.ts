@@ -29,6 +29,11 @@ export function usePublicGlossary() {
   })
 }
 
+/** Whether the glossary is switched on, from the index's `on` (false while loading, on a failure and while prerendering). */
+export function useGlossaryOn(): boolean {
+  return usePublicGlossary().data?.on === true
+}
+
 /** One entry's page; a 404 (switched off, or not shown) is never retried. */
 export function usePublicGlossaryEntry(slug: string) {
   return useQuery({

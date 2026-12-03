@@ -220,6 +220,16 @@ export interface ResearchedStory {
   quoteSourceId: string | null
   /** The original article first, our earlier stories last. */
   sources: ResearchedSource[]
+  /** The "Background" section: up to 3 short items the article relies on but does not explain, written by a research pass from its checked facts. Absent or empty when none passed. */
+  background?: ResearchedBackgroundItem[]
+}
+
+/** One Background item: its sentences as one cited passage (server: `backgroundItemSchema`). */
+export interface ResearchedBackgroundItem extends ResearchedCitedText {
+  /** What it explains, as the AI writer named it. */
+  subject: string
+  /** `term`: what a named thing is; `baseline`: how the central figure compares or what it covers; `precedent`: what came before. */
+  kind: 'term' | 'baseline' | 'precedent'
 }
 
 /** One section an Update changed, as readers see it (server: `publicUpdateSchema` in services/publicUpdates.ts). */
@@ -1647,6 +1657,17 @@ export interface PassRecord {
   }
   /** Null on a first pass. */
   update: PassUpdateRecord | null
+  /** The background step (server: `BackgroundRecord`); null when the pass made no version, absent before 2026-12-03. */
+  background?: PassBackgroundRecord | null
+}
+
+/** What a pass's background step did: every sentence drafted, with the problems that dropped it. */
+export interface PassBackgroundRecord {
+  /** `failed`: a later pass's update keeps the version before's background; `off`: the step is switched off in code. */
+  outcome: 'written' | 'none' | 'failed' | 'budget' | 'off'
+  promptVersion: string | null
+  drafted: { item: number; subject: string; kind: 'term' | 'baseline' | 'precedent'; text: string; factIds: string[]; problems: string[] }[]
+  error: string | null
 }
 
 /** One research pass of a story, as the admin lists it (server: `PassView`). */

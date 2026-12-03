@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type {
   ArticleVersionView,
   EmotionTag,
+  PassBackgroundRecord,
   PassRecord,
   PassSectionJudgment,
   PoolFactView,
@@ -19,7 +20,8 @@ import { REMOVED_FIGURE_REASONS, RemovedFigureText, type RemovedFigure } from '.
  * One research pass, read only (`.context/research-passes.md`): who started it and what became of
  * it; what changed (a first pass's article, or a later pass's judgment of each section with its
  * before and after and the Update note); the searches it made and skipped; the sources it added; the
- * facts it found, checked, rejected and demoted, and the figures it removed from them; its cards; the
+ * facts it found, checked, rejected and demoted, and the figures it removed from them; its Background
+ * (the items shown and the sentences the checks dropped); its cards; the
  * checks; and its cost. Beside it, the story's versions and its whole evidence pool. Every fetched or
  * model-written text renders as React text, never as HTML.
  */
@@ -359,6 +361,51 @@ function Cards({ pass }: { pass: ResearchPass }) {
   )
 }
 
+const BACKGROUND_WORDS: Record<PassBackgroundRecord['outcome'], string> = {
+  written: 'Background written from the pool’s checked facts; readers see it in the article.',
+  none: 'No background: nothing the facts support passed the checks.',
+  failed: 'The background failed; the article stands without it, or with the one before.',
+  budget: 'The background was skipped: the budget had no room for it.',
+  off: 'No background: the step is switched off.',
+}
+
+/** The background step: what became of it, the items the version shows, and each sentence the checks dropped with why. */
+function Background({ pass, version }: { pass: ResearchPass; version: ArticleVersionView | null }) {
+  const record = pass.record?.background
+  if (!record) return null
+  const shown = version?.research.background ?? []
+  const dropped = record.drafted.filter(d => d.problems.length > 0)
+  return (
+    <Section title="Background">
+      <p>
+        {BACKGROUND_WORDS[record.outcome]}
+        {record.error ? ` ${record.error}.` : ''}
+      </p>
+      {shown.length > 0 && (
+        <ul className="list-disc pl-5">
+          {shown.map((b, i) => (
+            <li key={i}>
+              <span className="font-medium">{b.subject}</span> ({b.kind}): {b.text}
+            </li>
+          ))}
+        </ul>
+      )}
+      {dropped.length > 0 && (
+        <>
+          <h4 className={H}>Dropped by the checks</h4>
+          <ul className="list-disc pl-5">
+            {dropped.map((d, i) => (
+              <li key={i}>
+                {d.subject}: “{d.text}” ({d.factIds.join(', ') || 'no facts'}): {d.problems.join('; ')}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </Section>
+  )
+}
+
 const causeOf = (p: ResearchProblem) => (p.kind && p.by ? ` (${p.kind}, ${p.by === 'judge' ? 'AI check' : 'code check'})` : '')
 
 function Checks({ pass }: { pass: ResearchPass }) {
@@ -455,6 +502,7 @@ export function ResearchPassView({ pass, view, storyEmotion }: { pass: ResearchP
       <Searches pass={pass} view={view} />
       <Sources pass={pass} view={view} />
       <Facts pass={pass} view={view} />
+      <Background pass={pass} version={version} />
       <Cards pass={pass} />
       <Checks pass={pass} />
       <Cost pass={pass} />

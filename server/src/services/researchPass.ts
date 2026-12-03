@@ -15,9 +15,10 @@
  */
 import { config } from '../config.js'
 import { TAVILY_DEPTH } from '../lib/tavily.js'
-import { articleOf, nextVersion } from './articleVersions.js'
+import { articleOf, nextVersion, withBackground } from './articleVersions.js'
 import { decideGate, type GateVerdict } from './researchChecks.js'
-import { buildResearchedStory } from './researchedStory.js'
+import { buildBackground, buildResearchedStory } from './researchedStory.js'
+import { BACKGROUND_ON, emptyBackgroundRecord, keptBackground, writeBackground, type BackgroundFacts } from './researchPassBackground.js'
 import type { SourcePolicy } from './researchFilter.js'
 import type { ResearchStory } from './researchInput.js'
 import { structureStep, writeCards } from './researchPassCards.js'
@@ -191,6 +192,7 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
     skippedQueries: [],
     plan: { confirm: null, queries: null, use: input.story.neighbours.length === 0 ? { confirm: 'no neighbours' } : {} },
     update: null,
+    background: null,
   }
   const pool = new WorkingPool(input.pool, input.passId)
   const spent = { credits: 0 }
@@ -302,7 +304,8 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
       return finish({ status: 'failed', outcome: 'technical', error: later.error, transient: later.transient })
     }
     outcome = later.outcome
-    version = later.version
+    // Step 8b: the background of the update, written again (an update means the pool changed)
+    version = await backgroundStep(later.version, input.version, pool, r.earlier, caller, record)
     // Cards a gated pass left owed are written though the pool did not change
     if (!later.cards && !input.cardsOwed) {
       record.cards = 'kept'
@@ -319,6 +322,8 @@ export async function runResearchPass(input: PassInput, deps: PassDeps): Promise
     if (isBudgetFallback(r.verdict)) return budgetStop()
     // A draft rated below the publish bar is kept as research's step keeps it: that rating rejects nothing
     version = r.verdict.kind === 'keep' || r.verdict.kind === 'research-rating' ? firstVersion(r, input.passId) : null
+    // Step 8b: the background of version 1
+    version = await backgroundStep(version, null, pool, r.earlier, caller, record)
   }
 
   // Step 9: the cards from the pool's supported facts, never our own stories', their questions framed
@@ -360,6 +365,46 @@ function storeJudged(pool: WorkingPool, checked: ContextFactData[], context: Con
     const fields = stored && cleared.length > 0 ? { structured: cleared.reduce<typeof stored>((s, c) => ({ ...s, ...c }), stored) } : {}
     pool.update(f.ref, { verdict: f.verdict, verdictProblem: f.verdictProblem, checkedBy, ...fields })
   }
+}
+
+/**
+ * Step 8b, the background (`researchPassBackground.ts`), on the version the pass just made: a first
+ * pass's version 1, or a later pass's update. Written from the pool's usable page facts and our
+ * earlier stories' facts, never a search. A later pass makes an update only from a supported page fact
+ * found since or a demotion, so its pool always changed and its background is written again; when
+ * that step fails, the update keeps the background of the version before, without any sentence whose
+ * fact is no longer usable. A failure or a budget skip otherwise leaves the version without
+ * background, and the version is the pass's either way. No version: nothing to do, and the record
+ * says none (`background: null`).
+ */
+async function backgroundStep(
+  version: ArticleVersionData | null,
+  current: ArticleVersionData | null,
+  pool: WorkingPool,
+  earlier: StoryResearch['earlier'],
+  caller: PassCaller,
+  record: PassRecord,
+): Promise<ArticleVersionData | null> {
+  if (!version?.article) return version
+  if (!BACKGROUND_ON) {
+    record.background = emptyBackgroundRecord('off')
+    return version
+  }
+  const pages = pool.pages()
+  const facts: BackgroundFacts = {
+    sources: pages.map(s => asResearchSource(s, pool.factsOf(s, usable))),
+    earlier,
+    wording: pages.map(s => asResearchSource(s, pool.factsOf(s))),
+  }
+  const isUsable = (ref: string) => {
+    const f = pool.facts.find(x => x.ref === ref)
+    return f !== undefined && f.status !== 'demoted' && (pool.sourceOf(f).origin === 'earlier' || f.verdict === 'supported')
+  }
+  const written = await writeBackground(version.article, facts, caller.background)
+  record.background = written.record
+  const items = written.items ?? (current ? keptBackground(current.background, isUsable) : null)
+  if (items === null) return version
+  return { ...version, background: items, research: withBackground(version.research, buildBackground(items, facts)) }
 }
 
 /** A later pass's outcome from its article step's (a budget stop and a technical failure end the pass before this). */
