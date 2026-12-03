@@ -200,9 +200,8 @@ export const OVERVIEW_AI_LABEL = 'Timeline by AI, from our stories.'
  * A glossary entry's AI label (`/glossary/<slug>`), here for its link preview's description
  * (`services/pagePreviews.ts`), after the entry's first sentence; the page shows the same words with
  * the badge (`AI_DISCLOSURE_COPY.glossaryLabel` in client/src/components/ai/aiDisclosureCopy.ts).
- * PLACEHOLDER pending the owner's confirmation: it reuses the approved researched-story label
- * ("Researched and written by [AI].") on a new surface; no new wording was written. Replace it here
- * and in the client together, and note his word and the date, once he confirms or rewords it.
+ * Owner-approved 2026-12-03: the researched-story label ("Researched and written by [AI].") on a
+ * new surface. Change it here and in the client together, only with the owner.
  */
 export const GLOSSARY_AI_LABEL = 'Researched and written by AI.'
 

@@ -73,10 +73,9 @@ export const AI_DISCLOSURE_COPY = {
   },
   /**
    * A glossary entry's label, on its card beside a story and under its headword on `/glossary/<slug>`:
-   * "Researched and written by [AI]." PLACEHOLDER pending the owner's confirmation: it reuses the
-   * approved researched-story wording (researchedStoryLabel) on a new surface; no new wording was
-   * written. The link preview's description ends with the same line (GLOSSARY_AI_LABEL in
-   * server/src/lib/aiLabelCopy.ts); change both together once he confirms or rewords it.
+   * "Researched and written by [AI]." Owner-approved 2026-12-03: the researched-story wording
+   * (researchedStoryLabel) on a new surface. The link preview's description ends with the same line
+   * (GLOSSARY_AI_LABEL in server/src/lib/aiLabelCopy.ts); change both together, only with the owner.
    */
   glossaryLabel: {
     lead: 'Researched and written by',
