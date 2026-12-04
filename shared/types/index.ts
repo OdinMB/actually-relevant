@@ -452,6 +452,11 @@ export interface PublicStoryTimeline {
   overview: { slug: string; title: string; stories: number; since: string }
   /** The first story, the latest turns before this one, this one; oldest first. */
   rows: PublicTimelineRow[]
+  /**
+   * After this one: the next turn (with two or more newer stories) and the latest story, oldest first,
+   * each with the stories left out before it. Absent from an answer of before 2026-12-04.
+   */
+  after?: (PublicTimelineRow & { skipped: number })[]
   /** Stories between the first one and this one the box leaves out. */
   hidden: number
   /** Stories published after this one. */

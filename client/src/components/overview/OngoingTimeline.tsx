@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { Fragment, useId } from 'react'
 import { Link } from 'react-router-dom'
 import type { OverviewActivity, PublicStoryTimeline, PublicTimelineRow } from '@shared/types'
 import { FOCUS_RING } from '../../lib/control-classes'
@@ -13,8 +13,10 @@ import { monthYear, moreStories, newerStories, roleKindName, storyCount } from '
  * topic 2, Option A, with the strip of the owner's S2 of 2026-12-03), in place of the plain callout:
  * the development's title as the link to its page, its six-month strip with this story ringed, then
  * the rows. The rows are the server's (`overviewCompact.ts`): where the development began, the latest
- * two turns before this story, and this story, oldest first, with the stories left out between
- * counted. On a phone the older of the two turns is left out too and counted with them. No AI label
+ * turns before this story (two on the newest story, else one), this story, then the next turn after it
+ * and the latest story (the owner's "Before and after, latest always" of 2026-12-04), oldest first,
+ * with the stories left out between counted. On a phone the older of two turns before, and the next
+ * turn after, are left out too and counted with them. No AI label
  * beyond the badge the development's title already carries (the owner, 2026-12-02); `data-ai-generated`
  * marks the box, the title and the rows.
  */
@@ -92,7 +94,9 @@ export function OngoingTimeline({
   className?: string
 }) {
   const headingId = useId()
-  const { overview, rows, hidden, later } = timeline
+  const { overview, rows, hidden, later, after } = timeline
+  // A phone shows the latest story after this one, not the next turn too
+  const afterPhoneDrop = after && after.length >= 2 ? after[0]! : null
   const first = rows[0]
   const began = first && first.began && !first.current ? first : null
   const recent = rows.filter(r => !r.began && !r.current)
@@ -130,7 +134,25 @@ export function OngoingTimeline({
           <Row key={row.slug} row={row} accent={accent} storyYear={storyYear} className={row === phoneDrop ? 'max-sm:hidden' : ''} />
         ))}
         {current && <Row row={current} accent={accent} storyYear={storyYear} />}
-        {later > 0 && <CountRow>{newerStories(later)}</CountRow>}
+        {after
+          ? after.map(row => {
+              const dropped = row === afterPhoneDrop
+              // On a phone the next turn joins the stories counted before the latest
+              const phoneSkipped = row.skipped + (afterPhoneDrop && !dropped ? afterPhoneDrop.skipped + 1 : 0)
+              return (
+                <Fragment key={row.slug}>
+                  {phoneSkipped > 0 && (
+                    <CountRow className={`${row.skipped === 0 ? 'sm:hidden' : ''} ${dropped ? 'max-sm:hidden' : ''}`.trim()}>
+                      {!dropped && <span className="sm:hidden">{moreStories(phoneSkipped)}</span>}
+                      {row.skipped > 0 && <span className="max-sm:hidden">{moreStories(row.skipped)}</span>}
+                    </CountRow>
+                  )}
+                  <Row row={row} accent={accent} storyYear={storyYear} className={dropped ? 'max-sm:hidden' : ''} />
+                </Fragment>
+              )
+            })
+          : // An answer of before 2026-12-04 has no `after`: the newer stories counted
+            later > 0 && <CountRow>{newerStories(later)}</CountRow>}
       </ol>
     </section>
   )

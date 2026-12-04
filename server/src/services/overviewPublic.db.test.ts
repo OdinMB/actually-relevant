@@ -232,14 +232,15 @@ describeDb('public overviews (PostgreSQL)', () => {
 
     await switchOn(true)
     const t = await storyTimeline(d!.slug!)
-    expect(t).toMatchObject({ overview: { slug: o.slug, title: 'Ebola in Ituri', stories: 5 }, hidden: 0, later: 1 })
-    // a is the turning point that began it; b and c, routine, fill the two recent rows
+    expect(t).toMatchObject({ overview: { slug: o.slug, title: 'Ebola in Ituri', stories: 5 }, hidden: 1, later: 1 })
+    // a is the turning point that began it; with a newer story, c, routine, fills the one recent row
     expect(t!.rows.map(r => [r.slug, r.began, r.current])).toEqual([
       [a!.slug, true, false],
-      [b!.slug, false, false],
       [c!.slug, false, false],
       [d!.slug, false, true],
     ])
+    // The latest story, e, spelled out after this one
+    expect(t!.after.map(r => [r.slug, r.skipped])).toEqual([[e!.slug, 0]])
     expect(t!.rows[0]).toMatchObject({ title: a!.title, role: 'turning_point', roleKind: 'response' })
     expect(await storyTimeline('no-such-story')).toBeNull()
     const [alone] = await stories(1)
