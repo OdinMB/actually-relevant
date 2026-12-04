@@ -7,7 +7,6 @@ import type { IssueOngoingBlock as Block } from '../../lib/ongoing-blocks'
 import { ActivityStrip, MonthAxis } from './ActivityStrip'
 import { LatestStoryLine } from './LatestStoryLine'
 import { ongoingPath, OngoingTitleText } from './OngoingTitle'
-import { cardMeta } from './overviewCopy'
 
 const ROW = 'md:grid-cols-[15rem_minmax(0,1fr)]'
 
@@ -21,7 +20,6 @@ function Row({ overview, color }: { overview: PublicOverviewListItem; color: Cat
           title={overview.title}
           className={`block font-nexa text-[15px] font-bold leading-snug underline-offset-4 group-hover:underline ${quiet ? 'text-neutral-600' : 'text-neutral-900'}`}
         />
-        <span className="mt-0.5 block text-xs text-neutral-500">{cardMeta(overview)}</span>
       </Link>
       <div className="min-w-0">
         <ActivityStrip activity={overview.activity} color={color.hex} dot={8} grey={quiet} />
@@ -33,8 +31,9 @@ function Row({ overview, color }: { overview: PublicOverviewListItem; color: Cat
 
 /**
  * "Ongoing in <Issue>" on an issue page's first page (`.context/public-website.md`, "Issue pages"; the
- * owner's I4 of 2026-12-03): its open developments, each with its count, its six-month strip and its
- * latest story, up to six, then "+ N more, K of them quiet", which opens the rest, the quiet ones in
+ * owner's I4 of 2026-12-03): its open developments, each with its six-month strip and its latest story
+ * (no "N stories · latest <day>" line since the owner's word of 2026-12-04: the strip shows the count
+ * and the latest story line the day), up to six, then "+ N more, K of them quiet", which opens the rest, the quiet ones in
  * grey. With none open, the newest quiet one under a line that says so. `data-ai-generated="overview"`
  * marks it: the titles are AI-written.
  */
