@@ -124,6 +124,13 @@ function RuledHeading({ issue }: { issue: PublicIssue }) {
 
 type LayoutVariant = 'A' | 'B' | 'C'
 
+/**
+ * How many of a section's stories each layout shows (A and B: the lead card and three compacts; C: three
+ * columns and three compacts). The "More ongoing" list leaves out only developments of stories shown, not
+ * of those the layout cuts.
+ */
+const SHOWN_IN_LAYOUT: Record<LayoutVariant, number> = { A: 4, B: 4, C: 6 }
+
 function IssueSection({
   issue,
   stories,
@@ -380,7 +387,14 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
                     divider={divider}
                     quoteVariantIndex={currentQuoteIdx}
                     flushTop={idx === 0}
-                    ongoing={homepageOngoingBlock(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null, now)}
+                    ongoing={homepageOngoingBlock(
+                      data?.ongoing,
+                      issue.slug,
+                      stories.slice(0, SHOWN_IN_LAYOUT[layout]),
+                      positivity,
+                      heroStory?.overview?.slug ?? null,
+                      now,
+                    )}
                   />
                 )
               })

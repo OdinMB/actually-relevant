@@ -42,6 +42,8 @@ const heroReasons = vi.hoisted(() => ({ current: null as string | null }))
 const heroExtra = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 /** The homepage's open ongoing stories: none by default. */
 const homepageOngoing = vi.hoisted(() => ({ current: [] as unknown[] }))
+/** Planet & Climate's stories after `other`: none by default. */
+const planetMore = vi.hoisted(() => ({ current: [] as unknown[] }))
 
 vi.mock('../hooks/useHomepageData', () => ({
   useHomepageData: () => ({
@@ -53,7 +55,7 @@ vi.mock('../hooks/useHomepageData', () => ({
       ],
       storiesByIssue: {
         'human-development': { uplifting: [], calm: [{ ...hero, relevanceReasons: heroReasons.current, ...heroExtra.current }, card], negative: [] },
-        'planet-climate': { uplifting: [], calm: [other], negative: [] },
+        'planet-climate': { uplifting: [], calm: [other, ...planetMore.current], negative: [] },
       },
       ongoing: homepageOngoing.current,
     },
@@ -86,6 +88,7 @@ beforeEach(() => {
   heroReasons.current = null
   heroExtra.current = {}
   homepageOngoing.current = []
+  planetMore.current = []
 })
 
 afterEach(() => {
@@ -244,6 +247,24 @@ describe('HomePage ongoing stories', () => {
     expect(focusRingProblems(first)).toEqual([])
     expect(within(list).getByRole('link', { name: 'All 3 ongoing stories' })).toHaveAttribute('href', '/ongoing')
     expect(within(section).queryByRole('article', { name: /Development/ })).toBeNull()
+  })
+
+  it('leaves out a development only when a story the section shows is in it, not one the layout cuts', () => {
+    // Layout B shows four: `other` and three more; the fifth story, in "glaciers", is not shown
+    planetMore.current = ['p1', 'p2', 'p3', 'p4'].map((id, i) =>
+      makeStory({
+        id,
+        slug: id,
+        title: `Planet ${id}`,
+        datePublished: `2026-09-1${5 - i}T00:00:00Z`,
+        overview: i === 3 ? { slug: 'glaciers', title: 'Development glaciers' } : null,
+      }),
+    )
+    homepageOngoing.current = [dev('glaciers', 'planet-climate')]
+    renderHome()
+    const section = sectionOf('Planet & Climate')
+    expect(within(section).queryByRole('heading', { name: 'Planet p4' })).toBeNull()
+    expect(within(section).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })).toHaveTextContent(/Development glaciers/)
   })
 
   it('gives every section its own list, the one with a single development too', () => {
