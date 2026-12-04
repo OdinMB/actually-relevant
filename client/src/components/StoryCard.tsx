@@ -22,8 +22,8 @@ interface StoryCardProps {
 const introOf = (story: PublicStory) => story.relevanceSummary || story.summary
 
 /**
- * The source line, with a researched story's extra sources: icons on large cards, the count alone on
- * compact ones. The chip of the ongoing story the story belongs to goes below the card's intro (the
+ * The source line, with a researched story's extra sources as icons on every card (compact ones too since
+ * the owner's rule of 2026-12-04: text only where it is shorter than the icons). The chip of the ongoing story the story belongs to goes below the card's intro (the
  * owner, 2026-12-02), or under this line on a card that shows no intro.
  */
 function SourceLine({ story, size, sourceIcons }: { story: PublicStory; size: 'sm' | 'xs'; sourceIcons: boolean }) {
@@ -165,7 +165,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
             </h3>
           </Link>
           {/* No intro on a compact card: the chip stays under the source line */}
-          <SourceLine story={story} size="xs" sourceIcons={false} />
+          <SourceLine story={story} size="xs" sourceIcons />
           <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />
         </div>
         {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}

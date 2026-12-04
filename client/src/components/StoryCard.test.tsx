@@ -155,11 +155,11 @@ describe('StoryCard extra sources', () => {
     },
   )
 
-  it('compact: shows the count alone', () => {
+  it("compact: shows every outlet's icon too", () => {
     renderCard('compact', makeStory({ sources }))
-    const link = screen.getByRole('link', { name: /^\+4 sources/ })
-    expect(link).toHaveTextContent('+4 sources')
-    expect(link.querySelector('img')).toBeNull()
+    const link = screen.getByRole('link', { name: '4 more sources: DW, BBC, PBS, UNAIDS, see the list' })
+    expect(link).not.toHaveTextContent(/sources/)
+    expect(link.querySelectorAll('img')).toHaveLength(4)
   })
 
   it.each(VARIANTS)('%s: centers every item of the row on one line', variant => {

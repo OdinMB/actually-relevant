@@ -232,7 +232,7 @@ describe('HomePage ongoing stories', () => {
   const dev = (slug: string, section: string, over: Parameters<typeof homepageDev>[1] = {}) => homepageDev(slug, { section, stories: 5, ...over })
   const sectionOf = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('section')!
 
-  it("puts the section's busiest development in a card, its title linking its page, its latest story behind that story's own badge", () => {
+  it("puts the section's busiest development in a card, its title linking its page, its latest story without a badge of its own", () => {
     homepageOngoing.current = [dev('glaciers', 'planet-climate')]
     renderHome()
     const card = screen.getByRole('article', { name: /Development glaciers/ })
@@ -240,7 +240,7 @@ describe('HomePage ongoing stories', () => {
     const link = within(card).getByRole('link', { name: /Development glaciers/ })
     expect(link).toHaveAttribute('href', '/ongoing/glaciers')
     expect(focusRingProblems(link)).toEqual([])
-    expect(within(card).getByRole('link', { name: 'AI-generated Latest of glaciers' })).toHaveAttribute('href', '/stories/glaciers-latest')
+    expect(within(card).getByRole('link', { name: 'Latest of glaciers' })).toHaveAttribute('href', '/stories/glaciers-latest')
     expect(sectionOf('Planet & Climate')).toContainElement(card)
   })
 
