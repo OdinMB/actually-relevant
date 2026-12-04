@@ -10,6 +10,8 @@ import type { PublicIssue } from '../lib/api'
 import type { PublicStory } from '@shared/types'
 import { OngoingEntryCard } from '../components/overview/OngoingEntryCard'
 import { MoreOngoingList } from '../components/overview/MoreOngoingList'
+import { OngoingChip } from '../components/overview/OngoingLink'
+import { CardSources } from '../components/research/CardSources'
 import { homepageOngoingBlock, type HomepageOngoingBlock } from '../lib/ongoing-blocks'
 import { getCategoryColor, sectionSlugOf } from '../lib/category-colors'
 import { getCategoryPattern } from '../lib/category-patterns'
@@ -40,7 +42,8 @@ const HEADING_TAGS = { 1: 'h1', 2: 'h2' } as const
 
 function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel: FeedHeadingLevel }) {
   // A sub-area's story takes its section's pattern, as its card does
-  const Pattern = getCategoryPattern(sectionSlugOf(story.issue ?? story.feed?.issue))
+  const section = sectionSlugOf(story.issue ?? story.feed?.issue)
+  const Pattern = getCategoryPattern(section)
   const dateStr = story.datePublished ? formatDate(story.datePublished) : null
   const Heading = HEADING_TAGS[headingLevel]
 
@@ -55,17 +58,21 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
           </Link>
         </Heading>
 
-        <div className="text-sm text-neutral-500 mb-6">
-          <a
-            href={story.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-neutral-600 hover:text-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
-          >
-            {story.feed.displayTitle || story.feed.title}
-            <span className="sr-only"> (opens in new tab)</span>
-          </a>
-          {dateStr && <> · {dateStr}</>}
+        {/* The source line as on the large cards: outlet, date, and a researched story's extra sources with their icons */}
+        <div className="flex flex-wrap items-center gap-x-1 text-sm text-neutral-500 mb-6">
+          <span>
+            <a
+              href={story.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-neutral-600 hover:text-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
+            >
+              {story.feed.displayTitle || story.feed.title}
+              <span className="sr-only"> (opens in new tab)</span>
+            </a>
+            {dateStr && <> · {dateStr}</>}
+          </span>
+          <CardSources slug={story.slug} sources={story.sources} icons />
         </div>
 
         {story.relevanceReasons && parsePoints(story.relevanceReasons)[0] ? (
@@ -81,6 +88,8 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
         ) : story.summary ? (
           <p className="text-lg text-neutral-600 leading-relaxed max-w-2xl">{story.summary}</p>
         ) : null}
+        {/* The ongoing story it belongs to, below the intro as on every card (the owner, 2026-12-02 and 2026-12-04) */}
+        <OngoingChip overview={story.overview} color={getCategoryColor(section).hex} className="mt-4 max-w-md" />
       </div>
     </section>
   )

@@ -38,6 +38,8 @@ const other = makeStory({ id: 'other', slug: 'other', title: 'Other headline', t
 
 /** The hero's analysis points: none by default, so the hero shows its quote. */
 const heroReasons = vi.hoisted(() => ({ current: null as string | null }))
+/** Fields laid over the hero: none by default. */
+const heroExtra = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 /** The homepage's open ongoing stories: none by default. */
 const homepageOngoing = vi.hoisted(() => ({ current: [] as unknown[] }))
 
@@ -50,7 +52,7 @@ vi.mock('../hooks/useHomepageData', () => ({
         { id: 'i2', name: 'Planet & Climate', slug: 'planet-climate' },
       ],
       storiesByIssue: {
-        'human-development': { uplifting: [], calm: [{ ...hero, relevanceReasons: heroReasons.current }, card], negative: [] },
+        'human-development': { uplifting: [], calm: [{ ...hero, relevanceReasons: heroReasons.current, ...heroExtra.current }, card], negative: [] },
         'planet-climate': { uplifting: [], calm: [other], negative: [] },
       },
       ongoing: homepageOngoing.current,
@@ -82,6 +84,7 @@ beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   mockApi.newsletterArchive.mockReset().mockResolvedValue(archive())
   heroReasons.current = null
+  heroExtra.current = {}
   homepageOngoing.current = []
 })
 
@@ -283,6 +286,32 @@ describe('HomePage ongoing stories', () => {
     await act(async () => screen.getByRole('button', { name: 'Dial to 75' }).click())
     expect(screen.getByRole('link', { name: /Other headline/ })).toBeInTheDocument()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
+  })
+})
+
+describe('HomePage hero extras', () => {
+  it("shows a researched hero's extra sources on its source line, linking to its Sources list", () => {
+    heroExtra.current = { sources: { count: 3, outlets: ['DW', 'BBC', 'PBS'].map(name => ({ name, host: null, url: null })) } }
+    const { container } = renderHome()
+    const heroSection = container.querySelector<HTMLElement>('.hero-section')!
+    expect(within(heroSection).getByTestId('card-sources')).toHaveAttribute('href', '/stories/hero#sources')
+  })
+
+  it('shows the ongoing story the hero belongs to below its intro', () => {
+    heroExtra.current = { overview: homepageDev('hero-dev', { title: 'Hero development' }) }
+    const { container } = renderHome()
+    const heroSection = container.querySelector<HTMLElement>('.hero-section')!
+    const chip = within(heroSection).getByRole('link', { name: /Hero development/ })
+    expect(chip).toHaveAttribute('href', '/ongoing/hero-dev')
+    const quote = within(heroSection).getByText('Words from the hero story.', { exact: false })
+    expect(quote.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows neither without sources or an ongoing story', () => {
+    const { container } = renderHome()
+    const heroSection = container.querySelector<HTMLElement>('.hero-section')!
+    expect(within(heroSection).queryByTestId('card-sources')).toBeNull()
+    expect(heroSection.querySelector('a[href^="/ongoing/"]')).toBeNull()
   })
 })
 
