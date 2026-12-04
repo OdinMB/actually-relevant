@@ -9,7 +9,7 @@ import { markdownToPlainText } from '../../lib/plainText'
 import { getHeadline } from '../../lib/title-label'
 import { ActivityStrip } from './ActivityStrip'
 import { LatestStoryLine } from './LatestStoryLine'
-import { ongoingPath, OngoingTitleLink, OngoingTitleText } from './OngoingTitle'
+import { AreaBadgeRow, ongoingPath, OngoingTitleLink, OngoingTitleText } from './OngoingTitle'
 import { cardMeta, newCount, newLine, roleKindName, shortDay } from './overviewCopy'
 
 /*
@@ -71,13 +71,9 @@ export function ActiveCard({ overview, big, now }: { overview: PublicOverviewLis
       className={`relative flex flex-col rounded-lg border border-t-4 border-neutral-200 ${color.bgTint} ${big ? 'p-6 md:p-8 lg:col-span-2 lg:row-span-2' : 'p-5'}`}
       style={{ borderTopColor: color.hex }}
     >
-      {overview.area && (
-        <p className="text-xs font-bold uppercase tracking-widest" style={{ color: color.textHex }}>
-          {overview.area.name}
-        </p>
-      )}
+      <AreaBadgeRow area={overview.area?.name ?? null} color={color.textHex} />
       <h3 className={`mt-2 font-bold leading-tight text-neutral-900 ${big ? 'text-3xl md:text-4xl' : 'text-xl'}`}>
-        <OngoingTitleLink slug={overview.slug} title={overview.title} arrowColor={color.textHex} />
+        <OngoingTitleLink slug={overview.slug} title={overview.title} arrowColor={color.textHex} badge={false} />
       </h3>
       <p className="mt-2 text-sm text-neutral-600">
         <strong style={{ color: color.textHex }}>{newCount(newInWeeks(overview.activity, now))}</strong> {newLine(overview)}

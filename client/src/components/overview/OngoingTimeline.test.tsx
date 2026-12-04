@@ -71,6 +71,45 @@ describe('OngoingTimeline', () => {
     expect(screen.getByText('26 more stories')).toHaveClass('max-sm:hidden')
   })
 
+  it('spells out the next turn after this story and the latest story, the stories between counted', () => {
+    renderBox({
+      ...timeline,
+      rows: [timeline.rows[0]!, timeline.rows[2]!, timeline.rows[3]!],
+      hidden: 27,
+      later: 6,
+      after: [
+        { ...row('next', '2026-11-30T08:00:00.000Z', { role: 'turning_point', roleKind: 'response' }), skipped: 1 },
+        { ...row('latest', '2026-12-03T08:00:00.000Z'), skipped: 3 },
+      ],
+    })
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items.map(i => i.textContent)).toEqual([
+      'May 17decisionHeadline first',
+      // The phone's and the desktop's counts, the same with a single turn before
+      '… 27 more stories27 more stories',
+      'Oct 11spreadHeadline turn-2',
+      'Nov 29This story',
+      '… 1 more story',
+      'Nov 30responseHeadline next',
+      '… 5 more stories3 more stories',
+      'Dec 3Headline latest',
+    ])
+    expect(screen.getByRole('link', { name: 'Headline latest' })).toHaveAttribute('href', '/stories/latest')
+    expect(screen.queryByText(/newer stor/)).toBeNull()
+    // A phone leaves the next turn out and counts it with the stories before the latest
+    expect(screen.getByRole('link', { name: 'Headline next' }).closest('li')).toHaveClass('max-sm:hidden')
+    expect(screen.getByText('1 more story').closest('li')).toHaveClass('max-sm:hidden')
+    expect(screen.getByText('5 more stories')).toHaveClass('sm:hidden')
+    expect(screen.getByText('3 more stories')).toHaveClass('max-sm:hidden')
+    expect(screen.getByRole('link', { name: 'Headline latest' }).closest('li')).not.toHaveClass('max-sm:hidden')
+  })
+
+  it('shows a single newer story right after this one, with nothing counted', () => {
+    renderBox({ ...timeline, later: 1, after: [{ ...row('latest', '2026-12-03T08:00:00.000Z'), skipped: 0 }] })
+    const items = within(screen.getByRole('list')).getAllByRole('listitem')
+    expect(items.map(i => i.textContent).slice(-2)).toEqual(['Nov 29This story', 'Dec 3Headline latest'])
+  })
+
   it('counts the newer stories, its title the one link to the full timeline', () => {
     renderBox({ ...timeline, later: 2 })
     expect(screen.getByText(/2 newer stories/)).toBeInTheDocument()

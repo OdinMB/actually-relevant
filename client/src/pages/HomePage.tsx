@@ -8,9 +8,8 @@ import LoadFailure from '../components/LoadFailure'
 import { loadStateOf } from '../lib/loadState'
 import type { PublicIssue } from '../lib/api'
 import type { PublicStory } from '@shared/types'
-import { OngoingEntryCard } from '../components/overview/OngoingEntryCard'
 import { MoreOngoingList } from '../components/overview/MoreOngoingList'
-import { OngoingChip } from '../components/overview/OngoingLink'
+import { OngoingFoot } from '../components/overview/OngoingLink'
 import { CardSources } from '../components/research/CardSources'
 import { homepageOngoingBlock, type HomepageOngoingBlock } from '../lib/ongoing-blocks'
 import { getCategoryColor, sectionSlugOf } from '../lib/category-colors'
@@ -51,7 +50,7 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
     <section className="hero-section">
       {Pattern && <Pattern opacity={0.2} />}
       <div className="hero-section-inner">
-        <StoryTitleLabel story={story} className="mb-2" />
+        <StoryTitleLabel story={story} className="mb-2" ongoing={story.overview ? getCategoryColor(section) : null} />
         <Heading className="text-3xl md:text-5xl font-bold font-nexa text-neutral-900 mb-4 leading-tight">
           <Link to={`/stories/${story.slug}`} className="hover:text-brand-800 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 rounded">
             {getHeadline(story)}
@@ -88,8 +87,8 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
         ) : story.summary ? (
           <p className="text-lg text-neutral-600 leading-relaxed max-w-2xl">{story.summary}</p>
         ) : null}
-        {/* The ongoing story it belongs to, below the intro as on every card (the owner, 2026-12-02 and 2026-12-04) */}
-        <OngoingChip overview={story.overview} color={getCategoryColor(section).hex} className="mt-4 max-w-md" />
+        {/* The ongoing story it belongs to, below the intro, the featured card's full foot (the owner, 2026-12-04) */}
+        <OngoingFoot overview={story.overview} color={getCategoryColor(section)} variant="full" markDate={story.datePublished} className="mt-5 max-w-xl" />
       </div>
     </section>
   )
@@ -125,6 +124,13 @@ function RuledHeading({ issue }: { issue: PublicIssue }) {
 
 type LayoutVariant = 'A' | 'B' | 'C'
 
+/**
+ * How many of a section's stories each layout shows (A and B: the lead card and three compacts; C: three
+ * columns and three compacts). The "More ongoing" list leaves out only developments of stories shown, not
+ * of those the layout cuts.
+ */
+const SHOWN_IN_LAYOUT: Record<LayoutVariant, number> = { A: 4, B: 4, C: 6 }
+
 function IssueSection({
   issue,
   stories,
@@ -139,8 +145,7 @@ function IssueSection({
   /** What the section shows, the hero already taken out (`mixHomepageSections`) */
   stories: PublicStory[]
   /**
-   * Its ongoing block (`homepageOngoingBlock`): the card, which takes the last compact slot, and the
-   * list under the section's grid; null, neither
+   * Its ongoing block (`homepageOngoingBlock`): the "More ongoing" list under the section's grid; null, none
    */
   ongoing?: HomepageOngoingBlock | null
   /** What the pull quote below the section is drawn from */
@@ -154,9 +159,7 @@ function IssueSection({
   const [featured, ...rest] = stories
   if (!featured) return null
   const colors = getCategoryColor(issue.slug)
-  // The ongoing card stands in for the last compact story, so the section keeps its size
-  const card = ongoing ? <OngoingEntryCard key="ongoing" ongoing={ongoing.card} color={colors} /> : null
-  const compacts = card ? 2 : 3
+  const compacts = 3
 
   return (
     <>
@@ -175,12 +178,11 @@ function IssueSection({
               <div className="md:col-span-2">
                 <StoryCard story={featured} variant="featured" />
               </div>
-              {(rest.length > 0 || card) && (
+              {rest.length > 0 && (
                 <div className="space-y-3">
                   {rest.slice(0, compacts).map(story => (
                     <StoryCard key={story.id} story={story} variant="compact" />
                   ))}
-                  {card}
                 </div>
               )}
             </div>
@@ -190,12 +192,11 @@ function IssueSection({
           {layout === 'B' && (
             <div className="space-y-5">
               <StoryCard story={featured} variant="horizontal" />
-              {(rest.length > 0 || card) && (
+              {rest.length > 0 && (
                 <div className="grid gap-5 md:grid-cols-3">
                   {rest.slice(0, compacts).map(story => (
                     <StoryCard key={story.id} story={story} variant="compact" />
                   ))}
-                  {card}
                 </div>
               )}
             </div>
@@ -209,12 +210,11 @@ function IssueSection({
                   <StoryCard key={story.id} story={story} variant="equal" />
                 ))}
               </div>
-              {(stories.length > 3 || card) && (
+              {stories.length > 3 && (
                 <div className="grid gap-5 md:grid-cols-3">
                   {stories.slice(3, 3 + compacts).map(story => (
                     <StoryCard key={story.id} story={story} variant="compact" />
                   ))}
-                  {card}
                 </div>
               )}
             </div>
@@ -387,7 +387,14 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
                     divider={divider}
                     quoteVariantIndex={currentQuoteIdx}
                     flushTop={idx === 0}
-                    ongoing={homepageOngoingBlock(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null, now)}
+                    ongoing={homepageOngoingBlock(
+                      data?.ongoing,
+                      issue.slug,
+                      stories.slice(0, SHOWN_IN_LAYOUT[layout]),
+                      positivity,
+                      heroStory?.overview?.slug ?? null,
+                      now,
+                    )}
                   />
                 )
               })

@@ -15,14 +15,14 @@ const renderLine = (layout: 'stacked' | 'inline') =>
   )
 
 describe('LatestStoryLine', () => {
-  it.each(['stacked', 'inline'] as const)("%s: links the latest story by its AI headline behind the story's own badge, marked as AI text", layout => {
+  it.each(['stacked', 'inline'] as const)('%s: links the latest story by its AI headline, marked as AI text, without a badge of its own', layout => {
     const { container } = renderLine(layout)
     expect(container).toHaveTextContent(/^Latest · Nov 13/)
-    const link = screen.getByRole('link', { name: 'AI-generated Rains return to the Sahel' })
+    const link = screen.getByRole('link', { name: 'Rains return to the Sahel' })
     expect(link).toHaveAttribute('href', '/stories/rains-return')
     const marked = link.querySelector('[data-ai-generated="title"]')
     expect(marked).not.toBeNull()
-    expect(announcedText(marked!)).toBe('AI-generated Rains return to the Sahel')
+    expect(announcedText(marked!)).toBe('Rains return to the Sahel')
     expect(focusRingProblems(link)).toEqual([])
   })
 })

@@ -1,13 +1,12 @@
 import { Link } from 'react-router-dom'
 import { FOCUS_RING } from '../../lib/control-classes'
-import AiBadge from '../ai/AiBadge'
 import { shortDay } from './overviewCopy'
 
 /*
  * A development's latest story as its cards and blocks name it: "Latest · Nov 13", then the story's
- * AI headline as the link to it, behind the story's own "AI" badge (the one story cards carry) and
- * marked `data-ai-generated="title"`: it is the story's AI text, not a tag on the development
- * (`.context/ai-transparency.md`, row 17). `stacked` puts the day on a line of its own (the `/ongoing`
+ * AI headline as the link to it, marked `data-ai-generated="title"`. No "AI" badge of its own: the one
+ * on the development's title covers the card (the owner, 2026-12-04; `.context/ai-transparency.md`,
+ * row 17). `stacked` puts the day on a line of its own (the `/ongoing`
  * cards); `inline` runs the headline after it (the homepage card, the issue block).
  */
 
@@ -30,9 +29,7 @@ export function LatestStoryLine({
       to={`/stories/${encodeURIComponent(story.slug)}`}
       className={`rounded underline decoration-neutral-300 underline-offset-4 hover:text-brand-800 hover:decoration-current ${FOCUS_RING}`}
     >
-      <span data-ai-generated="title">
-        <AiBadge className="mr-1 align-[1px]" /> {story.title}
-      </span>
+      <span data-ai-generated="title">{story.title}</span>
     </Link>
   )
   if (layout === 'inline')

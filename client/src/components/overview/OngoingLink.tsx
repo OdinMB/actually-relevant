@@ -15,40 +15,104 @@ import { OVERVIEW_TITLE_BADGE, storyCount } from './overviewCopy'
 
 const ongoingPath = (overview: PublicOverviewLink) => `/ongoing/${encodeURIComponent(overview.slug)}`
 
-/**
- * The ongoing row on a story card, below its intro (under the source line on a card without one; the
- * owner moved it there on 2026-12-02) (the owner's variant of 2026-12-02, proposal
- * `2026-12-02_cards-timelines-sources.md`, topic 2, Option B, with the strip of the owner's H5 of
- * 2026-12-03): one link in two lines, "Ongoing · 30 stories" with the development's three-month strip
- * beside it in the section's `color`, then its title behind its badge, cut with an ellipsis to the
- * card's width. The same two lines on every screen: on a phone a single line would leave the title two
- * words. No label beyond the badge the title already carried (the owner: no extra AI label in this
- * row). The wrapper's inline-size containment keeps the one-line title out of the card's minimum
- * width: without it a long title widened the homepage's and issue pages' grids past a phone's screen
- * instead of truncating. With a strip the row takes the card's width, which the strip fills.
- */
-export function OngoingChip({ overview, color, className = '' }: { overview: PublicStoryOverview | null | undefined; color: string; className?: string }) {
-  if (!overview) return null
+/** Three dots, fading: the mark of an ongoing story. */
+export function Dots({ className = '' }: { className?: string }) {
   return (
-    <div className={`[contain:inline-size] ${className}`.trim()}>
+    <span aria-hidden="true" className={`inline-flex gap-[3px] ${className}`.trim()}>
+      {[1, 0.7, 0.4].map(opacity => (
+        <span key={opacity} className="h-1 w-1 rounded-full bg-current" style={{ opacity }} />
+      ))}
+    </span>
+  )
+}
+
+/**
+ * The "Ongoing" tag in a story card's label row, after its topic label (the owner's pick of 2026-12-04,
+ * mockup E): a small pill in the section's tint and text shade. `small` (column and compact cards) drops
+ * the dots from md up so the label row stays one line there.
+ */
+export function OngoingTag({ color, small = false }: { color: { hex: string; textHex: string }; small?: boolean }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-px text-[10px] font-bold tracking-wider"
+      style={{ color: color.textHex, backgroundColor: `${color.hex}1a`, borderColor: `${color.hex}80` }}
+    >
+      <Dots className={small ? 'md:hidden' : ''} />
+      ONGOING
+    </span>
+  )
+}
+
+/**
+ * The foot of a story card in an ongoing story, below its intro (under the source line on a card
+ * without one) (the owner's combination of 2026-12-04, mockups C and E):
+ * - `slim` on every card but the featured one and the hero (E): a dashed rule, then one link, the
+ *   ongoing story's title (up to two lines) and "N stories →" in the section's text shade;
+ * - `full` on the featured card and the homepage hero (C): "Part of an ongoing story · N stories", the
+ *   title as the link with its arrow, and the development's three-month strip with this story ringed.
+ * No AI badge in either (the owner, 2026-12-04: the card's own badge covers it); the title is marked
+ * `data-ai-generated="title"` and the foot `data-ai-generated="overview"`.
+ */
+export function OngoingFoot({
+  overview,
+  color,
+  variant,
+  markDate = null,
+  className = '',
+}: {
+  overview: PublicStoryOverview | null | undefined
+  color: { hex: string; textHex: string }
+  variant: 'slim' | 'full'
+  /** This story's `datePublished`: ringed on the full foot's strip. */
+  markDate?: string | null
+  className?: string
+}) {
+  if (!overview) return null
+  if (variant === 'slim')
+    return (
       <Link
         to={ongoingPath(overview)}
         data-ai-generated="overview"
-        className={`${overview.activity ? 'flex' : 'inline-flex'} min-h-6 max-w-full flex-col rounded-lg bg-neutral-100 px-2.5 py-1 text-xs leading-5 text-neutral-700 hover:bg-neutral-200 hover:text-brand-800 transition-colors ${FOCUS_RING}`}
+        className={`group/foot flex items-baseline justify-between gap-3 rounded border-t border-dashed border-neutral-300 pt-2.5 ${FOCUS_RING} ${className}`.trim()}
       >
-        <span className="flex items-center gap-2">
-          <span className="shrink-0">
-            <span className="font-semibold">Ongoing</span> {overview.stories ? <span>· {storyCount(overview.stories)}</span> : null}
-          </span>
-          {overview.activity && (
-            <ActivityStrip activity={overview.activity} color={color} days={HOME_STRIP_DAYS} height={12} dot={6} className="min-w-0 flex-1" />
-          )}
+        <span
+          data-ai-generated="title"
+          className="line-clamp-2 text-[13px] font-semibold leading-snug text-neutral-900 group-hover/foot:underline underline-offset-4"
+        >
+          {overview.title}
         </span>
-        {/* Not `OngoingTitleText`: the badge stays beside the title while the title alone is cut */}
-        <span data-ai-generated="title" className="flex min-w-0 items-center gap-1">
-          {OVERVIEW_TITLE_BADGE && <AiBadge className="shrink-0" />} <span className="truncate">{overview.title}</span>
+        {overview.stories ? (
+          <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold" style={{ color: color.textHex }}>
+            {storyCount(overview.stories)} <span aria-hidden="true">&rarr;</span>
+          </span>
+        ) : null}
+      </Link>
+    )
+  return (
+    <div data-ai-generated="overview" className={`border-t border-neutral-200 pt-3 ${className}`.trim()}>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+        Part of an ongoing story{overview.stories ? <> · {storyCount(overview.stories)}</> : null}
+      </p>
+      <Link to={ongoingPath(overview)} className={`group/foot mt-1 inline-block rounded text-[15px] font-semibold leading-snug text-neutral-900 ${FOCUS_RING}`}>
+        <span data-ai-generated="title" className="underline-offset-4 group-hover/foot:underline">
+          {overview.title}
+        </span>
+        <span aria-hidden="true" className="ml-1.5" style={{ color: color.textHex }}>
+          &rarr;
         </span>
       </Link>
+      {overview.activity && (
+        <ActivityStrip
+          activity={overview.activity}
+          color={color.hex}
+          days={HOME_STRIP_DAYS}
+          height={16}
+          dot={7}
+          labels
+          markDate={markDate}
+          className="mt-2.5 max-w-sm"
+        />
+      )}
     </div>
   )
 }

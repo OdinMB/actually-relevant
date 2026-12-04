@@ -15,7 +15,7 @@ const PHONE_LINES = 3
 
 /**
  * The boxed "More ongoing in <Section>" under a homepage section (`.context/public-website.md`,
- * "Homepage"; the owner's H5 of 2026-12-03): the section's next developments after its card, one line
+ * "Homepage"; the owner's H5 of 2026-12-03, every section since 2026-12-04): the section's developments no story shown is part of, one line
  * each (title, the three-month strip, count and last day), the months above the strips from md up,
  * and "All N" to `/ongoing`. On phones three lines, the title above its strip.
  * `data-ai-generated="overview"` marks it: the titles are AI-written.

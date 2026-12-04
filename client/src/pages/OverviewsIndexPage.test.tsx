@@ -58,7 +58,9 @@ describe('OverviewsIndexPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ongoing Stories' })).toBeInTheDocument()
 
     const leaders = within(section('Most active now')).getAllByRole('heading', { level: 3 })
-    expect(leaders.map(h => announcedText(h))).toEqual(['AI-generated Ebola in Ituri', 'AI-generated Floods in Pakistan'])
+    expect(leaders.map(h => announcedText(h))).toEqual(['Ebola in Ituri', 'Floods in Pakistan'])
+    // The badge sits in the label row above a large title, as story cards carry theirs
+    expect(leaders.map(h => announcedText(h.previousElementSibling!))).toEqual(['AI-generated Human Development', 'AI-generated Planet & Climate'])
     expect(within(section('Most active now')).getByText('4 new')).toBeInTheDocument()
 
     const developing = section('Also developing')
@@ -82,7 +84,7 @@ describe('OverviewsIndexPage', () => {
 
     expect(link).toHaveAttribute('href', '/ongoing/ebola')
     const titles = Array.from(document.querySelectorAll('[data-ai-generated="title"]')).map(t => announcedText(t))
-    expect(titles).toEqual(expect.arrayContaining(['AI-generated Ebola in Ituri', 'AI-generated European heat records', 'AI-generated Latest of ebola']))
+    expect(titles).toEqual(expect.arrayContaining(['Ebola in Ituri', 'AI-generated European heat records', 'Latest of ebola']))
     expect(document.querySelectorAll('[data-ai-generated="overview"]').length).toBeGreaterThanOrEqual(2)
   })
 
