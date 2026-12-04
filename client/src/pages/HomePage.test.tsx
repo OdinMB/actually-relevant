@@ -232,46 +232,36 @@ describe('HomePage ongoing stories', () => {
   const dev = (slug: string, section: string, over: Parameters<typeof homepageDev>[1] = {}) => homepageDev(slug, { section, stories: 5, ...over })
   const sectionOf = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('section')!
 
-  it("puts the section's busiest development in a card, its title linking its page, its latest story without a badge of its own", () => {
-    homepageOngoing.current = [dev('glaciers', 'planet-climate')]
+  it("lists every one of a section's developments under its grid, with every open one counted, and takes no story's slot", () => {
+    homepageOngoing.current = ['a', 'b', 'c'].map(slug => dev(slug, 'planet-climate'))
     renderHome()
-    const card = screen.getByRole('article', { name: /Development glaciers/ })
-    expect(card).toHaveAttribute('data-ai-generated', 'overview')
-    const link = within(card).getByRole('link', { name: /Development glaciers/ })
-    expect(link).toHaveAttribute('href', '/ongoing/glaciers')
-    expect(focusRingProblems(link)).toEqual([])
-    expect(within(card).getByRole('link', { name: 'Latest of glaciers' })).toHaveAttribute('href', '/stories/glaciers-latest')
-    expect(sectionOf('Planet & Climate')).toContainElement(card)
+    const section = sectionOf('Planet & Climate')
+    const list = within(section).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })
+    expect(list).toHaveAttribute('data-ai-generated', 'overview')
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    const first = within(list).getByRole('link', { name: /Development a/ })
+    expect(first).toHaveAttribute('href', '/ongoing/a')
+    expect(focusRingProblems(first)).toEqual([])
+    expect(within(list).getByRole('link', { name: 'All 3 ongoing stories' })).toHaveAttribute('href', '/ongoing')
+    expect(within(section).queryByRole('article', { name: /Development/ })).toBeNull()
   })
 
-  it("takes the last compact slot: Layout A's side stack, and the B row under the wide card", () => {
+  it('gives every section its own list, the one with a single development too', () => {
     homepageOngoing.current = [dev('people', 'human-development'), dev('glaciers', 'planet-climate')]
     renderHome()
-    // Layout A: the hero is out of the section, its one remaining story the featured card, the ongoing card in the stack beside it
-    const people = within(sectionOf('Human Development')).getByRole('article', { name: /Development people/ })
-    expect(people.parentElement).toHaveClass('space-y-3')
-    expect(people.parentElement!.lastElementChild).toBe(people)
-    // Layout B: in the row of compact cards under the wide one, last
-    const glaciers = within(sectionOf('Planet & Climate')).getByRole('article', { name: /Development glaciers/ })
-    expect(glaciers.parentElement).toHaveClass('md:grid-cols-3')
-    expect(glaciers.parentElement!.lastElementChild).toBe(glaciers)
+    expect(within(sectionOf('Human Development')).getByRole('complementary', { name: 'More ongoing in Human Development' })).toHaveTextContent(
+      /Development people/,
+    )
+    expect(within(sectionOf('Planet & Climate')).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })).toHaveTextContent(
+      /Development glaciers/,
+    )
   })
 
   it('shows no ongoing block, and does not fail, for developments an older API served during a deploy', () => {
     homepageOngoing.current = [oldHomepageDev('old-a'), oldHomepageDev('old-b')]
     renderHome()
     expect(screen.getByRole('heading', { level: 2, name: 'Planet & Climate' })).toBeInTheDocument()
-    expect(screen.queryByTestId('section-ongoing')).toBeNull()
     expect(screen.queryByRole('complementary', { name: /More ongoing/ })).toBeNull()
-  })
-
-  it("lists the section's next developments under its grid, with every open one counted", () => {
-    homepageOngoing.current = ['a', 'b', 'c'].map(slug => dev(slug, 'planet-climate'))
-    renderHome()
-    const list = within(sectionOf('Planet & Climate')).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })
-    expect(list).toHaveAttribute('data-ai-generated', 'overview')
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(list).getByRole('link', { name: 'All 3 ongoing stories' })).toHaveAttribute('href', '/ongoing')
   })
 
   it('shows neither block where no development qualifies, nor once the dial leaves none (which ones do is ongoing-blocks.test.ts)', async () => {
@@ -282,7 +272,7 @@ describe('HomePage ongoing stories', () => {
 
     homepageOngoing.current = [dev('alarming', 'planet-climate', { latestTone: 'negative' }), dev('also', 'planet-climate', { latestTone: 'negative' })]
     renderHome('/', true)
-    expect(screen.getByRole('article', { name: /Development alarming|Development also/ })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'More ongoing in Planet & Climate' })).toBeInTheDocument()
     await act(async () => screen.getByRole('button', { name: 'Dial to 75' }).click())
     expect(screen.getByRole('link', { name: /Other headline/ })).toBeInTheDocument()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
@@ -297,14 +287,18 @@ describe('HomePage hero extras', () => {
     expect(within(heroSection).getByTestId('card-sources')).toHaveAttribute('href', '/stories/hero#sources')
   })
 
-  it('shows the ongoing story the hero belongs to below its intro', () => {
+  it('tags the hero "Ongoing" and shows its ongoing story in the full foot below its intro, with no AI badge of its own', () => {
     heroExtra.current = { overview: homepageDev('hero-dev', { title: 'Hero development' }) }
     const { container } = renderHome()
     const heroSection = container.querySelector<HTMLElement>('.hero-section')!
-    const chip = within(heroSection).getByRole('link', { name: /Hero development/ })
-    expect(chip).toHaveAttribute('href', '/ongoing/hero-dev')
+    expect(within(heroSection).getByText('ONGOING')).toBeInTheDocument()
+    const foot = heroSection.querySelector<HTMLElement>('[data-ai-generated="overview"]')!
+    expect(foot).toHaveTextContent(/^Part of an ongoing story/)
+    expect(within(foot).queryByText('AI')).toBeNull()
+    const link = within(foot).getByRole('link', { name: 'Hero development' })
+    expect(link).toHaveAttribute('href', '/ongoing/hero-dev')
     const quote = within(heroSection).getByText('Words from the hero story.', { exact: false })
-    expect(quote.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(quote.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('shows neither without sources or an ongoing story', () => {

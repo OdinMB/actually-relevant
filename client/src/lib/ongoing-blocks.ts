@@ -10,26 +10,25 @@ import { type ServedHomepageOngoing, type ServedOverviewListItem, wholeHomepageO
  * development an older API served without the fields they draw (`ongoing-served.ts`). Pure.
  */
 
-/** How many developments the homepage's list under a section names, after its card. */
+/** How many developments the homepage's list under a section names. */
 const HOMEPAGE_MORE = 5
 /** How many open developments the issue page's block shows before its fold. */
 const ISSUE_VISIBLE = 6
 
-/** A homepage section's ongoing block: its card, the list under the section, and the "All N" count. */
+/** A homepage section's ongoing block: the list under the section and the "All N" count. */
 export interface HomepageOngoingBlock {
-  /** The busiest development, in the section's last compact slot. */
-  card: HomepageOngoing
-  /** The next five, newest last story first. */
+  /** Up to five, the busiest first. */
   more: HomepageOngoing[]
   /** The section's open developments, before any filter. */
   total: number
 }
 
 /**
- * A homepage section's block: of its open developments (the server's `ongoing`, every one of the
- * section) those no story the section shows, nor the hero, is part of, at the dial's tone; the
- * busiest in the card (stories in six weeks, then the newest last story), the next five by newest last
- * story in the list. Null when none qualifies: the section shows neither.
+ * A homepage section's block, the "More ongoing in <Section>" list every section shows (the owner,
+ * 2026-12-04, who dropped the single ongoing card that took a story's slot): of its open developments
+ * (the server's `ongoing`, every one of the section) those no story the section shows, nor the hero, is
+ * part of, at the dial's tone; the busiest first (stories in six weeks, then the newest last story), up
+ * to five. Null when none qualifies.
  */
 export function homepageOngoingBlock(
   ongoing: readonly ServedHomepageOngoing[] | undefined,
@@ -42,14 +41,9 @@ export function homepageOngoingBlock(
   const inSection = (ongoing ?? []).filter(d => d.section === section)
   const featured = new Set([...stories.map(s => s.overview?.slug), heroOverviewSlug].filter(Boolean))
   const eligible = inSection.filter(wholeHomepageOngoing).filter(d => !featured.has(d.slug) && ongoingShowsAt(d.latestTone, positivity))
-  const busiest = [...eligible].sort((a, b) => newInWeeks(b.activity, now) - newInWeeks(a.activity, now) || byLastStory(a, b))[0]
-  if (!busiest) return null
+  if (eligible.length === 0) return null
   return {
-    card: busiest,
-    more: eligible
-      .filter(d => d !== busiest)
-      .sort(byLastStory)
-      .slice(0, HOMEPAGE_MORE),
+    more: [...eligible].sort((a, b) => newInWeeks(b.activity, now) - newInWeeks(a.activity, now) || byLastStory(a, b)).slice(0, HOMEPAGE_MORE),
     total: inSection.length,
   }
 }

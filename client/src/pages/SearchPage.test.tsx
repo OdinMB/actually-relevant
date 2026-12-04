@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import type { PublicStory } from '@shared/types'
 import { HelmetProvider } from 'react-helmet-async'
 import { makeStory } from '../test/stories'
 
@@ -24,6 +25,22 @@ const ONE_RESULT = {
 }
 const NO_RESULTS = { data: [], total: 0, page: 1, pageSize: 12, totalPages: 0 }
 
+const AI = { name: 'Artificial Intelligence', slug: 'artificial-intelligence', parent: { name: 'Existential Threats', slug: 'existential-threats' } }
+const PLANET = { name: 'Planet & Climate', slug: 'planet-climate', parent: null }
+const story = (id: string, over: Parameters<typeof makeStory>[0] = {}) => makeStory({ id, slug: id, title: `Story ${id}`, ...over })
+const inOngoing = (id: string, slug: string) => story(id, { overview: { slug, title: `Ongoing ${slug}`, stories: 9 } })
+const answer = (data: PublicStory[]) => ({ data, total: data.length, page: 1, pageSize: 100, totalPages: 1 })
+
+const location = () => screen.getByTestId('location').textContent
+function LocationProbe() {
+  const { pathname, search } = useLocation()
+  return (
+    <span data-testid="location" hidden>
+      {pathname + search}
+    </span>
+  )
+}
+
 function renderSearchPage(initialEntry = '/search?q=climate') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -33,6 +50,7 @@ function renderSearchPage(initialEntry = '/search?q=climate') {
       <MemoryRouter initialEntries={[initialEntry]}>
         <QueryClientProvider client={queryClient}>
           <SearchPage />
+          <LocationProbe />
         </QueryClientProvider>
       </MemoryRouter>
     </HelmetProvider>,
@@ -51,7 +69,7 @@ describe('SearchPage', () => {
 
   it('renders search results heading with query', async () => {
     renderSearchPage('/search?q=climate')
-    expect(await screen.findByText(/climate/)).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Search results for “climate”' })).toBeInTheDocument()
   })
 
   it('shows prompt when no query provided', async () => {
@@ -132,25 +150,106 @@ describe('SearchPage', () => {
     expect(mockApi.stories.list).toHaveBeenCalledTimes(2)
   })
 
-  it('after another page is picked, moves focus to the results heading and says which page shows once it is in', async () => {
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    let answerPage2: (value: typeof ONE_RESULT) => void = () => {}
-    mockApi.stories.list.mockResolvedValueOnce({ ...ONE_RESULT, total: 13, totalPages: 2 }).mockReturnValueOnce(new Promise(resolve => (answerPage2 = resolve)))
+  it('asks for every result at once, so filtering, sorting and showing more ask nothing again', async () => {
+    mockApi.stories.list.mockResolvedValue(answer(Array.from({ length: 12 }, (_, i) => story(`s${i}`, { issue: i % 2 ? AI : PLANET }))))
     renderSearchPage('/search?q=climate')
-    const heading = screen.getByRole('heading', { level: 1, name: 'Search results for “climate”' })
-    const status = screen.getByRole('status')
-    expect(status).toBeEmptyDOMElement()
+    await screen.findByText('12 results')
+    expect(mockApi.stories.list).toHaveBeenCalledWith({ search: 'climate', page: 1, pageSize: 100 })
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Page 2' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Existential Threats/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Newest' }))
+    expect(mockApi.stories.list).toHaveBeenCalledTimes(1)
+  })
 
-    expect(heading).toHaveFocus()
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' })
-    expect(status).toBeEmptyDOMElement()
+  it('groups the results of one ongoing story where its best-ranked result stood, with no "Ongoing" tag or foot inside, between single stories', async () => {
+    mockApi.stories.list.mockResolvedValue(answer([story('a'), inOngoing('b', 'ebola'), story('c'), inOngoing('d', 'ebola'), inOngoing('e', 'floods')]))
+    renderSearchPage('/search?q=climate')
+    const group = await screen.findByRole('region', { name: 'Ongoing ebola' })
+    expect(group).toHaveAttribute('data-ai-generated', 'overview')
+    expect(group).toHaveTextContent(/Ongoing story · 9 stories · 2 of your results/)
+    expect(within(group).getByRole('link', { name: 'Ongoing ebola' })).toHaveAttribute('href', '/ongoing/ebola')
+    expect(
+      within(group)
+        .getAllByRole('article')
+        .map(a => within(a).getByRole('heading').textContent),
+    ).toEqual(['Story b', 'Story d'])
+    expect(within(group).queryByText('ONGOING')).toBeNull()
+    expect(within(group).queryByRole('link', { name: /9 stories/ })).toBeNull()
 
-    answerPage2({ ...ONE_RESULT, data: [makeStory({ id: 'story-13', slug: 'thirteenth', title: 'Thirteenth result' })], total: 13, page: 2, totalPages: 2 })
-    await waitFor(() => expect(status).toHaveTextContent('Page 2 of 2'))
-    expect(heading).toHaveFocus()
-    expect(mockApi.stories.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'climate', page: 2 }))
+    const order = [...document.querySelectorAll('article, section[data-ai-generated]')].filter(e => !group.contains(e) || e === group)
+    expect(order.map(e => (e === group ? 'group' : within(e as HTMLElement).getByRole('heading').textContent))).toEqual([
+      'Story a',
+      'group',
+      'Story c',
+      'Story e',
+    ])
+    // A lone result of an ongoing story keeps its tag and foot
+    const lone = screen.getByRole('heading', { name: 'Story e' }).closest('article')!
+    expect(within(lone).getByText('ONGOING')).toBeInTheDocument()
+    expect(within(lone).getByRole('link', { name: 'Ongoing floods 9 stories' })).toHaveAttribute('href', '/ongoing/floods')
+  })
+
+  it('opens the rest of a group of more than three behind "Show N more from this story"', async () => {
+    mockApi.stories.list.mockResolvedValue(answer(['a', 'b', 'c', 'd', 'e'].map(id => inOngoing(id, 'ebola'))))
+    renderSearchPage('/search?q=climate')
+    const group = await screen.findByRole('region', { name: 'Ongoing ebola' })
+    expect(within(group).getAllByRole('article')).toHaveLength(3)
+    const more = within(group).getByRole('button', { name: 'Show 2 more from this story' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(more)
+    expect(within(group).getAllByRole('article')).toHaveLength(5)
+    expect(within(group).getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('filters by section with counts of all the results, and keeps the filter in the address', async () => {
+    mockApi.stories.list.mockResolvedValue(answer([story('a', { issue: PLANET }), story('b', { issue: AI }), story('c', { issue: AI })]))
+    renderSearchPage('/search?q=climate')
+    const all = await screen.findByRole('button', { name: 'All 3' })
+    expect(all).toHaveAttribute('aria-pressed', 'true')
+    const threats = screen.getByRole('button', { name: 'Existential Threats 2' })
+    await userEvent.click(threats)
+    expect(threats).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('article').map(a => within(a).getByRole('heading').textContent)).toEqual(['Story b', 'Story c'])
+    expect(screen.getByText('2 results')).toBeInTheDocument()
+    expect(location()).toMatch(/section=existential-threats/)
+  })
+
+  it('sorts newest first on "Newest", and back by best match', async () => {
+    mockApi.stories.list.mockResolvedValue(
+      answer([story('old', { datePublished: '2026-01-05T00:00:00Z' }), story('new', { datePublished: '2026-11-05T00:00:00Z' })]),
+    )
+    renderSearchPage('/search?q=climate')
+    await screen.findByText('2 results')
+    const headings = () => screen.getAllByRole('article').map(a => within(a).getByRole('heading').textContent)
+    expect(headings()).toEqual(['Story old', 'Story new'])
+    await userEvent.click(screen.getByRole('button', { name: 'Newest' }))
+    expect(headings()).toEqual(['Story new', 'Story old'])
+    expect(location()).toMatch(/sort=newest/)
+    await userEvent.click(screen.getByRole('button', { name: 'Best match' }))
+    expect(headings()).toEqual(['Story old', 'Story new'])
+  })
+
+  it('shows ten entries, ten more on "Show more results", and moves focus to the first one it adds', async () => {
+    mockApi.stories.list.mockResolvedValue(answer(Array.from({ length: 23 }, (_, i) => story(`s${i}`))))
+    renderSearchPage('/search?q=climate')
+    await screen.findByText('23 results')
+    expect(screen.getAllByRole('article')).toHaveLength(10)
+    await userEvent.click(screen.getByRole('button', { name: 'Show more results' }))
+    expect(screen.getAllByRole('article')).toHaveLength(20)
+    expect(screen.getByRole('link', { name: /Story s10/ })).toHaveFocus()
+    await userEvent.click(screen.getByRole('button', { name: 'Show more results' }))
+    expect(screen.getAllByRole('article')).toHaveLength(23)
+    expect(screen.queryByRole('button', { name: 'Show more results' })).toBeNull()
+  })
+
+  it('searches again from its own box, keeping the sort', async () => {
+    renderSearchPage('/search?q=climate&sort=newest')
+    const box = await screen.findByRole('searchbox', { name: 'Search stories' })
+    expect(box).toHaveValue('climate')
+    await userEvent.clear(box)
+    await userEvent.type(box, 'ebola{Enter}')
+    await waitFor(() => expect(mockApi.stories.list).toHaveBeenLastCalledWith({ search: 'ebola', page: 1, pageSize: 100 }))
+    expect(location()).toBe('/search?q=ebola&sort=newest')
   })
 
   it('says nothing was found only when the search answers with no results', async () => {

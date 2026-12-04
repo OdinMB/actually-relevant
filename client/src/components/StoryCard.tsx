@@ -9,13 +9,31 @@ import { isRead } from '../lib/reading-history'
 import FeedFavicon from './FeedFavicon'
 import BookmarkButton from './BookmarkButton'
 import StoryTitleLabel from './StoryTitleLabel'
-import { OngoingChip } from './overview/OngoingLink'
+import { OngoingFoot } from './overview/OngoingLink'
 import { CardSources } from './research/CardSources'
 import { FOCUS_RING } from '../lib/control-classes'
 
 interface StoryCardProps {
   story: PublicStory
-  variant?: 'featured' | 'compact' | 'horizontal' | 'equal'
+  /** `result`: a line of the search page's results list, its day beside it. */
+  variant?: 'featured' | 'compact' | 'horizontal' | 'equal' | 'result'
+  /** A result inside its ongoing story's group on the search page: no "Ongoing" tag and no foot (the owner, 2026-12-04). */
+  inGroup?: boolean
+}
+
+const RESULT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+
+/** A result's day beside it: "Nov 14", and the year under it when it is not this year's. */
+function ResultDay({ iso }: { iso: string | null }) {
+  if (!iso) return <span />
+  const date = new Date(iso)
+  const thisYear = date.getUTCFullYear() === new Date().getUTCFullYear()
+  return (
+    <time dateTime={iso} className="pt-0.5 text-sm leading-tight tabular-nums text-neutral-500">
+      {RESULT_DAY.format(date)}
+      {!thisYear && <span className="block text-xs">{date.getUTCFullYear()}</span>}
+    </time>
+  )
 }
 
 /** The card's intro: the relevance summary, or the plain summary when it has none. */
@@ -23,11 +41,11 @@ const introOf = (story: PublicStory) => story.relevanceSummary || story.summary
 
 /**
  * The source line, with a researched story's extra sources as icons on every card (compact ones too since
- * the owner's rule of 2026-12-04: text only where it is shorter than the icons). The chip of the ongoing story the story belongs to goes below the card's intro (the
- * owner, 2026-12-02), or under this line on a card that shows no intro.
+ * the owner's rule of 2026-12-04: text only where it is shorter than the icons). The foot of the ongoing story the story belongs to goes below the card's intro (the
+ * owner, 2026-12-02), or under this line on a card that shows no intro. `date={false}` where the day stands beside the card.
  */
-function SourceLine({ story, size, sourceIcons }: { story: PublicStory; size: 'sm' | 'xs'; sourceIcons: boolean }) {
-  const dateStr = story.datePublished ? formatDate(story.datePublished) : null
+function SourceLine({ story, size, sourceIcons, date = true }: { story: PublicStory; size: 'sm' | 'xs'; sourceIcons: boolean; date?: boolean }) {
+  const dateStr = date && story.datePublished ? formatDate(story.datePublished) : null
   return (
     <div className={`flex flex-wrap items-center gap-x-1 text-neutral-500 ${size === 'xs' ? 'text-xs' : 'text-sm'}`}>
       <span className="inline-flex items-center gap-1.5">
@@ -48,7 +66,7 @@ function SourceLine({ story, size, sourceIcons }: { story: PublicStory; size: 's
   )
 }
 
-export default function StoryCard({ story, variant = 'featured' }: StoryCardProps) {
+export default function StoryCard({ story, variant = 'featured', inGroup = false }: StoryCardProps) {
   // A sub-area's story takes its section's color and pattern (Existential Threats' AI stories are red, not the general pink)
   const section = sectionSlugOf(story.issue ?? story.feed?.issue)
   const colors = getCategoryColor(section)
@@ -59,8 +77,36 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
     if (story.slug) setRead(isRead(story.slug))
   }, [story.slug])
 
+  // The "Ongoing" tag's colors, for a story in an ongoing story
+  const ongoingColor = story.overview ? colors : null
+
   const hoverStyle = { '--card-hover-color': hexToRgba(colors.hex, 0.07) } as React.CSSProperties
   const readClass = read ? 'opacity-70' : ''
+
+  // === RESULT variant (the search page's list: the day, then the story behind its section's bar) ===
+  if (variant === 'result') {
+    return (
+      <article className="group grid grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 border-t border-neutral-100 py-4 md:grid-cols-[4.5rem_minmax(0,1fr)] md:gap-x-4">
+        <ResultDay iso={story.datePublished} />
+        <div className={`min-w-0 border-l-[3px] pl-4 ${colors.border}`}>
+          <div className="flex items-start justify-between gap-2">
+            <Link to={`/stories/${story.slug}`} className={`block flex-1 min-w-0 ${FOCUS_RING} rounded`}>
+              <StoryTitleLabel story={story} className="mb-1" ongoing={inGroup ? null : ongoingColor} small />
+              <h3 className={`text-lg font-bold leading-snug text-neutral-900 group-hover:text-brand-800 transition-colors md:text-xl ${readClass}`}>
+                {getHeadline(story)}
+              </h3>
+            </Link>
+            {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
+          </div>
+          <div className="mt-1">
+            <SourceLine story={story} size="xs" sourceIcons date={false} />
+          </div>
+          {introOf(story) && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-neutral-600">{introOf(story)}</p>}
+          {!inGroup && <OngoingFoot overview={story.overview} color={colors} variant="slim" className="mt-2.5" />}
+        </div>
+      </article>
+    )
+  }
 
   // === HORIZONTAL variant (Layout B full-width) ===
   if (variant === 'horizontal') {
@@ -75,20 +121,20 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
           <div className="p-6 md:p-8 md:flex-1">
             <div className="flex items-start justify-between gap-2">
               <Link to={`/stories/${story.slug}`} className={`block flex-1 min-w-0 ${FOCUS_RING} rounded`}>
-                <StoryTitleLabel story={story} className="mb-1" />
+                <StoryTitleLabel story={story} className="mb-1" ongoing={ongoingColor} />
                 <h3 className="text-2xl md:text-3xl font-bold text-neutral-900 mb-2 group-hover:text-brand-800 transition-colors">{getHeadline(story)}</h3>
               </Link>
               {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
             </div>
             <SourceLine story={story} size="sm" sourceIcons />
-            {!introOf(story) && <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />}
+            {!introOf(story) && <OngoingFoot overview={story.overview} color={colors} variant="slim" className="mt-3" />}
           </div>
 
-          {/* Right: relevance summary or plain summary, the ongoing chip below it */}
+          {/* Right: relevance summary or plain summary, the ongoing foot below it */}
           {introOf(story) && (
             <div className="px-6 pb-6 md:p-8 md:flex-1 md:border-l md:border-neutral-200/50 flex flex-col justify-center">
               <p className="text-neutral-600 leading-relaxed">{introOf(story)}</p>
-              <OngoingChip overview={story.overview} color={colors.hex} className="mt-3" />
+              <OngoingFoot overview={story.overview} color={colors} variant="slim" className="mt-4" />
             </div>
           )}
         </div>
@@ -108,7 +154,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
         <div className="relative z-10 p-6 md:p-8">
           <div className="flex items-start justify-between gap-2">
             <Link to={`/stories/${story.slug}`} className={`block flex-1 min-w-0 ${FOCUS_RING} rounded`}>
-              <StoryTitleLabel story={story} className="mb-1" />
+              <StoryTitleLabel story={story} className="mb-1" ongoing={ongoingColor} />
               <h3 className={`text-3xl md:text-4xl font-bold text-neutral-900 mb-2 group-hover:text-brand-800 transition-colors leading-tight ${readClass}`}>
                 {getHeadline(story)}
               </h3>
@@ -119,7 +165,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
           <SourceLine story={story} size="sm" sourceIcons />
 
           {introOf(story) && <p className="text-neutral-600 leading-relaxed mt-3">{introOf(story)}</p>}
-          <OngoingChip overview={story.overview} color={colors.hex} className="mt-3" />
+          <OngoingFoot overview={story.overview} color={colors} variant="full" markDate={story.datePublished} className="mt-5" />
         </div>
       </article>
     )
@@ -135,7 +181,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
         <div className="relative z-10 p-5">
           <div className="flex items-start justify-between gap-1">
             <Link to={`/stories/${story.slug}`} className={`block flex-1 min-w-0 ${FOCUS_RING} rounded`}>
-              <StoryTitleLabel story={story} className="mb-1" />
+              <StoryTitleLabel story={story} className="mb-1" ongoing={ongoingColor} small />
               <h3 className="text-lg font-bold text-neutral-900 mb-2 group-hover:text-brand-800 transition-colors leading-snug">{getHeadline(story)}</h3>
             </Link>
             {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
@@ -144,7 +190,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
           <SourceLine story={story} size="xs" sourceIcons />
 
           {introOf(story) && <p className="text-sm text-neutral-600 leading-relaxed mt-2">{introOf(story)}</p>}
-          <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />
+          <OngoingFoot overview={story.overview} color={colors} variant="slim" className="mt-3" />
         </div>
       </article>
     )
@@ -159,14 +205,14 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
           <Link to={`/stories/${story.slug}`} className={`block ${FOCUS_RING} rounded`}>
-            <StoryTitleLabel story={story} className="mb-0.5" />
+            <StoryTitleLabel story={story} className="mb-0.5" ongoing={ongoingColor} small />
             <h3 className={`text-base font-bold text-neutral-900 mb-1.5 group-hover:text-brand-800 transition-colors leading-snug ${readClass}`}>
               {getHeadline(story)}
             </h3>
           </Link>
-          {/* No intro on a compact card: the chip stays under the source line */}
+          {/* No intro on a compact card: the foot stays under the source line */}
           <SourceLine story={story} size="xs" sourceIcons />
-          <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />
+          <OngoingFoot overview={story.overview} color={colors} variant="slim" className="mt-3" />
         </div>
         {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
       </div>

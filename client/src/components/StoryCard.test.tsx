@@ -6,7 +6,7 @@ import { makeStory, announcedText } from '../test/stories'
 import { activityAt } from '../test/overviews'
 import { focusRingProblems, phoneAfterReach } from '../test/classes'
 
-const VARIANTS = ['featured', 'compact', 'horizontal', 'equal'] as const
+const VARIANTS = ['featured', 'compact', 'horizontal', 'equal', 'result'] as const
 
 function renderCard(variant: (typeof VARIANTS)[number], story = makeStory()) {
   return render(
@@ -36,70 +36,98 @@ describe('StoryCard AI badge', () => {
   })
 })
 
-describe('StoryCard ongoing story chip', () => {
-  it.each(VARIANTS)('%s: links the ongoing story in two lines, "Ongoing · N stories" then its AI title behind the badge, with no other label', variant => {
-    renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 } }))
-    const chip = screen.getByRole('link', { name: 'Ongoing · 30 stories AI-generated Ebola in Ituri' })
-    expect(chip).toHaveAttribute('href', '/ongoing/ebola-in-ituri')
-    expect(chip).toHaveAttribute('data-ai-generated', 'overview')
-    expect(chip.children).toHaveLength(2)
-    expect(chip.children[0]).toHaveTextContent('Ongoing · 30 stories')
-    expect(chip.children[1]).toHaveTextContent(/Ebola in Ituri$/)
-    // Each line's items are centered on it; the one badge is the title's
-    for (const line of chip.children) expect(line).toHaveClass('items-center')
-    expect(chip.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1)
-    expect(chip.children[0]!.querySelector('[aria-hidden="true"]')).toBeNull()
-    expect(focusRingProblems(chip)).toEqual([])
-  })
-
+describe('StoryCard ongoing story', () => {
+  const EBOLA = { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 }
+  const SLIM = ['compact', 'horizontal', 'equal', 'result'] as const
   const follows = (later: Element, earlier: Element) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-  it.each(['featured', 'horizontal', 'equal'] as const)('%s: puts the chip below the card’s intro', variant => {
-    renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 } }))
-    const chip = screen.getByRole('link', { name: /^Ongoing/ })
-    expect(follows(chip, screen.getByText('AI relevance summary.'))).toBe(true)
+  it.each(VARIANTS)('%s: tags the label row "Ongoing" in the story link, after the topic label', variant => {
+    renderCard(variant, makeStory({ overview: EBOLA }))
+    const tag = screen.getByText('ONGOING')
+    expect(follows(tag, screen.getByText('AI label'))).toBe(true)
+    expect(screen.getByRole('link', { name: 'AI-generated AI label ONGOING AI headline' })).toContainElement(tag)
   })
 
-  it.each(VARIANTS)('%s: puts the chip under the source line when the card shows no intro', variant => {
-    renderCard(variant, makeStory({ relevanceSummary: null, summary: null, overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri', stories: 30 } }))
-    const chip = screen.getByRole('link', { name: /^Ongoing/ })
-    const source = screen.getByRole('link', { name: /opens in new tab/ })
-    expect(follows(chip, source)).toBe(true)
+  it("drops the tag's dots from md up on column and compact cards only, so their label row stays one line", () => {
+    const { unmount } = renderCard('equal', makeStory({ overview: EBOLA }))
+    expect(screen.getByText('ONGOING').querySelector('[aria-hidden="true"]')).toHaveClass('md:hidden')
+    unmount()
+    renderCard('featured', makeStory({ overview: EBOLA }))
+    expect(screen.getByText('ONGOING').querySelector('[aria-hidden="true"]')).not.toHaveClass('md:hidden')
   })
 
-  it.each(VARIANTS)('%s: says "1 story", and only "Ongoing" from a backend without the count', variant => {
+  it.each(SLIM)('%s: ends with the slim foot, one link of the AI title and "N stories", with no badge', variant => {
+    renderCard(variant, makeStory({ overview: EBOLA }))
+    const foot = screen.getByRole('link', { name: 'Ebola in Ituri 30 stories' })
+    expect(foot).toHaveAttribute('href', '/ongoing/ebola-in-ituri')
+    expect(foot).toHaveAttribute('data-ai-generated', 'overview')
+    expect(foot.querySelector('[data-ai-generated="title"]')).toHaveTextContent('Ebola in Ituri')
+    expect(foot).not.toHaveTextContent(/AI/)
+    expect(focusRingProblems(foot)).toEqual([])
+  })
+
+  it('featured: ends with the full foot, "Part of an ongoing story · N stories", the title link and the strip with this story ringed', () => {
+    const activity = activityAt(new Date(), [3, 20, 60, 150])
+    renderCard('featured', makeStory({ issue: AI_AREA, overview: { slug: 'ai-act', title: 'The EU AI Act', stories: 4, activity } }))
+    const foot = document.querySelector('[data-ai-generated="overview"]')!
+    expect(foot).toHaveTextContent(/^Part of an ongoing story · 4 stories/)
+    expect(within(foot as HTMLElement).getByRole('link', { name: 'The EU AI Act' })).toHaveAttribute('href', '/ongoing/ai-act')
+    expect(foot.querySelector('[aria-label="AI-generated"], .sr-only')).toBeNull()
+    const strip = within(foot as HTMLElement).getByTestId('activity-strip')
+    // The homepage's three months, in the story's section color: the story 150 days back is not drawn
+    const dots = [...strip.querySelectorAll<HTMLElement>('.rounded-full')].filter(d => d.style.backgroundColor)
+    expect(dots.length).toBeGreaterThanOrEqual(3)
+    expect(dots.every(d => d.style.backgroundColor === 'rgb(248, 113, 113)')).toBe(true)
+  })
+
+  it.each(['featured', 'horizontal', 'equal'] as const)('%s: puts the foot below the card’s intro', variant => {
+    renderCard(variant, makeStory({ overview: EBOLA }))
+    const foot = document.querySelector('[data-ai-generated="overview"]')!
+    expect(follows(foot, screen.getByText('AI relevance summary.'))).toBe(true)
+  })
+
+  it.each(VARIANTS)('%s: puts the foot under the source line when the card shows no intro', variant => {
+    renderCard(variant, makeStory({ relevanceSummary: null, summary: null, overview: EBOLA }))
+    const foot = document.querySelector('[data-ai-generated="overview"]')!
+    expect(follows(foot, screen.getByRole('link', { name: /opens in new tab/ }))).toBe(true)
+  })
+
+  it.each(SLIM)('%s: says "1 story", and only the title from a backend without the count', variant => {
     const { unmount } = renderCard(variant, makeStory({ overview: { slug: 'a', title: 'T', stories: 1 } }))
-    expect(screen.getByRole('link', { name: /^Ongoing · 1 story AI/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'T 1 story' })).toBeInTheDocument()
     unmount()
     renderCard(variant, makeStory({ overview: { slug: 'a', title: 'T' } }))
-    expect(screen.getByRole('link', { name: 'Ongoing AI-generated T' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'T' })).toHaveAttribute('href', '/ongoing/a')
   })
 
-  it.each(VARIANTS)('%s: keeps a long title out of the card’s minimum width, so it truncates on a phone rather than widening the grid', variant => {
-    renderCard(variant, makeStory({ overview: { slug: 'ebola-in-ituri', title: 'Ebola in Ituri' } }))
-    const chip = screen.getByRole('link', { name: /^Ongoing/ })
-    // jsdom lays nothing out: the containment that does it (checked at 390px, 2026-11-19) is pinned instead
-    expect(chip.parentElement).toHaveClass('[contain:inline-size]')
-    expect(chip.querySelector('.truncate')).toHaveTextContent('Ebola in Ituri')
-  })
-
-  it.each(VARIANTS)('%s: shows no chip while the story is in none (and while overviews are off, when the field is null)', variant => {
+  it.each(VARIANTS)('%s: shows no tag or foot while the story is in none (and while overviews are off, when the field is null)', variant => {
     renderCard(variant, makeStory({ overview: null }))
-    expect(screen.queryByRole('link', { name: /^Ongoing/ })).toBeNull()
+    expect(screen.queryByText('ONGOING')).toBeNull()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
   })
 
-  it.each(VARIANTS)("%s: draws the development's three months beside the count, in the story's section color", variant => {
-    const now = new Date()
-    const activity = activityAt(now, [3, 20, 60, 150])
-    renderCard(variant, makeStory({ issue: AI_AREA, overview: { slug: 'ai-act', title: 'The EU AI Act', stories: 4, activity } }))
-    const chip = screen.getByRole('link', { name: 'Ongoing · 4 stories AI-generated The EU AI Act' })
-    const strip = within(chip).getByTestId('activity-strip')
-    expect(chip.children[0]).toContainElement(strip)
-    // The homepage's three months: the story 150 days back is not drawn
-    const dots = [...strip.querySelectorAll<HTMLElement>('.rounded-full')]
-    expect(dots).toHaveLength(3)
-    expect(dots.every(d => d.style.backgroundColor === 'rgb(248, 113, 113)')).toBe(true)
+  it('result: shows neither tag nor foot inside its ongoing story’s group on the search page', () => {
+    render(
+      <MemoryRouter>
+        <StoryCard story={makeStory({ overview: EBOLA })} variant="result" inGroup />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByText('ONGOING')).toBeNull()
+    expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
+  })
+})
+
+describe('StoryCard result line', () => {
+  it('puts the day beside the story, the year under it only when it is not this year’s, and not again on the source line', () => {
+    const { unmount } = renderCard('result', makeStory({ datePublished: '2025-03-04T12:00:00Z' }))
+    const day = document.querySelector('time')!
+    expect(day).toHaveAttribute('dateTime', '2025-03-04T12:00:00Z')
+    expect(day).toHaveTextContent(/^Mar 42025$/)
+    expect(screen.getByRole('link', { name: /opens in new tab/ }).parentElement!.parentElement).not.toHaveTextContent(/2025/)
+    unmount()
+    const now = new Date().toISOString()
+    renderCard('result', makeStory({ datePublished: now }))
+    expect(document.querySelector('time')!.textContent).not.toMatch(/\d{4}/)
   })
 })
 

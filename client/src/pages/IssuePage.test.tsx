@@ -340,6 +340,15 @@ describe('IssuePage ongoing stories', () => {
     expect(within(aside).getByRole('link', { name: 'All ongoing stories' })).toHaveAttribute('href', '/ongoing')
   })
 
+  it('shortens its header to "Ongoing" and "All" on a phone, so it stays one line, and keeps the full names for screen readers', async () => {
+    answer([listItem('floods', { title: 'Floods in Pakistan' })])
+    mockApi.stories.list.mockResolvedValue(page(stories(6)))
+    renderIssue()
+    const aside = await block()
+    const phoneOnly = [...aside.querySelectorAll('.sr-only.sm\\:not-sr-only')]
+    expect(phoneOnly.map(s => s.textContent)).toEqual([' in Planet & Climate', ' ongoing stories'])
+  })
+
   it('shows the developments when no story is published at the dial', async () => {
     answer([listItem('floods', { title: 'Floods in Pakistan' })])
     mockApi.stories.list.mockResolvedValue(page([]))

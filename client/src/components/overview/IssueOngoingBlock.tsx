@@ -50,13 +50,17 @@ export function IssueOngoingBlock({ block, issueName, color, className = '' }: {
     >
       <div className="mb-2 flex items-baseline justify-between gap-3">
         <h2 id={headingId} className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-          Ongoing in {issueName}
+          {/* A phone shows "Ongoing" and "All" so the row stays one line; the names stay whole (the owner, 2026-12-04) */}
+          Ongoing<span className="sr-only sm:not-sr-only"> in {issueName}</span>
         </h2>
         <Link
           to="/ongoing"
-          className={`inline-flex min-h-6 items-center gap-1 rounded text-xs font-semibold text-brand-700 hover:text-brand-800 ${FOCUS_RING}`}
+          className={`inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded text-xs font-semibold text-brand-700 hover:text-brand-800 ${FOCUS_RING}`}
         >
-          All ongoing stories <span aria-hidden="true">&rarr;</span>
+          <span>
+            All<span className="sr-only sm:not-sr-only"> ongoing stories</span>
+          </span>{' '}
+          <span aria-hidden="true">&rarr;</span>
         </Link>
       </div>
       {!block.open && <p className="mb-2 text-xs text-neutral-500">Nothing in this issue is developing right now. The last one we followed:</p>}
