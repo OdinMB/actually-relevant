@@ -24,13 +24,14 @@ const unaids = source({ id: 'S4', outlet: 'UNAIDS', host: 'unaids.org', url: 'ht
 const earlier = source({ id: 'E1', origin: 'earlier', outlet: 'Actually Relevant', title: 'Our earlier story', storyId: 'story-9', slug: 'earlier' })
 
 describe('sourceSummaryOf', () => {
-  it('counts the outside sources besides the original and keeps the first three with their addresses', () => {
+  it('counts the outside sources besides the original and keeps every one with its address, in order', () => {
     expect(sourceSummaryOf({ sources: [original, dw, bbc, pbs, unaids, earlier] })).toEqual({
       count: 4,
       outlets: [
         { name: 'DW', host: 'dw.com', url: 'https://www.dw.com/x' },
         { name: 'BBC', host: 'bbc.co.uk', url: 'https://www.bbc.co.uk/y' },
         { name: 'PBS', host: 'pbs.org', url: 'https://www.pbs.org/z' },
+        { name: 'UNAIDS', host: 'unaids.org', url: 'https://www.unaids.org/w' },
       ],
     })
   })

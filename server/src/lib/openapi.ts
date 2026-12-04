@@ -102,7 +102,10 @@ const storySourcesSchema = z
           url: z.string().nullable().openapi({ description: 'The cited article, an http(s) address.', example: 'https://www.dw.com/en/article' }),
         }),
       )
-      .openapi({ description: 'The first three of those outlets, in the order the researched story lists its sources.' }),
+      .openapi({
+        description:
+          'Those outlets, in the order the researched story lists its sources: every one of them (until 2026-12-04 the first three; a summary stored then names those until the server rewrites it at its next start).',
+      }),
   })
   .openapi({ ref: 'StorySources' })
 
@@ -210,7 +213,7 @@ export const publicStorySchema = z
     feed: feedRefSchema,
     sources: storySourcesSchema.nullable().openapi({
       description:
-        'The outside sources of a researched story (one an AI model wrote from several sources): how many outlets it cites besides the one in `feed`, and the first three. ' +
+        'The outside sources of a researched story (one an AI model wrote from several sources): how many outlets it cites besides the one in `feed`, and those outlets. ' +
         'Our own earlier stories never count. Null unless at least two such outlets back the story.',
     }),
     overview: overviewRefSchema.nullable().openapi({
