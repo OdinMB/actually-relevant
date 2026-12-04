@@ -59,6 +59,18 @@ describeDb('the source summary backfill (PostgreSQL)', () => {
     expect(await backfillSourceSummaries(prisma)).toEqual({ found: 0, written: 0, unreadable: 0 })
   })
 
+  it('rewrites a summary stored with the first three outlets only, so it names every outlet', async () => {
+    const four = { ...research, sources: [...research.sources, src('S3', 'source', 'PBS', 'pbs.org'), src('S4', 'source', 'UNAIDS', 'unaids.org')] }
+    const story = await createStory({ feedId, status: 'published' })
+    const firstThree = { count: 4, outlets: four.sources.slice(1, 4).map(s => ({ name: s.outlet, host: s.host, url: s.url })) }
+    await prisma.story.update({ where: { id: story.id }, data: { research: four, sourceSummary: firstThree } })
+
+    expect(await backfillSourceSummaries(prisma)).toEqual({ found: 1, written: 1, unreadable: 0 })
+    const after = (await summaryOf(story.id)).sourceSummary as { count: number; outlets: { name: string }[] }
+    expect(after.outlets.map(o => o.name)).toEqual(['DW', 'BBC', 'PBS', 'UNAIDS'])
+    expect(await backfillSourceSummaries(prisma)).toEqual({ found: 0, written: 0, unreadable: 0 })
+  })
+
   it('leaves a version it cannot read without a summary', async () => {
     const odd = await createStory({ feedId, status: 'published' })
     await prisma.story.update({ where: { id: odd.id }, data: { research: { paragraphs: [] } } })

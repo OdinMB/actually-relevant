@@ -2,7 +2,9 @@
  * A researched story's outside sources as listings show them (`.context/public-website.md`, "Sources
  * on story cards"), pure. When a researched version is written, `fencedWrite` stores a short summary
  * beside it (`stories.source_summary`, `sourceSummaryColumn`): how many outside outlets research cited
- * besides the one we found the story on, and the first three with their addresses. Listings read
+ * besides the one we found the story on, and every one of them with its address, in the version's
+ * order (all of them since 2026-12-04, so cards can show an icon per outlet; the first three
+ * before). Listings read
  * that column, never the whole version, so the homepage stays one cheap read.
  *
  * One rule everywhere (cards, newsletter, RSS, social posts): our own earlier stories never count;
@@ -18,14 +20,14 @@ import type { ResearchedSource } from './researchedStory.js'
 
 /** Readers see the summary only with at least this many outside outlets besides the original. */
 export const MIN_EXTRA_SOURCES = 2
-/** The outlets a summary names (the cards' icons, the newsletter's and the feed's names). */
+/** The outlets the newsletter's and the feed's lines name (the cards' icons: every stored outlet). */
 export const NAMED_OUTLETS = 3
 
 const outletSchema = z.object({ name: z.string(), host: z.string().nullable(), url: z.string().nullable() })
 
 const storedSchema = z.object({ count: z.number().int().min(0), outlets: z.array(outletSchema) })
 
-/** What `stories.source_summary` holds: the outside outlets besides the original, and the first three. */
+/** What `stories.source_summary` holds: the outside outlets besides the original, and each of them. */
 export type StoredSourceSummary = z.infer<typeof storedSchema>
 
 /** The public `sources` field of a listed story; null below the threshold. */
@@ -50,7 +52,7 @@ export function sourceSummaryOf(research: { sources: readonly ResearchedSource[]
     keys.forEach(k => seen.add(k))
     others.push(s)
   }
-  return { count: others.length, outlets: others.slice(0, NAMED_OUTLETS).map(s => ({ name: s.outlet, host: s.host, url: s.url })) }
+  return { count: others.length, outlets: others.map(s => ({ name: s.outlet, host: s.host, url: s.url })) }
 }
 
 const storedSourcesSchema = z.object({
