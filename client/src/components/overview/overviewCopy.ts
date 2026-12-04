@@ -65,6 +65,42 @@ export function statusLine(o: Pick<PublicOverviewHead, 'status' | 'since' | 'clo
 /** "12 stories", "1 story". */
 export const storyCount = (n: number): string => `${n} ${n === 1 ? 'story' : 'stories'}`
 
+/**
+ * Whether a development's AI title carries the "AI" badge wherever an ongoing element shows it
+ * (`OngoingTitleText`, the cards' ongoing row, the story page's callout). The owner confirmed on
+ * 2026-12-03 that titles keep it, though the round-3 mockups drew none (`.context/ai-transparency.md`,
+ * row 17); dropping it would be this line and row 17.
+ */
+export const OVERVIEW_TITLE_BADGE: boolean = true
+
+const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const SHORT_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+
+/** "Nov 14" (UTC). */
+export const shortDay = (iso: string): string => SHORT_DAY.format(new Date(iso))
+
+/** "20 new": a leader card's count of stories in six weeks, in the area's color. */
+export const newCount = (n: number): string => `${n} new`
+
+/** "in 6 weeks · 92 stories since May": the rest of a leader card's line after its `newCount`. */
+export const newLine = (o: Pick<PublicOverviewHead, 'stories' | 'since'>): string =>
+  `in 6 weeks · ${storyCount(o.stories)} since ${SHORT_MONTH.format(new Date(o.since))}`
+
+/**
+ * "4 stories · latest Nov 14" (before a card's "· 2 new"); "4 stories · quiet since Nov 14" once quiet
+ * or faded, as `statusLine` reads a faded one; "4 stories · ended Sep 14" once an editor closed it
+ * ("last story Nov 14" should its closing day be missing).
+ */
+export function cardMeta(o: Pick<PublicOverviewHead, 'stories' | 'lastEntryAt' | 'status' | 'closedReason' | 'closedAt'>): string {
+  const count = storyCount(o.stories)
+  if (o.status === 'closed' && o.closedReason !== 'faded') {
+    if (o.closedAt) return `${count} · ended ${shortDay(o.closedAt)}`
+    return o.lastEntryAt ? `${count} · last story ${shortDay(o.lastEntryAt)}` : count
+  }
+  if (!o.lastEntryAt) return count
+  return `${count} · ${o.status === 'open' ? 'latest' : 'quiet since'} ${shortDay(o.lastEntryAt)}`
+}
+
 /** "12 stories · last change Nov 18, 2026". */
 export function countLine(o: Pick<PublicOverviewHead, 'stories' | 'lastChange'>): string {
   return `${storyCount(o.stories)} · last change ${dayOf(o.lastChange)}`

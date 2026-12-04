@@ -1,4 +1,4 @@
-import { it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { createFeed, createIssue, createStory, describeDb, setEmbedding, useTestDatabase } from '../test/db/harness.js'
@@ -16,6 +16,7 @@ vi.mock('./embedding.js', () => ({
 }))
 
 const { getRelatedStories, updateStoryStatus } = await import('./story.js')
+const { forgetOverviewStep } = await import('./overviewQueue.js')
 
 const { displayCount } = config.relatedStories
 let seq = 0
@@ -97,6 +98,70 @@ describeDb('related stories (PostgreSQL)', () => {
 
     expect((await getRelatedStories(slug)).map(s => s.id)).toEqual(ranked)
     expect(mockInvoke).toHaveBeenCalledTimes(1)
+  })
+
+  describe("without the source's own ongoing story", () => {
+    /** Overviews on (the gate is open; the job enabled), so stories carry their `overview` field. */
+    async function overviewsOn() {
+      await prisma.jobRun.upsert({
+        where: { jobName: 'link_overviews' },
+        create: { jobName: 'link_overviews', cronExpression: '30 1 * * *', enabled: true },
+        update: { enabled: true },
+      })
+      forgetOverviewStep()
+    }
+
+    /** A public ongoing story holding these stories. */
+    async function ongoing(storyIds: string[]) {
+      const o = await prisma.overview.create({
+        data: {
+          title: 'Ebola in Ituri',
+          slug: `ebola-${++seq}`,
+          charter: { in: 'The outbreak.', out: [], endEvent: 'It ends' },
+          charterModel: 'm',
+          charterPromptVersion: 'v',
+          foundedAt: new Date(),
+          lastEntryAt: new Date(),
+          scope: 'ongoing',
+        },
+      })
+      for (const storyId of storyIds) await prisma.overviewEntry.create({ data: { overviewId: o.id, storyId, role: 'routine', joinedBy: 'pipeline' } })
+    }
+
+    /** Six neighbours, the model ranking four of them; the other two, in cosine order, are the backups. */
+    async function ranked() {
+      const seeded = await seed(displayCount + 2)
+      const n = seeded.neighbours
+      mockInvoke.mockResolvedValue({ selectedIds: [n[5], n[0], n[3], n[1]].map(s => s.id) })
+      return { ...seeded, n }
+    }
+
+    beforeEach(overviewsOn)
+
+    it("drops a related story in the source's ongoing story, and the next backup fills its slot", async () => {
+      const { slug, source, n } = await ranked()
+      await ongoing([source.id, n[0].id])
+      expect((await getRelatedStories(slug)).map(s => s.id)).toEqual([n[5], n[3], n[1], n[2]].map(s => s.id))
+    })
+
+    it('replaces a ranked story unpublished since with a backup too', async () => {
+      const { slug, n } = await ranked()
+      await getRelatedStories(slug)
+      await prisma.story.update({ where: { id: n[3].id }, data: { status: 'rejected' } })
+      expect((await getRelatedStories(slug)).map(s => s.id)).toEqual([n[5], n[0], n[1], n[2]].map(s => s.id))
+    })
+
+    it("skips a backup in the source's ongoing story", async () => {
+      const { slug, source, n } = await ranked()
+      await ongoing([source.id, n[0].id, n[2].id])
+      expect((await getRelatedStories(slug)).map(s => s.id)).toEqual([n[5], n[3], n[1], n[4]].map(s => s.id))
+    })
+
+    it('gives the same list as before for a source in no ongoing story, other stories in one kept', async () => {
+      const { slug, n } = await ranked()
+      await ongoing([n[0].id, n[2].id])
+      expect((await getRelatedStories(slug)).map(s => s.id)).toEqual([n[5], n[0], n[3], n[1]].map(s => s.id))
+    })
   })
 
   it('returns nothing for an unknown or unpublished slug', async () => {

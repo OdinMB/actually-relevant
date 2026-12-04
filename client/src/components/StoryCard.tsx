@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import type { PublicStory } from '@shared/types'
-import { getCategoryColor, hexToRgba } from '../lib/category-colors'
+import { getCategoryColor, hexToRgba, sectionSlugOf } from '../lib/category-colors'
 import { getCategoryPattern } from '../lib/category-patterns'
 import { formatDate } from '../lib/format'
 import { getHeadline } from '../lib/title-label'
@@ -49,9 +49,10 @@ function SourceLine({ story, size, sourceIcons }: { story: PublicStory; size: 's
 }
 
 export default function StoryCard({ story, variant = 'featured' }: StoryCardProps) {
-  const issueSlug = story.issue?.slug ?? story.feed?.issue?.slug ?? 'general-news'
-  const colors = getCategoryColor(issueSlug)
-  const Pattern = getCategoryPattern(issueSlug)
+  // A sub-area's story takes its section's color and pattern (Existential Threats' AI stories are red, not the general pink)
+  const section = sectionSlugOf(story.issue ?? story.feed?.issue)
+  const colors = getCategoryColor(section)
+  const Pattern = getCategoryPattern(section)
   const [read, setRead] = useState(false)
 
   useEffect(() => {
@@ -80,14 +81,14 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
               {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
             </div>
             <SourceLine story={story} size="sm" sourceIcons />
-            {!introOf(story) && <OngoingChip overview={story.overview} className="mt-2" />}
+            {!introOf(story) && <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />}
           </div>
 
           {/* Right: relevance summary or plain summary, the ongoing chip below it */}
           {introOf(story) && (
             <div className="px-6 pb-6 md:p-8 md:flex-1 md:border-l md:border-neutral-200/50 flex flex-col justify-center">
               <p className="text-neutral-600 leading-relaxed">{introOf(story)}</p>
-              <OngoingChip overview={story.overview} className="mt-3" />
+              <OngoingChip overview={story.overview} color={colors.hex} className="mt-3" />
             </div>
           )}
         </div>
@@ -118,7 +119,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
           <SourceLine story={story} size="sm" sourceIcons />
 
           {introOf(story) && <p className="text-neutral-600 leading-relaxed mt-3">{introOf(story)}</p>}
-          <OngoingChip overview={story.overview} className="mt-3" />
+          <OngoingChip overview={story.overview} color={colors.hex} className="mt-3" />
         </div>
       </article>
     )
@@ -143,7 +144,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
           <SourceLine story={story} size="xs" sourceIcons />
 
           {introOf(story) && <p className="text-sm text-neutral-600 leading-relaxed mt-2">{introOf(story)}</p>}
-          <OngoingChip overview={story.overview} className="mt-2" />
+          <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />
         </div>
       </article>
     )
@@ -165,7 +166,7 @@ export default function StoryCard({ story, variant = 'featured' }: StoryCardProp
           </Link>
           {/* No intro on a compact card: the chip stays under the source line */}
           <SourceLine story={story} size="xs" sourceIcons={false} />
-          <OngoingChip overview={story.overview} className="mt-2" />
+          <OngoingChip overview={story.overview} color={colors.hex} className="mt-2" />
         </div>
         {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
       </div>

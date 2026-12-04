@@ -34,6 +34,7 @@ All skeletons are in `client/src/components/skeletons/`:
 | `ApiReferenceSkeleton` | DevelopersPage, while the lazy Scalar reference chunk loads |
 | `NewsletterArchiveSkeleton` | NewsletterPage's past-issues list |
 | `NewsletterIssueSkeleton` | NewsletterIssuePage (a newsletter issue's web edition) |
+| `OngoingIndexSkeleton` | OverviewsIndexPage (`/ongoing`): title, intro, "Most active now" as one large card beside two small ones, the first "Also developing" group |
 
 ## Usage Pattern
 
@@ -100,7 +101,8 @@ Key classes:
 All public pages with dynamic data:
 
 - **HomePage** — HeroSkeleton, IssueSectionSkeleton
-- **IssuePage** — IssuePageSkeleton while the issue loads; IssueStoriesSkeleton under the loaded issue while its first page of stories, or another issue's, loads (paging and the mood dial keep the current page on screen instead, `useIssueStories`)
+- **IssuePage** — IssuePageSkeleton while the issue loads; IssueStoriesSkeleton under the loaded issue while its first page of stories, or another issue's, loads (paging and the mood dial keep the current page on screen instead, `useIssueStories`). On page 1 it also waits for the issue's ongoing stories (`usePublicOverviews({ issue })`), so the "Ongoing in <Issue>" block never pushes the stories down; it waits on TanStack's own `isLoading`, never `loadStateOf`, so while prerendering (the query disabled, pending but not loading) it never waits and the static HTML carries no block. A failed list shows no block and the stories as usual (`.context/public-website.md`, "Ongoing stories")
+- **OverviewsIndexPage** — OngoingIndexSkeleton while `/ongoing`'s list loads
 - **IssuesPage** — IssueAccordionSkeleton
 - **StoryPage** — StoryPageSkeleton until the story and its context cards have both settled, so the cards never shift the text; a failed context request also settles it (`.context/public-website.md`, "Story context")
 - **SearchPage** — SearchResultsSkeleton

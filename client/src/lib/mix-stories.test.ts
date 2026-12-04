@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mixHomepageSections, mixHomepageStories, pickHero } from './mix-stories'
+import { mixHomepageSections, mixHomepageStories, ongoingShowsAt, pickHero } from './mix-stories'
 import type { StoryBuckets } from './mix-stories'
 import type { PublicStory, EmotionTag } from '@shared/types'
 
@@ -264,5 +264,19 @@ describe('mixHomepageSections', () => {
   it('returns no section when the mix leaves every issue without a story', () => {
     const storiesByIssue = { 'issue-a': makeBuckets(0, 2, 2), 'issue-b': makeBuckets(0, 0, 1) }
     expect(mixHomepageSections([issueA, issueB], storiesByIssue, 7, 100, null)).toEqual([])
+  })
+})
+
+describe('ongoingShowsAt', () => {
+  // Which latest tones each dial position shows: the tags the position's stories carry, every one at 50
+  it.each([
+    [0, ['negative']],
+    [25, ['calm', 'negative']],
+    [50, ['uplifting', 'calm', 'negative', null]],
+    [75, ['uplifting', 'calm']],
+    [100, ['uplifting']],
+  ] as const)('at %i shows %j', (positivity, shown) => {
+    const tones = ['uplifting', 'calm', 'negative', null] as const
+    expect(tones.filter(tone => ongoingShowsAt(tone, positivity))).toEqual(shown)
   })
 })

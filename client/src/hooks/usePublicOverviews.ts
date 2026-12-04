@@ -9,14 +9,16 @@ import { isPrerendering } from '../lib/renderComplete'
 
 /**
  * The public ongoing stories, the most recently changed first, and whether the module is on (the
- * `/ongoing` index). Never asked for while prerendering, and never retried.
+ * `/ongoing` index); with `issue`, only that issue's (its area or its section: the issue page's block),
+ * not asked for while the issue's slug is still empty. Never asked for while prerendering, and never
+ * retried.
  */
-export function usePublicOverviews() {
+export function usePublicOverviews({ issue }: { issue?: string } = {}) {
   return useQuery({
-    queryKey: ['public-overviews'],
-    queryFn: () => publicApi.overviews.list(),
+    queryKey: ['public-overviews', 'list', issue ?? null],
+    queryFn: () => publicApi.overviews.list(undefined, issue),
     staleTime: 5 * 60 * 1000,
-    enabled: !isPrerendering(),
+    enabled: !isPrerendering() && issue !== '',
     retry: false,
   })
 }

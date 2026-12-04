@@ -113,7 +113,8 @@ export default function OverviewPage() {
     )
   if (!overview) return <NotFound />
 
-  const colors = getCategoryColor(overview.area?.slug ?? 'general-news')
+  // Its section's color: a sub-area's development takes its section's
+  const colors = getCategoryColor(overview.section?.slug ?? 'general-news')
   const sources = new Map(overview.sources.map(source => [source.id, source]))
   return (
     <>

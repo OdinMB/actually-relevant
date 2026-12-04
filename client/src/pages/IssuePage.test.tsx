@@ -1,15 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
-import type { PublicStory } from '@shared/types'
+import type { PublicOverviewList, PublicStory } from '@shared/types'
 import { makeStory } from '../test/stories'
+import { listItem, oldListItem } from '../test/overviews'
+import type { ServedOverviewListItem } from '../lib/ongoing-served'
 import { focusRingProblems } from '../test/classes'
 import { inPrerenderer } from '../test/prerenderer'
 
-const mockApi = vi.hoisted(() => ({ issues: { get: vi.fn() }, stories: { list: vi.fn() } }))
+const mockApi = vi.hoisted(() => ({ issues: { get: vi.fn() }, stories: { list: vi.fn() }, overviews: { list: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
@@ -81,6 +83,7 @@ beforeEach(() => {
     return issue
   })
   mockApi.stories.list.mockResolvedValue(page([climateStory]))
+  mockApi.overviews.list.mockResolvedValue({ on: true, overviews: [] })
 })
 
 describe('IssuePage when the issue does not load', () => {
@@ -292,6 +295,8 @@ describe('IssuePage in the prerenderer', () => {
       expect(container.querySelector('.animate-pulse')).not.toBeNull()
       expect(screen.queryByText('Climate headline')).toBeNull()
       expect(mockApi.stories.list).not.toHaveBeenCalled()
+      expect(mockApi.overviews.list).not.toHaveBeenCalled()
+      expect(screen.queryByRole('complementary', { name: /Ongoing in/ })).toBeNull()
     })
   })
 
@@ -310,6 +315,94 @@ describe('IssuePage in the prerenderer', () => {
     mockApi.issues.get.mockReturnValue(pending<PublicIssue>().promise)
     const { container } = renderIssue()
     expect(container.querySelector(WAIT)).toBeNull()
+  })
+})
+
+describe('IssuePage ongoing stories', () => {
+  const block = () => screen.findByRole('complementary', { name: 'Ongoing in Planet & Climate' })
+  const answer = (overviews: ServedOverviewListItem[]) => mockApi.overviews.list.mockResolvedValue({ on: true, overviews })
+  const stories = (n: number) => Array.from({ length: n }, (_, i) => makeStory({ id: `s${i}`, slug: `s${i}`, title: `Story ${i}` }))
+
+  it("asks for the issue's own developments and shows them after the first group of stories, before its divider", async () => {
+    answer([listItem('floods', { title: 'Floods in Pakistan' })])
+    mockApi.stories.list.mockResolvedValue(page(stories(6)))
+    renderIssue()
+    const aside = await block()
+
+    expect(mockApi.overviews.list).toHaveBeenCalledWith(undefined, 'planet-climate')
+    const articles = screen.getAllByRole('article')
+    expect(articles[3]!.compareDocumentPosition(aside) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(aside.compareDocumentPosition(articles[4]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const divider = aside.nextElementSibling
+    expect(divider).not.toBeNull()
+    expect(divider!.compareDocumentPosition(articles[4]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(aside).getByRole('link', { name: /Floods in Pakistan/ })).toHaveAttribute('href', '/ongoing/floods')
+    expect(within(aside).getByRole('link', { name: 'All ongoing stories' })).toHaveAttribute('href', '/ongoing')
+  })
+
+  it('shows the developments when no story is published at the dial', async () => {
+    answer([listItem('floods', { title: 'Floods in Pakistan' })])
+    mockApi.stories.list.mockResolvedValue(page([]))
+    renderIssue()
+    const aside = await block()
+    expect(aside.compareDocumentPosition(screen.getByText(EMPTY)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows six open developments and folds the rest, the quiet ones counted, behind a button', async () => {
+    const open = Array.from({ length: 7 }, (_, i) =>
+      listItem(`open-${i}`, { title: `Open ${i}`, lastEntryAt: `2026-11-${String(20 - i).padStart(2, '0')}T08:00:00.000Z` }),
+    )
+    answer([...open, listItem('quiet', { title: 'Gone quiet one', status: 'quiet' })])
+    renderIssue()
+    const aside = await block()
+    const fold = within(aside).getByRole('button', { name: '+ 2 more, 1 of them quiet' })
+    expect(fold).toHaveAttribute('aria-expanded', 'false')
+    const folded = document.getElementById(fold.getAttribute('aria-controls') ?? '')!
+    expect(folded).not.toBeVisible()
+    expect(within(folded).getByText('Gone quiet one')).toBeInTheDocument()
+    expect(within(aside).getAllByRole('link', { name: /Open \d/ })).toHaveLength(6)
+
+    await userEvent.click(fold)
+
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(fold).toHaveAccessibleName('Show fewer')
+    expect(folded).toBeVisible()
+  })
+
+  it('says nothing is developing and names the last one followed when none is open', async () => {
+    answer([listItem('heat', { title: 'European heat records', status: 'quiet' })])
+    renderIssue()
+    const aside = await block()
+    expect(within(aside).getByText('Nothing in this issue is developing right now. The last one we followed:')).toBeInTheDocument()
+    expect(within(aside).getByRole('link', { name: /European heat records/ })).toBeInTheDocument()
+  })
+
+  it('shows no block, and the stories, for developments an older API listed during a deploy (every issue, no activity)', async () => {
+    answer([oldListItem('old-floods', { title: 'Floods in Pakistan' })])
+    renderIssue()
+    expect(await screen.findByText('Climate headline')).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: /Ongoing in/ })).toBeNull()
+  })
+
+  it('shows no block, and the stories, when the developments could not load', async () => {
+    mockApi.overviews.list.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderIssue()
+    expect(await screen.findByText('Climate headline')).toBeInTheDocument()
+    expect(screen.queryByRole('complementary', { name: /Ongoing in/ })).toBeNull()
+  })
+
+  it('holds the stories behind their skeleton until the developments are in, so the block never pushes them down', async () => {
+    const list = pending<PublicOverviewList>()
+    mockApi.overviews.list.mockReturnValue(list.promise)
+    const { container } = renderIssue()
+    await screen.findByRole('heading', { level: 1, name: 'Planet & Climate' })
+    await waitFor(() => expect(mockApi.stories.list).toHaveBeenCalled())
+    expect(container.querySelector('.animate-pulse')).not.toBeNull()
+    expect(screen.queryByText('Climate headline')).toBeNull()
+
+    list.answer({ on: true, overviews: [listItem('floods', { title: 'Floods in Pakistan' })] })
+    expect(await block()).toBeInTheDocument()
+    expect(screen.getByText('Climate headline')).toBeInTheDocument()
   })
 })
 

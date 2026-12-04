@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { axe } from 'vitest-axe'
 import type { PublicStoryTimeline, PublicTimelineRow } from '@shared/types'
+import { activityAt, daysBefore } from '../../test/overviews'
 import { OngoingTimeline } from './OngoingTimeline'
 
 const row = (slug: string, date: string, over: Partial<PublicTimelineRow> = {}): PublicTimelineRow => ({
@@ -70,10 +71,32 @@ describe('OngoingTimeline', () => {
     expect(screen.getByText('26 more stories')).toHaveClass('max-sm:hidden')
   })
 
-  it('counts the newer stories and links the full timeline', () => {
+  it('counts the newer stories, its title the one link to the full timeline', () => {
     renderBox({ ...timeline, later: 2 })
     expect(screen.getByText(/2 newer stories/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /See the full timeline/ })).toHaveAttribute('href', '/ongoing/ebola-ituri')
+    const title = within(screen.getByRole('heading', { level: 2 })).getByRole('link')
+    expect(title).toHaveAttribute('href', '/ongoing/ebola-ituri')
+    expect(title.querySelector('[data-ai-generated="title"]')).toHaveTextContent('Ebola in Ituri')
+    expect(screen.queryByRole('link', { name: /See the full timeline/ })).toBeNull()
+  })
+
+  it("shows the development's six months as a strip, this story ringed, when its activity is given", () => {
+    const now = new Date()
+    const activity = activityAt(now, [2, 9, 40, 70], { earlier: 3, turning: [40] })
+    render(
+      <MemoryRouter>
+        <OngoingTimeline timeline={timeline} accent="#e11d48" activity={activity} markDate={daysBefore(now, 9)} />
+      </MemoryRouter>,
+    )
+    const strip = screen.getByTestId('activity-strip')
+    expect(strip).toHaveAttribute('aria-hidden', 'true')
+    expect(strip.querySelectorAll('[data-mark]')).toHaveLength(1)
+    expect(strip).toHaveTextContent(/^\+3 before \w{3}● This storyNow$/)
+  })
+
+  it('shows no strip without the activity', () => {
+    renderBox()
+    expect(screen.queryByTestId('activity-strip')).toBeNull()
   })
 
   it('shows only this story when it began the development, with the year on a day of another year', () => {

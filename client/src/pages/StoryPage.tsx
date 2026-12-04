@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import type { ContextBoxView } from '@shared/types'
 import { usePublicStory, useStoryAppearances, useStoryContext, useStoryTimeline } from '../hooks/usePublicStories'
-import { getCategoryColor } from '../lib/category-colors'
+import { sectionColor } from '../lib/category-colors'
 import { markdownToPlainText } from '../lib/plainText'
 import { getTitleLabel, getHeadline } from '../lib/title-label'
 import { markAsRead } from '../lib/reading-history'
@@ -118,7 +118,8 @@ export default function StoryPage() {
   const shareDescription = markdownToPlainText(story.marketingBlurb ?? '') || description
   const issueSlug = story.issue?.slug ?? story.feed?.issue?.slug ?? 'general-news'
   const issueName = story.issue?.name ?? story.feed?.issue?.name ?? 'News'
-  const colors = getCategoryColor(issueSlug)
+  // A sub-area's story takes its section's color
+  const colors = sectionColor(story.issue ?? story.feed?.issue)
   // The cited version, when the story has one and it could be served; the label keys on `researched` instead
   const research = story.research ?? null
   // The Updates show with the researched version they changed; the newest one's day is the page's modified date
@@ -197,7 +198,7 @@ export default function StoryPage() {
             {/* The public ongoing story it belongs to, in its issue's color: its compact timeline, or the plain
                 callout when that could not load; both absent while overviews are switched off */}
             {timeline ? (
-              <OngoingTimeline timeline={timeline} accent={colors.hex} className="mt-6" />
+              <OngoingTimeline timeline={timeline} accent={colors.hex} activity={story.overview?.activity} markDate={story.datePublished} className="mt-6" />
             ) : (
               <OngoingCallout overview={story.overview} accent={colors.hex} className="mt-6" />
             )}

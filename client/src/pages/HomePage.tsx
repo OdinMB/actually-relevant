@@ -7,10 +7,13 @@ import { HeroSkeleton, IssueSectionSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
 import { loadStateOf } from '../lib/loadState'
 import type { PublicIssue } from '../lib/api'
-import type { HomepageOngoing, PublicStory } from '@shared/types'
-import { SectionOngoingCard } from '../components/overview/SectionOngoingCard'
-import { ongoingForSection } from '../lib/section-ongoing'
-import { getCategoryColor } from '../lib/category-colors'
+import type { PublicStory } from '@shared/types'
+import { OngoingEntryCard } from '../components/overview/OngoingEntryCard'
+import { MoreOngoingList } from '../components/overview/MoreOngoingList'
+import { OngoingChip } from '../components/overview/OngoingLink'
+import { CardSources } from '../components/research/CardSources'
+import { homepageOngoingBlock, type HomepageOngoingBlock } from '../lib/ongoing-blocks'
+import { getCategoryColor, sectionSlugOf } from '../lib/category-colors'
 import { getCategoryPattern } from '../lib/category-patterns'
 import { parsePoints, stripPrefix, limitSentences } from '../lib/parse-points'
 import { markdownToPlainText } from '../lib/plainText'
@@ -38,8 +41,9 @@ export type FeedHeadingLevel = 1 | 2
 const HEADING_TAGS = { 1: 'h1', 2: 'h2' } as const
 
 function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel: FeedHeadingLevel }) {
-  const issueSlug = story.issue?.slug ?? story.feed?.issue?.slug ?? 'general-news'
-  const Pattern = getCategoryPattern(issueSlug)
+  // A sub-area's story takes its section's pattern, as its card does
+  const section = sectionSlugOf(story.issue ?? story.feed?.issue)
+  const Pattern = getCategoryPattern(section)
   const dateStr = story.datePublished ? formatDate(story.datePublished) : null
   const Heading = HEADING_TAGS[headingLevel]
 
@@ -54,17 +58,21 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
           </Link>
         </Heading>
 
-        <div className="text-sm text-neutral-500 mb-6">
-          <a
-            href={story.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-neutral-600 hover:text-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
-          >
-            {story.feed.displayTitle || story.feed.title}
-            <span className="sr-only"> (opens in new tab)</span>
-          </a>
-          {dateStr && <> · {dateStr}</>}
+        {/* The source line as on the large cards: outlet, date, and a researched story's extra sources with their icons */}
+        <div className="flex flex-wrap items-center gap-x-1 text-sm text-neutral-500 mb-6">
+          <span>
+            <a
+              href={story.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-neutral-600 hover:text-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 rounded"
+            >
+              {story.feed.displayTitle || story.feed.title}
+              <span className="sr-only"> (opens in new tab)</span>
+            </a>
+            {dateStr && <> · {dateStr}</>}
+          </span>
+          <CardSources slug={story.slug} sources={story.sources} icons />
         </div>
 
         {story.relevanceReasons && parsePoints(story.relevanceReasons)[0] ? (
@@ -80,6 +88,8 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
         ) : story.summary ? (
           <p className="text-lg text-neutral-600 leading-relaxed max-w-2xl">{story.summary}</p>
         ) : null}
+        {/* The ongoing story it belongs to, below the intro as on every card (the owner, 2026-12-02 and 2026-12-04) */}
+        <OngoingChip overview={story.overview} color={getCategoryColor(section).hex} className="mt-4 max-w-md" />
       </div>
     </section>
   )
@@ -123,13 +133,16 @@ function IssueSection({
   divider,
   quoteVariantIndex,
   flushTop = false,
-  ongoing = [],
+  ongoing = null,
 }: {
   issue: PublicIssue
   /** What the section shows, the hero already taken out (`mixHomepageSections`) */
   stories: PublicStory[]
-  /** The ongoing stories its card names (`ongoingForSection`); none, no card. The card takes the last compact slot */
-  ongoing?: HomepageOngoing[]
+  /**
+   * Its ongoing block (`homepageOngoingBlock`): the card, which takes the last compact slot, and the
+   * list under the section's grid; null, neither
+   */
+  ongoing?: HomepageOngoingBlock | null
   /** What the pull quote below the section is drawn from */
   quoteStories: PublicStory[]
   layout: LayoutVariant
@@ -140,8 +153,9 @@ function IssueSection({
 }) {
   const [featured, ...rest] = stories
   if (!featured) return null
+  const colors = getCategoryColor(issue.slug)
   // The ongoing card stands in for the last compact story, so the section keeps its size
-  const card = ongoing.length > 0 ? <SectionOngoingCard key="ongoing" ongoing={ongoing} section={issue.slug} /> : null
+  const card = ongoing ? <OngoingEntryCard key="ongoing" ongoing={ongoing.card} color={colors} /> : null
   const compacts = card ? 2 : 3
 
   return (
@@ -205,6 +219,8 @@ function IssueSection({
               )}
             </div>
           )}
+
+          {ongoing && <MoreOngoingList ongoing={ongoing.more} total={ongoing.total} sectionName={issue.name} color={colors} />}
         </div>
       </section>
 
@@ -323,6 +339,8 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
   // Only the sections this mix gives stories; layouts, dividers and banners count these
   const sections = mixHomepageSections(sortedIssues, storiesByIssueBuckets, 7, positivity, heroStory?.id ?? null)
   const showsStories = heroStory !== null || sections.length > 0
+  // The ongoing blocks' "busiest" and their strips count by the reader's clock
+  const now = new Date()
   // "No stories published yet" only when the API answered with none, never when it did not answer
   const hasPublishedStories = sortedIssues.some(issue => {
     const buckets = storiesByIssueBuckets[issue.slug]
@@ -369,7 +387,7 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
                     divider={divider}
                     quoteVariantIndex={currentQuoteIdx}
                     flushTop={idx === 0}
-                    ongoing={ongoingForSection(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null)}
+                    ongoing={homepageOngoingBlock(data?.ongoing, issue.slug, stories, positivity, heroStory?.overview?.slug ?? null, now)}
                   />
                 )
               })

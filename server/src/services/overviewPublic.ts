@@ -6,8 +6,9 @@
  * carries (`withOverview`, one query for a list), the overview page (its header, the timeline with
  * each story's summary and Updates, and, only while the stands gate is open, "Where this stands" and
  * "What's being done" as served now with their citations; kept in memory for its route,
- * `servedOverview`), the `/ongoing` index (`servedOverviewList`), and the lists the sitemap and link
- * previews read. What counts as public is `overviewPublicRule.ts`'s. While the stands gate is closed
+ * `servedOverview`), the heads of the `/ongoing` index (`publicOverviewList`; served from memory, with
+ * each overview's activity and newest stories, by `overviewPublicList.ts`), and the lists the sitemap
+ * and link previews read. What counts as public is `overviewPublicRule.ts`'s. While the stands gate is closed
  * (`overviewStandsGate.ts`) no stands row is read: no line, source, marker field or last change of
  * theirs reaches a reader.
  */
@@ -16,9 +17,11 @@ import { config } from '../config.js'
 import { overviewAiMarker, type AiGeneratedOverviewMarker } from '../lib/aiProvenance.js'
 import { cached, TTLCache } from '../lib/cache.js'
 import { utcDay } from '../lib/days.js'
+import { groupBy } from '../lib/groupBy.js'
 import prisma from '../lib/prisma.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { SOURCE_KINDS } from '../schemas/research.js'
+import { overviewActivity, type ActivityStory, type OverviewActivity } from './overviewActivity.js'
 import { PUBLIC_OVERVIEW as PUBLIC, SHOWN_ENTRY } from './overviewPublicRule.js'
 import { compactTimeline, type CompactTimeline } from './overviewCompact.js'
 import { overviewStepOn } from './overviewQueue.js'
@@ -42,31 +45,38 @@ export interface StoryOverviewLink {
 
 /**
  * The `overview` field of a public story: the public overview it is in, with how many stories readers
- * see in it (the cards' "Ongoing · N stories"; the same count as its page and the index).
+ * see in it (the cards' "Ongoing · N stories"; the same count as its page and the index) and its
+ * activity (the activity strip's dots, `overviewActivity.ts`).
  */
 export interface StoryOverviewField extends StoryOverviewLink {
   stories: number
+  activity: OverviewActivity
 }
 
+/** Shown entries (`SHOWN_ENTRY`, so each story has its publication date) as their overview's activity counts them. */
+const activityStories = (entries: readonly { role: string; story: { datePublished: Date | null } | null }[]): ActivityStory[] =>
+  entries.flatMap(e => (e.story?.datePublished ? [{ datePublished: e.story.datePublished, turningPoint: e.role === 'turning_point' }] : []))
+
 /** The public overview of each of these stories that is in one, by story id; none while the step is off. */
-export async function overviewOfStories(storyIds: readonly string[]): Promise<Map<string, StoryOverviewField>> {
+export async function overviewOfStories(storyIds: readonly string[], now = new Date()): Promise<Map<string, StoryOverviewField>> {
   if (storyIds.length === 0 || !(await overviewStepOn())) return new Map()
   const entries = await prisma.overviewEntry.findMany({
     where: { storyId: { in: [...new Set(storyIds)] }, status: 'active', overview: PUBLIC },
     select: { storyId: true, overviewId: true, overview: { select: { slug: true, title: true } } },
   })
   if (entries.length === 0) return new Map()
-  // One count per overview, of the entries readers see (`SHOWN_ENTRY`), as the page and the index count
-  const groups = await prisma.overviewEntry.groupBy({
-    by: ['overviewId'],
+  // The entries readers see (`SHOWN_ENTRY`) of each overview: its count, as the page and the index count, and its activity
+  const shown = await prisma.overviewEntry.findMany({
     where: { overviewId: { in: [...new Set(entries.map(e => e.overviewId))] }, ...SHOWN_ENTRY },
-    _count: { _all: true },
+    select: { overviewId: true, role: true, story: { select: { datePublished: true } } },
   })
-  const counts = new Map(groups.map(g => [g.overviewId, g._count._all]))
+  const byOverview = groupBy(shown, e => e.overviewId)
   return new Map(
-    entries.flatMap(e =>
-      e.storyId && e.overview.slug ? [[e.storyId, { slug: e.overview.slug, title: e.overview.title, stories: counts.get(e.overviewId) ?? 0 }] as const] : [],
-    ),
+    entries.flatMap(e => {
+      if (!e.storyId || !e.overview.slug) return []
+      const stories = activityStories(byOverview.get(e.overviewId) ?? [])
+      return [[e.storyId, { slug: e.overview.slug, title: e.overview.title, stories: stories.length, activity: overviewActivity(stories, now) }] as const]
+    }),
   )
 }
 
@@ -98,7 +108,7 @@ const HEAD_SELECT = {
   foundedAt: true,
   lastEntryAt: true,
   charterModel: true,
-  issue: { select: { name: true, slug: true } },
+  issue: { select: { name: true, slug: true, parent: { select: { name: true, slug: true } } } },
 } as const satisfies Prisma.OverviewSelect
 
 type HeadRow = Prisma.OverviewGetPayload<{ select: typeof HEAD_SELECT }>
@@ -109,6 +119,8 @@ export interface PublicOverviewHead {
   title: string
   /** The overview's issue, its area chip. */
   area: { name: string; slug: string } | null
+  /** Its area's top-level issue, the homepage section it belongs to (the area itself when top-level): its color on the site. */
+  section: { name: string; slug: string } | null
   status: OverviewStatus
   /** Why it closed: `faded` or `editor`; null unless closed. */
   closedReason: string | null
@@ -134,10 +146,12 @@ export const lastChangeOf = (o: Pick<HeadRow, 'status' | 'closedReason' | 'close
   newestOf([o.lastEntryAt, standsAt, o.status === 'closed' && o.closedReason !== 'faded' ? o.closedAt : null], o.foundedAt)
 
 function head(o: HeadRow, stories: number, standsAt: Date | null): PublicOverviewHead {
+  const area = o.issue ? { name: o.issue.name, slug: o.issue.slug } : null
   return {
     slug: o.slug!,
     title: o.title,
-    area: o.issue,
+    area,
+    section: o.issue?.parent ?? area,
     status: o.status,
     closedReason: o.status === 'closed' ? o.closedReason : null,
     closedAt: o.status === 'closed' ? o.closedAt : null,
@@ -182,69 +196,6 @@ export async function publicOverviewList(): Promise<PublicOverviewList> {
     .filter(o => o.stories > 0)
     .sort((a, b) => b.lastChange.getTime() - a.lastChange.getTime() || a.slug.localeCompare(b.slug))
   return { on: true, overviews }
-}
-
-/**
- * `GET /api/overviews`'s list, kept `listCacheSeconds` in memory: the layout asks it on a visitor's
- * first page view, so its queries run once per period, not once per visitor. A link-removing write and
- * switching the step off empty it (`OVERVIEW_LINK_CACHES`); a newly public overview waits for it to expire.
- */
-const listCache = new TTLCache<PublicOverviewList>(config.overviews.listCacheSeconds * 1000)
-registerPublicCache('ongoing-list', listCache)
-
-/** The list as served, its first `limit` overviews when given (0: only whether the step is on, the layout's question). */
-export async function servedOverviewList(limit?: number): Promise<PublicOverviewList> {
-  const list = await cached(listCache, 'list', publicOverviewList)
-  return limit === undefined ? list : { on: list.on, overviews: list.overviews.slice(0, limit) }
-}
-
-/** The tone of a story as the homepage's mood dial sorts it: uplifting, calm, or negative (frustrating, scary). */
-export type StoryTone = 'uplifting' | 'calm' | 'negative'
-
-const toneOf = (emotionTag: string | null): StoryTone | null =>
-  emotionTag === 'uplifting' || emotionTag === 'calm' ? emotionTag : emotionTag === 'frustrating' || emotionTag === 'scary' ? 'negative' : null
-
-/** An open ongoing story the homepage may show in the section of its area (`.context/public-website.md`, "Homepage"). */
-export interface HomepageOngoing {
-  slug: string
-  title: string
-  /** The homepage section it belongs to: its issue, or that issue's parent. */
-  section: string
-  /** Its stories readers see. */
-  stories: number
-  /** Its newest story's publication date. */
-  lastEntryAt: Date | null
-  /** Its newest story's tone, which the "Only uplifting" mix asks to be uplifting; null for a story without one. */
-  latestTone: StoryTone | null
-}
-
-/**
- * The open public ongoing stories of the homepage's sections, the most recently changed first, at
- * most `perSection` a section (the client picks what each section shows, `ongoingForSection`). Quiet
- * and closed ones are not "ongoing" on the homepage; one with no issue has no section. None while off.
- */
-export async function homepageOngoing(sections: readonly string[], perSection = 6): Promise<HomepageOngoing[]> {
-  const open = (await servedOverviewList()).overviews.filter(o => o.status === 'open' && o.area)
-  if (open.length === 0) return []
-  const [issues, newest] = await Promise.all([
-    prisma.issue.findMany({ where: { slug: { in: [...new Set(open.map(o => o.area!.slug))] } }, select: { slug: true, parent: { select: { slug: true } } } }),
-    // One newest shown entry per overview: its story's tone
-    prisma.overviewEntry.findMany({
-      where: { ...SHOWN_ENTRY, overview: { slug: { in: open.map(o => o.slug) } } },
-      orderBy: [{ story: { datePublished: 'desc' } }, { id: 'asc' }],
-      distinct: ['overviewId'],
-      select: { overview: { select: { slug: true } }, story: { select: { emotionTag: true } } },
-    }),
-  ])
-  const sectionOf = new Map(issues.map(i => [i.slug, sections.includes(i.slug) ? i.slug : i.parent && sections.includes(i.parent.slug) ? i.parent.slug : null]))
-  const tones = new Map(newest.map(e => [e.overview.slug, toneOf(e.story?.emotionTag ?? null)]))
-  const taken = new Map<string, number>()
-  return open.flatMap(o => {
-    const section = sectionOf.get(o.area!.slug)
-    if (!section || (taken.get(section) ?? 0) >= perSection) return []
-    taken.set(section, (taken.get(section) ?? 0) + 1)
-    return [{ slug: o.slug, title: o.title, section, stories: o.stories, lastEntryAt: o.lastEntryAt, latestTone: tones.get(o.slug) ?? null }]
-  })
 }
 
 /** One public overview's header (its link preview), or null when there is no such public overview. */

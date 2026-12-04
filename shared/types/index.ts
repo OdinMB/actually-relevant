@@ -143,15 +143,20 @@ export interface Story {
   mastodonPosts?: { statusUrl: string | null }[]
 }
 
-export interface PublicStory extends Story {
+/** An issue as a public story names it: with its parent, the homepage section a sub-area belongs to (null for a top-level issue). */
+export interface PublicStoryIssue {
+  name: string
+  slug: string
+  parent: { name: string; slug: string } | null
+}
+
+export interface PublicStory extends Omit<Story, 'issue' | 'feed'> {
+  issue: PublicStoryIssue | null
   feed: {
     id: string
     title: string
     displayTitle: string | null
-    issue: {
-      name: string
-      slug: string
-    }
+    issue: PublicStoryIssue
   }
   /**
    * The public ongoing story it belongs to (the story page's callout, the card's chip); null while
@@ -328,12 +333,26 @@ export interface PublicOverviewLink {
   title: string
 }
 
-/** A story's `overview` field: the link, with how many stories readers see in it (absent from a backend before the count). */
+/**
+ * When an ongoing story's stories came out (`server/src/services/overviewActivity.ts`): those of the
+ * last 183 days, oldest first, each marked when an AI model made it a turning point, and how many came
+ * before. The activity strip draws its dots from it, in a window cut by the client's own clock.
+ */
+export interface OverviewActivity {
+  earlier: number
+  stories: { datePublished: string; turningPoint: boolean }[]
+}
+
+/** A story's `overview` field: the link, with how many stories readers see in it and its activity (each absent from a backend before it). */
 export interface PublicStoryOverview extends PublicOverviewLink {
   stories?: number
+  activity?: OverviewActivity
 }
 
 export type PublicOverviewStatus = 'open' | 'quiet' | 'closed'
+
+/** A story's tone as the mood dial sorts it: `negative` is frustrating or scary. */
+export type OverviewTone = 'uplifting' | 'calm' | 'negative'
 
 /** An ongoing story as a list names it: the page's header, the index's row. */
 export interface PublicOverviewHead {
@@ -341,6 +360,8 @@ export interface PublicOverviewHead {
   title: string
   /** Its issue, the area chip. */
   area: { name: string; slug: string } | null
+  /** Its area's top-level issue (the area itself when top-level): the homepage section, whose color it takes. */
+  section: { name: string; slug: string } | null
   status: PublicOverviewStatus
   /** `faded` or `editor`; null unless closed. A faded one reads as a quiet one ("No new reporting since"). */
   closedReason: string | null
@@ -354,10 +375,31 @@ export interface PublicOverviewHead {
   stories: number
 }
 
-/** `GET /api/overviews` (not in the OpenAPI contract): `on` while overviews are switched on, the most recently changed first. */
+/** One of an ongoing story's newest stories, as its cards name it. */
+export interface PublicOverviewRecentStory {
+  slug: string
+  /** AI-written. */
+  title: string
+  datePublished: string
+  /** A turning point's kind; null for a routine story. */
+  roleKind: string | null
+}
+
+/** An ongoing story as `GET /api/overviews` lists it: its head with what its cards draw (`server/src/services/overviewPublicList.ts`). */
+export interface PublicOverviewListItem extends PublicOverviewHead {
+  activity: OverviewActivity
+  /** Its newest story's tone; null for a story without one. */
+  latestTone: OverviewTone | null
+  /** Its newest stories, newest first, at most six. */
+  recent: PublicOverviewRecentStory[]
+  /** Its newest story's AI summary (Markdown); null for a story without one. */
+  latestSummary: string | null
+}
+
+/** `GET /api/overviews` (not in the OpenAPI contract): `on` while overviews are switched on, the most recently changed first; `?issue=` lists one issue's. */
 export interface PublicOverviewList {
   on: boolean
-  overviews: PublicOverviewHead[]
+  overviews: PublicOverviewListItem[]
 }
 
 /** A source "Where this stands" cites, with the story of ours it came through. */
@@ -389,8 +431,11 @@ export interface HomepageOngoing {
   section: string
   stories: number
   lastEntryAt: string | null
-  /** Its newest story's tone; the "Only uplifting" mix shows only those whose newest story is uplifting. */
-  latestTone: 'uplifting' | 'calm' | 'negative' | null
+  /** Its newest story's tone, which the dial asks after (`ongoingShowsAt`). */
+  latestTone: OverviewTone | null
+  activity: OverviewActivity
+  /** Its newest story; its title is AI-written. */
+  latest: { slug: string; title: string; datePublished: string }
 }
 
 /** A row of a story page's compact timeline: a story of the ongoing story, marked when it began it or is the page's own. */

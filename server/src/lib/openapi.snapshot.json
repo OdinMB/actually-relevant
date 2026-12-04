@@ -40,14 +40,20 @@
       },
       "HomepageOngoing": {
         "properties": {
+          "activity": { "$ref": "#/components/schemas/OverviewActivity" },
           "lastEntryAt": { "format": "date-time", "type": ["null", "string"] },
+          "latest": {
+            "properties": { "datePublished": { "format": "date-time", "type": "string" }, "slug": { "type": "string" }, "title": { "type": "string" } },
+            "required": ["datePublished", "slug", "title"],
+            "type": "object"
+          },
           "latestTone": { "enum": ["calm", "negative", "uplifting", null], "type": ["null", "string"] },
           "section": { "type": "string" },
           "slug": { "type": "string" },
           "stories": { "minimum": 1, "type": "integer" },
           "title": { "type": "string" }
         },
-        "required": ["lastEntryAt", "latestTone", "section", "slug", "stories", "title"],
+        "required": ["activity", "lastEntryAt", "latest", "latestTone", "section", "slug", "stories", "title"],
         "type": "object"
       },
       "HomepageResponse": {
@@ -70,7 +76,15 @@
         "required": ["issues", "ongoing", "storiesByIssue"],
         "type": "object"
       },
-      "IssueRef": { "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }, "required": ["name", "slug"], "type": "object" },
+      "IssueRef": {
+        "properties": {
+          "name": { "type": "string" },
+          "parent": { "oneOf": [{ "$ref": "#/components/schemas/ParentIssueRef" }, { "type": "null" }] },
+          "slug": { "type": "string" }
+        },
+        "required": ["name", "parent", "slug"],
+        "type": "object"
+      },
       "NewsletterArchiveResponse": {
         "properties": {
           "data": { "items": { "$ref": "#/components/schemas/NewsletterIssueSummary" }, "type": "array" },
@@ -129,11 +143,32 @@
         "required": ["edition", "publishedAt", "slug", "storyCount", "title"],
         "type": "object"
       },
-      "OverviewRef": {
-        "properties": { "slug": { "type": "string" }, "stories": { "minimum": 1, "type": "integer" }, "title": { "type": "string" } },
-        "required": ["slug", "stories", "title"],
+      "OverviewActivity": {
+        "properties": {
+          "earlier": { "minimum": 0, "type": "integer" },
+          "stories": {
+            "items": {
+              "properties": { "datePublished": { "format": "date-time", "type": "string" }, "turningPoint": { "type": "boolean" } },
+              "required": ["datePublished", "turningPoint"],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": ["earlier", "stories"],
         "type": "object"
       },
+      "OverviewRef": {
+        "properties": {
+          "activity": { "$ref": "#/components/schemas/OverviewActivity" },
+          "slug": { "type": "string" },
+          "stories": { "minimum": 1, "type": "integer" },
+          "title": { "type": "string" }
+        },
+        "required": ["activity", "slug", "stories", "title"],
+        "type": "object"
+      },
+      "ParentIssueRef": { "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }, "required": ["name", "slug"], "type": "object" },
       "PodcastEpisode": {
         "properties": {
           "aiGenerated": {

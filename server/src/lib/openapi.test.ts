@@ -39,8 +39,11 @@ describe('getOpenAPIDocument', () => {
   it('documents the ongoing story a story is part of, nullable, its AI title labeled', () => {
     expect(schemas.PublicStory.required).toContain('overview')
     expect(schemas.OverviewRef.properties.title.description.startsWith('AI-generated. ')).toBe(true)
-    expect(schemas.OverviewRef.required).toEqual(['slug', 'title', 'stories'])
+    expect(schemas.OverviewRef.required).toEqual(['slug', 'title', 'stories', 'activity'])
     expect(schemas.OverviewRef.properties.stories.type).toBe('integer')
+    // Its activity's turning points are marked by a model: labeled as the titles are
+    const story = schemas.OverviewActivity.properties.stories.items
+    expect(story.properties.turningPoint.description.startsWith('AI-generated. ')).toBe(true)
   })
 
   it("documents a researched story's extra sources, nullable and outside the AI marker", () => {

@@ -58,6 +58,11 @@ describe('GET /api/overviews while overviews are switched off', () => {
     for (const bad of ['-1', 'two', '1.5']) expect((await request(app).get(`/api/overviews?limit=${bad}`)).status, bad).toBe(400)
   })
 
+  it('takes an issue slug to filter by, and refuses one that is no slug', async () => {
+    expect((await request(app).get('/api/overviews?issue=planet-climate')).body).toEqual({ on: false, overviews: [] })
+    for (const bad of ['Planet', 'planet_climate', '-planet', 'a--b', '']) expect((await request(app).get(`/api/overviews?issue=${bad}`)).status, bad).toBe(400)
+  })
+
   it('reads the job row once its gate is open, with research passes’ gate closed', async () => {
     gates.overview = null
     // The proxy throws on the first read, so the route answers 500: the read was tried

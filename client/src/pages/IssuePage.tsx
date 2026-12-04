@@ -5,9 +5,12 @@ import { API_BASE, topicOgImage } from '../lib/api'
 import { usePublicIssue } from '../hooks/usePublicIssues'
 import { useIssueStories } from '../hooks/usePublicStories'
 import { usePageTurn } from '../hooks/usePageTurn'
-import { getCategoryColor } from '../lib/category-colors'
+import { usePublicOverviews } from '../hooks/usePublicOverviews'
+import { sectionColor, sectionSlugOf } from '../lib/category-colors'
 import { FOCUS_RING } from '../lib/control-classes'
+import { issueOngoingBlock } from '../lib/ongoing-blocks'
 import StoryCard from '../components/StoryCard'
+import { IssueOngoingBlock } from '../components/overview/IssueOngoingBlock'
 import PullQuote, { getQuoteVariant } from '../components/PullQuote'
 import Pagination from '../components/Pagination'
 import { IssuePageSkeleton, IssueStoriesSkeleton } from '../components/skeletons'
@@ -125,6 +128,11 @@ export default function IssuePage() {
   })
   const storiesData = storiesQuery.data
   const storiesState = loadStateOf(storiesQuery)
+  // The issue's ongoing stories, for the block on page 1. Gated on TanStack's own `isLoading`, never
+  // on `loadStateOf`: disabled while prerendering, the query is pending but not loading, so the
+  // snapshot never waits for it and the static HTML carries no block
+  const listQuery = usePublicOverviews({ issue: slug ?? '' })
+  const listLoading = page === 1 && listQuery.isLoading
   const headingRef = useRef<HTMLHeadingElement>(null)
   const pageTurn = usePageTurn({
     heading: headingRef,
@@ -180,7 +188,11 @@ export default function IssuePage() {
 
   const stories = storiesData?.data ?? []
   const totalPages = storiesData?.totalPages ?? 1
-  const colors = getCategoryColor(slug ?? 'general-news')
+  // A sub-area's page takes its section's color, as its stories do
+  const colors = sectionColor(issue)
+  // The block on page 1 only; a failed list shows none
+  const ongoing = page === 1 && listQuery.data?.on ? issueOngoingBlock(listQuery.data.overviews, issue.slug, positivity) : null
+  const ongoingBlock = ongoing && <IssueOngoingBlock block={ongoing} issueName={issue.name} color={colors} className="my-5" />
 
   // Only show children with published stories
   const activeChildren = (issue.children ?? []).filter(child => (child.publishedStoryCount ?? 0) > 0)
@@ -255,7 +267,8 @@ export default function IssuePage() {
         {activeChildren.length > 0 && (
           <div className="flex flex-wrap gap-2 mb-5">
             {activeChildren.map(child => {
-              const childColors = getCategoryColor(child.slug)
+              // A sub-topic is in this page's section: its color
+              const childColors = sectionColor({ slug: child.slug, parent: { slug: sectionSlugOf(issue) } })
               return (
                 <Link
                   key={child.slug}
@@ -270,8 +283,8 @@ export default function IssuePage() {
           </div>
         )}
 
-        {/* Stories — rotating magazine layouts */}
-        {storiesState === 'loading' ? (
+        {/* Stories — rotating magazine layouts; the ongoing block after the first group, before its divider */}
+        {storiesState === 'loading' || listLoading ? (
           <IssueStoriesSkeleton />
         ) : storiesState !== 'ready' ? (
           <LoadFailure title="The stories couldn't load" headingLevel={2} query={storiesQuery} className="py-8" />
@@ -285,6 +298,7 @@ export default function IssuePage() {
               return (
                 <div key={idx}>
                   <StoryGroup stories={group} layout={layout} />
+                  {idx === 0 && ongoingBlock}
 
                   {/* Divider between groups */}
                   {!isLast && (useQuote ? <QuoteDivider stories={group} variantIndex={idx} /> : <hr className="section-divider" />)}
@@ -307,7 +321,11 @@ export default function IssuePage() {
             />
           </>
         ) : (
-          <p className="text-neutral-500 py-8 text-center">No stories published yet in this category.</p>
+          // The block is about developments, with its own tone rule: it still shows when the dial leaves no story
+          <>
+            {ongoingBlock}
+            <p className="text-neutral-500 py-8 text-center">No stories published yet in this category.</p>
+          </>
         )}
 
         {/* About this issue — collapsible on mobile, always visible on md+ */}

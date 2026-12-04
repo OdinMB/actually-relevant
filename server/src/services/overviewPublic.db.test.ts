@@ -33,8 +33,8 @@ vi.mock('../lib/publicCaches.js', async importOriginal => {
 
 const { clearPublicCaches } = await import('../lib/publicCaches.js')
 const { editorAction } = await import('./overviewLifecycle.js')
-const { homepageOngoing, publicOverview, publicOverviewHead, publicOverviewList, servedOverview, servedOverviewList, storyTimeline, withOverview } =
-  await import('./overviewPublic.js')
+const { publicOverview, publicOverviewHead, publicOverviewList, servedOverview, storyTimeline, withOverview } = await import('./overviewPublic.js')
+const { homepageOngoing, servedOverviewList } = await import('./overviewPublicList.js')
 const { OVERVIEW_LINK_CACHES, forgetOverviewLinks } = await import('./overviewCaches.js')
 const { overviewReport } = await import('./overviewReport.js')
 const { forgetOverviewStep } = await import('./overviewQueue.js')
@@ -205,7 +205,7 @@ describeDb('public overviews (PostgreSQL)', () => {
     await overview([d!.id, e!.id], { scope: 'forming', slug: null })
     await overview([f!.id], { scope: 'single', slug: null })
     await overview([g!.id], { hidden: true })
-    const link = { slug: pub.slug, title: 'Ebola in Ituri', stories: 3 }
+    const link = { slug: pub.slug, title: 'Ebola in Ituri', stories: 3, activity: { earlier: 0, stories: expect.any(Array) } }
 
     const linked = await withOverview([a!, d!, f!, g!])
     expect(linked.map(s => s.overview)).toEqual([link, null, null, null])
@@ -290,7 +290,20 @@ describeDb('public overviews (PostgreSQL)', () => {
         [oceans.slug, 'planet-climate', 1, 'negative'],
       ].sort(),
     )
-    expect(await homepageOngoing(['planet-climate'], 1)).toHaveLength(1)
+    // Each with its activity and its newest story
+    const ofClimate = listed.find(o => o.slug === climate.slug)!
+    expect(ofClimate.latest).toEqual({ slug: b!.slug, title: b!.title, datePublished: b!.datePublished })
+    expect(ofClimate.activity.stories.map(s => s.datePublished)).toEqual([a!.datePublished, b!.datePublished])
+  })
+
+  it('lists every open ongoing story of a section for the homepage, not only the first six', async () => {
+    await switchOn(true)
+    forgetOverviewLinks()
+    const made = []
+    for (const [i, s] of (await stories(8, 'planet-climate')).entries()) made.push(await overview([s.id], { slug: `climate-${i}` }))
+    const climate = await prisma.issue.findUniqueOrThrow({ where: { slug: 'planet-climate' } })
+    await prisma.overview.updateMany({ where: { id: { in: made.map(o => o.id) } }, data: { issueId: climate.id } })
+    expect(await homepageOngoing(['planet-climate'])).toHaveLength(8)
   })
 
   it('serves the page: header, timeline newest first with summaries, roles and Updates, and the stands as served now with their sources', async () => {
@@ -425,8 +438,86 @@ describeDb('public overviews (PostgreSQL)', () => {
     expect(page!.stories).toBe(3)
     expect((await publicOverviewHead(o.slug!))!.stories).toBe(3)
     expect((await publicOverviewList()).overviews.find(x => x.slug === 'counted')!.stories).toBe(3)
-    // The story's field gives the same count
-    expect((await withOverview([a!]))[0]!.overview).toEqual({ slug: 'counted', title: 'Ebola in Ituri', stories: 3 })
+    // The story's field gives the same count, and its activity the same stories
+    const field = (await withOverview([a!]))[0]!.overview!
+    expect(field).toMatchObject({ slug: 'counted', title: 'Ebola in Ituri', stories: 3 })
+    expect(field.activity.earlier + field.activity.stories.length).toBe(field.stories)
+  })
+
+  it("serves a story's field with its overview's activity: the window's stories oldest first with their turning points, the older ones counted", async () => {
+    await switchOn(true)
+    const [a, b, c] = await stories(3)
+    // a, the turning point that began it, is older than the window
+    await prisma.story.update({ where: { id: a!.id }, data: { datePublished: new Date(Date.now() - (config.overviews.activityDays + 5) * DAY) } })
+    await overview([a!.id, b!.id, c!.id])
+    const field = (await withOverview([c!]))[0]!.overview!
+    expect(field.stories).toBe(3)
+    expect(field.activity).toEqual({
+      earlier: 1,
+      stories: [
+        { datePublished: b!.datePublished, turningPoint: false },
+        { datePublished: c!.datePublished, turningPoint: false },
+      ],
+    })
+  })
+
+  it('serves the list with each overview’s section, activity, newest stories, latest tone and summary, and runs none of that for the plain list', async () => {
+    await switchOn(true)
+    forgetOverviewLinks()
+    const [a, b, c, d, e, f, g] = await stories(7, 'planet-climate')
+    const parent = await prisma.issue.findUniqueOrThrow({ where: { slug: 'planet-climate' } })
+    const sub = await createIssue({ slug: 'oceans', parentId: parent.id })
+    const o = await overview([a!.id, b!.id, c!.id, d!.id, e!.id, f!.id, g!.id], { slug: 'oceans-heat' })
+    await prisma.overview.update({ where: { id: o.id }, data: { issueId: sub.id } })
+    await prisma.story.update({ where: { id: g!.id }, data: { emotionTag: 'scary' } })
+
+    const entries = vi.spyOn(prisma.overviewEntry, 'findMany')
+    const reads = vi.spyOn(prisma.story, 'findMany')
+    const plain = await publicOverviewList()
+    expect(entries).not.toHaveBeenCalled()
+    expect(reads).not.toHaveBeenCalled()
+    expect(plain.overviews[0]).toMatchObject({
+      slug: 'oceans-heat',
+      area: { name: sub.name, slug: 'oceans' },
+      section: { name: parent.name, slug: 'planet-climate' },
+    })
+    expect(plain.overviews[0]).not.toHaveProperty('activity')
+    entries.mockRestore()
+    reads.mockRestore()
+
+    const [served] = (await servedOverviewList()).overviews
+    expect(served).toMatchObject({ slug: 'oceans-heat', section: { slug: 'planet-climate' }, latestTone: 'negative', latestSummary: g!.summary })
+    expect(served!.activity.earlier).toBe(0)
+    expect(served!.activity.stories.map(s => s.turningPoint)).toEqual([true, false, false, false, false, false, false])
+    expect(served!.recent.map(r => r.slug)).toEqual([g, f, e, d, c, b].map(s => s!.slug))
+    expect(served!.recent[0]).toEqual({ slug: g!.slug, title: g!.title, datePublished: g!.datePublished, roleKind: null })
+  })
+
+  it('filters the served list by an issue, the area or its section, before the limit applies', async () => {
+    await switchOn(true)
+    forgetOverviewLinks()
+    const [a, b] = await stories(2, 'planet-climate')
+    const parent = await prisma.issue.findUniqueOrThrow({ where: { slug: 'planet-climate' } })
+    const [c, d] = await stories(2, 'oceans')
+    const sub = await prisma.issue.update({ where: { slug: 'oceans' }, data: { parentId: parent.id } })
+    const [e, f] = await stories(2, 'human-development')
+    const climate = await overview([a!.id, b!.id], { slug: 'climate' })
+    await prisma.overview.update({ where: { id: climate.id }, data: { issueId: parent.id, lastEntryAt: new Date(Date.now() - 5 * DAY) } })
+    const oceans = await overview([c!.id, d!.id], { slug: 'oceans' })
+    await prisma.overview.update({ where: { id: oceans.id }, data: { issueId: sub.id, lastEntryAt: new Date(Date.now() - 3 * DAY) } })
+    const people = await overview([e!.id, f!.id], { slug: 'people' })
+    await prisma.overview.update({
+      where: { id: people.id },
+      data: { issueId: (await prisma.issue.findUniqueOrThrow({ where: { slug: 'human-development' } })).id },
+    })
+
+    const slugs = async (limit?: number, issue?: string) => (await servedOverviewList(limit, issue)).overviews.map(o => o.slug)
+    expect(await slugs()).toEqual(['people', 'oceans', 'climate'])
+    expect(await slugs(undefined, 'planet-climate')).toEqual(['oceans', 'climate'])
+    expect(await slugs(undefined, 'oceans')).toEqual(['oceans'])
+    // The limit counts the issue's own, not the whole list's
+    expect(await slugs(1, 'planet-climate')).toEqual(['oceans'])
+    expect(await slugs(undefined, 'no-such-issue')).toEqual([])
   })
 
   it('serves the list from memory until a link-removing write or the switch-off empties it; limit 0 answers only whether it is on', async () => {

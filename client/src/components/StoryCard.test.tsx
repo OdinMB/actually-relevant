@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import StoryCard from './StoryCard'
 import { makeStory, announcedText } from '../test/stories'
+import { activityAt } from '../test/overviews'
 import { focusRingProblems, phoneAfterReach } from '../test/classes'
 
 const VARIANTS = ['featured', 'compact', 'horizontal', 'equal'] as const
@@ -86,6 +87,41 @@ describe('StoryCard ongoing story chip', () => {
     renderCard(variant, makeStory({ overview: null }))
     expect(screen.queryByRole('link', { name: /^Ongoing/ })).toBeNull()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
+  })
+
+  it.each(VARIANTS)("%s: draws the development's three months beside the count, in the story's section color", variant => {
+    const now = new Date()
+    const activity = activityAt(now, [3, 20, 60, 150])
+    renderCard(variant, makeStory({ issue: AI_AREA, overview: { slug: 'ai-act', title: 'The EU AI Act', stories: 4, activity } }))
+    const chip = screen.getByRole('link', { name: 'Ongoing · 4 stories AI-generated The EU AI Act' })
+    const strip = within(chip).getByTestId('activity-strip')
+    expect(chip.children[0]).toContainElement(strip)
+    // The homepage's three months: the story 150 days back is not drawn
+    const dots = [...strip.querySelectorAll<HTMLElement>('.rounded-full')]
+    expect(dots).toHaveLength(3)
+    expect(dots.every(d => d.style.backgroundColor === 'rgb(248, 113, 113)')).toBe(true)
+  })
+})
+
+/** A sub-area of Existential Threats, as a story names it. */
+const AI_AREA = { name: 'Artificial Intelligence', slug: 'artificial-intelligence', parent: { name: 'Existential Threats', slug: 'existential-threats' } }
+
+describe('StoryCard section color', () => {
+  it.each(VARIANTS)("%s: takes a sub-area story's section color, not the general one", variant => {
+    const { container } = renderCard(variant, makeStory({ issue: AI_AREA }))
+    expect(container.innerHTML).toMatch(/(border|bg)-red-400/)
+    expect(container.innerHTML).not.toMatch(/(border|bg)-brand-400/)
+  })
+
+  it("featured: draws a sub-area story's section pattern, where it drew none before", () => {
+    const { container } = renderCard('featured', makeStory({ issue: AI_AREA }))
+    expect(container.querySelector('svg[viewBox="0 0 800 400"]')).not.toBeNull()
+  })
+
+  it.each(VARIANTS)("%s: takes the feed's section when the story names no issue", variant => {
+    const story = makeStory({ issue: null })
+    const { container } = renderCard(variant, { ...story, feed: { ...story.feed!, issue: AI_AREA } })
+    expect(container.innerHTML).toMatch(/(border|bg)-red-400/)
   })
 })
 

@@ -13,11 +13,11 @@ import type {
   PublicOverview,
   PublicOverviewList,
   PublicStoryTimeline,
-  HomepageOngoing,
   PublicStoryGlossary,
   PublicGlossaryList,
   PublicGlossaryPage,
 } from '@shared/types'
+import type { ServedHomepageOngoing, ServedOverviewListItem } from './ongoing-served'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
 
@@ -120,7 +120,7 @@ export interface HomepageData {
   issues: PublicIssue[]
   storiesByIssue: Record<string, { uplifting: PublicStory[]; calm: PublicStory[]; negative: PublicStory[] }>
   /** The open ongoing stories the sections may show (absent from a backend before them; empty while off). */
-  ongoing?: HomepageOngoing[]
+  ongoing?: ServedHomepageOngoing[]
 }
 
 export const publicApi = {
@@ -157,7 +157,8 @@ export const publicApi = {
   /** Ongoing stories (`.context/overviews.md`, "Public"): `on: false` and none while switched off. */
   overviews: {
     /** The first `limit` public ongoing stories when given; `0` answers only whether the module is on. */
-    list: (limit?: number) => request<PublicOverviewList>(`/overviews${toQueryString({ limit })}`),
+    list: (limit?: number, issue?: string) =>
+      request<Omit<PublicOverviewList, 'overviews'> & { overviews: ServedOverviewListItem[] }>(`/overviews${toQueryString({ limit, issue })}`),
     /** 404 while switched off, or for one that is not public. */
     get: (slug: string) => request<PublicOverview>(`/overviews/${encodeURIComponent(slug)}`),
   },
