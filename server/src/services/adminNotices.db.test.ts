@@ -10,6 +10,7 @@ import {
   markNoticesSeen,
   MAX_NOTICE_MESSAGE_LENGTH,
   recordNotice,
+  releaseNoticePush,
   type NoticeInput,
 } from './adminNotices.js'
 
@@ -117,42 +118,78 @@ describeDb('admin notices (PostgreSQL)', () => {
 
     it('claims a new notice once', async () => {
       const { id } = (await recordNotice(input))!
-      expect(await claimNoticePush(id, HOURS)).toBe(true)
-      expect(await claimNoticePush(id, HOURS)).toBe(false)
+      expect(await claimNoticePush(id, HOURS)).toMatchObject({ id, previous: null })
+      expect(await claimNoticePush(id, HOURS)).toBeNull()
       expect((await rows())[0]!.pushedAt).toBeInstanceOf(Date)
     })
 
     it('keeps the marker on a repeat while the notice is unseen, and claims again once the last push is older than the window', async () => {
       const { id } = (await recordNotice(input))!
-      expect(await claimNoticePush(id, HOURS)).toBe(true)
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
 
       await recordNotice({ ...input, message: 'still failing' })
-      expect(await claimNoticePush(id, HOURS)).toBe(false)
+      expect(await claimNoticePush(id, HOURS)).toBeNull()
 
       await agePush(id, HOURS - 1)
-      expect(await claimNoticePush(id, HOURS)).toBe(false)
+      expect(await claimNoticePush(id, HOURS)).toBeNull()
       await agePush(id, 2)
-      expect(await claimNoticePush(id, HOURS)).toBe(true)
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
     })
 
     it('clears the marker on a repeat after the notice was seen, so that repeat pushes', async () => {
       const { id } = (await recordNotice(input))!
-      expect(await claimNoticePush(id, HOURS)).toBe(true)
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
       await markNoticeSeen(id)
 
       await recordNotice(input)
       expect((await rows())[0]!.pushedAt).toBeNull()
-      expect(await claimNoticePush(id, HOURS)).toBe(true)
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
     })
 
     it('claims only one of two processes pushing the same repeat', async () => {
       const { id } = (await recordNotice(input))!
       const claims = await Promise.all([claimNoticePush(id, HOURS), claimNoticePush(id, HOURS), claimNoticePush(id, HOURS)])
-      expect(claims.filter(Boolean)).toHaveLength(1)
+      expect(claims.filter(c => c !== null)).toHaveLength(1)
     })
 
     it('claims nothing for an unknown id', async () => {
-      expect(await claimNoticePush('nope', HOURS)).toBe(false)
+      expect(await claimNoticePush('nope', HOURS)).toBeNull()
+    })
+
+    it('a released first claim leaves no marker, so the next repeat pushes', async () => {
+      const { id } = (await recordNotice(input))!
+      await releaseNoticePush((await claimNoticePush(id, HOURS))!)
+      expect((await rows())[0]!.pushedAt).toBeNull()
+
+      await recordNotice({ ...input, message: 'still failing' })
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
+    })
+
+    it('a released later claim puts the earlier push time back, so the 24-hour rule runs from that push', async () => {
+      const { id } = (await recordNotice(input))!
+      await claimNoticePush(id, HOURS)
+      await agePush(id, HOURS + 1)
+      const before = (await rows())[0]!.pushedAt
+
+      await releaseNoticePush((await claimNoticePush(id, HOURS))!)
+      expect((await rows())[0]!.pushedAt).toEqual(before)
+    })
+
+    it('a release changes nothing once the marker has moved on (a newer claim, or a reset after seen)', async () => {
+      const { id } = (await recordNotice(input))!
+      const claim = (await claimNoticePush(id, HOURS))!
+      await markNoticeSeen(id)
+      await recordNotice(input)
+      const newer = (await claimNoticePush(id, HOURS))!
+      expect(newer).not.toBeNull()
+      const marker = (await rows())[0]!.pushedAt
+
+      await prisma.$executeRaw`UPDATE admin_notices SET pushed_at = pushed_at + interval '1 second' WHERE id = ${id}`
+      const moved = (await rows())[0]!.pushedAt
+      await releaseNoticePush(claim)
+      await releaseNoticePush(newer)
+      expect((await rows())[0]!.pushedAt).toEqual(moved)
+      expect(moved).not.toEqual(marker)
     })
   })
 

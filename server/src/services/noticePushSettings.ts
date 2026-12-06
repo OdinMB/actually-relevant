@@ -55,15 +55,44 @@ function merged(kind: NoticeKind, row: OverrideRow | undefined): KindPushSetting
   }
 }
 
-/** How one kind pushes now. A database error is thrown, for the caller to fall back on the default. */
-export async function pushSettingFor(kind: NoticeKind): Promise<PushSetting> {
-  const row = await prisma.noticePushSetting.findUnique({ where: { kind }, select: { enabled: true, priority: true } })
+/**
+ * The overrides as this process last read them, for a push that must not wait on the database (a
+ * crash, `cachedPushSettingFor`). Empty until the first read, so every kind has its default; every
+ * read of the overrides replaces it, and a change made here updates it.
+ */
+let lastRead = new Map<string, Pick<OverrideRow, 'enabled' | 'priority'>>()
+
+function remember(rows: Pick<OverrideRow, 'kind' | 'enabled' | 'priority'>[]): void {
+  lastRead = new Map(rows.map(({ kind, enabled, priority }) => [kind, { enabled, priority }]))
+}
+
+/** Test-only: forget the overrides last read. */
+export function _resetPushSettingsCache(): void {
+  lastRead = new Map()
+}
+
+/**
+ * How one kind pushes by the overrides this process last read, without asking the database. An
+ * override changed since in another process is missed.
+ */
+export function cachedPushSettingFor(kind: NoticeKind): PushSetting {
+  const row = lastRead.get(kind)
   return row ? overrideSetting(kind, row) : kindDefault(kind)
+}
+
+/**
+ * How one kind pushes now. Reads every override (a few dozen rows at most) so the crash path has them
+ * all. A database error is thrown, for the caller to fall back on the default.
+ */
+export async function pushSettingFor(kind: NoticeKind): Promise<PushSetting> {
+  remember(await prisma.noticePushSetting.findMany({ select: { kind: true, enabled: true, priority: true } }))
+  return cachedPushSettingFor(kind)
 }
 
 /** Every catalogued kind, in catalog order, with its override or default. */
 export async function listPushSettings(): Promise<KindPushSetting[]> {
   const rows: OverrideRow[] = await prisma.noticePushSetting.findMany({ select: OVERRIDE_SELECT })
+  remember(rows)
   const byKind = new Map(rows.map(row => [row.kind, row]))
   return NOTICE_KIND_IDS.map(kind => merged(kind, byKind.get(kind)))
 }
@@ -78,5 +107,6 @@ export async function updatePushSetting(kind: string, value: PushSetting, userId
     update: { enabled, priority, updatedById: userId },
     select: OVERRIDE_SELECT,
   })
+  lastRead.set(kind, { enabled: row.enabled, priority: row.priority })
   return merged(kind, row)
 }

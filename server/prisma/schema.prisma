@@ -1503,10 +1503,15 @@ model NoticePushSetting {
   @@map("notice_push_settings")
 }
 
-/// Pushes per UTC day, for the daily cap, and that day's last failed publish (a short reason, never error text). Rows older than 30 days are pruned
+/// Pushes per UTC day, for the daily cap (services/noticePushDays.ts), and that day's last failed publish (a short reason, never error text). Rows older than 30 days are pruned
 model NoticePushDay {
   day           DateTime  @id @db.Date
+  /// Notices pushed: at most the cap, plus critical ones, which the cap never turns away
   sent          Int       @default(0)
+  /// The reader-feedback pushes among them, under their own smaller cap
+  feedbackSent  Int       @default(0) @map("feedback_sent")
+  /// The one "Push paused until tomorrow" message went out
+  pauseSent     Boolean   @default(false) @map("pause_sent")
   lastFailureAt DateTime? @map("last_failure_at")
   lastFailure   String?   @map("last_failure")
 

@@ -1057,8 +1057,13 @@ export const config = {
       get token(): string {
         return process.env.NTFY_TOKEN || ''
       },
-      /** Pushes per UTC day; the next one says "paused until tomorrow", the rest are skipped. */
+      /**
+       * Notices pushed per UTC day; past it one push says "paused until tomorrow" and the rest are
+       * skipped. Critical notices count but are never turned away.
+       */
       dailyCap: 50,
+      /** Reader-feedback pushes per UTC day, within the cap, so the public form cannot use it up. */
+      feedbackDailyCap: 10,
       /** A repeat of a notice still unseen pushes again only this long after its last push. */
       repushAfterHours: 24,
       timeoutMs: 5000,

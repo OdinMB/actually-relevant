@@ -57,7 +57,8 @@ export const NOTICE_KINDS = {
     group: 'jobs',
     severity: 'critical',
     label: 'Server process crashed',
-    description: 'An unhandled error stopped the server process; Render restarts it.',
+    description:
+      'An unhandled error stopped the server process; Render restarts it. Pushed at once, past the daily limit and the 24-hour rule, so each crash pushes.',
   },
   chain_review_waiting: {
     group: 'jobs',
@@ -236,7 +237,7 @@ export const NOTICE_KINDS = {
     group: 'feedback',
     severity: 'info',
     label: 'Reader feedback',
-    description: 'A reader sent feedback or reported an error. The push names only the category and the story.',
+    description: 'A reader sent feedback or reported an error. The push names only the category and the story; at most 10 push a day.',
     // The owner asked for this ping, so it starts on, unlike the other info kinds
     defaultEnabled: true,
     defaultPriority: 3,

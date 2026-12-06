@@ -7,7 +7,7 @@ const mockRecordNotice = vi.hoisted(() => vi.fn())
 vi.mock('../services/adminNotices.js', () => ({ recordNotice: mockRecordNotice }))
 
 const mockPushNotice = vi.hoisted(() => vi.fn())
-vi.mock('../services/noticePush.js', () => ({ pushNotice: mockPushNotice }))
+vi.mock('../services/noticePush.js', () => ({ pushNotice: mockPushNotice, pushesWithoutDatabase: (kind: string) => kind === 'process_crash' }))
 
 const { notify, jobFailureNotice } = await import('./notify.js')
 const { config } = await import('../config.js')
@@ -104,6 +104,46 @@ describe('notify', () => {
 
     releaseWebhook()
     await expect(done).resolves.toBeUndefined()
+  })
+
+  describe('a crash (pushed without the database)', () => {
+    const crash = { ...notice, source: 'jobs' as const, severity: 'critical' as const, kind: 'process_crash' as const, dedupeKey: 'process-crash' }
+
+    it('starts the push before the notice is recorded, so a hanging database cannot hold it up', async () => {
+      process.env.WEBHOOK_URL = WEBHOOK
+      let finishRecording: () => void = () => {}
+      mockRecordNotice.mockReturnValueOnce(new Promise(resolve => (finishRecording = () => resolve({ id: 'n-1' }))))
+
+      const done = notify(crash)
+      expect(mockPushNotice).toHaveBeenCalledWith(crash, null)
+      expect(mockAxiosPost).not.toHaveBeenCalled()
+
+      finishRecording()
+      await expect(done).resolves.toBeUndefined()
+      expect(mockPushNotice).toHaveBeenCalledOnce()
+      expect(mockAxiosPost).toHaveBeenCalledOnce()
+    })
+
+    it('pushes once when recording fails, and waits for that push', async () => {
+      let finishPush: () => void = () => {}
+      mockPushNotice.mockReturnValueOnce(new Promise<void>(resolve => (finishPush = resolve)))
+      mockRecordNotice.mockRejectedValueOnce(new Error('db down'))
+
+      let settled = false
+      const done = notify(crash).then(() => (settled = true))
+      await vi.waitFor(() => expect(mockRecordNotice).toHaveBeenCalled())
+      await Promise.resolve()
+      expect(settled).toBe(false)
+
+      finishPush()
+      await done
+      expect(mockPushNotice).toHaveBeenCalledOnce()
+    })
+
+    it('resolves when its early push rejects', async () => {
+      mockPushNotice.mockRejectedValueOnce(new Error('unexpected'))
+      await expect(notify(crash)).resolves.toBeUndefined()
+    })
   })
 })
 

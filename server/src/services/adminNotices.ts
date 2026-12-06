@@ -120,16 +120,40 @@ export async function recordNotice(input: NoticeInput, { reopen = true }: Record
 }
 
 /**
- * Claim a notice's push: set its marker unless it was pushed within `repushAfterHours`. True when
- * this call claimed it. One statement, so two processes cannot push one repeat twice.
+ * A claimed push: the marker this claim wrote and the one it replaced, as the database prints them, so
+ * a release can put the old one back exactly.
  */
-export async function claimNoticePush(id: string, repushAfterHours: number): Promise<boolean> {
-  const claimed = await prisma.$queryRaw<{ id: string }[]>`
-    UPDATE "admin_notices" SET "pushed_at" = ${NOW_UTC}
-    WHERE "id" = ${id}
-      AND ("pushed_at" IS NULL OR "pushed_at" < ${NOW_UTC} - make_interval(hours => ${repushAfterHours}::int))
-    RETURNING "id"`
-  return claimed.length > 0
+export interface PushClaim {
+  id: string
+  claimed: string
+  previous: string | null
+}
+
+/**
+ * Claim a notice's push: set its marker unless it was pushed within `repushAfterHours`. The claim when
+ * this call won it, else null. One statement, so two processes cannot push one repeat twice.
+ */
+export async function claimNoticePush(id: string, repushAfterHours: number): Promise<PushClaim | null> {
+  // The self-join reads the marker as it was before this update; RETURNING alone would see only the new one.
+  const claimed = await prisma.$queryRaw<{ claimed: string; previous: string | null }[]>`
+    UPDATE "admin_notices" AS n SET "pushed_at" = ${NOW_UTC}
+    FROM "admin_notices" AS old
+    WHERE n."id" = ${id} AND old."id" = n."id"
+      AND (n."pushed_at" IS NULL OR n."pushed_at" < ${NOW_UTC} - make_interval(hours => ${repushAfterHours}::int))
+    RETURNING n."pushed_at"::text AS claimed, old."pushed_at"::text AS previous`
+  const row = claimed[0]
+  return row ? { id, claimed: row.claimed, previous: row.previous } : null
+}
+
+/**
+ * Give a claim back when its push was not sent because the daily cap turned it away: the marker returns
+ * to what it was, so the notice's next repeat can push. Changes nothing once the marker has moved on (a
+ * later claim, or a repeat after the notice was seen).
+ */
+export async function releaseNoticePush(claim: PushClaim): Promise<void> {
+  await prisma.$executeRaw`
+    UPDATE "admin_notices" SET "pushed_at" = ${claim.previous}::timestamp
+    WHERE "id" = ${claim.id} AND "pushed_at" = ${claim.claimed}::timestamp`
 }
 
 /** Delete seen notices last seen to occur longer ago than the retention; unseen ones are kept. */

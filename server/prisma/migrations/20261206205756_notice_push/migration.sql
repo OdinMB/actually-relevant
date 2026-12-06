@@ -24,6 +24,8 @@ ALTER TABLE "notice_push_settings" ADD CONSTRAINT "notice_push_settings_priority
 CREATE TABLE "notice_push_days" (
     "day" DATE NOT NULL,
     "sent" INTEGER NOT NULL DEFAULT 0,
+    "feedback_sent" INTEGER NOT NULL DEFAULT 0,
+    "pause_sent" BOOLEAN NOT NULL DEFAULT false,
     "last_failure_at" TIMESTAMP(3),
     "last_failure" TEXT,
 
