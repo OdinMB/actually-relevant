@@ -64,6 +64,7 @@ export async function publishWeeklyIssue(edition: NewsletterEdition, now: Date =
     await notify({
       source: 'newsletter',
       severity: 'warning',
+      kind: 'newsletter_not_sent',
       title: `${what} not sent`,
       message: reason,
       link: '/admin/newsletters',
@@ -75,6 +76,7 @@ export async function publishWeeklyIssue(edition: NewsletterEdition, now: Date =
     await notify({
       source: 'newsletter',
       severity: 'info',
+      kind: 'newsletter_already_sent',
       title: `${what} already sent`,
       message: `${title} (${weekKey}) was already sent or published before ${job} ran, so it sent nothing.`,
       link: '/admin/newsletters',
@@ -127,6 +129,7 @@ export async function publishWeeklyIssue(edition: NewsletterEdition, now: Date =
   await notify({
     source: 'newsletter',
     severity: 'info',
+    kind: 'newsletter_sent',
     title: `${what} sent`,
     message: `${issue.title} (${weekKey}) was sent to ${audienceWords(edition)} and marked published.`,
     link: '/admin/newsletters',

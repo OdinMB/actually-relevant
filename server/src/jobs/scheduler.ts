@@ -460,6 +460,7 @@ async function attemptStart(attempt: number, alertedReason: string | null): Prom
       log.info({ attempt }, 'scheduler started after earlier failures')
       notify({
         ...jobFailureNotice('scheduler', `scheduler started after ${attempt - 1} failed attempts: ${alertedReason}`),
+        kind: 'scheduler_recovered',
         title: 'Scheduler started after failures',
       }).catch(() => {})
     }
@@ -477,6 +478,7 @@ async function attemptStart(attempt: number, alertedReason: string | null): Prom
       notify({
         ...jobFailureNotice('scheduler', `scheduler could not start: ${reason}; retrying (backoff up to every ${retryMinutes} min)`),
         severity: 'critical',
+        kind: 'scheduler_start_failed',
         title: 'Scheduler could not start',
       }).catch(() => {})
     }

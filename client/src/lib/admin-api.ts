@@ -78,7 +78,7 @@ export interface FeedbackItem {
   queuesReview?: boolean
 }
 
-export const ADMIN_NOTICE_SOURCES = ['jobs', 'newsletter', 'podcast', 'subscriptions', 'plunk'] as const
+export const ADMIN_NOTICE_SOURCES = ['jobs', 'newsletter', 'podcast', 'subscriptions', 'plunk', 'feedback'] as const
 export type AdminNoticeSource = (typeof ADMIN_NOTICE_SOURCES)[number]
 export type AdminNoticeSeverity = 'critical' | 'warning' | 'info'
 
@@ -96,6 +96,36 @@ export interface AdminNotice {
   lastOccurredAt: string
   seenAt: string | null
 }
+
+/** ntfy's priorities: 1 min, 2 low, 3 default, 4 high, 5 urgent. */
+export type PushPriority = 1 | 2 | 3 | 4 | 5
+
+/** One kind of notice on the push settings page: what it is and how it pushes (its override, or the default). */
+export interface NoticePushKind {
+  kind: string
+  group: AdminNoticeSource
+  label: string
+  description: string
+  severity: AdminNoticeSeverity
+  enabled: boolean
+  priority: PushPriority
+  /** No override: the kind's default. */
+  isDefault: boolean
+  updatedBy: { name: string } | null
+  updatedAt: string | null
+}
+
+/** The push settings (admins only; .context/admin-notices.md, "Push"). The topic and token are never sent. */
+export interface NoticePushSettings {
+  configured: boolean
+  /** Pushes sent today (UTC) against the daily cap. */
+  cap: { sent: number; limit: number }
+  /** The newest failed push within a week. */
+  lastFailure: { at: string; reason: string } | null
+  kinds: NoticePushKind[]
+}
+
+export type TestPushResult = { ok: true } | { ok: false; reason: string }
 
 export interface FeedQualityMetrics {
   /** Lifetime: includes the stories the monthly cleanup deleted */
@@ -545,6 +575,14 @@ export const adminApi = {
     markSeen: (id: string) => request<AdminNotice>(`/notices/${id}/seen`, { method: 'POST' }),
     markAllSeen: (source?: AdminNoticeSource) =>
       request<{ affected: number }>('/notices/seen', { method: 'POST', body: JSON.stringify(source ? { source } : {}) }),
+  },
+
+  // Push notifications to the owner's devices (admins only; .context/admin-notices.md, "Push")
+  noticePush: {
+    get: () => request<NoticePushSettings>('/notice-push'),
+    updateKind: (kind: string, data: { enabled: boolean; priority: PushPriority }) =>
+      request<NoticePushKind>(`/notice-push/kinds/${encodeURIComponent(kind)}`, { method: 'PUT', body: JSON.stringify(data) }),
+    test: () => request<TestPushResult>('/notice-push/test', { method: 'POST' }),
   },
 
   // Users

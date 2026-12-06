@@ -232,6 +232,7 @@ export async function runChain(chainName: string, mode: 'start' | 'continue' = '
       notify({
         source: 'jobs',
         severity: 'info',
+        kind: 'chain_review_waiting',
         title: `${chainName} waits for review`,
         message: `${step} has finished and is set to Review. Check its results, then continue the chain from the Jobs page; ${next} runs next.`,
         link: '/admin/jobs',

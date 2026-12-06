@@ -48,6 +48,7 @@ export async function checkPodcastConfigAtBoot(): Promise<void> {
     await notify({
       source: 'podcast',
       severity: 'warning',
+      kind: 'podcast_config_incomplete',
       title: 'Podcast configuration incomplete',
       message: `${problem}. The enabled podcast jobs will block until it is set.`,
       link: '/admin/jobs',

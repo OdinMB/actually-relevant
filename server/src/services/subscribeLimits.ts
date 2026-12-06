@@ -95,6 +95,7 @@ async function alertIfQueueStalled(now: Date): Promise<void> {
   await notify({
     source: 'subscriptions',
     severity: 'warning',
+    kind: 'signup_queue_stalled',
     title: 'Queued signups are not being sent',
     message: `Signups are queuing but ${problem}; ${waiting} waiting. Their confirmation emails go out only when that job runs: check it on the Jobs page, and that the scheduler is on (SCHEDULER_ENABLED).`,
     link: '/admin/jobs',
@@ -121,6 +122,7 @@ async function alertCapReached(sentLastHour: number, now: Date): Promise<void> {
   await notify({
     source: 'subscriptions',
     severity: 'warning',
+    kind: 'signup_cap',
     title: 'Newsletter signup cap reached',
     message: `${sentLastHour} confirmation emails in the last hour. New signups are accepted and queued (${waiting} already waiting); send_queued_confirmations sends them oldest first, at most ${config.subscribe.globalHourlyMax} an hour.`,
     link: '/admin/subscribers',

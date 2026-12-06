@@ -120,6 +120,7 @@ async function announceReady(id: string, now: Date): Promise<void> {
     await notify({
       source: 'podcast',
       severity: 'info',
+      kind: 'podcast_ready',
       title: episodeNoticeTitle(episode.edition, 'ready'),
       message: lines.join('\n'),
       link: `/admin/podcasts/${id}`,

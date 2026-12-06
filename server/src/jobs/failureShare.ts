@@ -46,6 +46,7 @@ export function failureShareNotice(jobName: string, usage: RunUsage): NoticeInpu
   return {
     source: 'jobs',
     severity: 'warning',
+    kind: 'step_failing',
     title: `${jobDisplayName(jobName)}: ${failureShareLine(checked, failed).replace(/\.$/, '')}`,
     message: FAILURE_SHARE_MESSAGES[jobName] ?? PLAIN_MESSAGE,
     link: '/admin/jobs',

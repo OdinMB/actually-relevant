@@ -2,23 +2,27 @@ import axios from 'axios'
 import { config } from '../config.js'
 import { createLogger } from './logger.js'
 import { recordNotice, type NoticeInput, type NoticeSource, type RecordOptions } from '../services/adminNotices.js'
+import { pushNotice } from '../services/noticePush.js'
 
 const log = createLogger('notify')
 
 /**
- * The one entry point for owner alerts (ADR-0028): record the notice in the admin, then forward it
- * to WEBHOOK_URL when one is set. The steps fail independently and neither throws, so an alert sent
- * while the database is down still reaches the webhook.
+ * The one entry point for owner alerts (ADR-0028): record the notice in the admin, then, side by
+ * side, forward it to WEBHOOK_URL when one is set and push it through ntfy when its kind pushes
+ * (`services/noticePush.ts`). The steps fail independently and none throws, so an alert sent while
+ * the database is down still reaches the webhook and the push, and a slow webhook never delays the push.
  */
 export async function notify(input: NoticeInput, options: RecordOptions = {}): Promise<void> {
-  let forward = true
+  let noticeId: string | null = null
   try {
-    // An insert-only repeat that was skipped is no new event, so it is not forwarded again.
-    forward = await recordNotice(input, options)
+    const recorded = await recordNotice(input, options)
+    // An insert-only repeat that was skipped is no new event: it is neither forwarded nor pushed again.
+    if (!recorded) return
+    noticeId = recorded.id
   } catch (err) {
     log.error({ err, source: input.source, title: input.title }, 'failed to record admin notice')
   }
-  if (forward) await postWebhook(input)
+  await Promise.all([postWebhook(input), pushNotice(input, noticeId).catch(err => log.warn({ err, kind: input.kind }, 'push step threw'))])
 }
 
 /** Post to WEBHOOK_URL; silent without it, and a failed post is logged, never thrown. */
@@ -62,6 +66,7 @@ export function jobFailureNotice(jobName: string, error: string): NoticeInput {
   return {
     source: home.source,
     severity: 'warning',
+    kind: 'job_failed',
     title: `Job ${jobName} failed`,
     message: error,
     link: home.link,

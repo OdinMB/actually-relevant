@@ -97,6 +97,7 @@ export function noStoriesNotice(edition: NewsletterEdition, weekKey: string): No
     return {
       source: 'newsletter',
       severity: 'info',
+      kind: 'newsletter_uplifting_no_stories',
       title: 'No Actually Uplifting issue this week',
       message: `0 stories: no published story tagged uplifting was crawled in the last ${days} days that another Actually Uplifting issue does not already carry, so there is no Actually Uplifting issue for ${weekKey}. Nothing needs doing; the edition skips a week without uplifting stories.`,
       link: '/admin/newsletters',
@@ -106,6 +107,7 @@ export function noStoriesNotice(edition: NewsletterEdition, weekKey: string): No
   return {
     source: 'newsletter',
     severity: 'warning',
+    kind: 'newsletter_no_stories',
     title: 'No newsletter this week',
     message: `No published story was crawled in the last ${days} days; check the Jobs page (crawl, assess, publish).`,
     link: '/admin/jobs',

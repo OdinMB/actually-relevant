@@ -231,6 +231,7 @@ function spendNotice(due: DueWarning, totals: SpendTotals, now: Date) {
   return {
     source: 'jobs' as const,
     severity: 'warning' as const,
+    kind: 'spend_warning' as const,
     title: due.kind === 'passed' ? `${name} passed $${due.levelUsd} this month` : `${name} is on pace to pass $${due.levelUsd} this month`,
     message:
       `${who} spent ${usd(totals.totalUsd)} since ${since} (AI ${usd(totals.aiUsd)}, web search ${usd(totals.searchUsd)}). ` +

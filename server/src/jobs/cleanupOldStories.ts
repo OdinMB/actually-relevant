@@ -87,6 +87,7 @@ export async function runCleanupOldStories(): Promise<CleanupResult> {
   await notify({
     source: 'jobs',
     severity: 'info',
+    kind: 'cleanup_result',
     title: 'Old stories cleaned up',
     message: describe(result),
     link: '/admin/jobs',

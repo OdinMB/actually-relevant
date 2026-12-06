@@ -46,6 +46,7 @@ export async function recordShortWeek(weekKey: string, available: number): Promi
     {
       source: 'podcast',
       severity: 'info',
+      kind: 'podcast_short_week',
       title: `No ${show} episode this week`,
       message: `${weekKey}: ${shortWeekReason(available)}, counting the stories tagged uplifting that were crawled in the last ${config.content.storyAssignmentDays} days. Nothing needs doing; ${show} skips a week with too few uplifting stories and never fills it with an earlier week's.`,
       link: '/admin/podcasts',

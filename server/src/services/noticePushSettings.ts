@@ -1,0 +1,82 @@
+/**
+ * The owner's per-kind push settings (`notice_push_settings`, `.context/admin-notices.md`, "Push"):
+ * overrides of the catalog's defaults (`lib/noticeKinds.ts`). A kind without a row pushes by its
+ * default, so a new kind needs no migration; a row for a kind no longer in the catalog is ignored.
+ */
+import prisma from '../lib/prisma.js'
+import { NOTICE_KINDS, NOTICE_KIND_IDS, isNoticeKind, kindDefault, type NoticeKind, type PushPriority, type PushSetting } from '../lib/noticeKinds.js'
+import { NotFoundError } from '../utils/errors.js'
+import type { NoticeSeverity, NoticeSource } from './adminNotices.js'
+
+/** One row of the settings page: the kind, what it is, and how it pushes. */
+export interface KindPushSetting extends PushSetting {
+  kind: NoticeKind
+  group: NoticeSource
+  label: string
+  description: string
+  severity: NoticeSeverity
+  /** No override: the catalog's default. */
+  isDefault: boolean
+  updatedBy: { name: string } | null
+  updatedAt: Date | null
+}
+
+interface OverrideRow {
+  kind: string
+  enabled: boolean
+  priority: number
+  updatedAt: Date
+  updatedBy: { name: string } | null
+}
+
+const OVERRIDE_SELECT = { kind: true, enabled: true, priority: true, updatedAt: true, updatedBy: { select: { name: true } } } as const
+
+function isPushPriority(value: number): value is PushPriority {
+  return Number.isInteger(value) && value >= 1 && value <= 5
+}
+
+/** A stored override as a setting; a priority outside 1–5 (the CHECK forbids it) falls back to the default's. */
+function overrideSetting(kind: NoticeKind, row: Pick<OverrideRow, 'enabled' | 'priority'>): PushSetting {
+  return { enabled: row.enabled, priority: isPushPriority(row.priority) ? row.priority : kindDefault(kind).priority }
+}
+
+function merged(kind: NoticeKind, row: OverrideRow | undefined): KindPushSetting {
+  const { group, label, description, severity } = NOTICE_KINDS[kind]
+  return {
+    kind,
+    group,
+    label,
+    description,
+    severity,
+    ...(row ? overrideSetting(kind, row) : kindDefault(kind)),
+    isDefault: !row,
+    updatedBy: row?.updatedBy ?? null,
+    updatedAt: row?.updatedAt ?? null,
+  }
+}
+
+/** How one kind pushes now. A database error is thrown, for the caller to fall back on the default. */
+export async function pushSettingFor(kind: NoticeKind): Promise<PushSetting> {
+  const row = await prisma.noticePushSetting.findUnique({ where: { kind }, select: { enabled: true, priority: true } })
+  return row ? overrideSetting(kind, row) : kindDefault(kind)
+}
+
+/** Every catalogued kind, in catalog order, with its override or default. */
+export async function listPushSettings(): Promise<KindPushSetting[]> {
+  const rows: OverrideRow[] = await prisma.noticePushSetting.findMany({ select: OVERRIDE_SELECT })
+  const byKind = new Map(rows.map(row => [row.kind, row]))
+  return NOTICE_KIND_IDS.map(kind => merged(kind, byKind.get(kind)))
+}
+
+/** Override one kind's push; a kind outside the catalog is a NotFoundError. */
+export async function updatePushSetting(kind: string, value: PushSetting, userId: string): Promise<KindPushSetting> {
+  if (!isNoticeKind(kind)) throw new NotFoundError('Unknown notice kind')
+  const { enabled, priority } = value
+  const row: OverrideRow = await prisma.noticePushSetting.upsert({
+    where: { kind },
+    create: { kind, enabled, priority, updatedById: userId },
+    update: { enabled, priority, updatedById: userId },
+    select: OVERRIDE_SELECT,
+  })
+  return merged(kind, row)
+}

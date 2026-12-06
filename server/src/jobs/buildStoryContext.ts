@@ -75,6 +75,7 @@ async function notifyFailedStories(taken: number, failed: number): Promise<void>
   await notify({
     source: 'jobs',
     severity: 'warning',
+    kind: 'step_failing',
     title: `${jobDisplayName(JOB)}: ${failed.toLocaleString('en-US')} of ${countOf(taken, 'story', 'stories')} failed in the last run`,
     message:
       'A technical problem stopped their runs: the AI service or web search did not answer, or an error of ours. ' +

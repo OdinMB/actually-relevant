@@ -64,6 +64,7 @@ export async function switchEdition(contactId: string, edition: NewsletterEditio
     notify({
       source: 'subscriptions',
       severity: 'warning',
+      kind: 'edition_switch_link_broken',
       title: 'Edition switch link not filled in by Plunk',
       message:
         'A reader opened an issue\'s "switch edition" link whose contact id Plunk had not filled in, so the link carried the template variable itself. Every switch link in that issue is broken: check in Plunk that campaign bodies still fill in {{id}}, and send a [TEST] email to see the link before the next issue.',

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { ADMIN_NOTICE_SOURCES, type AdminNotice, type AdminNoticeSource } from '../../lib/admin-api'
 import { NOTICE_PAGE_SIZE, useMarkNoticeSeen, useMarkNoticesSeen, useNotices } from '../../hooks/useNotices'
+import { useAuth } from '../../lib/auth'
 import { useToast } from '../../components/ui/Toast'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
@@ -21,6 +22,7 @@ function parseSource(value: string | null): AdminNoticeSource | undefined {
 
 export default function NoticesPage() {
   const { toast } = useToast()
+  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
@@ -77,9 +79,17 @@ export default function NoticesPage() {
         title="Notices"
         description={unseenCount > 0 ? `${unseenCount} unseen` : 'No unseen notices'}
         actions={
-          <Button variant="secondary" size="sm" onClick={handleMarkAll} loading={markAllSeen.isPending} disabled={unseenCount === 0}>
-            Mark all seen
-          </Button>
+          <>
+            {/* Push to the owner's devices is set per kind, by admins only (.context/admin-notices.md, "Push") */}
+            {user?.role === 'admin' && (
+              <Link to="/admin/notices/push" className="text-sm text-brand-600 hover:text-brand-700 hover:underline">
+                Push settings
+              </Link>
+            )}
+            <Button variant="secondary" size="sm" onClick={handleMarkAll} loading={markAllSeen.isPending} disabled={unseenCount === 0}>
+              Mark all seen
+            </Button>
+          </>
         }
       />
 

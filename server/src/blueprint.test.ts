@@ -127,6 +127,7 @@ const RUNS_ON_ITS_CODE_DEFAULT: Record<string, string> = {
     'SOCIAL_LOOKBACK_HOURS',
   ]),
   ...tunables('local file paths and log rotation (config.log)', ['LOG_DIR', 'LOG_RETENTION_DAYS']),
+  ...tunables('push delivery: hosted ntfy.sh (.context/admin-notices.md, "Push")', ['NTFY_URL']),
   ...tunables('research spend cap (.context/story-research.md)', ['RESEARCH_MONTHLY_CAP_USD']),
   ...tunables('research step tuning (.context/story-research.md)', ['RESEARCH_PIPELINE_PER_RUN', 'RESEARCH_EXTRACTION_EFFORT']),
   ...tunables('research pass step tuning (.context/research-passes.md)', [

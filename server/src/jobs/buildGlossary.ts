@@ -152,6 +152,7 @@ async function notifyFailing(items: number, failed: number): Promise<void> {
   await notify({
     source: 'jobs',
     severity: 'warning',
+    kind: 'step_failing',
     title: `${jobDisplayName(BUILD_GLOSSARY_JOB)}: ${failed.toLocaleString('en-US')} of ${countOf(items, 'item')} failed in the last run`,
     message:
       'A technical problem stopped naming, grouping, writing or placing glossary entries: the AI service or the web search did not answer, or an error of ours. ' +

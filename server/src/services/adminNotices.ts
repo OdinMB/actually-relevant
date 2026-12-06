@@ -1,7 +1,8 @@
 /**
  * The `admin_notices` table (ADR-0028, `.context/admin-notices.md`): every owner alert, shown in the
  * admin with an unseen badge. Recording folds a repeat of a dedupe key into its one row and reopens
- * it (or, insert-only, skips it), and prunes old seen rows; the rest lists, counts and marks seen.
+ * it (or, insert-only, skips it), and prunes old seen rows; the rest lists, counts and marks seen,
+ * and claims a notice's push (the noise rule, "Push").
  *
  * Raw SQL throughout: the dedupe rule is one `INSERT … ON CONFLICT` statement, so two processes
  * cannot create two rows for one key, and the other queries share its column list.
@@ -9,8 +10,9 @@
 import { Prisma } from '@prisma/client'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
+import type { NoticeKind } from '../lib/noticeKinds.js'
 
-export const NOTICE_SOURCES = ['jobs', 'newsletter', 'podcast', 'subscriptions', 'plunk'] as const
+export const NOTICE_SOURCES = ['jobs', 'newsletter', 'podcast', 'subscriptions', 'plunk', 'feedback'] as const
 export type NoticeSource = (typeof NOTICE_SOURCES)[number]
 
 export const NOTICE_SEVERITIES = ['critical', 'warning', 'info'] as const
@@ -22,6 +24,8 @@ export const MAX_NOTICE_MESSAGE_LENGTH = 2000
 export interface NoticeInput {
   source: NoticeSource
   severity: NoticeSeverity
+  /** What the notice means, for its push setting (`lib/noticeKinds.ts`); not stored. */
+  kind: NoticeKind
   title: string
   message: string
   /** A relative admin path such as `/admin/podcasts/<id>`. */
@@ -60,9 +64,13 @@ export function isNoticeSeverity(value: unknown): value is NoticeSeverity {
   return typeof value === 'string' && (NOTICE_SEVERITIES as readonly string[]).includes(value)
 }
 
-function truncateMessage(message: string): string {
+/** A notice's message as stored and pushed: at most `MAX_NOTICE_MESSAGE_LENGTH` characters, no surrogate pair split. */
+export function truncateNoticeMessage(message: string): string {
   if (message.length <= MAX_NOTICE_MESSAGE_LENGTH) return message
-  return `${message.slice(0, MAX_NOTICE_MESSAGE_LENGTH - 1)}…`
+  let end = MAX_NOTICE_MESSAGE_LENGTH - 1
+  const last = message.charCodeAt(end - 1)
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1
+  return `${message.slice(0, end)}…`
 }
 
 const NOW_UTC = Prisma.sql`(now() AT TIME ZONE 'UTC')`
@@ -73,16 +81,20 @@ const COLUMNS = Prisma.sql`
   "first_occurred_at" AS "firstOccurredAt", "last_occurred_at" AS "lastOccurredAt", "seen_at" AS "seenAt"`
 
 /**
- * Record a notice and prune old seen ones. Returns whether a row was written: false only for an
- * insert-only repeat (`reopen: false`) that was skipped. Throws for an unknown source or severity.
+ * Record a notice and prune old seen ones. Returns the row written, or null only for an insert-only
+ * repeat (`reopen: false`) that was skipped. Throws for an unknown source or severity.
+ *
+ * A reopening repeat also clears the push marker of a notice someone had marked seen, so that repeat
+ * pushes again; while the notice is still unseen the marker stays (`claimNoticePush`).
  */
-export async function recordNotice(input: NoticeInput, { reopen = true }: RecordOptions = {}): Promise<boolean> {
+export async function recordNotice(input: NoticeInput, { reopen = true }: RecordOptions = {}): Promise<{ id: string } | null> {
   if (!isNoticeSource(input.source)) throw new Error(`unknown notice source: ${String(input.source)}`)
   if (!isNoticeSeverity(input.severity)) throw new Error(`unknown notice severity: ${String(input.severity)}`)
 
-  const message = truncateMessage(input.message)
+  const message = truncateNoticeMessage(input.message)
   const link = input.link ?? null
   const dedupeKey = input.dedupeKey ?? null
+  // Every SET expression reads the row as it was, so "seen_at" here is the old value.
   const onConflict = reopen
     ? Prisma.sql`DO UPDATE SET
         "count" = "admin_notices"."count" + 1,
@@ -91,18 +103,33 @@ export async function recordNotice(input: NoticeInput, { reopen = true }: Record
         "title" = EXCLUDED."title",
         "message" = EXCLUDED."message",
         "link" = EXCLUDED."link",
-        "seen_at" = NULL`
+        "seen_at" = NULL,
+        "pushed_at" = CASE WHEN "admin_notices"."seen_at" IS NOT NULL THEN NULL ELSE "admin_notices"."pushed_at" END`
     : Prisma.sql`DO NOTHING`
 
-  const written = await prisma.$executeRaw`
+  const written = await prisma.$queryRaw<{ id: string }[]>`
     INSERT INTO "admin_notices" ("id", "source", "severity", "title", "message", "link", "dedupe_key",
                                  "count", "first_occurred_at", "last_occurred_at")
     VALUES (gen_random_uuid()::text, ${input.source}, ${input.severity}, ${input.title}, ${message}, ${link},
             ${dedupeKey}, 1, ${NOW_UTC}, ${NOW_UTC})
-    ON CONFLICT ("dedupe_key") ${onConflict}`
+    ON CONFLICT ("dedupe_key") ${onConflict}
+    RETURNING "id"`
 
   await pruneSeenNotices()
-  return written > 0
+  return written[0] ? { id: written[0].id } : null
+}
+
+/**
+ * Claim a notice's push: set its marker unless it was pushed within `repushAfterHours`. True when
+ * this call claimed it. One statement, so two processes cannot push one repeat twice.
+ */
+export async function claimNoticePush(id: string, repushAfterHours: number): Promise<boolean> {
+  const claimed = await prisma.$queryRaw<{ id: string }[]>`
+    UPDATE "admin_notices" SET "pushed_at" = ${NOW_UTC}
+    WHERE "id" = ${id}
+      AND ("pushed_at" IS NULL OR "pushed_at" < ${NOW_UTC} - make_interval(hours => ${repushAfterHours}::int))
+    RETURNING "id"`
+  return claimed.length > 0
 }
 
 /** Delete seen notices last seen to occur longer ago than the retention; unseen ones are kept. */

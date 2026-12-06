@@ -1483,22 +1483,48 @@ model AdminNotice {
   firstOccurredAt DateTime  @default(now()) @map("first_occurred_at")
   lastOccurredAt  DateTime  @default(now()) @map("last_occurred_at")
   seenAt          DateTime? @map("seen_at")
+  /// When this notice last went out as a push (services/noticePush.ts claims it); a repeat after it was seen clears it
+  pushedAt        DateTime? @map("pushed_at")
 
   @@index([seenAt, lastOccurredAt])
   @@map("admin_notices")
 }
 
+/// The owner's override of one notice kind's push (lib/noticeKinds.ts holds the kinds and their defaults). No row: the kind's default, so a new kind needs no migration; a row for a kind no longer in the catalog is ignored
+model NoticePushSetting {
+  kind        String   @id
+  enabled     Boolean
+  /// ntfy priority, 1 (min) to 5 (urgent); a CHECK in the migration holds the range
+  priority    Int
+  updatedById String?  @map("updated_by_id")
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("notice_push_settings")
+}
+
+/// Pushes per UTC day, for the daily cap, and that day's last failed publish (a short reason, never error text). Rows older than 30 days are pruned
+model NoticePushDay {
+  day           DateTime  @id @db.Date
+  sent          Int       @default(0)
+  lastFailureAt DateTime? @map("last_failure_at")
+  lastFailure   String?   @map("last_failure")
+
+  @@map("notice_push_days")
+}
+
 // --- Auth Tables ---
 
 model User {
-  id            String         @id @default(uuid())
-  email         String         @unique
-  name          String
-  passwordHash  String         @map("password_hash")
-  role          UserRole       @default(viewer)
-  refreshTokens RefreshToken[]
-  createdAt     DateTime       @default(now()) @map("created_at")
-  updatedAt     DateTime       @updatedAt @map("updated_at")
+  id                 String              @id @default(uuid())
+  email              String              @unique
+  name               String
+  passwordHash       String              @map("password_hash")
+  role               UserRole            @default(viewer)
+  refreshTokens      RefreshToken[]
+  noticePushSettings NoticePushSetting[]
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
 
   @@map("users")
 }

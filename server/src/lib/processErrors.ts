@@ -36,6 +36,7 @@ export function crashNotice(kind: FatalKind, reason: unknown): NoticeInput {
   return {
     source: 'jobs',
     severity: 'critical',
+    kind: 'process_crash',
     title: 'Server process crashed',
     message: `${kind}: ${type}${code}. The process exited and Render restarts it; the stack trace is in the server log (module "process").`,
     link: '/admin/jobs',

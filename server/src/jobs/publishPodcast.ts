@@ -69,6 +69,7 @@ export async function runPublishPodcast(now: Date = new Date(), edition: Podcast
   await notify({
     source: 'podcast',
     severity: 'info',
+    kind: 'podcast_published',
     title: episodeNoticeTitle(edition, 'published'),
     message: `${candidate.title} (${candidate.weekKey}) is now in the feed and on ${show.pagePath}. Unpublish it from the episode page if needed.`,
     link: `/admin/podcasts/${candidate.id}`,

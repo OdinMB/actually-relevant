@@ -13,6 +13,7 @@ import blueskyRouter from './bluesky.js'
 import mastodonRouter from './mastodon.js'
 import feedbackRouter from './feedback.js'
 import noticeRouter from './notices.js'
+import noticePushRouter from './noticePush.js'
 import cacheRouter from './cache.js'
 import researchRouter from './research.js'
 import researchPassRouter from './researchPass.js'
@@ -41,6 +42,8 @@ router.use('/bluesky', blueskyRouter)
 router.use('/mastodon', mastodonRouter)
 router.use('/feedback', feedbackRouter)
 router.use('/notices', noticeRouter)
+// Push notifications to the owner's devices: status, per-kind settings, a test push; admins only (.context/admin-notices.md, "Push")
+router.use('/notice-push', noticePushRouter)
 router.use('/cache', cacheRouter)
 router.use('/research', researchRouter)
 // Research passes, research's and context's successor (.context/research-passes.md, "Admin routes")

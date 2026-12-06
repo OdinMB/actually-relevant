@@ -1,11 +1,13 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { z } from 'zod'
+import type { FeedbackCategory } from '@prisma/client'
 import { config } from '../../config.js'
 import { failsWith } from '../../middleware/routeErrors.js'
 import { validateBody } from '../../middleware/validate.js'
 import prisma from '../../lib/prisma.js'
 import { createLogger } from '../../lib/logger.js'
+import { notify } from '../../lib/notify.js'
 import { hashFeedbackIp } from '../../lib/feedbackIpHash.js'
 import { issueFormToken, verifyFormToken } from '../../lib/formToken.js'
 import { verifyTurnstile, type TurnstileResult } from '../../lib/turnstile.js'
@@ -23,6 +25,41 @@ const TURNSTILE_MESSAGES: Record<Exclude<TurnstileResult, 'ok'>, string> = {
 
 /** A report on an ongoing story readers no longer see (hidden, no longer followed, or the module switched off). */
 const OVERVIEW_GONE_MESSAGE = 'This ongoing story is no longer on the site, so the report was not sent.'
+
+/** How the owner's notice names a submission's category. */
+const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
+  general: 'General',
+  bug: 'Bug',
+  suggestion: 'Suggestion',
+  other: 'Other',
+  correction: 'Report an error',
+}
+
+/**
+ * Tell the owner about a stored submission (`.context/admin-notices.md`, "Push"): its category and
+ * the story it is about, never the reader's message, address or IP hash. Fired without holding up
+ * the reply; each submission is an event of its own (no dedupe key).
+ */
+function alertOwnerOfFeedback(category: FeedbackCategory, storyTitle: string | null, overviewId: string | undefined): void {
+  const about = async () => {
+    if (storyTitle) return storyTitle
+    if (!overviewId) return null
+    const overview = await prisma.overview.findUnique({ where: { id: overviewId }, select: { title: true } }).catch(() => null)
+    return overview?.title ?? null
+  }
+  about()
+    .then(title =>
+      notify({
+        source: 'feedback',
+        severity: 'info',
+        kind: 'reader_feedback',
+        title: `Reader feedback: ${CATEGORY_LABELS[category]}`,
+        message: title ?? 'No story',
+        link: '/admin/feedback',
+      }),
+    )
+    .catch(() => {})
+}
 
 const feedbackLimiter = rateLimit({
   windowMs: config.feedback.rateLimitWindowMs,
@@ -84,10 +121,8 @@ router.post('/', failsWith('Something went wrong. Please try again.'), feedbackL
 
   const { category, message, email, storyId, overviewId } = req.body as z.infer<typeof feedbackSchema>
 
-  if (storyId) {
-    const story = await prisma.story.findUnique({ where: { id: storyId }, select: { id: true } })
-    if (!story) throw new BadRequestError('That story does not exist.')
-  }
+  const story = storyId ? await prisma.story.findUnique({ where: { id: storyId }, select: { id: true, title: true, sourceTitle: true } }) : null
+  if (storyId && !story) throw new BadRequestError('That story does not exist.')
   // A report on an ongoing story queues its review at most once a week; later ones are stored only.
   // One that stopped being public since its page loaded is refused with a message the form shows.
   const report = overviewId ? await overviewReport(overviewId) : null
@@ -109,6 +144,7 @@ router.post('/', failsWith('Something went wrong. Please try again.'), feedbackL
   })
 
   log.info({ category, hasEmail: !!email, hasStory: !!storyId, hasOverview: !!overviewId, queuesReview: report?.queuesReview ?? false }, 'feedback submitted')
+  alertOwnerOfFeedback(category, story ? (story.title ?? story.sourceTitle) : null, overviewId)
   res.json({ success: true })
 })
 
