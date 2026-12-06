@@ -38,6 +38,7 @@ The admin dashboard is a React SPA at `/admin/*`, JWT-based auth with httpOnly r
   /admin/jobs         → JobsPage (auto-refreshes every 10s)
   /admin/feedback     → FeedbackPage
   /admin/notices      → NoticesPage (owner alerts; ?source=, ?show=unseen|all, ?page=)
+  /admin/notices/push → NoticePushPage (admins only: ntfy push per notice kind; no sidebar item, linked from the Notices header)
   /admin/users        → UsersPage (admin-only user management)
   /admin/spending     → SpendingPage (spending per job, warning levels)
   /admin/stats        → StatsPage (lifetime totals)

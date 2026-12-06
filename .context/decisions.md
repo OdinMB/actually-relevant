@@ -90,3 +90,4 @@ its file, `.context/decisions/NNNN-<short-slug>.md`; and add its line at the bot
 - [ADR-0086 · Context cards are question-driven: at most an explainer and a comparison card a story, each from one question, one search and one strong-tier draft](decisions/0086-question-driven-context-cards.md)
 - [ADR-0087 · Research passes' eval gate opens: the owner switches the step on by enabling its job; a pass's cards stay behind the card gate](decisions/0087-research-pass-gate-open.md) — amended 2026-12-02: a pass builds no cards while the card gate is closed (ADR-0083)
 - [ADR-0088 · The glossary is fully automatic, and its job's enabled flag is its one switch for writing and for readers](decisions/0088-automatic-glossary.md)
+- [ADR-0089 · Push owner notices through ntfy.sh, configured per kind in the admin](decisions/0089-ntfy-push-per-kind.md)

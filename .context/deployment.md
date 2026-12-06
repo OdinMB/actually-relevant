@@ -92,6 +92,10 @@ The podcast assembles its MP3 with `ffmpeg-static` (exact version `5.3.0` in `se
 
 No other variable changes what research does (owner decision 2026-11-14: "Env vars should not be needed to get intended default behaviors"). The former switches `RESEARCH_APPLY_ENABLED` and `RESEARCH_PIPELINE_MODE` are read by nothing, and their `render.yaml` entries are gone; values left on the API service's Environment page are inert and can be deleted there.
 
+## Owner push (ntfy)
+
+`NTFY_TOPIC` and `NTFY_TOKEN` on the API service (`sync: false` in `render.yaml`, set in the dashboard) switch on the push of owner notices to the owner's phone and desktop (`.context/admin-notices.md`, "Push"): the unguessable topic of the owner's free ntfy.sh account and its access token. Without a topic nothing pushes, and the admin's push settings page says "Not configured". `NTFY_URL` (default `https://ntfy.sh`) is in the blueprint test's `RUNS_ON_ITS_CODE_DEFAULT`. Which kinds push, and how loudly, is set per kind in the admin, not in the environment.
+
 ## Client IPs behind Cloudflare and Render
 
 Requests reach the backend through Cloudflare and then one or more of Render's internal proxies. Express derives `req.ip` from `X-Forwarded-For` (XFF) by trusting a fixed number of hops, `TRUST_PROXY` (`config.trustProxyHops`, default 1). With N hops, `req.ip` is the entry N steps left of the socket address: for XFF `a, b, c`, N=1 gives `c`, N=2 gives `b`. Every rate limiter (search, which pays for embedding calls; subscribe; feedback; login; refresh; the general and expensive-op limiters) keys on `req.ip`, and feedback stores an HMAC-SHA256 of it keyed by `FEEDBACK_IP_HASH_SECRET` as `ipHash` ([ADR-0037](decisions/0037-feedback-ip-hmac.md); without the secret every feedback submission gets a 503 and nothing is stored; rows from before 2026-10-12 keep unkeyed hashes that never match new ones). So the count matters both ways:
