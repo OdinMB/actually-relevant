@@ -46,12 +46,19 @@ export function activityNotice(activity: PlunkActivity): NoticeInput | null {
     return {
       ...shared,
       severity: 'critical',
+      kind: 'plunk_complaint',
       title: 'Spam complaint in Plunk',
       message: `A recipient marked an email (${what}) as spam at ${when}. ${COMPLAINT_STAKES}`,
     }
   }
   if (activity.type === 'email.bounced') {
-    return { ...shared, severity: 'warning', title: 'Email bounced (permanent)', message: `An email (${what}) bounced permanently at ${when}.` }
+    return {
+      ...shared,
+      severity: 'warning',
+      kind: 'plunk_bounce',
+      title: 'Email bounced (permanent)',
+      message: `An email (${what}) bounced permanently at ${when}.`,
+    }
   }
   return null
 }

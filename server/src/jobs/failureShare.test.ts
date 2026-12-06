@@ -9,6 +9,7 @@ describe('failureShareNotice', () => {
     expect(failureShareNotice('build_story_context', usage(45, 14))).toEqual({
       source: 'jobs',
       severity: 'warning',
+      kind: 'step_failing',
       title: 'Build Story Context: 14 of 45 checked items failed in the last run',
       message: FAILURE_SHARE_MESSAGES.build_story_context,
       link: '/admin/jobs',

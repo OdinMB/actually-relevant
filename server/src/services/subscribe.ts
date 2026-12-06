@@ -183,6 +183,7 @@ async function mayResubscribe(email: string, subscriptionId: string): Promise<bo
     alertOwner({
       source: 'subscriptions',
       severity: 'warning',
+      kind: 'signup_returning_check_failed',
       title: 'Returning reader got no confirmation email',
       message: `An address that confirmed before signed up again, but Plunk's ${read} failed (${plunkFailure(err)}), so the server could not tell whether it had left cleanly and sent no confirmation email. The reader was told to check their email. The count shows how many signups this hit. If it keeps coming back, check Plunk's status and that the API key can read contacts and activity; once Plunk answers, the reader can sign up again.`,
       link: '/admin/subscribers',
@@ -258,6 +259,7 @@ export async function confirmSubscription(token: string, rawEmail: string) {
     alertOwner({
       source: 'subscriptions',
       severity: 'warning',
+      kind: 'signup_confirm_plunk_failed',
       title: 'Confirmed reader not subscribed in Plunk',
       message: `A reader confirmed their subscription, but marking their Plunk contact subscribed failed (${plunkFailure(upsertFailure.err)}). They were told they are subscribed and count as confirmed here, but Plunk sends the newsletter only to subscribed contacts. On the Subscribers page their row shows drift (confirmed here, not subscribed in Plunk), confirmed at the time of this notice; the count shows how many readers this hit. Subscribe the contact in Plunk, or ask them to sign up again, which sends a new confirmation link.`,
       link: '/admin/subscribers',

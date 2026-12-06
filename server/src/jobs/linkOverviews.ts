@@ -100,6 +100,7 @@ export async function notifyFreeze(f: UpkeepFreeze): Promise<void> {
   await notify({
     source: 'jobs',
     severity: 'warning',
+    kind: 'overview_frozen',
     title: burst
       ? `Ongoing story frozen: ${f.count.toLocaleString('en-US')} stories joined "${f.title}" in a day`
       : `Ongoing story frozen: a review of "${f.title}" asked to detach ${countOf(f.count, 'story', 'stories')}`,
@@ -123,6 +124,7 @@ export async function notifyRecenter(r: UpkeepRecenter): Promise<void> {
   await notify({
     source: 'jobs',
     severity: 'info',
+    kind: 'overview_recentered',
     title: `Ongoing story re-centered: "${r.from}" is now "${r.to}"`,
     message:
       `Two AI checks agreed that its stories now point past its charter, so its charter and title were widened and the stories they agreed on joined. ` +
@@ -137,6 +139,7 @@ async function notifyFailedUpkeep(items: number, failed: number): Promise<void> 
   await notify({
     source: 'jobs',
     severity: 'warning',
+    kind: 'step_failing',
     title: `${jobDisplayName(LINK_OVERVIEWS_JOB)}: ${failed.toLocaleString('en-US')} of ${countOf(items, 'upkeep item', 'upkeep items')} failed in the last run`,
     message:
       'A technical problem stopped status moves, automated re-center attempts, reviews, the monthly audit or "Where this stands" refreshes: the AI service did not answer, or an error of ours. ' +
@@ -160,6 +163,7 @@ export async function notifyFailedStories(taken: number, failed: number, givenUp
   await notify({
     source: 'jobs',
     severity: 'warning',
+    kind: 'step_failing',
     title:
       `${jobDisplayName(LINK_OVERVIEWS_JOB)}: ${(failed + unwritten).toLocaleString('en-US')} of ${countOf(taken, 'story', 'stories')} failed in the last run` +
       (unwritten > 0 ? `, ${unwritten.toLocaleString('en-US')} not written` : '') +

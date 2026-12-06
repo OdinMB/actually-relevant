@@ -86,6 +86,12 @@ services:
       # Set to strict once VITE_API_URL points at api.actuallyrelevant.news (ADR-0019)
       - key: AUTH_COOKIE_SAMESITE
         sync: false
+      # Owner alerts pushed to phone and desktop through ntfy.sh (.context/admin-notices.md, "Push"):
+      # the free account's unguessable topic and its access token; without a topic, nothing pushes
+      - key: NTFY_TOPIC
+        sync: false
+      - key: NTFY_TOKEN
+        sync: false
       # Newsletter (Plunk)
       - key: PLUNK_SECRET_KEY
         sync: false

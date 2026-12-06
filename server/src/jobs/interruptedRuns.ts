@@ -130,5 +130,5 @@ function resumeRefusal({ jobName, interruptedRuns }: Pick<InterruptedJobRun, 'jo
 /** The job's failure notice, with the recorded reason first and what happens next. */
 function alert(job: InterruptedJobRun, next: string): void {
   const message = job.lastError ? `${job.lastError} ${next}` : next
-  notify({ ...jobFailureNotice(job.jobName, message), title: `Job ${job.jobName} interrupted` }).catch(() => {})
+  notify({ ...jobFailureNotice(job.jobName, message), kind: 'job_interrupted', title: `Job ${job.jobName} interrupted` }).catch(() => {})
 }

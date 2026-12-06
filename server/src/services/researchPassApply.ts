@@ -153,6 +153,7 @@ async function notifyUpdateFailed(storyId: string, result: PassResult): Promise<
   await notify({
     source: 'jobs',
     severity: 'warning',
+    kind: 'research_update_failed',
     title: `Research found the story out of date and could not fix it: ${row?.title ?? storyId}`,
     message:
       `A newer fact makes ${update?.failedOn ?? 'a section'} wrong or substantially different, and the rewrite did not pass its checks, ` +

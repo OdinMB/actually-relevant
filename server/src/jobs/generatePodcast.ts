@@ -45,6 +45,7 @@ async function remindWaitingEpisode(id: string, now: Date): Promise<void> {
   await notify({
     source: 'podcast',
     severity: 'info',
+    kind: 'podcast_waiting',
     title: episodeNoticeTitle(episode.edition, 'waiting for you'),
     message: lines.join('\n'),
     link: `/admin/podcasts/${id}`,

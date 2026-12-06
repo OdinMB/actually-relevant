@@ -106,6 +106,7 @@ export async function alertMissedWeek(now: Date, edition: PodcastEdition): Promi
   await notify({
     source: 'podcast',
     severity: 'warning',
+    kind: 'podcast_missed_week',
     title: missedWeekTitle(edition),
     message: `${weekKey}: ${reason}.`,
     link: `/admin/podcasts${episode ? `/${episode.id}` : ''}`,

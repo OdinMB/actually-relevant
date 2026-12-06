@@ -536,6 +536,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   edition_switches: "subscribers' Plunk contact ids",
   feedback: "readers' messages and email addresses",
   admin_notices: "the owner's alerts",
+  notice_push_settings: "the owner's push settings, which no eval reads",
+  notice_push_days: 'push counts and failures, which no eval reads',
   newsletters: "the newsletter's issues (eval:models' newsletter suite finds none in the copy and reports the shortfall)",
   newsletter_sends: 'what was sent to subscribers, and when',
   podcasts: 'podcast episodes',

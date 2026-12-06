@@ -18,6 +18,9 @@ vi.mock('../../lib/admin-api', async importOriginal => ({
   adminApi: mockApi,
 }))
 
+const mockAuth = vi.hoisted(() => ({ user: { id: 'u-1', email: 'owner@example.com', name: 'Owner', role: 'admin' } }))
+vi.mock('../../lib/auth', () => ({ useAuth: () => mockAuth }))
+
 function notice(overrides: Partial<AdminNotice> = {}): AdminNotice {
   return {
     id: 'n-1',
@@ -111,5 +114,22 @@ describe('NoticesPage', () => {
     await screen.findByText(UNSEEN.title)
     fireEvent.click(screen.getByRole('button', { name: 'Mark all seen' }))
     await waitFor(() => expect(mockApi.notices.markAllSeen).toHaveBeenCalledWith('plunk'))
+  })
+
+  describe('the push settings link', () => {
+    it('shows for an admin', async () => {
+      mockAuth.user.role = 'admin'
+      renderPage()
+      await screen.findByText(UNSEEN.title)
+      expect(screen.getByRole('link', { name: 'Push settings' })).toHaveAttribute('href', '/admin/notices/push')
+    })
+
+    it('does not show for an editor', async () => {
+      mockAuth.user.role = 'editor'
+      renderPage()
+      await screen.findByText(UNSEEN.title)
+      expect(screen.queryByRole('link', { name: 'Push settings' })).not.toBeInTheDocument()
+      mockAuth.user.role = 'admin'
+    })
   })
 })

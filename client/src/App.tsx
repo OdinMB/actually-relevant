@@ -68,6 +68,7 @@ const BlueskyPage = lazy(() => import('./pages/admin/BlueskyPage'))
 const MastodonPage = lazy(() => import('./pages/admin/MastodonPage'))
 const FeedbackPage = lazy(() => import('./pages/admin/FeedbackPage'))
 const NoticesPage = lazy(() => import('./pages/admin/NoticesPage'))
+const NoticePushPage = lazy(() => import('./pages/admin/NoticePushPage'))
 const StatsPage = lazy(() => import('./pages/admin/StatsPage'))
 const SpendingPage = lazy(() => import('./pages/admin/SpendingPage'))
 
@@ -441,6 +442,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
       <Route path="users" element={<UsersPage />} />
       <Route path="feedback" element={<FeedbackPage />} />
       <Route path="notices" element={<NoticesPage />} />
+      <Route path="notices/push" element={<NoticePushPage />} />
       <Route path="stats" element={<StatsPage />} />
       <Route path="spending" element={<SpendingPage />} />
     </Route>

@@ -16,6 +16,7 @@ export const NOTICE_SOURCE_LABELS: Record<AdminNoticeSource, string> = {
   podcast: 'Podcast',
   subscriptions: 'Subscriptions',
   plunk: 'Plunk',
+  feedback: 'Feedback',
 }
 
 /** A notice's severity as a colored chip whose text carries the meaning. */

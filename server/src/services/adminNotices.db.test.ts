@@ -2,11 +2,22 @@ import { describe, it, expect } from 'vitest'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { describeDb, useTestDatabase } from '../test/db/harness.js'
-import { countUnseenNotices, listNotices, markNoticeSeen, markNoticesSeen, MAX_NOTICE_MESSAGE_LENGTH, recordNotice, type NoticeInput } from './adminNotices.js'
+import {
+  claimNoticePush,
+  countUnseenNotices,
+  listNotices,
+  markNoticeSeen,
+  markNoticesSeen,
+  MAX_NOTICE_MESSAGE_LENGTH,
+  recordNotice,
+  releaseNoticePush,
+  type NoticeInput,
+} from './adminNotices.js'
 
 const input: NoticeInput = {
   source: 'jobs',
   severity: 'warning',
+  kind: 'job_failed',
   title: 'Job crawl_feeds failed',
   message: 'connection timeout',
   link: '/admin/jobs',
@@ -30,11 +41,12 @@ describeDb('admin notices (PostgreSQL)', () => {
 
   describe('recordNotice', () => {
     it('folds a repeat of the key into its row: count up, latest severity and message, unseen again', async () => {
-      expect(await recordNotice(input)).toBe(true)
+      const recorded = await recordNotice(input)
       const [first] = await rows()
+      expect(recorded).toEqual({ id: first!.id })
       await markNoticeSeen(first!.id)
 
-      expect(await recordNotice({ ...input, severity: 'critical', message: 'still failing', link: null })).toBe(true)
+      expect(await recordNotice({ ...input, severity: 'critical', message: 'still failing', link: null })).toEqual({ id: first!.id })
 
       const after = await rows()
       expect(after).toHaveLength(1)
@@ -45,10 +57,10 @@ describeDb('admin notices (PostgreSQL)', () => {
 
     it('keeps one row for one key when two processes record it at once', async () => {
       const results = await Promise.all(Array.from({ length: 5 }, () => recordNotice(input)))
-      expect(results).toEqual([true, true, true, true, true])
       const after = await rows()
       expect(after).toHaveLength(1)
       expect(after[0]!.count).toBe(5)
+      expect(results).toEqual(Array.from({ length: 5 }, () => ({ id: after[0]!.id })))
     })
 
     it('inserts every notice without a key as a row of its own (a null key never conflicts)', async () => {
@@ -61,10 +73,10 @@ describeDb('admin notices (PostgreSQL)', () => {
     })
 
     it('with reopen: false skips a repeat entirely, so a seen row stays seen', async () => {
-      expect(await recordNotice(input, { reopen: false })).toBe(true)
+      expect(await recordNotice(input, { reopen: false })).toEqual({ id: expect.any(String) })
       expect(await markNoticesSeen()).toBe(1)
 
-      expect(await recordNotice({ ...input, message: 'again' }, { reopen: false })).toBe(false)
+      expect(await recordNotice({ ...input, message: 'again' }, { reopen: false })).toBeNull()
 
       const [row] = await rows()
       expect(row).toMatchObject({ count: 1, message: 'connection timeout' })
@@ -94,6 +106,90 @@ describeDb('admin notices (PostgreSQL)', () => {
 
       const keys = (await rows()).map(r => r.dedupeKey).sort()
       expect(keys).toEqual(['job-failure:crawl_feeds', 'old-unseen', 'recent-seen'])
+    })
+  })
+
+  describe('claimNoticePush (the noise rule)', () => {
+    const HOURS = 24
+
+    /** Move the row's push marker `hours` back on the database clock. */
+    const agePush = (id: string, hours: number) =>
+      prisma.$executeRaw`UPDATE admin_notices SET pushed_at = pushed_at - make_interval(hours => ${hours}::int) WHERE id = ${id}`
+
+    it('claims a new notice once', async () => {
+      const { id } = (await recordNotice(input))!
+      expect(await claimNoticePush(id, HOURS)).toMatchObject({ id, previous: null })
+      expect(await claimNoticePush(id, HOURS)).toBeNull()
+      expect((await rows())[0]!.pushedAt).toBeInstanceOf(Date)
+    })
+
+    it('keeps the marker on a repeat while the notice is unseen, and claims again once the last push is older than the window', async () => {
+      const { id } = (await recordNotice(input))!
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
+
+      await recordNotice({ ...input, message: 'still failing' })
+      expect(await claimNoticePush(id, HOURS)).toBeNull()
+
+      await agePush(id, HOURS - 1)
+      expect(await claimNoticePush(id, HOURS)).toBeNull()
+      await agePush(id, 2)
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
+    })
+
+    it('clears the marker on a repeat after the notice was seen, so that repeat pushes', async () => {
+      const { id } = (await recordNotice(input))!
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
+      await markNoticeSeen(id)
+
+      await recordNotice(input)
+      expect((await rows())[0]!.pushedAt).toBeNull()
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
+    })
+
+    it('claims only one of two processes pushing the same repeat', async () => {
+      const { id } = (await recordNotice(input))!
+      const claims = await Promise.all([claimNoticePush(id, HOURS), claimNoticePush(id, HOURS), claimNoticePush(id, HOURS)])
+      expect(claims.filter(c => c !== null)).toHaveLength(1)
+    })
+
+    it('claims nothing for an unknown id', async () => {
+      expect(await claimNoticePush('nope', HOURS)).toBeNull()
+    })
+
+    it('a released first claim leaves no marker, so the next repeat pushes', async () => {
+      const { id } = (await recordNotice(input))!
+      await releaseNoticePush((await claimNoticePush(id, HOURS))!)
+      expect((await rows())[0]!.pushedAt).toBeNull()
+
+      await recordNotice({ ...input, message: 'still failing' })
+      expect(await claimNoticePush(id, HOURS)).not.toBeNull()
+    })
+
+    it('a released later claim puts the earlier push time back, so the 24-hour rule runs from that push', async () => {
+      const { id } = (await recordNotice(input))!
+      await claimNoticePush(id, HOURS)
+      await agePush(id, HOURS + 1)
+      const before = (await rows())[0]!.pushedAt
+
+      await releaseNoticePush((await claimNoticePush(id, HOURS))!)
+      expect((await rows())[0]!.pushedAt).toEqual(before)
+    })
+
+    it('a release changes nothing once the marker has moved on (a newer claim, or a reset after seen)', async () => {
+      const { id } = (await recordNotice(input))!
+      const claim = (await claimNoticePush(id, HOURS))!
+      await markNoticeSeen(id)
+      await recordNotice(input)
+      const newer = (await claimNoticePush(id, HOURS))!
+      expect(newer).not.toBeNull()
+      const marker = (await rows())[0]!.pushedAt
+
+      await prisma.$executeRaw`UPDATE admin_notices SET pushed_at = pushed_at + interval '1 second' WHERE id = ${id}`
+      const moved = (await rows())[0]!.pushedAt
+      await releaseNoticePush(claim)
+      await releaseNoticePush(newer)
+      expect((await rows())[0]!.pushedAt).toEqual(moved)
+      expect(moved).not.toEqual(marker)
     })
   })
 

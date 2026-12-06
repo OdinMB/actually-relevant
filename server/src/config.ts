@@ -1042,6 +1042,39 @@ export const config = {
     get webhookUrl(): string {
       return process.env.WEBHOOK_URL || ''
     },
+    /**
+     * Push to the owner's phone and desktop through ntfy (services/noticePush.ts). Off without a
+     * topic; which kinds push, and how loudly, is set per kind in the admin, not here.
+     */
+    push: {
+      /** The ntfy server; hosted ntfy.sh unless self-hosted. */
+      url: (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, ''),
+      /** The unguessable topic of the owner's free ntfy account ('' = push off). Never logged or returned. */
+      get topic(): string {
+        return process.env.NTFY_TOPIC || ''
+      },
+      /** The account's access token, sent as a Bearer header; without it the topic publishes anonymously. */
+      get token(): string {
+        return process.env.NTFY_TOKEN || ''
+      },
+      /**
+       * Notices pushed per UTC day; past it one push says "paused until tomorrow" and the rest are
+       * skipped. Critical notices count but are never turned away.
+       */
+      dailyCap: 50,
+      /** Reader-feedback pushes per UTC day, within the cap, so the public form cannot use it up. */
+      feedbackDailyCap: 10,
+      /** A repeat of a notice still unseen pushes again only this long after its last push. */
+      repushAfterHours: 24,
+      /**
+       * A crash's push decision (recording, setting, claim, cap) waits at most this long on the
+       * database, then publishes by the setting last read: the process exits 3 s after a crash.
+       */
+      crashDecisionMs: 500,
+      timeoutMs: 5000,
+      /** ntfy's message limit; a longer message is cut, never split mid-character. */
+      maxMessageBytes: 4096,
+    },
   },
   subscribe: {
     confirmTokenExpiryHours: parseWholeNumber(process.env.SUBSCRIBE_TOKEN_EXPIRY_HOURS, 24, 'SUBSCRIBE_TOKEN_EXPIRY_HOURS'),
