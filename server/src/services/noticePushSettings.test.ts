@@ -36,7 +36,7 @@ describe('notice push settings', () => {
     })
   })
 
-  describe('cachedPushSettingFor (the crash path, no database)', () => {
+  describe('cachedPushSettingFor (when the database cannot answer in time)', () => {
     it("returns the kind's default before any read, without asking the database", () => {
       expect(cachedPushSettingFor('process_crash')).toEqual(kindDefault('process_crash'))
       expect(mockPrisma.noticePushSetting.findMany).not.toHaveBeenCalled()

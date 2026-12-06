@@ -1,17 +1,18 @@
 /**
  * Whether and how an owner alert goes out as a push (`.context/admin-notices.md`, "Push"), the third
- * step of `notify()`: the kind's setting, the claim on the notice (the noise rule), a slot under the
- * daily cap (`noticePushDays.ts`), then the ntfy publish. Also the settings page's status and the
- * test push.
+ * step of `notify()`: the decision (the kind's setting, the claim on the notice, the noise rule, a
+ * slot under the daily cap in `noticePushDays.ts`), then the ntfy publish. Also the settings page's
+ * status and the test push.
  *
  * Never throws and never waits long (`lib/ntfy.ts` bounds the publish), so `notify()` keeps its
- * contract. A database error falls back on the kind's default, an unclaimed push and an in-process
- * count, so an alert raised while the database is down still reaches the owner. A crash push asks the
- * database nothing at all (`pushesWithoutDatabase`).
+ * contract. A database error falls back on the setting last read, an unclaimed push and an in-process
+ * count, so an alert raised while the database is down still reaches the owner. A crash's decision has
+ * a deadline (`pushDeadline`), so a hanging database cannot hold its push past it either.
  */
 import { config } from '../config.js'
+import { beforeDeadline, DeadlineExceededError } from '../lib/deadline.js'
 import { createLogger } from '../lib/logger.js'
-import { isNoticeKind, kindDefault, severityDefault, type NoticeKind, type PushPriority, type PushSetting } from '../lib/noticeKinds.js'
+import { isNoticeKind, severityDefault, type NoticeKind, type PushPriority, type PushSetting } from '../lib/noticeKinds.js'
 import { publishNtfy, type NtfyPush, type PublishResult } from '../lib/ntfy.js'
 import { BadRequestError } from '../utils/errors.js'
 import { claimNoticePush, releaseNoticePush, type NoticeInput, type PushClaim } from './adminNotices.js'
@@ -37,27 +38,36 @@ const TEST: NtfyPush = {
 }
 
 /**
- * Kinds pushed without the database: a crash is raised as the process dies, and a hanging database
- * must not use up the few seconds it has before the publish starts (`lib/processErrors.ts`).
+ * Kinds whose push decision has a deadline: a crash is raised as the process dies, 3 s before it
+ * exits (`lib/processErrors.ts`), and a hanging database must not use them up before the publish.
  */
-const DIRECT_KINDS: ReadonlySet<string> = new Set<NoticeKind>(['process_crash'])
+const DEADLINE_KINDS: ReadonlySet<string> = new Set<NoticeKind>(['process_crash'])
 
-/** True for a kind pushed without the database; `notify()` starts its push before recording it. */
-export function pushesWithoutDatabase(kind: string): boolean {
-  return DIRECT_KINDS.has(kind)
+/**
+ * The deadline (milliseconds since the epoch) for a notice's push decision, recording included, which
+ * `notify()` starts from: `crashDecisionMs` from `now` for a crash, none for any other kind.
+ */
+export function pushDeadline(kind: string, now = Date.now()): number | null {
+  return DEADLINE_KINDS.has(kind) ? now + config.notices.push.crashDecisionMs : null
 }
 
-/** The kind's setting; its default when the database cannot answer, its severity's for a kind outside the catalog. */
-async function settingFor({ kind, severity }: NoticeInput): Promise<PushSetting> {
+/** The setting without asking the database: as this process last read it, else the default; a kind outside the catalog by its severity. */
+function settingWithoutDatabase({ kind, severity }: NoticeInput): PushSetting {
+  return isNoticeKind(kind) ? cachedPushSettingFor(kind) : severityDefault(severity)
+}
+
+/** The kind's setting; the one last read when the database cannot answer, its severity's for a kind outside the catalog. */
+async function settingFor(input: NoticeInput): Promise<PushSetting> {
+  const { kind } = input
   if (!isNoticeKind(kind)) {
     log.warn({ kind: String(kind) }, 'unknown notice kind: pushing by its severity')
-    return severityDefault(severity)
+    return severityDefault(input.severity)
   }
   try {
     return await pushSettingFor(kind)
   } catch (err) {
-    log.warn({ err, kind }, 'push settings unavailable: using the default')
-    return kindDefault(kind)
+    log.warn({ err, kind }, 'push settings unavailable: using the setting last read')
+    return settingWithoutDatabase(input)
   }
 }
 
@@ -80,12 +90,12 @@ async function release(pushClaim: PushClaim): Promise<void> {
   }
 }
 
-/** Publish; a failure is logged and, unless `record` is false, kept on today's row for the settings page. */
-async function publish(push: NtfyPush, kind: string, now: Date, record = true): Promise<PublishResult> {
+/** Publish; a failure is logged and kept on today's row for the settings page. */
+async function publish(push: NtfyPush, kind: string, now: Date): Promise<PublishResult> {
   const result = await publishNtfy(push)
   if (!result.ok) {
     log.warn({ reason: result.reason, kind }, 'push failed')
-    if (record) await recordPushFailure(result.reason, now)
+    await recordPushFailure(result.reason, now)
   }
   return result
 }
@@ -95,34 +105,53 @@ function noticePush(input: NoticeInput, priority: PushPriority): NtfyPush {
 }
 
 /**
- * Push a notice just recorded as `noticeId` (null when recording failed). Without a topic, for a kind
- * switched off, or for a notice pushed within `repushAfterHours` and still unseen, nothing goes out.
- * Past the daily cap only critical notices go out; the first other notice turned away sends one
- * "paused" push instead and gives its claim back. Reader feedback also stops at its own smaller cap.
- * A kind pushed without the database skips all of that: its setting as last read, then the publish.
+ * The push decision: the kind's setting, the claim (noise rule), a slot under the cap. The push to
+ * publish (the notice, or the day's one pause message), or null for none. Past the daily cap only
+ * critical notices get a slot; the first other notice turned away gives its claim back and returns
+ * the pause message. Reader feedback also stops at its own smaller cap.
  */
-export async function pushNotice(input: NoticeInput, noticeId: string | null, now = new Date()): Promise<void> {
+async function decide(input: NoticeInput, noticeId: string | null, now: Date): Promise<NtfyPush | null> {
+  const setting = await settingFor(input)
+  if (!setting.enabled) return null
+  const pushClaim = noticeId ? await claim(noticeId) : null
+  if (pushClaim === 'refused') return null
+
+  const slot = { critical: input.severity === 'critical', feedback: input.kind === 'reader_feedback' }
+  if (await takePushSlot(now, slot)) return noticePush(input, setting.priority)
+  if (pushClaim) await release(pushClaim)
+  if (await claimPushPause(now)) return PAUSED
+  log.debug({ kind: input.kind }, 'push skipped: daily cap reached')
+  return null
+}
+
+/** The push when the decision missed its deadline: the notice by the setting last read, without waiting for the claim or the cap. */
+function pushWithoutDatabase(input: NoticeInput): NtfyPush | null {
+  log.warn({ kind: input.kind }, 'the database did not answer in time: pushing by the setting last read')
+  const setting = settingWithoutDatabase(input)
+  return setting.enabled ? noticePush(input, setting.priority) : null
+}
+
+export interface PushOptions {
+  /** The decision's deadline (`pushDeadline`); past it the notice pushes by the setting last read. */
+  deadline?: number | null
+  now?: Date
+}
+
+/**
+ * Push a notice just recorded as `noticeId` (null when recording failed or ran out of time). Without
+ * a topic, for a kind switched off, or for a notice pushed within `repushAfterHours` and still unseen,
+ * nothing goes out; past the daily cap, see `decide`. With a deadline, a decision still waiting on the
+ * database then is dropped and the notice publishes by the setting last read; the steps it started
+ * finish in the background.
+ */
+export async function pushNotice(input: NoticeInput, noticeId: string | null, { deadline = null, now = new Date() }: PushOptions = {}): Promise<void> {
   try {
     if (!config.notices.push.topic) return
-    if (pushesWithoutDatabase(input.kind)) {
-      const setting = cachedPushSettingFor(input.kind)
-      if (setting.enabled) await publish(noticePush(input, setting.priority), input.kind, now, false)
-      return
-    }
-
-    const setting = await settingFor(input)
-    if (!setting.enabled) return
-    const pushClaim = noticeId ? await claim(noticeId) : null
-    if (pushClaim === 'refused') return
-
-    const slot = { critical: input.severity === 'critical', feedback: input.kind === 'reader_feedback' }
-    if (await takePushSlot(now, slot)) {
-      await publish(noticePush(input, setting.priority), input.kind, now)
-      return
-    }
-    if (pushClaim) await release(pushClaim)
-    if (await claimPushPause(now)) await publish(PAUSED, input.kind, now)
-    else log.debug({ kind: input.kind }, 'push skipped: daily cap reached')
+    const push = await beforeDeadline(decide(input, noticeId, now), deadline).catch((err: unknown) => {
+      if (err instanceof DeadlineExceededError) return pushWithoutDatabase(input)
+      throw err
+    })
+    if (push) await publish(push, input.kind, now)
   } catch (err) {
     log.warn({ err, kind: input.kind }, 'push failed unexpectedly')
   }

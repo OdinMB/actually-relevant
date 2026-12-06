@@ -58,7 +58,7 @@ export const NOTICE_KINDS = {
     severity: 'critical',
     label: 'Server process crashed',
     description:
-      'An unhandled error stopped the server process; Render restarts it. Pushed at once, past the daily limit and the 24-hour rule, so each crash pushes.',
+      'An unhandled error stopped the server process; Render restarts it. A crash loop pushes once a day while unseen; if the database is too slow to answer, each crash pushes.',
   },
   chain_review_waiting: {
     group: 'jobs',

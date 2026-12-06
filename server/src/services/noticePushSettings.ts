@@ -56,9 +56,10 @@ function merged(kind: NoticeKind, row: OverrideRow | undefined): KindPushSetting
 }
 
 /**
- * The overrides as this process last read them, for a push that must not wait on the database (a
- * crash, `cachedPushSettingFor`). Empty until the first read, so every kind has its default; every
- * read of the overrides replaces it, and a change made here updates it.
+ * The overrides as this process last read them, for a push the database cannot answer for in time
+ * (`cachedPushSettingFor`: a settings read error, a crash past its deadline). Empty until the first
+ * read, so every kind has its default; every read of the overrides replaces it, and a change made
+ * here updates it.
  */
 let lastRead = new Map<string, Pick<OverrideRow, 'enabled' | 'priority'>>()
 
@@ -81,8 +82,8 @@ export function cachedPushSettingFor(kind: NoticeKind): PushSetting {
 }
 
 /**
- * How one kind pushes now. Reads every override (a few dozen rows at most) so the crash path has them
- * all. A database error is thrown, for the caller to fall back on the default.
+ * How one kind pushes now. Reads every override (a few dozen rows at most) so the copy kept for
+ * `cachedPushSettingFor` is whole. A database error is thrown, for the caller to fall back on that copy.
  */
 export async function pushSettingFor(kind: NoticeKind): Promise<PushSetting> {
   remember(await prisma.noticePushSetting.findMany({ select: { kind: true, enabled: true, priority: true } }))

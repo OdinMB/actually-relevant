@@ -2,7 +2,8 @@ import axios from 'axios'
 import { config } from '../config.js'
 import { createLogger } from './logger.js'
 import { recordNotice, type NoticeInput, type NoticeSource, type RecordOptions } from '../services/adminNotices.js'
-import { pushesWithoutDatabase, pushNotice } from '../services/noticePush.js'
+import { pushDeadline, pushNotice } from '../services/noticePush.js'
+import { beforeDeadline, DeadlineExceededError } from './deadline.js'
 
 const log = createLogger('notify')
 
@@ -11,27 +12,22 @@ const log = createLogger('notify')
  * side, forward it to WEBHOOK_URL when one is set and push it through ntfy when its kind pushes
  * (`services/noticePush.ts`). The steps fail independently and none throws, so an alert sent while
  * the database is down still reaches the webhook and the push, and a slow webhook never delays the push.
- * A kind pushed without the database (a crash) starts its push first, before the notice is recorded.
+ * A crash's recording and push decision share one short deadline (`pushDeadline`): a hanging database
+ * cannot hold its push past it.
  */
 export async function notify(input: NoticeInput, options: RecordOptions = {}): Promise<void> {
-  const earlyPush = pushesWithoutDatabase(input.kind) ? push(input, null) : null
+  const deadline = pushDeadline(input.kind)
   let noticeId: string | null = null
   try {
-    const recorded = await recordNotice(input, options)
+    const recorded = await beforeDeadline(recordNotice(input, options), deadline)
     // An insert-only repeat that was skipped is no new event: it is neither forwarded nor pushed again.
-    if (!recorded) {
-      await earlyPush
-      return
-    }
+    if (!recorded) return
     noticeId = recorded.id
   } catch (err) {
-    log.error({ err, source: input.source, title: input.title }, 'failed to record admin notice')
+    if (err instanceof DeadlineExceededError) log.warn({ kind: input.kind }, 'recording the notice is slow: going on without waiting for it')
+    else log.error({ err, source: input.source, title: input.title }, 'failed to record admin notice')
   }
-  await Promise.all([postWebhook(input), earlyPush ?? push(input, noticeId)])
-}
-
-function push(input: NoticeInput, noticeId: string | null): Promise<void> {
-  return pushNotice(input, noticeId).catch(err => log.warn({ err, kind: input.kind }, 'push step threw'))
+  await Promise.all([postWebhook(input), pushNotice(input, noticeId, { deadline }).catch(err => log.warn({ err, kind: input.kind }, 'push step threw'))])
 }
 
 /** Post to WEBHOOK_URL; silent without it, and a failed post is logged, never thrown. */

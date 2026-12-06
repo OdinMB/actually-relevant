@@ -1066,6 +1066,11 @@ export const config = {
       feedbackDailyCap: 10,
       /** A repeat of a notice still unseen pushes again only this long after its last push. */
       repushAfterHours: 24,
+      /**
+       * A crash's push decision (recording, setting, claim, cap) waits at most this long on the
+       * database, then publishes by the setting last read: the process exits 3 s after a crash.
+       */
+      crashDecisionMs: 500,
       timeoutMs: 5000,
       /** ntfy's message limit; a longer message is cut, never split mid-character. */
       maxMessageBytes: 4096,

@@ -7,10 +7,15 @@ const mockRecordNotice = vi.hoisted(() => vi.fn())
 vi.mock('../services/adminNotices.js', () => ({ recordNotice: mockRecordNotice }))
 
 const mockPushNotice = vi.hoisted(() => vi.fn())
-vi.mock('../services/noticePush.js', () => ({ pushNotice: mockPushNotice, pushesWithoutDatabase: (kind: string) => kind === 'process_crash' }))
+const CRASH_WAIT = vi.hoisted(() => 500)
+vi.mock('../services/noticePush.js', () => ({
+  pushNotice: mockPushNotice,
+  pushDeadline: (kind: string) => (kind === 'process_crash' ? Date.now() + CRASH_WAIT : null),
+}))
 
 const { notify, jobFailureNotice } = await import('./notify.js')
 const { config } = await import('../config.js')
+const { FATAL_NOTICE_WAIT_MS } = await import('./processErrors.js')
 
 const WEBHOOK = 'https://hooks.example.com/webhook'
 const notice = {
@@ -73,7 +78,7 @@ describe('notify', () => {
     mockRecordNotice.mockRejectedValueOnce(new Error('db down'))
     await expect(notify(notice)).resolves.toBeUndefined()
     expect(mockAxiosPost).toHaveBeenCalledOnce()
-    expect(mockPushNotice).toHaveBeenCalledWith(notice, null)
+    expect(mockPushNotice).toHaveBeenCalledWith(notice, null, { deadline: null })
   })
 
   it('resolves when the post fails', async () => {
@@ -84,7 +89,7 @@ describe('notify', () => {
 
   it('pushes after recording, with the recorded notice id', async () => {
     await notify(notice)
-    expect(mockPushNotice).toHaveBeenCalledWith(notice, 'n-1')
+    expect(mockPushNotice).toHaveBeenCalledWith(notice, 'n-1', { deadline: null })
     expect(mockRecordNotice.mock.invocationCallOrder[0]!).toBeLessThan(mockPushNotice.mock.invocationCallOrder[0]!)
   })
 
@@ -99,50 +104,44 @@ describe('notify', () => {
     mockAxiosPost.mockReturnValueOnce(new Promise(resolve => (releaseWebhook = () => resolve({ status: 200 }))))
 
     const done = notify(notice)
-    await vi.waitFor(() => expect(mockPushNotice).toHaveBeenCalledWith(notice, 'n-1'))
+    await vi.waitFor(() => expect(mockPushNotice).toHaveBeenCalledWith(notice, 'n-1', { deadline: null }))
     expect(mockAxiosPost).toHaveBeenCalledOnce()
 
     releaseWebhook()
     await expect(done).resolves.toBeUndefined()
   })
 
-  describe('a crash (pushed without the database)', () => {
+  describe('a crash (its push decision has a deadline)', () => {
     const crash = { ...notice, source: 'jobs' as const, severity: 'critical' as const, kind: 'process_crash' as const, dedupeKey: 'process-crash' }
 
-    it('starts the push before the notice is recorded, so a hanging database cannot hold it up', async () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('records first and pushes with the recorded id and the deadline while the database answers', async () => {
+      const start = Date.now()
+      await notify(crash)
+      expect(mockPushNotice).toHaveBeenCalledWith(crash, 'n-1', { deadline: start + CRASH_WAIT })
+      expect(mockRecordNotice.mock.invocationCallOrder[0]!).toBeLessThan(mockPushNotice.mock.invocationCallOrder[0]!)
+    })
+
+    it('stops waiting for a hanging record at the deadline and pushes without an id, well within the fatal wait', async () => {
       process.env.WEBHOOK_URL = WEBHOOK
-      let finishRecording: () => void = () => {}
-      mockRecordNotice.mockReturnValueOnce(new Promise(resolve => (finishRecording = () => resolve({ id: 'n-1' }))))
-
+      mockRecordNotice.mockReturnValueOnce(new Promise(() => {}))
+      const start = Date.now()
       const done = notify(crash)
-      expect(mockPushNotice).toHaveBeenCalledWith(crash, null)
-      expect(mockAxiosPost).not.toHaveBeenCalled()
 
-      finishRecording()
-      await expect(done).resolves.toBeUndefined()
-      expect(mockPushNotice).toHaveBeenCalledOnce()
-      expect(mockAxiosPost).toHaveBeenCalledOnce()
-    })
-
-    it('pushes once when recording fails, and waits for that push', async () => {
-      let finishPush: () => void = () => {}
-      mockPushNotice.mockReturnValueOnce(new Promise<void>(resolve => (finishPush = resolve)))
-      mockRecordNotice.mockRejectedValueOnce(new Error('db down'))
-
-      let settled = false
-      const done = notify(crash).then(() => (settled = true))
-      await vi.waitFor(() => expect(mockRecordNotice).toHaveBeenCalled())
-      await Promise.resolve()
-      expect(settled).toBe(false)
-
-      finishPush()
+      await vi.advanceTimersByTimeAsync(CRASH_WAIT - 1)
+      expect(mockPushNotice).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
       await done
-      expect(mockPushNotice).toHaveBeenCalledOnce()
-    })
-
-    it('resolves when its early push rejects', async () => {
-      mockPushNotice.mockRejectedValueOnce(new Error('unexpected'))
-      await expect(notify(crash)).resolves.toBeUndefined()
+      expect(mockPushNotice).toHaveBeenCalledWith(crash, null, { deadline: start + CRASH_WAIT })
+      expect(Date.now() - start).toBeLessThan(FATAL_NOTICE_WAIT_MS)
+      expect(mockAxiosPost).toHaveBeenCalledOnce()
     })
   })
 })
