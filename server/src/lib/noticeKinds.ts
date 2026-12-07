@@ -217,6 +217,15 @@ export const NOTICE_KINDS = {
     label: 'Edition switch link broken',
     description: "A reader opened an issue's edition switch link that Plunk had not filled in.",
   },
+  newsletter_signup: {
+    group: 'subscriptions',
+    severity: 'info',
+    label: 'Newsletter registration',
+    description: 'A reader confirmed their newsletter subscription. The push names only the edition they chose; at most 20 push a day.',
+    // The owner asked for this ping, so it starts on, unlike the other info kinds
+    defaultEnabled: true,
+    defaultPriority: 2,
+  },
 
   // Plunk
   plunk_complaint: {

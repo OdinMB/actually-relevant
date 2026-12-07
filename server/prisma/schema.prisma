@@ -1508,7 +1508,10 @@ model NoticePushDay {
   day           DateTime  @id @db.Date
   /// Notices pushed: at most the cap, plus critical ones, which the cap never turns away
   sent          Int       @default(0)
-  /// The reader-feedback pushes among them, under their own smaller cap
+  /// The same pushes by kind (`{ "<kind>": <count> }`), which a kind with its own smaller cap is held to
+  kindSent      Json      @default("{}") @map("kind_sent")
+  /// No longer read or written (replaced by `kindSent` on 2026-12-07, which took its count over);
+  /// left for a later deploy to drop, two-phase (.context/database-migrations.md)
   feedbackSent  Int       @default(0) @map("feedback_sent")
   /// The one "Push paused until tomorrow" message went out
   pauseSent     Boolean   @default(false) @map("pause_sent")

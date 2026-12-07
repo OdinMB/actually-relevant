@@ -211,6 +211,28 @@ function alertOwner(notice: NoticeInput): void {
   notify(notice).catch(() => {})
 }
 
+/** The new-subscriber ping's line while the editions are open, when the reader chose one. */
+const CHOSEN_EDITION_LINES: Record<NewsletterEdition, string> = {
+  full: 'A reader confirmed their subscription and chose the full newsletter.',
+  uplifting: 'A reader confirmed their subscription and chose Actually Uplifting.',
+}
+
+/**
+ * The owner's ping on a new subscriber (`.context/admin-notices.md`, "Push"): the edition the reader
+ * chose while the editions are open, else a fixed line, never the address, the row or the Plunk
+ * contact, since the push leaves for ntfy. Each confirmation is an event of its own (no dedupe key).
+ */
+function newSubscriberNotice(edition: NewsletterEdition): NoticeInput {
+  return {
+    source: 'subscriptions',
+    severity: 'info',
+    kind: 'newsletter_signup',
+    title: 'New newsletter subscriber',
+    message: config.newsletter.editionsOpen ? CHOSEN_EDITION_LINES[edition] : 'A reader confirmed their newsletter subscription.',
+    link: '/admin/subscribers',
+  }
+}
+
 export async function confirmSubscription(token: string, rawEmail: string) {
   // Links sent before normalization may carry a mixed-case address.
   const email = normalizeEmail(rawEmail)
@@ -254,6 +276,7 @@ export async function confirmSubscription(token: string, rawEmail: string) {
   })
 
   log.info({ subscriptionId: pending.id, plunkContactId }, 'subscription confirmed')
+  alertOwner(newSubscriberNotice(pending.edition))
 
   if (upsertFailure) {
     alertOwner({

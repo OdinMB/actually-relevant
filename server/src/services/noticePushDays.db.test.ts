@@ -5,32 +5,33 @@ import { describeDb, useTestDatabase } from '../test/db/harness.js'
 import { claimPushPause, readPushDay, recordPushFailure, takePushSlot } from './noticePushDays.js'
 
 const CAP = config.notices.push.dailyCap
-const FEEDBACK_CAP = config.notices.push.feedbackDailyCap
+const KIND_CAPS: [string, number][] = Object.entries(config.notices.push.kindDailyCaps)
 const NOW = new Date('2026-12-06T10:00:00Z')
 const TOMORROW = new Date('2026-12-07T09:00:00Z')
 const DAY = new Date('2026-12-06T00:00:00Z')
 
-const OTHER = { critical: false, feedback: false }
-const CRITICAL = { critical: true, feedback: false }
-const FEEDBACK = { critical: false, feedback: true }
+const OTHER = { critical: false, kind: 'job_failed' }
+const CRITICAL = { critical: true, kind: 'process_crash' }
+const capped = (kind: string) => ({ critical: false, kind })
 
 const days = async () => (await prisma.noticePushDay.findMany({ orderBy: { day: 'asc' } })).map(d => ({ ...d, day: d.day.toISOString().slice(0, 10) }))
 const today = async () => (await prisma.noticePushDay.findUnique({ where: { day: DAY } }))!
 
-/** Today's row as if `sent` pushes, `feedbackSent` of them feedback, had gone out. */
-const dayAt = (sent: number, feedbackSent = 0) => prisma.noticePushDay.create({ data: { day: DAY, sent, feedbackSent } })
+/** Today's row as if `sent` pushes, `kindSent` of them by kind, had gone out. */
+const dayAt = (sent: number, kindSent: Record<string, number> = {}) => prisma.noticePushDay.create({ data: { day: DAY, sent, kindSent } })
 
 describeDb('notice push days (PostgreSQL)', () => {
   useTestDatabase()
 
-  it('counts pushes per UTC day', async () => {
+  it('counts pushes per UTC day, and by kind', async () => {
     await takePushSlot(NOW, OTHER)
-    await takePushSlot(NOW, FEEDBACK)
+    await takePushSlot(NOW, capped('reader_feedback'))
+    await takePushSlot(NOW, OTHER)
     await takePushSlot(TOMORROW, OTHER)
 
-    expect((await days()).map(d => [d.day, d.sent, d.feedbackSent, d.pauseSent])).toEqual([
-      ['2026-12-06', 2, 1, false],
-      ['2026-12-07', 1, 0, false],
+    expect((await days()).map(d => [d.day, d.sent, d.kindSent, d.pauseSent])).toEqual([
+      ['2026-12-06', 3, { job_failed: 2, reader_feedback: 1 }, false],
+      ['2026-12-07', 1, { job_failed: 1 }, false],
     ])
   })
 
@@ -59,18 +60,19 @@ describeDb('notice push days (PostgreSQL)', () => {
     expect(await takePushSlot(NOW, OTHER)).toBe(false)
   })
 
-  it('refuses the 11th feedback push without taking a shared slot', async () => {
-    await dayAt(FEEDBACK_CAP, FEEDBACK_CAP)
-    expect(await takePushSlot(NOW, FEEDBACK)).toBe(false)
-    expect(await today()).toMatchObject({ sent: FEEDBACK_CAP, feedbackSent: FEEDBACK_CAP })
-    // Other kinds still have the rest of the cap
+  it.each(KIND_CAPS)('refuses %s past its own cap of %i without taking a shared slot', async (kind, cap) => {
+    await dayAt(cap, { [kind]: cap })
+    expect(await takePushSlot(NOW, capped(kind))).toBe(false)
+    expect(await today()).toMatchObject({ sent: cap, kindSent: { [kind]: cap } })
+    // Other kinds, capped ones included, still have the rest of the cap
     expect(await takePushSlot(NOW, OTHER)).toBe(true)
+    for (const [other] of KIND_CAPS.filter(([k]) => k !== kind)) expect(await takePushSlot(NOW, capped(other))).toBe(true)
   })
 
-  it('refuses feedback once the shared cap is full, even under its own', async () => {
-    await dayAt(CAP, 2)
-    expect(await takePushSlot(NOW, FEEDBACK)).toBe(false)
-    expect((await today()).feedbackSent).toBe(2)
+  it.each(KIND_CAPS)('refuses %s once the shared cap is full, even under its own', async kind => {
+    await dayAt(CAP, { [kind]: 2 })
+    expect(await takePushSlot(NOW, capped(kind))).toBe(false)
+    expect((await today()).kindSent).toEqual({ [kind]: 2 })
   })
 
   it('never grants more than the cap when many processes take the last slots at once', async () => {
@@ -78,6 +80,13 @@ describeDb('notice push days (PostgreSQL)', () => {
     const results = await Promise.all(Array.from({ length: 8 }, () => takePushSlot(NOW, OTHER)))
     expect(results.filter(Boolean)).toHaveLength(3)
     expect((await today()).sent).toBe(CAP)
+  })
+
+  it.each(KIND_CAPS)('never grants %s more than its cap when many processes take its last slots at once', async (kind, cap) => {
+    await dayAt(cap - 2, { [kind]: cap - 2 })
+    const results = await Promise.all(Array.from({ length: 6 }, () => takePushSlot(NOW, capped(kind))))
+    expect(results.filter(Boolean)).toHaveLength(2)
+    expect(await today()).toMatchObject({ sent: cap, kindSent: { [kind]: cap } })
   })
 
   it('grants the pause once, and only once the cap is full', async () => {
@@ -102,6 +111,6 @@ describeDb('notice push days (PostgreSQL)', () => {
 
   it('records a failure on a day with no pushes yet', async () => {
     await recordPushFailure('timed out', NOW)
-    expect(await today()).toMatchObject({ sent: 0, feedbackSent: 0, pauseSent: false, lastFailure: 'timed out' })
+    expect(await today()).toMatchObject({ sent: 0, kindSent: {}, pauseSent: false, lastFailure: 'timed out' })
   })
 })
