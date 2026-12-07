@@ -15,16 +15,16 @@ const { takePushSlot, claimPushPause, recordPushFailure, readPushDay, _resetPush
 const { config } = await import('../config.js')
 
 const CAP = config.notices.push.dailyCap
-const FEEDBACK_CAP = config.notices.push.feedbackDailyCap
+const KIND_CAPS: [string, number][] = Object.entries(config.notices.push.kindDailyCaps)
 const NOW = new Date('2026-12-06T10:00:00Z')
 const TOMORROW = new Date('2026-12-07T00:30:00Z')
 
-const OTHER = { critical: false, feedback: false }
-const CRITICAL = { critical: true, feedback: false }
-const FEEDBACK = { critical: false, feedback: true }
+const OTHER = { critical: false, kind: 'job_failed' }
+const CRITICAL = { critical: true, kind: 'process_crash' }
+const capped = (kind: string) => ({ critical: false, kind })
 
 /** Take `n` slots and return how many were granted. */
-async function take(n: number, request: typeof OTHER, now = NOW): Promise<number> {
+async function take(n: number, request: { critical: boolean; kind: string }, now = NOW): Promise<number> {
   let granted = 0
   for (let i = 0; i < n; i++) if (await takePushSlot(now, request)) granted += 1
   return granted
@@ -61,15 +61,26 @@ describe('takePushSlot', () => {
       expect(await takePushSlot(NOW, OTHER)).toBe(false)
     })
 
-    it('stops reader feedback at its own cap without taking a shared slot', async () => {
-      expect(await take(FEEDBACK_CAP + 1, FEEDBACK)).toBe(FEEDBACK_CAP)
-      // The 11th feedback push took nothing: the rest of the cap is still there for other kinds
-      expect(await take(CAP, OTHER)).toBe(CAP - FEEDBACK_CAP)
+    it('has kinds with their own cap, each under the shared one', () => {
+      expect(KIND_CAPS.length).toBeGreaterThan(0)
+      for (const [, cap] of KIND_CAPS) expect(cap).toBeLessThan(CAP)
     })
 
-    it('refuses feedback once the shared cap is full, even under its own', async () => {
+    it.each(KIND_CAPS)('stops %s at its own cap of %i without taking a shared slot', async (kind, cap) => {
+      expect(await take(cap + 1, capped(kind))).toBe(cap)
+      // The push past its cap took nothing: the rest of the cap is still there for other kinds
+      expect(await take(CAP, OTHER)).toBe(CAP - cap)
+    })
+
+    it.each(KIND_CAPS)('refuses %s once the shared cap is full, even under its own', async kind => {
       expect(await take(CAP, OTHER)).toBe(CAP)
-      expect(await takePushSlot(NOW, FEEDBACK)).toBe(false)
+      expect(await takePushSlot(NOW, capped(kind))).toBe(false)
+    })
+
+    it('counts each capped kind on its own: one at its cap leaves the others theirs', async () => {
+      const [[first, firstCap], ...rest] = KIND_CAPS as [[string, number], ...[string, number][]]
+      expect(await take(firstCap, capped(first))).toBe(firstCap)
+      for (const [kind, cap] of rest) expect(await take(cap + 1, capped(kind))).toBe(cap)
     })
 
     it('starts again each UTC day', async () => {

@@ -1,4 +1,5 @@
 import { loadCharterLimits } from './lib/charterLimits.js'
+import type { NoticeKind } from './lib/noticeKinds.js'
 
 /** An overview's title and charter limits, shared with the admin's forms (shared/overviewCharterLimits.json). */
 const charterLimits = loadCharterLimits()
@@ -1062,8 +1063,12 @@ export const config = {
        * skipped. Critical notices count but are never turned away.
        */
       dailyCap: 50,
-      /** Reader-feedback pushes per UTC day, within the cap, so the public form cannot use it up. */
-      feedbackDailyCap: 10,
+      /**
+       * Pushes per UTC day for the kinds the public can raise, within the cap, so a burst of feedback
+       * or signups cannot use it up and silence the other alerts. A push turned away by its kind's cap
+       * takes no shared slot. Each kind's description in `lib/noticeKinds.ts` names its number.
+       */
+      kindDailyCaps: { reader_feedback: 10, newsletter_signup: 20 } satisfies Partial<Record<NoticeKind, number>>,
       /** A repeat of a notice still unseen pushes again only this long after its last push. */
       repushAfterHours: 24,
       /**

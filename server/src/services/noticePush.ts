@@ -108,7 +108,7 @@ function noticePush(input: NoticeInput, priority: PushPriority): NtfyPush {
  * The push decision: the kind's setting, the claim (noise rule), a slot under the cap. The push to
  * publish (the notice, or the day's one pause message), or null for none. Past the daily cap only
  * critical notices get a slot; the first other notice turned away gives its claim back and returns
- * the pause message. Reader feedback also stops at its own smaller cap.
+ * the pause message. A kind with its own smaller cap (`kindDailyCaps`) also stops there.
  */
 async function decide(input: NoticeInput, noticeId: string | null, now: Date): Promise<NtfyPush | null> {
   const setting = await settingFor(input)
@@ -116,8 +116,7 @@ async function decide(input: NoticeInput, noticeId: string | null, now: Date): P
   const pushClaim = noticeId ? await claim(noticeId) : null
   if (pushClaim === 'refused') return null
 
-  const slot = { critical: input.severity === 'critical', feedback: input.kind === 'reader_feedback' }
-  if (await takePushSlot(now, slot)) return noticePush(input, setting.priority)
+  if (await takePushSlot(now, { critical: input.severity === 'critical', kind: input.kind })) return noticePush(input, setting.priority)
   if (pushClaim) await release(pushClaim)
   if (await claimPushPause(now)) return PAUSED
   log.debug({ kind: input.kind }, 'push skipped: daily cap reached')

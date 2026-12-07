@@ -1,8 +1,9 @@
 /**
  * The push day ledger (`notice_push_days`, `.context/admin-notices.md`, "Push"): one row per UTC day
- * holding the pushes sent against the daily cap, the reader-feedback pushes against their own smaller
- * cap, whether the one "paused" message went out, and the day's last failure for the settings page.
- * Rows older than 30 days are pruned with each count.
+ * holding the pushes sent against the daily cap, the same pushes by kind (`kind_sent`), which a kind
+ * with its own smaller cap (`config.notices.push.kindDailyCaps`) is held to, whether the one "paused"
+ * message went out, and the day's last failure for the settings page. Rows older than 30 days are
+ * pruned with each count.
  *
  * While the database cannot answer, a per-process count follows the same rules, so an alert raised
  * during an outage still has a cap. Nothing here throws but `readPushDay`, the settings page's read.
@@ -19,10 +20,11 @@ const KEEP_DAYS = 30
 /** The settings page shows a failure this recent. */
 const FAILURE_SHOWN_DAYS = 7
 
-/** What a push asks of the cap: critical ones are never turned away, reader feedback has its own. */
+/** What a push asks of the cap: critical ones are never turned away, some kinds have their own. */
 export interface SlotRequest {
   critical: boolean
-  feedback: boolean
+  /** The notice's kind, counted in the day's `kind_sent`. */
+  kind: string
 }
 
 /** The UTC day of `now` as `YYYY-MM-DD`. */
@@ -35,43 +37,63 @@ function utcDayDate(now: Date): Date {
   return new Date(`${utcDay(now)}T00:00:00.000Z`)
 }
 
+/**
+ * The most pushes of a kind a day grants short of a critical slot: its own cap, else the shared one
+ * (a kind's count never passes the day's, so that bound adds nothing).
+ */
+function kindLimit(kind: string): number {
+  const caps: Readonly<Partial<Record<string, number>>> = config.notices.push.kindDailyCaps
+  return (Object.hasOwn(caps, kind) ? caps[kind] : undefined) ?? config.notices.push.dailyCap
+}
+
+interface MemoryDay {
+  day: string
+  sent: number
+  kindSent: Map<string, number>
+  pauseSent: boolean
+}
+
+const freshDay = (day: string): MemoryDay => ({ day, sent: 0, kindSent: new Map(), pauseSent: false })
+
 /** The count while the database cannot keep it: per process, reset each UTC day. */
-const memory = { day: '', sent: 0, feedbackSent: 0, pauseSent: false }
+let memory = freshDay('')
 
 /** Test-only: forget the in-process count. */
 export function _resetPushMemory(): void {
-  Object.assign(memory, { day: '', sent: 0, feedbackSent: 0, pauseSent: false })
+  memory = freshDay('')
 }
 
-function memoryToday(day: string): typeof memory {
-  if (memory.day !== day) Object.assign(memory, { day, sent: 0, feedbackSent: 0, pauseSent: false })
+function memoryToday(day: string): MemoryDay {
+  if (memory.day !== day) memory = freshDay(day)
   return memory
 }
 
 /** The cap's rule for the memory count; `takePushSlot`'s update states the same rule in SQL. */
-function admits(sent: number, feedbackSent: number, { critical, feedback }: SlotRequest): boolean {
-  const { dailyCap, feedbackDailyCap } = config.notices.push
-  return critical || (sent < dailyCap && (!feedback || feedbackSent < feedbackDailyCap))
+function admits(today: MemoryDay, { critical, kind }: SlotRequest): boolean {
+  return critical || (today.sent < config.notices.push.dailyCap && (today.kindSent.get(kind) ?? 0) < kindLimit(kind))
 }
 
 /**
  * Take a slot in today's count for one push: true when the push may go out. A critical push always
- * gets one, even past the cap; reader feedback only while under both caps; any other push while under
- * the daily cap. A refused push takes nothing. One conditional update under the row lock, so two
- * processes never both take the last slot; the same transaction prunes old days.
+ * gets one, even past the cap; a kind with its own cap only while under both; any other push while
+ * under the daily cap. A refused push takes nothing. One conditional update under the row lock, so
+ * two processes never both take the last slot, of the day or of a kind; the same transaction prunes
+ * old days.
  */
 export async function takePushSlot(now: Date, request: SlotRequest): Promise<boolean> {
   const day = utcDay(now)
-  const { dailyCap, feedbackDailyCap } = config.notices.push
-  const feedback = request.feedback ? 1 : 0
+  const { kind, critical } = request
   try {
     const [, taken] = await prisma.$transaction([
       prisma.$executeRaw`INSERT INTO "notice_push_days" ("day") VALUES (${day}::date) ON CONFLICT ("day") DO NOTHING`,
       prisma.$queryRaw<{ sent: number }[]>`
-        UPDATE "notice_push_days" SET "sent" = "sent" + 1, "feedback_sent" = "feedback_sent" + ${feedback}::int
+        UPDATE "notice_push_days"
+        SET "sent" = "sent" + 1,
+            "kind_sent" = jsonb_set("kind_sent", ARRAY[${kind}::text], to_jsonb(COALESCE(("kind_sent" ->> ${kind}::text)::int, 0) + 1))
         WHERE "day" = ${day}::date
-          AND (${request.critical}::boolean
-               OR ("sent" < ${dailyCap}::int AND (${feedback}::int = 0 OR "feedback_sent" < ${feedbackDailyCap}::int)))
+          AND (${critical}::boolean
+               OR ("sent" < ${config.notices.push.dailyCap}::int
+                   AND COALESCE(("kind_sent" ->> ${kind}::text)::int, 0) < ${kindLimit(kind)}::int))
         RETURNING "sent"`,
       prisma.$executeRaw`DELETE FROM "notice_push_days" WHERE "day" < ${day}::date - ${KEEP_DAYS}::int`,
     ])
@@ -79,17 +101,17 @@ export async function takePushSlot(now: Date, request: SlotRequest): Promise<boo
   } catch (err) {
     log.warn({ err }, 'push day count unavailable: counting in memory')
     const today = memoryToday(day)
-    if (!admits(today.sent, today.feedbackSent, request)) return false
+    if (!admits(today, request)) return false
     today.sent += 1
-    today.feedbackSent += feedback
+    today.kindSent.set(kind, (today.kindSent.get(kind) ?? 0) + 1)
     return true
   }
 }
 
 /**
  * Claim today's one "paused" message: true for the first caller once the daily cap is full, false
- * after that and while the cap still has room (a reader-feedback push turned away by its own cap
- * pauses nothing else).
+ * after that and while the cap still has room (a push turned away by its kind's own cap pauses
+ * nothing else).
  */
 export async function claimPushPause(now: Date): Promise<boolean> {
   const day = utcDay(now)

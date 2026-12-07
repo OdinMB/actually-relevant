@@ -84,7 +84,7 @@ describe('pushNotice', () => {
     await pushNotice(notice, 'n-1', { now: NOW })
     expect(mockSettings.pushSettingFor).toHaveBeenCalledWith('job_failed')
     expect(mockNotices.claimNoticePush).toHaveBeenCalledWith('n-1', config.notices.push.repushAfterHours)
-    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: false, feedback: false })
+    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: false, kind: 'job_failed' })
     expect(mockPublish).toHaveBeenCalledWith({ title: notice.title, message: notice.message, severity: 'warning', priority: 2, link: '/admin/jobs' })
     expect(mockNotices.releaseNoticePush).not.toHaveBeenCalled()
   })
@@ -143,15 +143,15 @@ describe('pushNotice', () => {
   it('asks the cap for a critical slot for a critical notice, so it publishes past the cap', async () => {
     // The ledger grants a critical slot even at slot 60 (noticePushDays tests); here the slot is granted
     await pushNotice({ ...notice, severity: 'critical' }, 'n-1', { now: NOW })
-    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: true, feedback: false })
+    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: true, kind: 'job_failed' })
     expect(titles()).toEqual([notice.title])
     expect(mockDays.claimPushPause).not.toHaveBeenCalled()
   })
 
-  it('asks for a feedback slot for reader feedback; turned away, it gives its claim back and sends no pause', async () => {
+  it("asks for a slot by the notice's kind; turned away by its kind's cap, it gives its claim back and sends no pause", async () => {
     mockDays.takePushSlot.mockResolvedValue(false)
     await pushNotice({ ...notice, kind: 'reader_feedback', severity: 'info' }, 'n-1', { now: NOW })
-    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: false, feedback: true })
+    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: false, kind: 'reader_feedback' })
     expect(mockNotices.releaseNoticePush).toHaveBeenCalledWith(CLAIM)
     expect(mockPublish).not.toHaveBeenCalled()
     expect(mockLog.debug).toHaveBeenCalledWith({ kind: 'reader_feedback' }, expect.stringMatching(/daily cap/))
@@ -230,7 +230,7 @@ describe('pushNotice with a deadline (a crash)', () => {
   it('takes the normal path while the database answers: claimed, a critical slot, the stored priority', async () => {
     mockSettings.pushSettingFor.mockResolvedValue({ enabled: true, priority: 4 })
     await pushCrash('n-1')
-    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: true, feedback: false })
+    expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { critical: true, kind: 'process_crash' })
     expect(mockPublish).toHaveBeenCalledWith({ title: crash.title, message: crash.message, severity: 'critical', priority: 4, link: '/admin/jobs' })
     expect(mockSettings.cachedPushSettingFor).not.toHaveBeenCalled()
   })

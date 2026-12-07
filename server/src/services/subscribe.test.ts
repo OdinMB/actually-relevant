@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { AxiosError, AxiosHeaders } from 'axios'
 
 // Mock dependencies
@@ -627,7 +627,7 @@ describe('subscribe service', () => {
       expect(mockPlunk.createContact).toHaveBeenCalledWith({ email: 'up@example.com', subscribed: true, data: { edition: 'uplifting' } })
     })
 
-    it('is idempotent when already confirmed (no second contact created)', async () => {
+    it('is idempotent when already confirmed (no second contact created, no ping)', async () => {
       mockPrisma.pendingSubscription.findFirst.mockResolvedValue({
         id: 'p1',
         confirmedAt: past,
@@ -638,6 +638,7 @@ describe('subscribe service', () => {
 
       expect(mockPlunk.createContact).not.toHaveBeenCalled()
       expect(mockPrisma.pendingSubscription.update).not.toHaveBeenCalled()
+      expect(mockNotify).not.toHaveBeenCalled()
     })
 
     it('matches the stored lowercased row from a mixed-case link', async () => {
@@ -660,6 +661,7 @@ describe('subscribe service', () => {
     it('throws on an invalid token', async () => {
       mockPrisma.pendingSubscription.findFirst.mockResolvedValue(null)
       await expect(confirmSubscription('bad', 'x@example.com')).rejects.toThrow('Invalid confirmation link')
+      expect(mockNotify).not.toHaveBeenCalled()
     })
 
     it('throws on an expired token without creating a contact', async () => {
@@ -671,6 +673,7 @@ describe('subscribe service', () => {
 
       await expect(confirmSubscription('t', 'x@example.com')).rejects.toThrow('expired')
       expect(mockPlunk.createContact).not.toHaveBeenCalled()
+      expect(mockNotify).not.toHaveBeenCalled()
     })
 
     it('still confirms locally if the Plunk contact creation fails', async () => {
@@ -704,15 +707,12 @@ describe('subscribe service', () => {
 
         await confirmSubscription('t', 'x@example.com')
 
-        expect(order).toEqual(['confirmed', 'notice'])
-        expect(notices()).toHaveLength(1)
-        expect(notices()[0]).toMatchObject({
-          source: 'subscriptions',
-          severity: 'warning',
-          dedupeKey: 'signup-confirm-plunk-failed',
-          link: '/admin/subscribers',
-        })
-        expect(notices()[0]?.message).toContain('(HTTP 500)')
+        // The new-subscriber ping and the warning, both after the confirmation is saved
+        expect(order).toEqual(['confirmed', 'notice', 'notice'])
+        const warnings = notices().filter(n => n.dedupeKey === 'signup-confirm-plunk-failed')
+        expect(warnings).toHaveLength(1)
+        expect(warnings[0]).toMatchObject({ source: 'subscriptions', severity: 'warning', link: '/admin/subscribers' })
+        expect(warnings[0]?.message).toContain('(HTTP 500)')
         expect(JSON.stringify(notices())).not.toMatch(/x@example\.com|p1/)
       })
 
@@ -723,20 +723,122 @@ describe('subscribe service', () => {
         expect(mockNotify).not.toHaveBeenCalled()
       })
 
-      it('confirms without waiting for the notice to be recorded', async () => {
+      it('confirms without waiting for the notices to be recorded', async () => {
         mockNotify.mockReturnValue(new Promise(() => {}))
 
         await expect(confirmSubscription('t', 'x@example.com')).resolves.toBeUndefined()
-        expect(mockNotify).toHaveBeenCalledTimes(1)
+        expect(mockNotify).toHaveBeenCalledTimes(2)
       })
     })
 
-    it('raises no notice when Plunk marks the reader subscribed', async () => {
+    it('raises no warning when Plunk marks the reader subscribed', async () => {
       mockPrisma.pendingSubscription.findFirst.mockResolvedValue({ id: 'p1', confirmedAt: null, expiresAt: future, plunkContactId: null })
 
       await confirmSubscription('t', 'x@example.com')
 
-      expect(mockNotify).not.toHaveBeenCalled()
+      expect(notices().filter(n => n.severity !== 'info')).toEqual([])
+    })
+
+    describe("the owner's ping on a new subscriber", () => {
+      type Notice = { kind: string; source: string; severity: string; title: string; message: string; link?: string; dedupeKey?: string }
+      const pings = () => mockNotify.mock.calls.map(([n]) => n as Notice).filter(n => n.kind === 'newsletter_signup')
+      const pending = (edition: 'full' | 'uplifting' = 'full') => ({ id: 'p1', confirmedAt: null, expiresAt: future, plunkContactId: null, edition })
+      const segments = { full: config.plunk.fullEditionSegmentId, uplifting: config.plunk.upliftingSegmentId }
+      const openEditions = (open: boolean) => {
+        config.plunk.fullEditionSegmentId = open ? 'seg-full' : ''
+        config.plunk.upliftingSegmentId = open ? 'seg-up' : ''
+      }
+
+      afterEach(() => {
+        config.plunk.fullEditionSegmentId = segments.full
+        config.plunk.upliftingSegmentId = segments.uplifting
+      })
+
+      /** The ping's message for a reader confirming a row of this edition. */
+      async function messageFor(edition: 'full' | 'uplifting'): Promise<string> {
+        mockNotify.mockClear()
+        mockPrisma.pendingSubscription.findFirst.mockResolvedValue(pending(edition))
+        await confirmSubscription('t', 'x@example.com')
+        expect(pings()).toHaveLength(1)
+        return pings()[0]!.message
+      }
+
+      it('records one info notice for subscriptions, without a dedupe key, once the confirmation is saved', async () => {
+        const order: string[] = []
+        mockPrisma.pendingSubscription.findFirst.mockResolvedValue(pending())
+        mockPrisma.pendingSubscription.update.mockImplementation(async () => order.push('confirmed'))
+        mockNotify.mockImplementation(async (n: Notice) => {
+          order.push(n.kind)
+        })
+
+        await confirmSubscription('t', 'x@example.com')
+
+        expect(order).toEqual(['confirmed', 'newsletter_signup'])
+        expect(pings()).toHaveLength(1)
+        expect(pings()[0]).toMatchObject({ source: 'subscriptions', severity: 'info', link: '/admin/subscribers' })
+        expect(pings()[0]?.dedupeKey).toBeUndefined()
+      })
+
+      it('also pings when Plunk could not mark the reader subscribed: the confirmation was saved', async () => {
+        mockPrisma.pendingSubscription.findFirst.mockResolvedValue(pending())
+        mockPlunk.createContact.mockRejectedValue(plunkAnswered(500))
+
+        await confirmSubscription('t', 'x@example.com')
+
+        expect(pings()).toHaveLength(1)
+      })
+
+      it('confirms without waiting for the ping to be recorded', async () => {
+        mockPrisma.pendingSubscription.findFirst.mockResolvedValue(pending())
+        mockNotify.mockReturnValue(new Promise(() => {}))
+
+        await expect(confirmSubscription('t', 'x@example.com')).resolves.toBeUndefined()
+        expect(pings()).toHaveLength(1)
+      })
+
+      it('names the edition the reader chose while the editions are open', async () => {
+        openEditions(true)
+        const full = await messageFor('full')
+        const uplifting = await messageFor('uplifting')
+
+        expect(uplifting).toContain('Actually Uplifting')
+        expect(full).not.toContain('Actually Uplifting')
+      })
+
+      it('says a fixed line while the editions are closed, when nobody chose', async () => {
+        openEditions(false)
+        const full = await messageFor('full')
+        const uplifting = await messageFor('uplifting')
+
+        expect(uplifting).toBe(full)
+        expect(full).not.toContain('Actually Uplifting')
+      })
+
+      // The guard behind "no personal data in a notice" for this ping: ntfy keeps what it carries
+      describe('carries no personal data', () => {
+        const ADDRESS = 'jane.doe.4821@example.org'
+        // The row's id, the link's token and the Plunk contact id
+        const ROW = { id: 'sub-5f3a9c', link: 'link-9c1e77', contact: 'contact-77ab31' }
+        const personal = [ADDRESS, 'jane.doe', 'example.org', ROW.id, ROW.link, ROW.contact]
+
+        it.each([
+          ['editions open, Actually Uplifting, Plunk subscribed them', true, 'uplifting', true],
+          ['editions open, full, Plunk failed', true, 'full', false],
+          ['editions closed, full, Plunk subscribed them', false, 'full', true],
+          ['editions closed, Plunk failed', false, 'full', false],
+        ] as const)('in anything passed to notify (%s)', async (_label, open, edition, plunkOk) => {
+          openEditions(open)
+          mockPrisma.pendingSubscription.findFirst.mockResolvedValue({ ...pending(edition), id: ROW.id, token: ROW.link, email: ADDRESS })
+          if (plunkOk) mockPlunk.createContact.mockResolvedValue({ id: ROW.contact })
+          else mockPlunk.createContact.mockRejectedValue(plunkAnswered(500))
+
+          await confirmSubscription(ROW.link, ADDRESS)
+
+          expect(pings()).toHaveLength(1)
+          const passed = JSON.stringify(mockNotify.mock.calls)
+          for (const value of personal) expect(passed).not.toContain(value)
+        })
+      })
     })
   })
 })
