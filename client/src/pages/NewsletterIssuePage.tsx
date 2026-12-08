@@ -20,9 +20,11 @@ import { usePublicIssues } from '../hooks/usePublicIssues'
 import { NEWSLETTER_FEED_URL, sectionOgImage, type PublicIssue } from '../lib/api'
 import { getCategoryColor } from '../lib/category-colors'
 import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../lib/newsletter-issue'
+import { FOCUS_RING } from '../lib/control-classes'
+import { useSubscribe } from '../components/SubscribeProvider'
 import { BRAND } from '../config'
 
-const LINK_CLASS = 'text-brand-700 hover:text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-500 rounded px-0.5'
+const LINK_CLASS = `text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
 
 /** A link inside the issue's text is underlined: its color alone barely stands out from the text around it. */
 const INLINE_LINK_CLASS = `${LINK_CLASS} underline underline-offset-2`
@@ -116,7 +118,7 @@ function issueComponents(stories: IssueStory[], categories: PublicIssue[] | unde
           <StoryTitleLabel story={story ?? { titleLabel: null, title: null, sourceTitle: '' }} className="mb-1.5" />
           <h3 className="text-xl font-bold leading-snug text-neutral-900">
             {story?.slug ? (
-              <Link to={`/stories/${story.slug}`} className="rounded transition-colors hover:text-brand-700 focus-visible:ring-2 focus-visible:ring-brand-500">
+              <Link to={`/stories/${story.slug}`} className={`rounded transition-colors hover:text-brand-700 ${FOCUS_RING}`}>
                 {children}
               </Link>
             ) : (
@@ -203,6 +205,16 @@ function BackToArchive() {
   )
 }
 
+/** Opens the site's signup dialog in place, so a reader subscribes without leaving the issue. */
+function GetByEmail() {
+  const { openSubscribe } = useSubscribe()
+  return (
+    <button type="button" onClick={() => openSubscribe()} className={LINK_CLASS}>
+      Get the newsletter by email
+    </button>
+  )
+}
+
 function NotFound() {
   return (
     <div className="page-section text-center">
@@ -266,9 +278,7 @@ export default function NewsletterIssuePage() {
           <footer className="border-t border-neutral-200 bg-neutral-50 px-5 py-6 sm:px-10">
             <div className="flex flex-wrap justify-between gap-4">
               <BackToArchive />
-              <Link to="/newsletter" className={LINK_CLASS}>
-                Get the newsletter by email
-              </Link>
+              <GetByEmail />
             </div>
             <PodcastCrossLink className="mt-4" />
           </footer>

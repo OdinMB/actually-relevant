@@ -249,11 +249,12 @@ function QuoteDivider({ stories, variantIndex }: { stories: PublicStory[]; varia
 /**
  * The newest issue's card, in a place kept for it whether or not it comes: the slot takes the
  * place of the first section's top margin, so the card, which loads on its own and may arrive
- * after the stories, never pushes them down, and without it the page looks as it always did.
+ * after the stories, never pushes them down, and without it the page looks as it always did. On
+ * phones it holds the card's two rows (the link, then "Get it by email") and the gap under them.
  */
 function LatestIssueSlot({ issue }: { issue: LatestNewsletterIssue | null }) {
   return (
-    <div data-testid="latest-issue-slot" className="flex min-h-20 items-start justify-center md:min-h-28 md:items-center">
+    <div data-testid="latest-issue-slot" className="flex min-h-[8.5rem] items-start justify-center md:min-h-28 md:items-center">
       {issue && <LatestIssueCard issue={issue} />}
     </div>
   )

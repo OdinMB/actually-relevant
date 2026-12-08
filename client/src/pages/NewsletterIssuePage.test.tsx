@@ -15,6 +15,11 @@ vi.mock('../lib/api', async importOriginal => ({
   publicApi: mockApi,
 }))
 
+const openSubscribe = vi.hoisted(() => vi.fn())
+vi.mock('../components/SubscribeProvider', () => ({
+  useSubscribe: () => ({ openSubscribe }),
+}))
+
 import NewsletterIssuePage from './NewsletterIssuePage'
 
 const ISSUE: PublicNewsletterIssue = {
@@ -188,6 +193,20 @@ describe('NewsletterIssuePage', () => {
     const attribution = screen.getByText('— Someone')
     expect(quote.closest('blockquote')).toContainElement(attribution)
     expect(quote).not.toContainElement(attribution)
+  })
+
+  it('opens the signup dialog from "Get the newsletter by email" at the end of the issue, without leaving the page', async () => {
+    renderPage()
+    const lastText = await screen.findByText('A quote.', { exact: false })
+    const signup = screen.getByRole('button', { name: 'Get the newsletter by email' })
+    expect(lastText.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(signup.closest('[data-ai-generated]')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Get the newsletter by email' })).toBeNull()
+
+    fireEvent.click(signup)
+    expect(openSubscribe).toHaveBeenCalledTimes(1)
+    // "All issues" still leads to the archive
+    expect(screen.getByRole('link', { name: '← All issues' })).toHaveAttribute('href', '/newsletter')
   })
 
   it('offers the podcast after the issue text', async () => {
