@@ -12,8 +12,10 @@ import path from 'node:path'
 import { buildChildEnv, EXIT, GUARD_TEST_NETWORK_URL, GUARD_TEST_STRAY_NAME, parseEnvExampleNames } from '../lib/guard.mjs'
 import { parseArgs } from '../lib/options.mjs'
 import { clientDir } from '../lib/paths.mjs'
+import { loadProduct } from '../lib/product.mjs'
 import { createCleanup, createRunRecord, runHermetic, writeOutputs } from '../lib/run-child.mjs'
 
+const product = await loadProduct()
 const envExampleNames = parseEnvExampleNames(fs.readFileSync(path.join(clientDir, 'env.example'), 'utf8'))
 const indexHtml = fs.readFileSync(path.join(clientDir, 'index.html'), 'utf8')
 const runtimeDir = path.resolve('/harness-out/.runtime')
@@ -88,8 +90,9 @@ function harness({ opts = parseArgs(['--out', '/harness-out']), steps = [], runt
       events.launchArgs = args
       return { close: async () => events.push('browser:close') }
     },
-    driveViewport: async (_browser, { viewport, steps: planned }) => {
+    driveViewport: async (_browser, { viewport, steps: planned, routeFallbackAttr }) => {
       events.push(`browser:drive:${viewport.name}`)
+      events.routeFallbackAttr = routeFallbackAttr
       return {
         name: viewport.name,
         steps: planned.map((step, index) => ({ index: index + 1, label: step.action, ...(stepError && index === 0 ? { error: stepError } : {}) })),
@@ -104,6 +107,7 @@ function harness({ opts = parseArgs(['--out', '/harness-out']), steps = [], runt
       return probes?.node ?? { from: 'Node', reached: false, detail: 'UND_ERR_SOCKET' }
     },
     now: () => new Date('2026-10-26T12:00:00Z'),
+    product,
     envExampleNames,
     indexHtml,
   }
@@ -137,6 +141,7 @@ test('a clean run prints the guard line once, with the site port, before the sit
   assert.deepEqual(events.launchArgs.allowedPorts, [sitePort, apiPort])
   assert.equal(events.launchArgs.sinkPort, sinkPort)
   assert.ok(events.includes('browser:drive:phone') && events.includes('browser:drive:desktop'))
+  assert.equal(events.routeFallbackAttr, 'data-route-fallback', "each page waits on the client's own route-fallback marker")
   assert.deepEqual(
     events.filter(e => e.endsWith(':close')),
     ['browser:close', 'vite:close', 'site:close', 'api:close'],

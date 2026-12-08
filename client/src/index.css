@@ -221,12 +221,28 @@
     border-bottom-color: var(--issue-color);
   }
 
-  /* Positivity slider thumb */
+  /* Positivity slider (the mood dial): the input is 24px tall and transparent, so its whole height is the
+     target (WCAG 2.5.8, .context/accessibility.md); the visible 8px track is drawn here, the 24px thumb on it */
+  .positivity-slider::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: #e5e5e5;
+  }
+
+  .positivity-slider::-moz-range-track {
+    height: 8px;
+    border-radius: 9999px;
+    background: #e5e5e5;
+  }
+
   .positivity-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 20px;
-    height: 20px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    /* WebKit puts the thumb at the track's top: (8px - 24px) / 2 centers it */
+    margin-top: -8px;
     border-radius: 50%;
     background: #737373;
     cursor: pointer;
@@ -236,8 +252,9 @@
   }
 
   .positivity-slider::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: #737373;
     cursor: pointer;
@@ -252,5 +269,19 @@
 
   .positivity-slider::-moz-range-thumb:hover {
     background: #525252;
+  }
+}
+
+/* A reader whose system asks for less motion (WCAG 2.3.3, .context/accessibility.md, "Motion"): no
+   pulsing skeletons, no spinning icons, no smooth scrolling. Outside the layers, after the utilities,
+   so it wins over `.animate-*` and `.scroll-smooth`; a script's scrollTo takes `scrollBehavior()` */
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse,
+  .animate-spin {
+    animation: none;
+  }
+
+  * {
+    scroll-behavior: auto !important;
   }
 }

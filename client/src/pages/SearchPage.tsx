@@ -61,7 +61,7 @@ function SearchBox({ q }: { q: string }) {
         value={value}
         onChange={e => setValue(e.target.value)}
         placeholder="Search stories, places, topics"
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 text-lg text-neutral-900 placeholder:text-neutral-400 focus:outline-none"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 text-lg text-neutral-900 focus:outline-none"
       />
       <button type="submit" className={`shrink-0 rounded-lg bg-neutral-900 px-4 py-2 text-sm font-semibold text-white hover:bg-neutral-700 ${FOCUS_RING}`}>
         Search
@@ -167,12 +167,12 @@ export default function SearchPage() {
               {sections.length > 1 && (
                 <div role="group" aria-label="Filter by section" className="mt-3 flex flex-wrap gap-2">
                   <Pill pressed={!activeSection} onClick={() => setParam('section', null)}>
-                    All <span className={activeSection ? 'text-neutral-400' : 'text-neutral-300'}>{stories.length}</span>
+                    All <span className={activeSection ? 'text-neutral-500' : 'text-neutral-300'}>{stories.length}</span>
                   </Pill>
                   {sections.map(s => (
                     <Pill key={s.slug} pressed={activeSection === s.slug} onClick={() => setParam('section', s.slug)}>
                       <span aria-hidden="true" className={`h-2 w-2 rounded-full ${getCategoryColor(s.slug).dotBg}`} />
-                      {s.name} <span className={activeSection === s.slug ? 'text-neutral-300' : 'text-neutral-400'}>{s.count}</span>
+                      {s.name} <span className={activeSection === s.slug ? 'text-neutral-300' : 'text-neutral-500'}>{s.count}</span>
                     </Pill>
                   ))}
                 </div>

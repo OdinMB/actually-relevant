@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import type { PublicOverviewLink, PublicStoryOverview } from '@shared/types'
 import { FOCUS_RING } from '../../lib/control-classes'
 import AiBadge from '../ai/AiBadge'
+import AiText from '../ai/AiText'
 import { ActivityStrip } from './ActivityStrip'
 import { HOME_STRIP_DAYS } from './stripLayout'
 import { OVERVIEW_TITLE_BADGE, storyCount } from './overviewCopy'
@@ -70,33 +71,31 @@ export function OngoingFoot({
   if (!overview) return null
   if (variant === 'slim')
     return (
-      <Link
+      <AiText
+        as={Link}
         to={ongoingPath(overview)}
-        data-ai-generated="overview"
+        field="overview"
         className={`group/foot flex items-baseline justify-between gap-3 rounded border-t border-dashed border-neutral-300 pt-2.5 ${FOCUS_RING} ${className}`.trim()}
       >
-        <span
-          data-ai-generated="title"
-          className="line-clamp-2 text-[13px] font-semibold leading-snug text-neutral-900 group-hover/foot:underline underline-offset-4"
-        >
+        <AiText field="title" className="line-clamp-2 text-[13px] font-semibold leading-snug text-neutral-900 group-hover/foot:underline underline-offset-4">
           {overview.title}
-        </span>
+        </AiText>
         {overview.stories ? (
           <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold" style={{ color: color.textHex }}>
             {storyCount(overview.stories)} <span aria-hidden="true">&rarr;</span>
           </span>
         ) : null}
-      </Link>
+      </AiText>
     )
   return (
-    <div data-ai-generated="overview" className={`border-t border-neutral-200 pt-3 ${className}`.trim()}>
+    <AiText as="div" field="overview" className={`border-t border-neutral-200 pt-3 ${className}`.trim()}>
       <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
         Part of an ongoing story{overview.stories ? <> · {storyCount(overview.stories)}</> : null}
       </p>
       <Link to={ongoingPath(overview)} className={`group/foot mt-1 inline-block rounded text-[15px] font-semibold leading-snug text-neutral-900 ${FOCUS_RING}`}>
-        <span data-ai-generated="title" className="underline-offset-4 group-hover/foot:underline">
+        <AiText field="title" className="underline-offset-4 group-hover/foot:underline">
           {overview.title}
-        </span>
+        </AiText>
         <span aria-hidden="true" className="ml-1.5" style={{ color: color.textHex }}>
           &rarr;
         </span>
@@ -113,7 +112,7 @@ export function OngoingFoot({
           className="mt-2.5 max-w-sm"
         />
       )}
-    </div>
+    </AiText>
   )
 }
 
@@ -129,9 +128,10 @@ export function OngoingFoot({
 export function OngoingCallout({ overview, accent, className = '' }: { overview: PublicOverviewLink | null | undefined; accent: string; className?: string }) {
   if (!overview) return null
   return (
-    <Link
+    <AiText
+      as={Link}
       to={ongoingPath(overview)}
-      data-ai-generated="overview"
+      field="overview"
       style={{ borderLeftColor: accent }}
       className={`group flex items-center gap-4 rounded-lg border border-l-4 border-neutral-200 bg-neutral-50 px-4 py-3 transition hover:border-neutral-300 hover:shadow-sm md:px-5 md:py-4 ${FOCUS_RING} ${className}`.trim()}
     >
@@ -149,6 +149,6 @@ export function OngoingCallout({ overview, accent, className = '' }: { overview:
       >
         &rarr;
       </span>
-    </Link>
+    </AiText>
   )
 }

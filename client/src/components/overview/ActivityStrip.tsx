@@ -76,7 +76,7 @@ export function ActivityStrip({
         ))}
       </span>
       {labels && (
-        <span className="mt-[3px] flex justify-between text-[10px] leading-3 text-neutral-500">
+        <span className="mt-[3px] flex justify-between text-xs leading-3 text-neutral-500">
           <span>
             {layout.earlier > 0 && `+${layout.earlier} before `}
             {layout.startMonth}

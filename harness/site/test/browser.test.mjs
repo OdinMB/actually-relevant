@@ -24,6 +24,8 @@ import { parseSteps, parseViewport, planSteps } from '../lib/options.mjs'
 const siteOrigin = 'http://127.0.0.1:40003'
 const apiOrigin = 'http://127.0.0.1:40002'
 const startedOrigins = [siteOrigin, apiOrigin]
+/** The client's route-fallback marker, as `loadProduct` reads it. */
+const routeFallbackAttr = 'data-route-fallback'
 
 test('the browser starts over a pipe, from the given binary, with the run environment, its own profile and the network flags', async () => {
   let options
@@ -118,7 +120,7 @@ function fakePage({ failOn } = {}) {
       return undefined
     },
     waitForNetworkIdle: async () => {},
-    waitForFunction: async () => {},
+    waitForFunction: async (_fn, _options, arg) => calls.push(['waitForFunction', arg]),
     screenshot: async ({ path: file, fullPage }) => {
       calls.push(['screenshot', path.basename(file), fullPage])
       fs.writeFileSync(file, 'not really a png')
@@ -214,9 +216,14 @@ test('one viewport: a fresh context, its size and the request block before the f
     outDir: out,
     fullPage: true,
     stepTimeoutMs: 1000,
+    routeFallbackAttr,
     events,
   })
   assert.deepEqual(browser.log, ['context', 'context-closed'])
+  assert.ok(
+    page.calls.some(call => call[0] === 'waitForFunction' && call[1] === routeFallbackAttr),
+    "each step waits for the client's route-fallback marker to go",
+  )
   assert.deepEqual(
     page.calls.slice(0, 3),
     [
@@ -334,6 +341,7 @@ test('a page load that fails is captured as it left the page, once the error pag
     outDir: out,
     fullPage: true,
     stepTimeoutMs: 1000,
+    routeFallbackAttr,
     events: { blocked: [], console: [] },
   })
   assert.equal(result.steps.length, 1)
@@ -356,10 +364,27 @@ test('what a failed step could not capture is in its report entry', async t => {
     outDir: out,
     fullPage: true,
     stepTimeoutMs: 1000,
+    routeFallbackAttr,
     events: { blocked: [], console: [] },
   })
   assert.deepEqual(result.steps[0].files, ['phone/01-click-missing.txt', 'phone/01-click-missing.a11y.json'])
   assert.deepEqual(result.steps[0].captureErrors, { screenshot: 'Protocol error (Page.captureScreenshot): Unable to capture screenshot' })
+})
+
+test("a viewport given no route-fallback marker fails its first step rather than settle without waiting for page chunks", async t => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'site-harness-drive-'))
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }))
+  const result = await driveViewport(fakeBrowser(fakePage()), {
+    viewport: parseViewport('phone'),
+    steps: planSteps(['/']),
+    siteOrigin,
+    startedOrigins,
+    outDir: out,
+    fullPage: true,
+    stepTimeoutMs: 1000,
+    events: { blocked: [], console: [] },
+  })
+  assert.equal(result.steps[0].error, "settle needs the client's route-fallback attribute")
 })
 
 test('the page watch reports blocked requests, console errors, failed requests and popups by viewport and step', () => {

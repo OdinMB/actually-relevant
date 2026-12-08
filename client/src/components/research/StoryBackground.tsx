@@ -1,4 +1,5 @@
 import type { ResearchedBackgroundItem } from '@shared/types'
+import AiText from '../ai/AiText'
 import type { SourcesById } from './Citation'
 import { CitedSentences } from './CitedText'
 
@@ -12,7 +13,7 @@ import { CitedSentences } from './CitedText'
 export function StoryBackground({ items, sources, accentColor }: { items: ResearchedBackgroundItem[]; sources: SourcesById; accentColor: string }) {
   if (items.length === 0) return null
   return (
-    <section className="mb-10" data-ai-generated="research" aria-labelledby="story-background-heading">
+    <AiText as="section" className="mb-10" field="research" aria-labelledby="story-background-heading">
       <h2 id="story-background-heading" className="ruled-heading mb-6 !text-sm !tracking-wider">
         <span className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: accentColor }} aria-hidden="true" />
@@ -26,6 +27,6 @@ export function StoryBackground({ items, sources, accentColor }: { items: Resear
           </p>
         ))}
       </div>
-    </section>
+    </AiText>
   )
 }

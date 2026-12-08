@@ -3,6 +3,7 @@ import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/re
 import type { ContextBoxView } from '@shared/types'
 import { shiftHex, type CategoryColor } from '../../lib/category-colors'
 import { FOCUS_RING } from '../../lib/control-classes'
+import AiText from '../ai/AiText'
 import type { SourcesById } from '../research/Citation'
 import { ContextCard } from './ContextCard'
 import { slotKicker } from './contextText'
@@ -27,9 +28,10 @@ export function ContextSheet({ box, sources, colors, open, onClose }: CardProps 
         className="fixed inset-0 bg-neutral-900/45 transition-opacity duration-200 data-[closed]:opacity-0 motion-reduce:transition-none"
       />
       <div className="fixed inset-x-0 bottom-0 flex justify-center">
-        <DialogPanel
+        <AiText
+          as={DialogPanel}
           transition
-          data-ai-generated="context"
+          field="context"
           className="relative max-h-[78vh] w-full max-w-xl overflow-y-auto rounded-t-[18px] bg-white px-[18px] pb-[18px] pt-2.5 font-roboto shadow-[0_-8px_24px_rgba(0,0,0,0.18)] transition-transform duration-200 ease-out data-[closed]:translate-y-full motion-reduce:transition-none"
         >
           <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-neutral-300" aria-hidden="true" />
@@ -44,7 +46,7 @@ export function ContextSheet({ box, sources, colors, open, onClose }: CardProps 
             </span>
           </button>
           <ContextCard box={box} sources={sources} colors={colors} layout="sheet" title={DialogTitle} />
-        </DialogPanel>
+        </AiText>
       </div>
     </Dialog>
   )

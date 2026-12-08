@@ -83,7 +83,7 @@ export default function MySkeleton() {
 ```
 
 Key classes:
-- `animate-pulse` — gentle fade animation
+- `animate-pulse` — gentle fade animation; stopped for a reader whose system asks for less motion (`.context/accessibility.md`, "Motion")
 - `bg-neutral-200` or `bg-neutral-300` — primary placeholder color
 - `bg-neutral-100` — secondary placeholder color
 - `rounded` — match real component's border-radius

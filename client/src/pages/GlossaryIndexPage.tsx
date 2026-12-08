@@ -8,6 +8,7 @@ import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { usePublicGlossary } from '../hooks/usePublicGlossary'
 import StructuredData from '../components/StructuredData'
 import LoadFailure from '../components/LoadFailure'
+import AiText from '../components/ai/AiText'
 import { GlossaryLabel } from '../components/glossary/GlossaryEntry'
 import { glossaryPath, storiesLine } from '../components/glossary/glossaryCopy'
 
@@ -86,13 +87,14 @@ export default function GlossaryIndexPage() {
         <ul className="divide-y divide-neutral-100">
           {query.data.entries.map(entry => (
             <li key={entry.slug} className="flex items-baseline justify-between gap-4 py-3">
-              <Link
+              <AiText
+                as={Link}
                 to={glossaryPath(entry.slug)}
                 className={`font-semibold text-neutral-900 hover:text-brand-800 ${FOCUS_RING} rounded`}
-                data-ai-generated="headword"
+                field="headword"
               >
                 {entry.headword}
-              </Link>
+              </AiText>
               <span className="shrink-0 text-sm text-neutral-500">{storiesLine(entry.stories)}</span>
             </li>
           ))}

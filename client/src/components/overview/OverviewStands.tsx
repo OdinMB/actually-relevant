@@ -1,4 +1,5 @@
 import type { PublicOverview } from '@shared/types'
+import AiText from '../ai/AiText'
 import type { SourcesById } from '../research/Citation'
 import { CitedSentences } from '../research/CitedText'
 import { dayOf } from './overviewCopy'
@@ -26,7 +27,7 @@ export function OverviewHeading({ id, accent, children }: { id: string; accent: 
 export function OverviewStands({ stands, sources, accent }: { stands: NonNullable<PublicOverview['stands']>; sources: SourcesById; accent: string }) {
   const where = stands.sentences.length > 0
   return (
-    <section aria-labelledby="stands-heading" className="mb-10" data-ai-generated="stands">
+    <AiText as="section" aria-labelledby="stands-heading" className="mb-10" field="stands">
       <OverviewHeading id="stands-heading" accent={accent}>
         {where ? 'Where this stands' : "What's being done"}
       </OverviewHeading>
@@ -44,6 +45,6 @@ export function OverviewStands({ stands, sources, accent }: { stands: NonNullabl
       <p className="mt-3 text-sm text-neutral-500">
         As of <time dateTime={stands.asOf}>{dayOf(stands.asOf)}</time>
       </p>
-    </section>
+    </AiText>
   )
 }

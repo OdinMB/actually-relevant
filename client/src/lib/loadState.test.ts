@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ApiError } from './api'
 import { loadStateOf, prerenderWaitProps } from './loadState'
+import { ResponseTimeoutError } from './responseTimeout'
 import { PRERENDER_WAIT_ATTR, _resetContentWait, signalRenderComplete } from './renderComplete'
 
 /** A query that has not started: no data, no error, not fetching. */
@@ -37,6 +38,7 @@ describe('loadStateOf', () => {
     ['a busy server', new ApiError(503, 'Service Unavailable')],
     ['a dropped connection', new TypeError('Failed to fetch')],
     ['an answer that is not JSON', new SyntaxError('Unexpected token <')],
+    ['a response that never started', new ResponseTimeoutError(20_000)],
   ])('is failed for %s', (_, error) => {
     expect(loadStateOf({ ...idle, error }, false)).toBe('failed')
   })
@@ -51,6 +53,7 @@ describe('loadStateOf', () => {
 
   it('in the prerenderer, is loading for anything but data, so no failure is baked into static HTML', () => {
     expect(loadStateOf({ ...idle, error: new TypeError('Failed to fetch') }, true)).toBe('loading')
+    expect(loadStateOf({ ...idle, error: new ResponseTimeoutError(20_000) }, true)).toBe('loading')
     expect(loadStateOf({ ...idle, error: new ApiError(404, 'Not found') }, true)).toBe('loading')
     expect(loadStateOf({ ...idle, isPaused: true }, true)).toBe('loading')
     expect(loadStateOf(idle, true)).toBe('loading')

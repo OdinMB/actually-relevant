@@ -184,10 +184,17 @@ test('--list-routes prints the static pages and the pages the invented data fill
     '/issues/energy',
     '/newsletter/fixture-issue-3',
     '/podcast/fixture-episode-3/transcript',
+    '/ongoing',
+    '/ongoing/regional-grid-under-heat-stress',
+    '/ongoing/new-antibiotics-struggle-to-reach-patients',
+    '/ongoing/rural-schools-short-of-teachers',
+    '/glossary',
+    '/glossary/rolling-blackout',
+    '/glossary/dna-synthesis-screening',
   ]) {
     assert.ok(routes.includes(route), route)
   }
-  assert.equal(routes.filter(route => route.startsWith('/stories/')).length, 20)
+  assert.equal(routes.filter(route => route.startsWith('/stories/')).length, 29)
   assert.equal(new Set(routes).size, routes.length, 'each route once')
 })
 

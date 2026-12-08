@@ -5,7 +5,8 @@
  * everything again; only then print the guard line, serve and browse.
  *
  * Whatever serves, resolves or browses comes in through `deps`, so the tests can show with
- * stand-ins that each negative-test case is refused before anything is served.
+ * stand-ins that each negative-test case is refused before anything is served; so do the product
+ * values the fixtures and the browser use (`deps.product`, lib/product.mjs).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -145,7 +146,7 @@ export async function runHermetic({ opts, steps, internal, env, platform, runtim
   cleanup.add('the fixture API', api.close)
   const apiOrigin = `http://127.0.0.1:${api.port}`
   apiState.apiOrigin = apiOrigin
-  apiState.fixtures = buildFixtures(deps.now(), apiOrigin)
+  apiState.fixtures = buildFixtures(deps.now(), apiOrigin, deps.product)
   env.VITE_API_URL = apiOrigin
   run.report.ports = { api: api.port, sink: sinkPort }
   if (plantGuardTest(opts.guardTest, 'api-started', env)) {
@@ -228,6 +229,7 @@ export async function runHermetic({ opts, steps, internal, env, platform, runtim
       outDir,
       fullPage: opts.fullPage,
       stepTimeoutMs: opts.stepTimeoutSec * 1000,
+      routeFallbackAttr: deps.product.routeFallbackAttr,
       events: run,
     })
     run.report.viewports.push(result)

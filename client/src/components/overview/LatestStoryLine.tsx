@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { FOCUS_RING } from '../../lib/control-classes'
+import AiText from '../ai/AiText'
 import { shortDay } from './overviewCopy'
 
 /*
@@ -29,7 +30,7 @@ export function LatestStoryLine({
       to={`/stories/${encodeURIComponent(story.slug)}`}
       className={`rounded underline decoration-neutral-300 underline-offset-4 hover:text-brand-800 hover:decoration-current ${FOCUS_RING}`}
     >
-      <span data-ai-generated="title">{story.title}</span>
+      <AiText field="title">{story.title}</AiText>
     </Link>
   )
   if (layout === 'inline')

@@ -62,8 +62,9 @@ vi.mock('../hooks/useHomepageData', () => ({
   }),
 }))
 
+const openSubscribe = vi.hoisted(() => vi.fn())
 vi.mock('../components/SubscribeProvider', () => ({
-  useSubscribe: () => ({ openSubscribe: vi.fn() }),
+  useSubscribe: () => ({ openSubscribe }),
 }))
 
 const NOW = new Date('2026-10-25T09:00:00Z')
@@ -85,6 +86,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   mockApi.newsletterArchive.mockReset().mockResolvedValue(archive())
+  openSubscribe.mockReset()
   heroReasons.current = null
   heroExtra.current = {}
   homepageOngoing.current = []
@@ -146,6 +148,25 @@ describe('HomePage newsletter card', () => {
     expect(card).toHaveAttribute('href', '/newsletter/week-43-2026')
     expect(newsletterLinks()).toEqual([card])
     expect(focusRingProblems(card)).toEqual([])
+  })
+
+  it('opens the signup dialog from "Get it by email" beside the issue, on phones as on wider screens', async () => {
+    mockApi.newsletterArchive.mockResolvedValue(archive({ slug: 'week-43-2026', title: 'Week 43, 2026', daysAgo: 1, storyCount: 6 }))
+    renderHome()
+
+    const card = await screen.findByRole('link', { name: /^This week’s newsletter/ })
+    const signup = screen.getByRole('button', { name: 'Get it by email' })
+    // Inside the card, after the link to the issue
+    expect(screen.getByTestId('latest-issue-slot')).toContainElement(signup)
+    expect(card.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Nothing hides it below a breakpoint (jsdom applies no media queries, so the classes stand in)
+    for (let el: HTMLElement | null = signup; el && el !== screen.getByTestId('latest-issue-slot'); el = el.parentElement) {
+      expect(el.className).not.toMatch(/(^|\s)hidden(\s|$)/)
+    }
+    expect(focusRingProblems(signup)).toEqual([])
+
+    signup.click()
+    expect(openSubscribe).toHaveBeenCalledTimes(1)
   })
 
   it('calls an issue a week old or older the latest, not this week’s', async () => {
@@ -215,7 +236,8 @@ describe('HomePage newsletter card', () => {
     expect(screen.getByTestId('latest-issue-slot')).toBe(slot)
     expect(slot).toContainElement(card)
     // The slot takes the place of the first section's top margin (jsdom can't measure, so the classes stand in)
-    expect(slot).toHaveClass('min-h-20', 'md:min-h-28')
+    // On phones the card's two rows (the link, then "Get it by email") are 115px; the slot keeps 136
+    expect(slot).toHaveClass('min-h-[8.5rem]', 'md:min-h-28')
     expect(firstSection).not.toHaveClass('mt-14')
   })
 })

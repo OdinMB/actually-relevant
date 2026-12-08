@@ -8,8 +8,9 @@ import { isPrerendering, noteContentWait, PRERENDER_WAIT_ATTR } from './renderCo
  * - `ready`: the data is there, also when a later refetch failed;
  * - `loading`: the first answer is on its way (the page's skeleton);
  * - `not-found`: the API answered 404, or there was nothing to ask for (a query disabled for want of its slug);
- * - `failed`: anything else, such as a dropped connection, a busy server, a 5xx or the browser being
- *   offline. The page says it couldn't load right now and offers "Try again" (`LoadFailure`).
+ * - `failed`: anything else, such as a dropped connection, a busy server, a 5xx, the browser being
+ *   offline or a response that had not started within `READ_RESPONSE_TIMEOUT_MS` (lib/api.ts). The
+ *   page says it couldn't load right now and offers "Try again" (`LoadFailure`).
  *   It stays `failed` while that retry runs: TanStack Query puts a query without data back to pending
  *   when it fetches again (or fills it with another page's placeholder data), and the skeleton or
  *   that page would take the button, and the reader's focus, away.

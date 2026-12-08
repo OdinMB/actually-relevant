@@ -1,5 +1,6 @@
 import type { ContextBoxView } from '@shared/types'
 import { shiftHex, type CategoryColor } from '../../lib/category-colors'
+import AiText from '../ai/AiText'
 import type { SourcesById } from '../research/Citation'
 import { ContextCard } from './ContextCard'
 import { slotKicker } from './contextText'
@@ -34,7 +35,7 @@ export function ContextNote({
   const phoneSpacing = inPoint ? '' : 'mb-[22px] mt-0.5'
   return (
     // data-context-note: from lg the paragraph before it ends its block again (index.css)
-    <div data-ai-generated="context" data-context-note="">
+    <AiText as="div" field="context" data-context-note="">
       {!short && <SheetNote box={box} sources={sources} colors={colors} className={`md:hidden ${phoneSpacing}`} />}
       <span
         className="absolute bottom-0 left-[calc(100%+1.125rem)] top-0 hidden w-[3px] rounded-sm lg:block"
@@ -49,6 +50,6 @@ export function ContextNote({
       >
         <ContextCard box={box} sources={sources} colors={colors} layout="note" />
       </div>
-    </div>
+    </AiText>
   )
 }

@@ -4,7 +4,7 @@ A fully automatic glossary of the terms our stories use that a general reader ma
 
 ## The switch
 
-One switch: the `build_glossary` job's enabled flag (`services/glossarySwitch.ts`, `glossaryOn()`, kept 30 s in memory, forgotten at once by `updateJob`).
+One switch: the `build_glossary` job's enabled flag (`services/glossarySwitch.ts`, `glossaryOn()`, kept 30 s in memory, forgotten at once by `updateJob`). **The job is enabled in production** (the owner, by 2026-12-08): the row was seeded disabled and the owner switched it on, so the step runs nightly and readers see the entries shown. Were it disabled again, everything would answer as **Off** below.
 
 - **Off** (seeded so by `20261203005324_glossary` and `seed-jobs.ts`): a run does nothing, Run now included; every public read answers as if no entry existed (no story entries, `/glossary` says `on: false`, entry pages 404, no sitemap lines, no link previews). Switching off empties the caches that may hold an entry (`GLOSSARY_CACHES`: `sitemap`, `link-preview-pages`, `glossary-list`, `glossary-page`, `glossary-story`).
 - **On:** the step runs nightly as the last step of `daily_edition_chain`. Nothing is public until an entry is shown beside at least one published story.
@@ -45,7 +45,7 @@ The failure share counts entry sentences drafted and dropped by the checks (`rec
 - **`/glossary`**: `GET /api/glossary`, every entry shown by headword. "Page Not Found" (`noindex`) while off or while no entry is shown.
 - **`/glossary/<slug>`**: `GET /api/glossary/:slug` (404 with `no-store` when not shown), the entry plus its 20 newest stories and the `aiGenerated` marker (`headword`, `sentences`, `storyList`; the writer model).
 - **Timeline link**: while ongoing stories are public, the public ongoing story whose timeline holds the most of the entry's stories, when it holds at least 3 (`timelineFor`).
-- These are site routes, not in the OpenAPI contract, as the story's `/context` and `/timeline`. Kept in memory 60 s (list) and 300 s (page and story entries), emptied as The switch says and after an editor's removal; a placement that shows an entry or a retirement empties them too.
+- These are site routes, not in the OpenAPI contract, as the story's `/context` and `/timeline`. Kept in memory 300 s (list) and 60 s (page and story entries), emptied as The switch says and after an editor's removal; a placement that shows an entry or a retirement empties them too. The page and story entries, which hold the timeline link, are also emptied when a write takes an ongoing story's link away (`OVERVIEW_LINK_CACHES`, `.context/overviews.md`, "Caches").
 - **SEO**: neither page is prerendered or in `shared/routes.json`. The sitemap lists `/glossary` while any entry is shown and each shown entry's page (`lastmod` its check). Link previews: `/glossary/*` rewrites to `/api/page/glossary/*` (`render.yaml`, `linkPreviewPaths.ts`, `pagePreviews.ts`), with the "Glossary" section image and its "AI" badge (`.context/seo.md`).
 - **AI label**: "Researched and written by [AI]." on every card and page, the researched-story label, confirmed by the owner for this surface on 2026-12-03 (`.context/ai-transparency.md`, row 19).
 - **Methodology**: a "Glossary" section after "Ongoing Stories" (`GlossaryMethod.tsx`), shown only while the glossary is on (`useGlossaryOn`, the index's `on`; never while prerendering), so switching it on needs no change there. Its wording is owner-approved (2026-12-03).

@@ -36,7 +36,7 @@ describe('ChunkErrorBoundary', () => {
     expect(screen.getByText('Content')).toBeInTheDocument()
   })
 
-  it('says a newer version may have been deployed when a chunk fails to load', () => {
+  it('says a newer version may have been deployed when a chunk fails to load, with a way out besides reloading', () => {
     render(
       <ChunkErrorBoundary>
         <ThrowingComponent error={chunkLoadError()} />
@@ -46,7 +46,8 @@ describe('ChunkErrorBoundary', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Failed to load page' })).toBeInTheDocument()
     expect(screen.getByText(/newer version/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Go to the homepage' })).not.toBeInTheDocument()
+    // A full page load of the homepage, which a reload that fails again would not give
+    expect(screen.getByRole('link', { name: 'Go to the homepage' })).toHaveAttribute('href', '/')
   })
 
   it.each([

@@ -14,6 +14,7 @@ import { StoryProductButtons } from '../components/CrossLinks'
 import StoryAppearances from '../components/StoryAppearances'
 import RelatedStories from '../components/RelatedStories'
 import AlsoCoveredBy from '../components/AlsoCoveredBy'
+import AiText from '../components/ai/AiText'
 import { MetaSeparator, StoryMetaRow } from '../components/story/StoryMetaRow'
 import { OngoingCallout } from '../components/overview/OngoingLink'
 import { OngoingTimeline } from '../components/overview/OngoingTimeline'
@@ -162,16 +163,16 @@ export default function StoryPage() {
         <header className="border-b border-neutral-100 pb-8 mb-8">
           <div className={`page-section !pb-0 !mb-0${column}`}>
             {/* No issue link above the title (owner, 2026-11-03): the issue is linked at the end, "More in {issue}" */}
-            {/* Title. data-ai-generated marks AI-written text by API field name (.context/ai-transparency.md). */}
+            {/* Title. AiText marks AI-written text by API field name (.context/ai-transparency.md). */}
             {titleLabel && (
-              <span className="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-3" data-ai-generated="titleLabel">
+              <AiText className="block text-xs font-bold uppercase tracking-widest text-neutral-500 mb-3" field="titleLabel">
                 {titleLabel}
-              </span>
+              </AiText>
             )}
             {/* Without an AI title the headline falls back to the source's own, which is not AI text */}
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-5 leading-tight" data-ai-generated={story.title ? 'title' : undefined}>
+            <AiText as="h1" className="text-3xl md:text-4xl lg:text-5xl font-bold mb-5 leading-tight" field={story.title ? 'title' : undefined}>
               {headline}
-            </h1>
+            </AiText>
 
             {/* Metadata + share. The "|" separators are visual only (aria-hidden, or alt text '' on a phone's ::before), so screen readers don't read them out */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-500">

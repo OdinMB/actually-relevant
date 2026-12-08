@@ -12,6 +12,7 @@ import { decodeRunSettings } from './launcher.mjs'
 import { probeFromNode } from './network-probe.mjs'
 import { parseSteps } from './options.mjs'
 import { clientDir, importFromClient } from './paths.mjs'
+import { loadProduct } from './product.mjs'
 import { createCleanup, createRunRecord, runHermetic, writeOutputs } from './run-child.mjs'
 import { prepareSite, startSiteListener } from './site.mjs'
 
@@ -74,6 +75,8 @@ export async function childMain(encodedSettings) {
 
   try {
     const steps = opts.stepsFile ? parseSteps(JSON.parse(fs.readFileSync(opts.stepsFile, 'utf8'))) : []
+    // The product code the fixtures and the browser use; one that no longer loads under plain Node is named here
+    const product = await loadProduct()
     const vite = await importFromClient('vite')
     const puppeteer = (await importFromClient('puppeteer')).default
     const deps = {
@@ -85,6 +88,7 @@ export async function childMain(encodedSettings) {
       probeFromBrowser,
       probeFromNode,
       now: () => new Date(),
+      product,
       envExampleNames: parseEnvExampleNames(fs.readFileSync(path.join(clientDir, 'env.example'), 'utf8')),
       indexHtml: fs.readFileSync(path.join(clientDir, 'index.html'), 'utf8'),
     }

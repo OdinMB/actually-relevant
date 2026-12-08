@@ -11,6 +11,7 @@ import { usePublicGlossaryEntry } from '../hooks/usePublicGlossary'
 import StructuredData from '../components/StructuredData'
 import LoadFailure from '../components/LoadFailure'
 import AiBadge from '../components/ai/AiBadge'
+import AiText from '../components/ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { GlossaryLabel, GlossaryMeta, GlossarySentences, GlossarySources } from '../components/glossary/GlossaryEntry'
 import { glossaryHead, glossaryUrl } from '../components/glossary/glossaryCopy'
@@ -101,9 +102,9 @@ export default function GlossaryPage() {
             Glossary
           </Link>
         </p>
-        <h1 className="mb-2 text-3xl md:text-4xl font-bold leading-tight" data-ai-generated="headword">
+        <AiText as="h1" className="mb-2 text-3xl md:text-4xl font-bold leading-tight" field="headword">
           {entry.headword}
-        </h1>
+        </AiText>
         <GlossaryLabel className="mb-6" />
         <GlossarySentences entry={entry} className="text-lg" />
         <h2 className="mt-8 mb-3 text-sm font-bold uppercase tracking-wider text-neutral-500">Sources</h2>
@@ -111,7 +112,7 @@ export default function GlossaryPage() {
         <GlossaryMeta entry={entry} className="mt-6" />
 
         {entry.storyList.length > 0 && (
-          <section aria-labelledby="glossary-stories-heading" className="mt-10" data-ai-generated="storyList">
+          <AiText as="section" aria-labelledby="glossary-stories-heading" className="mt-10" field="storyList">
             <h2 id="glossary-stories-heading" className="mb-4 text-sm font-bold uppercase tracking-wider text-neutral-500">
               Stories it explains
             </h2>
@@ -129,7 +130,7 @@ export default function GlossaryPage() {
                 </li>
               ))}
             </ul>
-          </section>
+          </AiText>
         )}
       </article>
     </>

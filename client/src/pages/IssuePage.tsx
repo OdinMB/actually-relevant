@@ -16,6 +16,7 @@ import Pagination from '../components/Pagination'
 import { IssuePageSkeleton, IssueStoriesSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
 import { loadStateOf, prerenderWaitProps } from '../lib/loadState'
+import { scrollBehavior } from '../lib/motion'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildCollectionPageSchema, buildBreadcrumbSchema, toJsonLd } from '../lib/structured-data'
 import { usePositivity } from '../contexts/PositivityContext'
@@ -316,7 +317,7 @@ export default function IssuePage() {
                   return prev
                 })
                 pageTurn.turned(newPage)
-                window.scrollTo({ top: 0, behavior: 'smooth' })
+                window.scrollTo({ top: 0, behavior: scrollBehavior() })
               }}
             />
           </>

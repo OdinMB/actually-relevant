@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { HomepageOngoing } from '@shared/types'
 import type { CategoryColor } from '../../lib/category-colors'
 import { FOCUS_RING } from '../../lib/control-classes'
+import AiText from '../ai/AiText'
 import { ActivityStrip, MonthAxis } from './ActivityStrip'
 import { HOME_STRIP_DAYS } from './stripLayout'
 import { ongoingPath, OngoingTitleText } from './OngoingTitle'
@@ -34,9 +35,10 @@ export function MoreOngoingList({
   const headingId = useId()
   if (ongoing.length === 0) return null
   return (
-    <aside
+    <AiText
+      as="aside"
       aria-labelledby={headingId}
-      data-ai-generated="overview"
+      field="overview"
       className="mt-5 rounded-r-lg border border-l-4 border-neutral-200 bg-white px-4 pb-1 pt-3"
       style={{ borderLeftColor: color.hex }}
     >
@@ -74,6 +76,6 @@ export function MoreOngoingList({
           </li>
         ))}
       </ul>
-    </aside>
+    </AiText>
   )
 }

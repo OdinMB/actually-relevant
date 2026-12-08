@@ -3,7 +3,8 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { PositivityProvider, parseMixParam } from '../contexts/PositivityContext'
 import { MoodDialPanel } from './PositivitySlider'
-import { focusRingProblems } from '../test/classes'
+import { focusRingProblems, sizeByBreakpoint } from '../test/classes'
+import { ruleFor } from '../test/stylesheet'
 
 function LocationProbe() {
   const location = useLocation()
@@ -56,6 +57,29 @@ describe('MoodDialPanel', () => {
     renderDial()
     expect(focusRingProblems(slider())).toEqual([])
     expect(slider()).toHaveClass('focus-visible:ring-offset-2')
+  })
+
+  it('is a target 24px tall with a 24px thumb, around a visible track of 8px (WCAG 2.5.8)', () => {
+    renderDial()
+    expect(sizeByBreakpoint(slider(), 'h').get('')).toBeGreaterThanOrEqual(24)
+    expect(slider()).toHaveClass('positivity-slider', 'bg-transparent')
+    for (const thumb of ['.positivity-slider::-webkit-slider-thumb', '.positivity-slider::-moz-range-thumb']) {
+      expect(ruleFor(thumb)).toMatch(/box-sizing: border-box;/)
+      expect(ruleFor(thumb)).toMatch(/width: 24px;/)
+      expect(ruleFor(thumb)).toMatch(/height: 24px;/)
+    }
+    for (const track of ['.positivity-slider::-webkit-slider-runnable-track', '.positivity-slider::-moz-range-track']) {
+      expect(ruleFor(track)).toMatch(/height: 8px;/)
+    }
+    // WebKit puts the thumb at the track's top: half the difference up centers it on the track
+    expect(ruleFor('.positivity-slider::-webkit-slider-thumb')).toMatch(/margin-top: -8px;/)
+  })
+
+  it('shows the current mix at 12px, not 10px', () => {
+    renderDial()
+    const label = screen.getByText('Mix of news:')
+    expect(label).toHaveClass('text-xs')
+    expect(label.className).not.toMatch(/text-\[/)
   })
 
   it('writes the mix into the address as the slider moves, keeping other parameters', () => {

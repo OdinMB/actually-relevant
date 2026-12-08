@@ -43,9 +43,9 @@ README.md in harness/site documents every parameter, the outputs and the guard.
 
 /** The paths `--list-routes` prints: shared/routes.json's static pages and the fixtures' own pages. */
 export async function listRoutes(now = new Date()) {
-  const { buildFixtures, fixtureRoutes } = await import('./fixtures.mjs')
+  const [{ buildFixtures, fixtureRoutes }, { loadProduct }] = await Promise.all([import('./fixtures.mjs'), import('./product.mjs')])
   const staticPaths = JSON.parse(fs.readFileSync(path.join(repoRoot, 'shared', 'routes.json'), 'utf8')).routes.map(route => route.path)
-  return fixtureRoutes(buildFixtures(now, 'http://127.0.0.1:0'), staticPaths)
+  return fixtureRoutes(buildFixtures(now, 'http://127.0.0.1:0', await loadProduct()), staticPaths)
 }
 
 /** The settings the run gets from the launcher, on its command line. */

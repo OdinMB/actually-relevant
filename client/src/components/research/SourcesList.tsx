@@ -1,4 +1,5 @@
 import AiBadge from '../ai/AiBadge'
+import AiText from '../ai/AiText'
 import { SourceIcon } from './SourceIcon'
 import { SourceLink } from './SourceLink'
 import { EARLIER_LABEL, sourceDetails, type ListedSource } from './sourceText'
@@ -16,7 +17,7 @@ const HEADING_ID = 'sources-heading'
  */
 export function SourcesList({ sources, marker = 'research' }: { sources: ListedSource[]; marker?: 'research' | 'stands' }) {
   return (
-    <section id="sources" aria-labelledby={HEADING_ID} className="mb-10 scroll-mt-24" data-ai-generated={marker}>
+    <AiText as="section" id="sources" aria-labelledby={HEADING_ID} className="mb-10 scroll-mt-24" field={marker}>
       <h2 id={HEADING_ID} className="ruled-heading mb-6 !text-sm !tracking-wider">
         Sources
       </h2>
@@ -56,6 +57,6 @@ export function SourcesList({ sources, marker = 'research' }: { sources: ListedS
           )
         })}
       </ul>
-    </section>
+    </AiText>
   )
 }

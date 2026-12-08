@@ -5,7 +5,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import type { PublicStory } from '@shared/types'
 import { HelmetProvider } from 'react-helmet-async'
+import colors from 'tailwindcss/colors'
 import { makeStory } from '../test/stories'
+import { contrastRatio } from '../test/contrast'
 
 const mockApi = vi.hoisted(() => ({ stories: { list: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -55,6 +57,14 @@ function renderSearchPage(initialEntry = '/search?q=climate') {
       </MemoryRouter>
     </HelmetProvider>,
   )
+}
+
+/** The hex of an element's `text-` or `bg-` class, white or a shade of Tailwind's neutral. */
+function colorOf(el: Element, kind: 'text' | 'bg'): string {
+  const classes = [...el.classList].filter(c => new RegExp(`^${kind}-(?:white|neutral-\\d00)$`).test(c))
+  expect(classes).toHaveLength(1)
+  const name = classes[0]!.slice(kind.length + 1)
+  return name === 'white' ? '#ffffff' : colors.neutral[name.slice('neutral-'.length) as keyof typeof colors.neutral]
 }
 
 const failure = () => screen.findByRole('heading', { level: 2, name: "The search results couldn't load" })
@@ -212,6 +222,28 @@ describe('SearchPage', () => {
     expect(screen.getAllByRole('article').map(a => within(a).getByRole('heading').textContent)).toEqual(['Story b', 'Story c'])
     expect(screen.getByText('2 results')).toBeInTheDocument()
     expect(location()).toMatch(/section=existential-threats/)
+  })
+
+  it.each([
+    ['All', null],
+    ['a section', 'existential-threats'],
+  ])("shows each filter's count at 4.5:1 or more on its pill, pressed or not, with %s chosen (WCAG 1.4.3)", async (_, section) => {
+    mockApi.stories.list.mockResolvedValue(answer([story('a', { issue: PLANET }), story('b', { issue: AI })]))
+    renderSearchPage(section ? `/search?q=climate&section=${section}` : '/search?q=climate')
+    const filters = await screen.findByRole('group', { name: 'Filter by section' })
+    const pills = within(filters).getAllByRole('button')
+    expect(pills.map(p => p.getAttribute('aria-pressed'))).toContain('false')
+    for (const pill of pills) {
+      const count = pill.querySelector(':scope > span:last-child')!
+      expect(count.textContent).toMatch(/^\d+$/)
+      expect(contrastRatio(colorOf(count, 'text'), colorOf(pill, 'bg'))).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it("leaves the search box's placeholder to the site's one rule, 4.7:1 on white, with no lighter override", async () => {
+    renderSearchPage('/search?q=climate')
+    const box = await screen.findByRole('searchbox', { name: 'Search stories' })
+    expect([...box.classList].filter(c => c.startsWith('placeholder:'))).toEqual([])
   })
 
   it('sorts newest first on "Newest", and back by best match', async () => {

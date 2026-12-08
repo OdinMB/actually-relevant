@@ -7,6 +7,7 @@ import type { OngoingGroup } from '../../lib/ongoing-index'
 import { newInWeeks } from '../../lib/ongoing-index'
 import { markdownToPlainText } from '../../lib/plainText'
 import { getHeadline } from '../../lib/title-label'
+import AiText from '../ai/AiText'
 import { ActivityStrip } from './ActivityStrip'
 import { LatestStoryLine } from './LatestStoryLine'
 import { AreaBadgeRow, ongoingPath, OngoingTitleLink, OngoingTitleText } from './OngoingTitle'
@@ -28,7 +29,7 @@ function TimelineRows({ overview, color }: { overview: PublicOverviewListItem; c
   const rows = overview.recent.slice(1, 6).reverse()
   if (rows.length === 0) return null
   return (
-    <ol data-ai-generated="entries" aria-label="Recent stories" className="ml-1.5 mt-6 hidden border-l-2 border-neutral-300/70 sm:block">
+    <AiText as="ol" field="entries" aria-label="Recent stories" className="ml-1.5 mt-6 hidden border-l-2 border-neutral-300/70 sm:block">
       {rows.map(r => {
         const kind = roleKindName({ role: r.roleKind ? 'turning_point' : 'routine', roleKind: r.roleKind })
         return (
@@ -53,7 +54,7 @@ function TimelineRows({ overview, color }: { overview: PublicOverviewListItem; c
           </li>
         )
       })}
-    </ol>
+    </AiText>
   )
 }
 
@@ -66,8 +67,9 @@ export function ActiveCard({ overview, big, now }: { overview: PublicOverviewLis
   const color = overviewColor(overview)
   const latest = overview.recent[0]
   return (
-    <article
-      data-ai-generated="overview"
+    <AiText
+      as="article"
+      field="overview"
       className={`relative flex flex-col rounded-lg border border-t-4 border-neutral-200 ${color.bgTint} ${big ? 'p-6 md:p-8 lg:col-span-2 lg:row-span-2' : 'p-5'}`}
       style={{ borderTopColor: color.hex }}
     >
@@ -92,13 +94,13 @@ export function ActiveCard({ overview, big, now }: { overview: PublicOverviewLis
         <div className="mt-auto pt-6">
           <LatestStoryLine story={latest} layout="stacked" headlineClassName={`font-nexa font-bold ${big ? 'text-xl' : 'text-base'}`} />
           {big && overview.latestSummary && (
-            <p data-ai-generated="summary" className="mt-2 line-clamp-3 text-neutral-600">
+            <AiText as="p" field="summary" className="mt-2 line-clamp-3 text-neutral-600">
               {markdownToPlainText(overview.latestSummary)}
-            </p>
+            </AiText>
           )}
         </div>
       )}
-    </article>
+    </AiText>
   )
 }
 
@@ -114,8 +116,9 @@ function DevelopmentCard({ overview, index, now }: { overview: PublicOverviewLis
   const fresh = newInWeeks(overview.activity, now)
   const latest = overview.recent[0]
   return (
-    <article
-      data-ai-generated="overview"
+    <AiText
+      as="article"
+      field="overview"
       className={`relative flex h-full flex-col rounded-r-lg border border-l-4 border-neutral-200 bg-white px-4 transition-shadow hover:shadow-md ${tall ? 'py-4' : 'py-3.5'}`}
       style={{ borderLeftColor: color.hex }}
     >
@@ -144,7 +147,7 @@ function DevelopmentCard({ overview, index, now }: { overview: PublicOverviewLis
           />
         </div>
       )}
-    </article>
+    </AiText>
   )
 }
 
@@ -199,7 +202,7 @@ export function DevelopmentGroup({ group, now }: { group: OngoingGroup; now: Dat
 /** "Gone quiet": each development that is no longer open, its title linking its page, with its last story's day. */
 export function GoneQuietList({ overviews }: { overviews: PublicOverviewListItem[] }) {
   return (
-    <ul data-ai-generated="overview" className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+    <AiText as="ul" field="overview" className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
       {overviews.map(o => (
         <li key={o.slug} className="border-b border-neutral-100">
           <Link to={ongoingPath(o.slug)} className={`group flex items-baseline justify-between gap-3 rounded py-2.5 text-sm ${FOCUS_RING}`}>
@@ -208,6 +211,6 @@ export function GoneQuietList({ overviews }: { overviews: PublicOverviewListItem
           </Link>
         </li>
       ))}
-    </ul>
+    </AiText>
   )
 }

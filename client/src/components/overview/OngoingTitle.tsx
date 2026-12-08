@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { FOCUS_RING } from '../../lib/control-classes'
 import AiBadge from '../ai/AiBadge'
+import AiText from '../ai/AiText'
 import { OVERVIEW_TITLE_BADGE } from './overviewCopy'
 
 /*
@@ -15,14 +16,9 @@ export const ongoingPath = (slug: string): string => `/ongoing/${encodeURICompon
 /** `badge={false}` where the card shows the badge in its label row above a large title (`AreaBadgeRow`). */
 export function OngoingTitleText({ title, className = '', badge = true }: { title: string; className?: string; badge?: boolean }) {
   return (
-    <span data-ai-generated="title" className={className || undefined}>
-      {OVERVIEW_TITLE_BADGE && badge && (
-        <>
-          <AiBadge className="mr-1.5 align-[2px]" />{' '}
-        </>
-      )}
+    <AiText field="title" className={className || undefined} badge={OVERVIEW_TITLE_BADGE && badge} badgeClassName="mr-1.5 align-[2px]">
       {title}
-    </span>
+    </AiText>
   )
 }
 
