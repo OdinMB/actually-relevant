@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PublicStoryAppearances } from '@shared/types'
 import AiBadge from './ai/AiBadge'
+import AiText from './ai/AiText'
 import { NewsletterIcon, PodcastIcon } from '../layouts/public/icons'
 import { FOCUS_RING } from '../lib/control-classes'
 import { formatEpisodeDuration, podcastTranscriptPath } from '../lib/podcast'
@@ -32,7 +33,7 @@ const TITLE_CLASS = 'font-bold text-neutral-900 group-hover:text-brand-800'
  * At the end of a story page: the newsletter issue and the podcast episode the story appeared in,
  * a card each linking its page (`useStoryAppearances`). Nothing until the answer is there, and
  * nothing for a story in neither. The episode's title is AI text and carries the "AI" badge before
- * it, as on /podcast; the issue's title ("Week 43, 2026") is not.
+ * it, as on /podcast, and `data-ai-generated="title"`; the issue's title ("Week 43, 2026") is not.
  */
 export default function StoryAppearances({ appearances, className = '' }: { appearances: PublicStoryAppearances | undefined; className?: string }) {
   const issue = appearances?.newsletterIssue
@@ -54,7 +55,10 @@ export default function StoryAppearances({ appearances, className = '' }: { appe
         <li>
           <AppearanceCard to={podcastTranscriptPath(episode.id)} icon={<PodcastIcon className={ICON_CLASS} />} label="Featured on the podcast">
             {/* Inline, not flex: a wrapped title flows back under the badge instead of indenting */}
-            <AiBadge className="mr-1 align-middle text-neutral-900" /> <span className={TITLE_CLASS}>{episode.title}</span>
+            <AiBadge className="mr-1 align-middle text-neutral-900" />{' '}
+            <AiText className={TITLE_CLASS} field="title">
+              {episode.title}
+            </AiText>
             {duration && ` · ${duration}`}
           </AppearanceCard>
         </li>

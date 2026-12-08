@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PublicPodcastEpisode } from '@shared/types'
-import AiBadge from '../ai/AiBadge'
+import AiText from '../ai/AiText'
 import ChevronIcon from '../icons/ChevronIcon'
 import EpisodeStoryList from './EpisodeStoryList'
 import { formatEpisodeDate, formatEpisodeDuration, podcastTranscriptPath } from '../../lib/podcast'
@@ -47,21 +47,24 @@ function EpisodeDetails({ episode }: { episode: PublicPodcastEpisode }) {
  * One published episode on /podcast: "AI" badge and title, date and duration, summary, player,
  * then the secondary details. The per-episode AI line is not repeated here: the page subtitle and
  * the badge before each title disclose it (the feed keeps the line, .context/ai-transparency.md).
+ * The title and summary are marked `data-ai-generated` by their API fields, as on the transcript page.
  */
 export default function PodcastEpisode({ episode }: { episode: PublicPodcastEpisode }) {
   const headingId = `episode-${episode.id}`
   const duration = formatEpisodeDuration(episode.durationSec)
   return (
     <article aria-labelledby={headingId} className="border-t border-neutral-200 pt-6">
-      <h3 id={headingId} className="text-xl font-semibold text-neutral-900">
-        {/* Inline, not flex: a wrapped title flows back under the badge instead of indenting */}
-        <AiBadge className="mr-1 align-middle" /> {episode.title}
-      </h3>
+      {/* Inline, not flex: a wrapped title flows back under the badge instead of indenting */}
+      <AiText as="h3" id={headingId} className="text-xl font-semibold text-neutral-900" field="title" badge badgeClassName="mr-1 align-middle">
+        {episode.title}
+      </AiText>
       <p className="mt-1 text-sm text-neutral-600">
         <time dateTime={episode.publishedAt}>{formatEpisodeDate(episode.publishedAt)}</time>
         {duration && <> · {duration}</>}
       </p>
-      <p className="mt-2 text-neutral-700">{episode.summary}</p>
+      <AiText as="p" className="mt-2 text-neutral-700" field="summary">
+        {episode.summary}
+      </AiText>
       <audio controls preload="none" src={episode.audioUrl} className="mt-4 w-full" aria-label={`Play episode: ${episode.title}`} />
       <EpisodeDetails episode={episode} />
     </article>

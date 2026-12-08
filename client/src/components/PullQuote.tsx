@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import type { PublicStory } from '@shared/types'
+import { headlineField } from '../lib/title-label'
 import AiBadge from './ai/AiBadge'
+import AiText from './ai/AiText'
 import { AI_DISCLOSURE_COPY } from './ai/aiDisclosureCopy'
 
 type PullQuoteVariant = 'centered' | 'highlight'
@@ -24,30 +26,28 @@ export default function PullQuote({ story, variant = 'centered' }: PullQuoteProp
   // AI picked (and may have translated) a real person's words: the badge stands inline in the note
   // ("chosen by [AI], may be translated") as the line's only "AI".
   const { lead, tail } = AI_DISCLOSURE_COPY.quoteNoteInline
+  // The story's AI headline, marked by its API field; a source's own headline is not AI-written
+  const storyLink = (
+    <AiText
+      as={Link}
+      to={`/stories/${story.slug}`}
+      className="text-brand-700 hover:text-brand-800 underline decoration-brand-300 hover:decoration-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500 rounded px-0.5"
+      field={headlineField(story)}
+    >
+      {story.title || story.sourceTitle}
+    </AiText>
+  )
   const attribution = (
     <footer className="mt-3 text-sm text-neutral-500">
       &mdash;{' '}
       {hasPersonAttribution ? (
         <>
           {story.quoteAttribution}, quoted in &ldquo;
-          <Link
-            to={`/stories/${story.slug}`}
-            className="text-brand-700 hover:text-brand-800 underline decoration-brand-300 hover:decoration-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500 rounded px-0.5"
-          >
-            {story.title || story.sourceTitle}
-          </Link>
+          {storyLink}
           &rdquo;
         </>
       ) : (
-        <>
-          from{' '}
-          <Link
-            to={`/stories/${story.slug}`}
-            className="text-brand-700 hover:text-brand-800 underline decoration-brand-300 hover:decoration-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500 rounded px-0.5"
-          >
-            {story.title || story.sourceTitle}
-          </Link>
-        </>
+        <>from {storyLink}</>
       )}
       {' · '}
       {/* Browsers may break around the inline-block badge, which once left the comma alone on the
@@ -60,9 +60,10 @@ export default function PullQuote({ story, variant = 'centered' }: PullQuoteProp
   )
 
   // === CENTERED variant (editorial) ===
+  // Marked as the story page marks its key quote: the AI picked (and may have translated) it and wrote the attribution
   if (variant === 'centered') {
     return (
-      <div className="py-8 md:py-10 text-center max-w-2xl mx-auto">
+      <AiText as="div" className="py-8 md:py-10 text-center max-w-2xl mx-auto" field="quote quoteAttribution">
         <div className="relative">
           {/* Large decorative open-quote */}
           <span
@@ -78,7 +79,7 @@ export default function PullQuote({ story, variant = 'centered' }: PullQuoteProp
           </blockquote>
           {attribution}
         </div>
-      </div>
+      </AiText>
     )
   }
 

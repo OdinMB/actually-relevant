@@ -5,7 +5,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PaginatedResponse, PublicNewsletterIssueSummary } from '@shared/types'
 import HomePage from './HomePage'
-import { makeStory, announcedText } from '../test/stories'
+import { aiMarkers, makeStory, announcedText } from '../test/stories'
 import { homepageDev, oldHomepageDev } from '../test/overviews'
 import { focusRingProblems } from '../test/classes'
 import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
@@ -349,6 +349,35 @@ describe('HomePage hero extras', () => {
     const heroSection = container.querySelector<HTMLElement>('.hero-section')!
     expect(within(heroSection).queryByTestId('card-sources')).toBeNull()
     expect(heroSection.querySelector('a[href^="/ongoing/"]')).toBeNull()
+  })
+})
+
+describe('HomePage hero markers', () => {
+  const heroMarkers = (container: HTMLElement) => aiMarkers(container.querySelector<HTMLElement>('.hero-section')!)
+
+  it('marks the title label, the headline and the quote with its attribution by the API fields they come from', () => {
+    const { container } = renderHome()
+    expect(heroMarkers(container)).toEqual(['span titleLabel', 'h1 title', 'blockquote quote quoteAttribution'])
+    expect(screen.getByRole('heading', { level: 1, name: 'Hero headline' })).toHaveAttribute('data-ai-generated', 'title')
+  })
+
+  it('marks the first analysis point as `relevanceReasons` where it stands in for the quote', () => {
+    heroReasons.current = '- First point. It matters.\n- Second point.'
+    const { container } = renderHome()
+    expect(heroMarkers(container)).toEqual(['span titleLabel', 'h1 title', 'p relevanceReasons'])
+  })
+
+  it('marks the summary where the hero has neither points nor a quote', () => {
+    heroExtra.current = { quote: null }
+    const { container } = renderHome()
+    expect(heroMarkers(container)).toEqual(['span titleLabel', 'h1 title', 'p summary'])
+  })
+
+  it("leaves the source's own headline unmarked for a hero without an AI title", () => {
+    heroExtra.current = { title: null, titleLabel: null }
+    const { container } = renderHome()
+    expect(screen.getByRole('heading', { level: 1, name: 'Source headline' })).not.toHaveAttribute('data-ai-generated')
+    expect(heroMarkers(container)).toEqual(['blockquote quote quoteAttribution'])
   })
 })
 

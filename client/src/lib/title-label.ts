@@ -44,3 +44,11 @@ export function getHeadline(story: StoryWithTitle): string {
 
   return title
 }
+
+/**
+ * The API field `getHeadline`'s text comes from, for its `data-ai-generated` marker (`AiText`):
+ * `title`, or none where the headline falls back to the source's own, which is not AI-written.
+ */
+export function headlineField(story: StoryWithTitle): 'title' | undefined {
+  return story.title ? 'title' : undefined
+}

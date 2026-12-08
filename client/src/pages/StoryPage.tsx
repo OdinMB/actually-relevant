@@ -5,7 +5,7 @@ import type { ContextBoxView } from '@shared/types'
 import { usePublicStory, useStoryAppearances, useStoryContext, useStoryTimeline } from '../hooks/usePublicStories'
 import { sectionColor } from '../lib/category-colors'
 import { markdownToPlainText } from '../lib/plainText'
-import { getTitleLabel, getHeadline } from '../lib/title-label'
+import { getTitleLabel, getHeadline, headlineField } from '../lib/title-label'
 import { markAsRead } from '../lib/reading-history'
 import BookmarkButton from '../components/BookmarkButton'
 import ShareButtons from '../components/ShareButtons'
@@ -170,7 +170,7 @@ export default function StoryPage() {
               </AiText>
             )}
             {/* Without an AI title the headline falls back to the source's own, which is not AI text */}
-            <AiText as="h1" className="text-3xl md:text-4xl lg:text-5xl font-bold mb-5 leading-tight" field={story.title ? 'title' : undefined}>
+            <AiText as="h1" className="text-3xl md:text-4xl lg:text-5xl font-bold mb-5 leading-tight" field={headlineField(story)}>
               {headline}
             </AiText>
 

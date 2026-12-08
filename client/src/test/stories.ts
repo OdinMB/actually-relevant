@@ -29,6 +29,11 @@ export function makeStory(overrides: Partial<PublicStory> = {}): PublicStory {
   } as PublicStory
 }
 
+/** Each element under `root` marked as AI-written, in document order, as `<tag> <API fields>`. */
+export function aiMarkers(root: ParentNode = document.body): string[] {
+  return Array.from(root.querySelectorAll('[data-ai-generated]')).map(el => `${el.localName} ${el.getAttribute('data-ai-generated')}`)
+}
+
 /** Text a screen reader announces: all text except subtrees hidden with aria-hidden, whitespace collapsed. */
 export function announcedText(node: Node): string {
   function walk(n: Node): string {

@@ -2,26 +2,25 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
-import type { PublicStoryTimeline, PublicStoryUpdate, ResearchedSource } from '@shared/types'
+import type { PublicPodcastEpisode, PublicStoryTimeline, PublicStoryUpdate, ResearchedSource } from '@shared/types'
 import { getCategoryColor } from '../../lib/category-colors'
 import { contextBox, contextSourcesById } from '../../test/context'
 import { listItem } from '../../test/overviews'
-import { announcedText } from '../../test/stories'
+import { aiMarkers as markers, announcedText } from '../../test/stories'
 import { ContextSheet } from '../context/ContextSheet'
 import { GlossaryMeta } from '../glossary/GlossaryEntry'
 import { IssueOngoingBlock } from '../overview/IssueOngoingBlock'
 import { ActiveCard, GoneQuietList } from '../overview/OngoingIndexCards'
 import { OngoingTimeline } from '../overview/OngoingTimeline'
+import PodcastEpisode from '../podcast/PodcastEpisode'
 import { SourcesList } from '../research/SourcesList'
 import { StoryUpdates } from '../research/StoryUpdates'
+import { ViaStory } from '../research/ViaStory'
 
 /*
  * The places that mark AI-written text which no other test pins: each marked element in document order,
  * as `<tag> <fields>`, and what a screen reader hears where the "AI" badge leads the text.
  */
-
-const markers = (root: ParentNode = document.body) =>
-  Array.from(root.querySelectorAll('[data-ai-generated]')).map(el => `${el.localName} ${el.getAttribute('data-ai-generated')}`)
 
 const inRouter = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 const color = getCategoryColor('planet-climate')
@@ -106,5 +105,33 @@ describe('Where AI-written text is marked', () => {
     }
     render(<StoryUpdates updates={[update]} />)
     expect(markers()).toEqual(['section updates', 'details updates'])
+  })
+
+  it('an episode on /podcast: its title behind its badge, and its summary', () => {
+    const episode: PublicPodcastEpisode = {
+      id: 'episode-43',
+      title: 'W43: Clean air and a new vaccine',
+      edition: 'full',
+      aiLine: 'Written and voiced by AI.',
+      summary: 'Two hosts talk through the week.',
+      publishedAt: '2026-10-24T05:00:00.000Z',
+      durationSec: 372,
+      audioUrl: 'https://audio.example/e.mp3',
+      audioBytes: 123,
+      transcriptUrl: null,
+      stories: [{ title: 'Headline s', publisher: 'Outlet', sourceUrl: 'https://news.example/s', slug: 's' }],
+      aiGenerated: { fields: ['title', 'summary', 'audioUrl'], digitalSourceType: 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia' },
+    }
+    inRouter(<PodcastEpisode episode={episode} />)
+    expect(markers()).toEqual(['h3 title', 'p summary'])
+    expect(announcedText(screen.getByRole('heading', { level: 3 }))).toBe('AI-generated W43: Clean air and a new vaccine')
+    expect(screen.getByText('Two hosts talk through the week.')).toHaveAttribute('data-ai-generated', 'summary')
+  })
+
+  it("an ongoing story's source: the story of ours it came through, its headline after the badge", () => {
+    inRouter(<ViaStory story={{ slug: 'grid-strain', title: 'Heat strains the grid' }} />)
+    expect(markers()).toEqual(['a title'])
+    expect(screen.getByRole('link', { name: 'Heat strains the grid' })).toHaveAttribute('data-ai-generated', 'title')
+    expect(announcedText(document.querySelector('p')!)).toBe('via our story AI-generated Heat strains the grid')
   })
 })

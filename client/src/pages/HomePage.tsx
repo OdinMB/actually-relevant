@@ -17,8 +17,9 @@ import { getCategoryPattern } from '../lib/category-patterns'
 import { parsePoints, stripPrefix, limitSentences } from '../lib/parse-points'
 import { markdownToPlainText } from '../lib/plainText'
 import { formatDate } from '../lib/format'
-import { getHeadline } from '../lib/title-label'
+import { getHeadline, headlineField } from '../lib/title-label'
 import StoryTitleLabel from '../components/StoryTitleLabel'
+import AiText from '../components/ai/AiText'
 import { quoteAttributionLine } from '../components/ai/aiDisclosureCopy'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildWebSiteSchema, buildOrganizationSchema, toJsonLd } from '../lib/structured-data'
@@ -50,12 +51,13 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
     <section className="hero-section">
       {Pattern && <Pattern opacity={0.2} />}
       <div className="hero-section-inner">
+        {/* AI-written text is marked by the API field it comes from, as on the story page; the title label marks itself */}
         <StoryTitleLabel story={story} className="mb-2" ongoing={story.overview ? getCategoryColor(section) : null} />
-        <Heading className="text-3xl md:text-5xl font-bold font-nexa text-neutral-900 mb-4 leading-tight">
+        <AiText as={Heading} className="text-3xl md:text-5xl font-bold font-nexa text-neutral-900 mb-4 leading-tight" field={headlineField(story)}>
           <Link to={`/stories/${story.slug}`} className="hover:text-brand-800 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 rounded">
             {getHeadline(story)}
           </Link>
-        </Heading>
+        </AiText>
 
         {/* The source line as on the large cards: outlet, date, and a researched story's extra sources with their icons */}
         <div className="flex flex-wrap items-center gap-x-1 text-sm text-neutral-500 mb-6">
@@ -75,17 +77,19 @@ function HeroSection({ story, headingLevel }: { story: PublicStory; headingLevel
         </div>
 
         {story.relevanceReasons && parsePoints(story.relevanceReasons)[0] ? (
-          <p className="text-lg text-neutral-600 leading-relaxed max-w-2xl">
+          <AiText as="p" className="text-lg text-neutral-600 leading-relaxed max-w-2xl" field="relevanceReasons">
             {limitSentences(stripPrefix(markdownToPlainText(parsePoints(story.relevanceReasons)[0]!)), 2)}
-          </p>
+          </AiText>
         ) : story.quote ? (
-          <blockquote className="decorative-quote max-w-2xl">
+          <AiText as="blockquote" className="decorative-quote max-w-2xl" field="quote quoteAttribution">
             {/* No italic class here — avoids loading Roboto-Italic in critical path */}
             <p className="text-lg md:text-xl text-neutral-700 leading-relaxed">&ldquo;{story.quote}&rdquo;</p>
             <p className="text-xs text-neutral-500 mt-1">{quoteAttributionLine(story.quoteAttribution)}</p>
-          </blockquote>
+          </AiText>
         ) : story.summary ? (
-          <p className="text-lg text-neutral-600 leading-relaxed max-w-2xl">{story.summary}</p>
+          <AiText as="p" className="text-lg text-neutral-600 leading-relaxed max-w-2xl" field="summary">
+            {story.summary}
+          </AiText>
         ) : null}
         {/* The ongoing story it belongs to, below the intro, the featured card's full foot (the owner, 2026-12-04) */}
         <OngoingFoot overview={story.overview} color={getCategoryColor(section)} variant="full" markDate={story.datePublished} className="mt-5 max-w-xl" />

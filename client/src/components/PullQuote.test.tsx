@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import PullQuote from './PullQuote'
-import { makeStory, announcedText } from '../test/stories'
+import { aiMarkers, makeStory, announcedText } from '../test/stories'
 
 function renderQuote(story = makeStory()) {
   return render(
@@ -39,5 +39,25 @@ describe('PullQuote AI disclosure', () => {
     const quote = screen.getByText('A real person said this.')
     const footer = quote.closest('blockquote')!.nextElementSibling
     expect(footer?.tagName).toBe('FOOTER')
+  })
+})
+
+describe('PullQuote machine-readable markers', () => {
+  it('marks the quote with its attribution, as the story page does, and the AI headline it links', () => {
+    renderQuote()
+    expect(aiMarkers()).toEqual(['div quote quoteAttribution', 'a title'])
+    expect(screen.getByText('A real person said this.').closest('[data-ai-generated]')).toHaveAttribute('data-ai-generated', 'quote quoteAttribution')
+    expect(screen.getByRole('link', { name: 'AI headline' })).toHaveAttribute('data-ai-generated', 'title')
+  })
+
+  it('marks the "from" link too', () => {
+    renderQuote(makeStory({ quoteAttribution: 'Original article' }))
+    expect(aiMarkers()).toEqual(['div quote quoteAttribution', 'a title'])
+  })
+
+  it("leaves the source's own headline unmarked for a story without an AI title", () => {
+    renderQuote(makeStory({ title: null }))
+    expect(screen.getByRole('link', { name: 'Source headline' })).not.toHaveAttribute('data-ai-generated')
+    expect(aiMarkers()).toEqual(['div quote quoteAttribution'])
   })
 })

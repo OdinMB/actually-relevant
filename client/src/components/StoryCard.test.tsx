@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import StoryCard from './StoryCard'
-import { makeStory, announcedText } from '../test/stories'
+import { aiMarkers, makeStory, announcedText } from '../test/stories'
 import { activityAt } from '../test/overviews'
 import { focusRingProblems, phoneAfterReach } from '../test/classes'
 
@@ -33,6 +33,34 @@ describe('StoryCard AI badge', () => {
   it.each(VARIANTS)('%s: shows the badge even when the story has no title label', variant => {
     renderCard(variant, makeStory({ titleLabel: null, title: 'Headline without a label' }))
     expect(screen.getByRole('link', { name: 'AI-generated Headline without a label' })).toBeInTheDocument()
+  })
+})
+
+describe('StoryCard machine-readable markers', () => {
+  const WITH_INTRO = ['featured', 'horizontal', 'equal', 'result'] as const
+
+  it.each(WITH_INTRO)('%s: marks the title label, the headline and the intro by the API fields they come from', variant => {
+    renderCard(variant)
+    expect(aiMarkers()).toEqual(['span titleLabel', 'h3 title', 'p relevanceSummary'])
+    expect(document.querySelector('[data-ai-generated="titleLabel"]')).toHaveTextContent(/^AI label$/)
+    expect(screen.getByRole('heading', { level: 3 })).toHaveAttribute('data-ai-generated', 'title')
+    expect(screen.getByText('AI relevance summary.')).toHaveAttribute('data-ai-generated', 'relevanceSummary')
+  })
+
+  it('compact: marks the title label and the headline, the card showing no intro', () => {
+    renderCard('compact')
+    expect(aiMarkers()).toEqual(['span titleLabel', 'h3 title'])
+  })
+
+  it.each(WITH_INTRO)('%s: marks the summary as `summary` where it stands in for a missing relevance summary', variant => {
+    renderCard(variant, makeStory({ relevanceSummary: null }))
+    expect(screen.getByText('AI summary.')).toHaveAttribute('data-ai-generated', 'summary')
+  })
+
+  it.each(VARIANTS)("%s: leaves the source's own headline unmarked for a story without an AI title", variant => {
+    renderCard(variant, makeStory({ title: null, titleLabel: null }))
+    expect(screen.getByRole('heading', { level: 3, name: 'Source headline' })).not.toHaveAttribute('data-ai-generated')
+    expect(aiMarkers()).toEqual(variant === 'compact' ? [] : ['p relevanceSummary'])
   })
 })
 

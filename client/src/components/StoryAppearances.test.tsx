@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe'
 import type { PublicStoryAppearances } from '@shared/types'
 import StoryAppearances from './StoryAppearances'
 import { focusRingProblems } from '../test/classes'
+import { aiMarkers } from '../test/stories'
 
 const ISSUE = { slug: 'week-43-2026', title: 'Week 43, 2026', edition: 'full' as const, publishedAt: '2026-10-24T04:30:00.000Z', storyCount: 6 }
 const EPISODE = {
@@ -65,6 +66,12 @@ describe('StoryAppearances', () => {
     const title = within(link).getByText(EPISODE.title, { exact: false })
     expect(badge.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('link', { name: /newsletter/ })).toBeNull()
+  })
+
+  it("marks the episode's AI title by its API field, and nothing of the issue's", () => {
+    renderAppearances({ newsletterIssue: ISSUE, podcastEpisode: EPISODE })
+    expect(aiMarkers()).toEqual(['span title'])
+    expect(within(episodeLink()).getByText(EPISODE.title)).toHaveAttribute('data-ai-generated', 'title')
   })
 
   it('leaves out a length the episode does not have', () => {

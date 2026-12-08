@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getTitleLabel, getHeadline } from './title-label'
+import { getTitleLabel, getHeadline, headlineField } from './title-label'
 
 describe('getTitleLabel', () => {
   it('returns explicit titleLabel when set', () => {
@@ -43,5 +43,17 @@ describe('getHeadline', () => {
     const longPrefix = 'A'.repeat(41)
     const title = `${longPrefix}: rest of headline`
     expect(getHeadline({ titleLabel: null, title, sourceTitle: 'Original' })).toBe(title)
+  })
+})
+
+describe('headlineField', () => {
+  it('names `title` for a headline the AI wrote, a legacy one with its label stripped included', () => {
+    expect(headlineField({ titleLabel: 'EU AI Act', title: 'Whistleblower channel', sourceTitle: 'Original' })).toBe('title')
+    expect(headlineField({ titleLabel: null, title: 'Climate risk: Sea levels rising faster', sourceTitle: 'Original' })).toBe('title')
+  })
+
+  it("names nothing when the headline falls back to the source's own, which is not AI-written", () => {
+    expect(headlineField({ titleLabel: null, title: null, sourceTitle: 'Original' })).toBeUndefined()
+    expect(headlineField({ titleLabel: null, title: '', sourceTitle: 'Original' })).toBeUndefined()
   })
 })
