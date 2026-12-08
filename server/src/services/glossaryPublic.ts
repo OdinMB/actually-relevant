@@ -187,7 +187,8 @@ export async function publicGlossaryHead(slug: string): Promise<{ headword: stri
   return row ? { headword: row.headword, first: sentencesOf(row.sentences)[0]?.text ?? '' } : null
 }
 
-// Kept in memory, emptied when the glossary is switched off and after an editor's removal (`GLOSSARY_CACHES`)
+// Kept in memory, emptied when the glossary is switched off and after an editor's removal (`GLOSSARY_CACHES`);
+// the page and story caches, which hold each entry's ongoing-story link, also when a write takes a link away (`OVERVIEW_LINK_CACHES`)
 const listCache = new TTLCache<PublicGlossaryList>(config.glossary.listCacheSeconds * 1000)
 registerPublicCache('glossary-list', listCache)
 const pageCache = new TTLCache<PublicGlossaryPage | null>(config.glossary.pageCacheSeconds * 1000, { maxEntries: 500 })
