@@ -6,7 +6,6 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { ROUTE_FALLBACK_ATTR } from '../../../client/src/lib/renderComplete.ts'
 import { chromeArgs, GUARD_TEST_NETWORK_URL, isAllowedRequest } from './guard.mjs'
 import { stepLabel } from './options.mjs'
 
@@ -122,9 +121,11 @@ export async function performStep(page, step, { siteOrigin, timeoutMs }) {
 
 /**
  * Waits until the page has made no request for a moment, no page chunk is still loading (the
- * client's own route-fallback marker), and its fonts are ready. Returns notes on what timed out.
+ * client's own route-fallback marker, `routeFallbackAttr`, read by `loadProduct`), and its fonts are
+ * ready. Returns notes on what timed out.
  */
-export async function settle(page, timeoutMs) {
+export async function settle(page, timeoutMs, routeFallbackAttr) {
+  if (!routeFallbackAttr) throw new TypeError("settle needs the client's route-fallback attribute")
   const notes = []
   try {
     await page.waitForNetworkIdle({ idleTime: NETWORK_IDLE_MS, timeout: timeoutMs })
@@ -132,7 +133,7 @@ export async function settle(page, timeoutMs) {
     notes.push(`the page was still making requests after ${Math.round(timeoutMs / 1000)} s`)
   }
   try {
-    await page.waitForFunction(attr => document.readyState === 'complete' && !document.querySelector(`[${attr}]`), { timeout: timeoutMs }, ROUTE_FALLBACK_ATTR)
+    await page.waitForFunction(attr => document.readyState === 'complete' && !document.querySelector(`[${attr}]`), { timeout: timeoutMs }, routeFallbackAttr)
   } catch {
     notes.push('a page chunk was still loading')
   }
@@ -253,7 +254,7 @@ export function watchPage(page, { startedOrigins, siteOrigin, events, where }) {
  * One viewport's pass through the steps, in a fresh browser context (no storage carried over).
  * Stops at the first step that fails, after capturing the page as that step left it.
  */
-export async function driveViewport(browser, { viewport, steps, siteOrigin, startedOrigins, outDir, fullPage, stepTimeoutMs, events }) {
+export async function driveViewport(browser, { viewport, steps, siteOrigin, startedOrigins, outDir, fullPage, stepTimeoutMs, routeFallbackAttr, events }) {
   const context = await browser.createBrowserContext()
   const result = { name: viewport.name, width: viewport.width, height: viewport.height, steps: [] }
   try {
@@ -279,7 +280,7 @@ export async function driveViewport(browser, { viewport, steps, siteOrigin, star
       try {
         Object.assign(entry, await performStep(page, step, { siteOrigin, timeoutMs }))
         if (step.action === 'goto') loaded = true
-        entry.notes = await settle(page, timeoutMs)
+        entry.notes = await settle(page, timeoutMs, routeFallbackAttr)
       } catch (err) {
         entry.error = message(err)
       }

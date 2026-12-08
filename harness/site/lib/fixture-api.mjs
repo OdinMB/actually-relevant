@@ -1,13 +1,20 @@
 /**
  * The fixture API: answers the /api routes the public pages call with the invented fixtures, the
  * way server/src/routes/public/ answers them (status codes, error bodies, the forms' bot gate).
+ * Where a gate decides the answer, it is production's today: no story has context cards, Actually
+ * Uplifting's show is a 404, ongoing stories and the glossary are on (lib/fixtures.mjs).
  * `handleApiRequest` is pure; `startFixtureServer` serves it on 127.0.0.1 at a port it picks.
  */
 import http from 'node:http'
 import { topLevelSlug } from './fixtures.mjs'
 
 const CHECK_EMAIL_MESSAGE = 'Check your email to confirm your subscription.'
+/** A report on an ongoing story readers no longer see (server/src/routes/public/feedback.ts). */
+const OVERVIEW_GONE_MESSAGE = 'This ongoing story is no longer on the site, so the report was not sent.'
 const FEEDBACK_CATEGORIES = ['general', 'bug', 'suggestion', 'other', 'correction']
+const EDITIONS = ['full', 'uplifting']
+/** `ISSUE_SLUG_PATTERN` in server/src/schemas/issue.ts: the `?issue=` the ongoing list accepts. */
+const ISSUE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 const DEFAULT_PAGE_SIZE = 25
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -89,6 +96,12 @@ export function silentWav(seconds = 2, rate = 8000) {
 const ARTWORK_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600"><rect width="600" height="600" fill="#661845"/><text x="300" y="320" font-family="sans-serif" font-size="56" fill="#fff" text-anchor="middle">Fixture artwork</text></svg>'
 
+/** An invented icon for a research source's outlet, lettered with its host's first letter. */
+function sourceIconSvg(host) {
+  const letter = escapeXml(host.charAt(0).toUpperCase())
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#2f5d62"/><text x="16" y="22" font-family="sans-serif" font-size="18" fill="#fff" text-anchor="middle">${letter}</text></svg>`
+}
+
 /**
  * Answers one request from the fixtures. `failures` and `delays` come from `--fail` and `--delay`.
  * Returns { status, contentType, body, handled } or { drop: true }, plus `delayMs` and `injected`.
@@ -144,17 +157,42 @@ function route(state, method, path, query, body) {
     case 'stories':
       if (id === undefined) return storyList(fixtures, query)
       if (sub === undefined) {
-        const story = fixtures.stories.find(s => s.slug === id)
+        const story = fixtures.storyDetails[id]
         return story ? json(200, story) : notFound('Story not found')
       }
       if (sub === 'related') return relatedStories(fixtures, id, query)
       if (sub === 'cluster') return clusterMembers(fixtures, id)
+      if (sub === 'appearances') return storyAppearances(fixtures, id)
+      if (sub === 'context') return json(200, fixtures.storyContext)
+      if (sub === 'timeline') return json(200, { timeline: fixtures.overviews.timelines[id] ?? null })
+      if (sub === 'glossary') return json(200, { entries: fixtures.glossary.byStory[id] ?? [] })
+      break
+    case 'overviews':
+      if (id === undefined) return overviewList(fixtures, query)
+      if (sub === undefined) {
+        const overview = fixtures.overviews.pages.find(o => o.slug === id)
+        return overview ? json(200, overview) : notFound('Ongoing story not found')
+      }
+      break
+    case 'glossary':
+      if (id === undefined) return json(200, fixtures.glossary.list)
+      if (sub === undefined) {
+        const entry = fixtures.glossary.pages.find(e => e.slug === id)
+        return entry ? json(200, entry) : notFound('Glossary entry not found')
+      }
+      break
+    case 'source-favicons':
+      if (id !== undefined && sub === undefined) {
+        // Production's is a stored PNG; a host with none stored is a 404 and the page shows the initial
+        if (fixtures.sourceHosts.includes(id)) return { status: 200, contentType: 'image/svg+xml', body: sourceIconSvg(id), handled: true }
+        return notFound('Favicon not found')
+      }
       break
     case 'sources':
       if (id === undefined) return json(200, fixtures.sources)
       break
     case 'podcast':
-      if (id === undefined) return json(200, fixtures.podcast)
+      if (id === undefined) return podcastShow(fixtures, query)
       if (id === 'feed.xml' && sub === undefined) {
         return rss(
           'Actually Relevant (fixture podcast)',
@@ -162,6 +200,8 @@ function route(state, method, path, query, body) {
           fixtures.episodes.map(e => ({ title: e.title, link: e.audioUrl })),
         )
       }
+      // Actually Uplifting's feed, closed as its show is
+      if (id === 'uplifting' && sub === 'feed.xml') return notFound('Podcast not found')
       if (id === 'episodes' && sub !== undefined && segments.length === 4) {
         const episode = fixtures.episodes.find(e => e.id === sub)
         return episode ? json(200, episode) : notFound('Episode not found')
@@ -252,11 +292,47 @@ function clusterMembers(fixtures, slug) {
   })
 }
 
+/** The first newsletter issue and podcast episode that carried the story, each as its list serves it. */
+function storyAppearances(fixtures, slug) {
+  const story = fixtures.stories.find(s => s.slug === slug)
+  if (!story) return json(200, { newsletterIssue: null, podcastEpisode: null })
+  const oldestFirst = (a, b) => a.publishedAt.localeCompare(b.publishedAt)
+  const issue = [...fixtures.newsletters].sort(oldestFirst).find(n => n.stories.some(s => s.slug === slug))
+  const episode = [...fixtures.podcast.episodes].sort(oldestFirst).find(e => e.stories.some(s => s.slug === slug))
+  return json(200, {
+    newsletterIssue: (issue && fixtures.newsletterSummaries.find(n => n.slug === issue.slug)) ?? null,
+    podcastEpisode: episode ?? null,
+  })
+}
+
+/** As `GET /api/overviews`: `?issue=` keeps those of an issue (its area or its section), `?limit=` the first of them. */
+function overviewList(fixtures, query) {
+  const limitParam = query.get('limit')
+  const issue = query.get('issue')
+  // Coerced as zod's `z.coerce.number()` does
+  const limit = limitParam === null ? undefined : Number(limitParam)
+  const badLimit = limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 100)
+  if (badLimit || (issue !== null && !ISSUE_SLUG_PATTERN.test(issue))) return json(400, { error: 'Invalid query parameters' })
+  const { list } = fixtures.overviews
+  const overviews = issue === null ? list.overviews : list.overviews.filter(o => o.area?.slug === issue || o.section?.slug === issue)
+  return json(200, { on: list.on, overviews: limit === undefined ? overviews : overviews.slice(0, limit) })
+}
+
+/** One show: the main one, or Actually Uplifting's, which is closed (404) as in production. */
+function podcastShow(fixtures, query) {
+  const edition = query.get('edition') ?? 'full'
+  if (!EDITIONS.includes(edition)) return json(400, { error: 'Invalid query parameters' })
+  if (edition !== 'full') return notFound('Podcast not found')
+  return json(200, fixtures.podcast)
+}
+
 function newsletterArchive(fixtures, query) {
   const page = wholeNumber(query.get('page'), 1)
   const pageSize = wholeNumber(query.get('pageSize'), 20, 50)
-  if (page === null || pageSize === null) return json(400, { error: 'Invalid query parameters' })
-  return json(200, paginate(fixtures.newsletterSummaries, page, pageSize))
+  const edition = query.get('edition')
+  if (page === null || pageSize === null || (edition !== null && !EDITIONS.includes(edition))) return json(400, { error: 'Invalid query parameters' })
+  const issues = edition === null ? fixtures.newsletterSummaries : fixtures.newsletterSummaries.filter(n => n.edition === edition)
+  return json(200, paginate(issues, page, pageSize))
 }
 
 /** As server/src/routes/public/subscribe.ts: honeypot and form token gates answer success silently. */
@@ -288,6 +364,9 @@ function feedback(state, body) {
   if (typeof body.formToken !== 'string' || !body.formToken.startsWith('fixture-feedback-token-')) return json(200, { success: true })
   if (body.storyId !== undefined && !state.fixtures.stories.some(s => s.id === body.storyId)) {
     return json(400, { error: 'That story does not exist.' })
+  }
+  if (body.overviewId !== undefined && !state.fixtures.overviews.pages.some(o => o.id === body.overviewId)) {
+    return json(200, { success: false, message: OVERVIEW_GONE_MESSAGE })
   }
   state.feedback++
   return json(200, { success: true })

@@ -1,17 +1,25 @@
 /**
- * Invented data the fixture API answers with: issues, stories, newsletter issues, podcast episodes
- * and sources. Every story, publisher and quote is made up; no real person appears. Shapes follow
- * what the server's public routes return (server/src/routes/public/), typed against the shared
- * types and the client's own API types, so `test/fixtures-types.test.mjs` fails when they drift.
+ * Invented data the fixture API answers with: issues, stories (a few researched), ongoing stories,
+ * a glossary, newsletter issues, podcast episodes and sources. Every story, publisher and quote is
+ * made up; no real person appears. Shapes follow what the server's public routes return
+ * (server/src/routes/public/), typed against the shared types and the client's own API types, so
+ * `test/fixtures-types.test.mjs` fails when they drift. Where a server-side gate decides what readers
+ * get, the shape is the one production serves today: story context, Updates and "Where this stands"
+ * are off (no boxes, no Updates, no stands), Actually Uplifting's show is closed, ongoing stories are
+ * on, and the glossary is served as it is with its switch on (lib/fixture-glossary.mjs).
  *
- * The visible AI wording (newsletter label, podcast lines) is imported from the server's copy
- * module rather than repeated here, so the pages show the approved wording.
+ * The visible AI wording (newsletter label, podcast lines) comes from the server's copy module
+ * rather than a copy of it, and a story page's timeline rows from the server's own choice
+ * (`product`, lib/product.mjs), so the pages show what production would.
  *
  * Dates are relative to the run's start, so "2 days ago" reads the same in every run.
  *
  * @typedef {import('../../../shared/types').PublicStory} PublicStory
+ * @typedef {import('../../../shared/types').PublicStoryDetail} PublicStoryDetail
+ * @typedef {import('../../../shared/types').PublicStoryIssue} PublicStoryIssue
  * @typedef {import('../../../shared/types').EmotionTag} EmotionTag
- * @typedef {import('../../../shared/types').PaginatedResponse<FixtureStory>} StoryPage
+ * @typedef {import('../../../shared/types').HomepageOngoing} HomepageOngoing
+ * @typedef {import('../../../shared/types').StoryContextView} StoryContextView
  * @typedef {import('../../../shared/types').PublicNewsletterIssue} PublicNewsletterIssue
  * @typedef {import('../../../shared/types').PublicNewsletterIssueSummary} PublicNewsletterIssueSummary
  * @typedef {import('../../../shared/types').PublicPodcastResponse} PublicPodcastResponse
@@ -20,28 +28,33 @@
  * @typedef {import('../../../client/src/lib/api').PublicIssue} PublicIssue
  * @typedef {import('../../../client/src/lib/api').HomepageData} HomepageData
  *
- * A story as the public API serves it (PUBLIC_STORY_SELECT in server/src/services/storySelect.ts),
- * with the AI marker every public story carries (server/src/lib/aiProvenance.ts).
+ * The product values the fixtures use (`loadProduct` in lib/product.mjs).
+ * @typedef {{ copy: typeof import('../../../server/src/lib/aiLabelCopy.ts'), compactTimeline: import('./fixture-overviews.mjs').CompactTimeline }} FixtureProduct
+ *
+ * @typedef {{ fields: string[], model: string, digitalSourceType: string }} AiMarker
+ * A story as the public API lists it (PUBLIC_STORY_SELECT in server/src/services/storySelect.ts, with
+ * `sources` and `overview` as `withPublicFields` serves them), with the AI marker every public story
+ * carries (server/src/lib/aiProvenance.ts).
  * @typedef {Pick<PublicStory,
  *   'id' | 'slug' | 'sourceUrl' | 'sourceTitle' | 'title' | 'titleLabel' | 'dateCrawled' | 'datePublished' | 'status' |
  *   'relevancePre' | 'relevance' | 'emotionTag' | 'summary' | 'quote' | 'quoteAttribution' | 'marketingBlurb' |
- *   'relevanceReasons' | 'relevanceSummary' | 'antifactors' | 'feed'>
- *   & { issue: { name: string, slug: string } | null, aiGenerated: { fields: string[], model: string, digitalSourceType: string } }} FixtureStory
+ *   'relevanceReasons' | 'relevanceSummary' | 'antifactors' | 'issue' | 'feed'>
+ *   & { overview: NonNullable<PublicStory['overview']> | null, sources: NonNullable<PublicStory['sources']> | null, aiGenerated: AiMarker }} FixtureStory
+ * A story as `GET /api/stories/:slug` serves it: with its researched version, if any, and its Updates.
+ * @typedef {FixtureStory & Pick<PublicStoryDetail, 'research' | 'researched'> & { updates: NonNullable<PublicStoryDetail['updates']> }} FixtureStoryDetail
  *
  * @typedef {{ [K in keyof HomepageData['storiesByIssue'][string]]: FixtureStory[] }} EmotionBuckets
- * @typedef {{ issues: PublicIssue[], storiesByIssue: Record<string, EmotionBuckets> }} FixtureHomepage
+ * @typedef {{ issues: PublicIssue[], storiesByIssue: Record<string, EmotionBuckets>, ongoing: HomepageOngoing[] }} FixtureHomepage
  * @typedef {{ byRegion: Record<string, string[]>, byIssue: Record<string, string[]>, totalCount: number }} FixtureSources
  */
-import {
-  NEWSLETTER_TOP_LABEL,
-  PODCAST_EPISODE_AI_LINE,
-  PODCAST_OPENER,
-  PODCAST_SHOW_DESCRIPTION,
-  PODCAST_SIGN_OFF,
-} from '../../../server/src/lib/aiLabelCopy.ts'
+import { buildGlossary } from './fixture-glossary.mjs'
+import { buildOverviews } from './fixture-overviews.mjs'
+import { RESEARCH_SPECS, researchFor } from './fixture-research.mjs'
 
 const IPTC_TRAINED_ALGORITHMIC_MEDIA = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia'
 const AI_STORY_FIELDS = ['title', 'titleLabel', 'summary', 'quote', 'quoteAttribution', 'marketingBlurb', 'relevanceReasons', 'relevanceSummary', 'antifactors']
+/** The newest stories of each emotion bucket the homepage gets per issue (`STORIES_PER_BUCKET` in server/src/services/homepage.ts). */
+const STORIES_PER_BUCKET = 7
 
 /** The site's real issue slugs, in homepage order (client/src/pages/HomePage.tsx). */
 const ISSUE_SPECS = [
@@ -476,6 +489,169 @@ const STORY_SPECS = [
     ['Scope: One hospital network was affected.'],
     'A reminder of how vulnerable critical services are.',
   ],
+  // Older stories the ongoing stories hold (lib/fixture-overviews.mjs); older than what the homepage shows of their sections
+  [
+    'planet-climate',
+    'energy',
+    'fixture-feed-4',
+    'frustrating',
+    6,
+    960,
+    'Grid outlook',
+    'Grid operator warns of a summer power shortfall as demand forecasts rise',
+    'Operator flags summer supply gap',
+    'The operator of a regional power grid warned that supply could fall short of demand on the hottest days of the coming summer. Air conditioning and new data centers are pushing peak demand up faster than new power plants and storage are being built. The operator asked the energy regulator for emergency measures.',
+    'We can see the gap coming, and we would rather close it now than ration power in July.',
+    'The grid operator’s seasonal outlook',
+    'A warning months before the heat.',
+    ['Scale: Millions of homes, hospitals and businesses depend on the grid.', 'Foresight: The warning leaves months to act before the peak.'],
+    ['Uncertainty: The shortfall depends on how hot the summer turns out.'],
+    'An early warning of strain on a critical system.',
+  ],
+  [
+    'planet-climate',
+    'energy',
+    'fixture-feed-3',
+    'calm',
+    6,
+    624,
+    'Battery tender',
+    'Regulator approves an emergency tender for grid batteries before the summer peak',
+    'Emergency battery tender approved',
+    'The energy regulator approved a fast-track tender for large batteries that can feed power into the regional grid on summer evenings. Winning bids must be connected within ten weeks. The regulator expects the batteries to cover about a third of the forecast shortfall.',
+    null,
+    null,
+    'Batteries ordered in a hurry.',
+    ['Response: The tender targets the evening peak the operator warned about.', 'Speed: Batteries can be installed faster than new power plants.'],
+    ['Coverage: The batteries close only part of the forecast gap.'],
+    'A quick, partial answer to a known risk.',
+  ],
+  [
+    'planet-climate',
+    'energy',
+    'fixture-feed-4',
+    'scary',
+    8,
+    288,
+    'Heatwave',
+    'First heatwave of the season strains the regional grid',
+    'Grid strained as heatwave arrives',
+    'The first heatwave of the summer pushed electricity demand to a record on the regional grid. The operator called on reserve plants and imported power from neighboring grids to avoid cuts. Forecasters expect several more weeks of high temperatures.',
+    'Every reserve we have was running by six in the evening.',
+    'A grid control room supervisor',
+    'A record peak, and no room left.',
+    ['Severity: A grid without reserves cannot absorb a plant failure.', 'Trend: The heat is forecast to last for weeks.'],
+    ['Outcome: No power cuts were needed this time.'],
+    'A narrow escape that shows how thin the margins are.',
+  ],
+  [
+    'planet-climate',
+    'energy',
+    'fixture-feed-3',
+    'calm',
+    5,
+    120,
+    'Demand response',
+    'Utilities ask large users to cut power at peak hours',
+    'Big power users asked to cut back at peak',
+    'Utilities asked factories, cold stores and office buildings to reduce their electricity use between five and nine in the evening. Companies that take part are paid for each hour they cut. Several large users have signed up so far.',
+    null,
+    null,
+    'Paid to switch off at peak hours.',
+    ['Flexibility: Shifting demand is a fast way to relieve a strained grid.'],
+    ['Scale: Taking part is voluntary, and few users have joined so far.'],
+    'A cheap way to buy time for the grid.',
+  ],
+  [
+    'science-technology',
+    'medical-research',
+    'fixture-feed-8',
+    'scary',
+    7,
+    1680,
+    'Resistance',
+    'Hospitals report more infections that resist last-line antibiotics',
+    'Rise in infections resistant to last-resort drugs',
+    'Hospitals in a national surveillance network reported a sharp rise in infections that resist the antibiotics doctors keep for the hardest cases. Most were picked up in intensive care units. Infection specialists say few new drugs are close to approval.',
+    'When the last-line drugs fail, we are left choosing between bad options.',
+    'An intensive care physician',
+    'The drugs of last resort are failing more often.',
+    ['Severity: Resistant infections are hard to treat and often fatal.', 'Trend: The rise is measured across a national network.'],
+    ['Coverage: The network covers large hospitals only.'],
+    'A clear warning about a growing health threat.',
+  ],
+  [
+    'science-technology',
+    'medical-research',
+    'fixture-feed-7',
+    'calm',
+    6,
+    1080,
+    'Drug funding',
+    'Health agencies propose paying developers up front for new antibiotics',
+    'Agencies float new payment model for antibiotics',
+    'Several health agencies proposed paying drug developers a fixed yearly sum for new antibiotics, however few doses are sold. New antibiotics are kept in reserve and sell little, so developers struggle to earn back their costs. The agencies will consult on the plan for three months.',
+    null,
+    null,
+    'Paying for antibiotics whether or not they are used.',
+    ['Incentives: The plan addresses why companies stop developing antibiotics.', 'Coordination: Several agencies would act together.'],
+    ['Stage: The plan is a proposal and may change.'],
+    'A structural fix to a broken market, still on paper.',
+  ],
+  [
+    'science-technology',
+    'medical-research',
+    'fixture-feed-8',
+    'frustrating',
+    6,
+    504,
+    'Drug pipeline',
+    'A second small antibiotic developer closes despite an approved drug',
+    'Antibiotic maker shuts down',
+    'A small company that brought a new antibiotic to market announced it will close, the second such closure this year. Its drug was approved but sold too little to cover the company’s costs. Another manufacturer is in talks to take over production.',
+    'An approved drug was not enough to keep the lights on.',
+    'The company’s closing statement',
+    'Approved, then abandoned.',
+    ['Access: Patients could lose a working drug if production stops.', 'Signal: The closure discourages other developers.'],
+    ['Continuity: Another manufacturer may keep the drug available.'],
+    'A sign that the market for new antibiotics is failing.',
+  ],
+  [
+    'human-development',
+    'education',
+    'fixture-feed-2',
+    'frustrating',
+    6,
+    1488,
+    'Teachers',
+    'Rural schools go without science teachers as vacancies pile up',
+    'Science posts left empty in rural schools',
+    'A survey of rural secondary schools found that two in five have no qualified science teacher. Many posts have been open for more than a year. Head teachers say young teachers leave for cities, where pay and housing are better.',
+    null,
+    null,
+    'Two in five rural schools without a science teacher.',
+    ['Breadth: The shortage affects a large share of rural pupils.', 'Persistence: Many posts have been empty for over a year.'],
+    ['Measurement: The survey relies on what schools report.'],
+    'A persistent gap in basic education.',
+  ],
+  [
+    'human-development',
+    'education',
+    'fixture-feed-1',
+    'calm',
+    6,
+    1128,
+    'Teacher housing',
+    'Education ministry offers housing grants to teachers who move to rural schools',
+    'Housing grants for rural teachers',
+    'The education ministry will pay a housing grant to qualified teachers who take posts in rural schools for at least three years. The grant covers about half of a typical rent. The first payments are due at the start of the next school year.',
+    'Housing is the first question every candidate asks.',
+    'A regional education officer',
+    'Help with rent to fill rural classrooms.',
+    ['Response: The grant targets the reason teachers give for leaving.'],
+    ['Evidence: It is not yet known whether the grant will fill the posts.'],
+    'A targeted response, with results still to come.',
+  ],
 ]
 
 /**
@@ -508,14 +684,45 @@ export function topLevelSlug(slug) {
 }
 
 /**
+ * An issue as a public story names it: with its parent, the homepage section of a sub-area (null for
+ * a top-level issue).
+ * @param {string} slug
+ * @returns {PublicStoryIssue}
+ */
+function storyIssue(slug) {
+  for (const spec of ISSUE_SPECS) {
+    if (spec.slug === slug) return { name: spec.name, slug: spec.slug, parent: null }
+    const child = spec.children.find(([childSlug]) => childSlug === slug)
+    if (child) return { name: child[1], slug: child[0], parent: { name: spec.name, slug: spec.slug } }
+  }
+  throw new Error(`a fixture names an issue the fixtures do not have: ${slug}`)
+}
+
+/**
+ * The AI marker of a listed story (`aiGeneratedMarker` in server/src/lib/aiProvenance.ts): the text
+ * fields that carry text, then `overview` while the story is in an ongoing story.
+ * @param {Record<string, unknown> & { overview: unknown }} story
+ * @returns {AiMarker}
+ */
+function aiMarker(story) {
+  return {
+    fields: [...AI_STORY_FIELDS.filter(field => Boolean(story[field])), ...(story.overview ? ['overview'] : [])],
+    model: 'fixture-model',
+    digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA,
+  }
+}
+
+/**
  * @param {Date} now the run's start
  * @param {string} apiOrigin the fixture API's origin, for media and feed URLs
+ * @param {FixtureProduct} product the product values the fixtures use (`loadProduct`)
  */
-export function buildFixtures(now, apiOrigin) {
+export function buildFixtures(now, apiOrigin, product) {
+  const { copy } = product
   const hoursAgo = (/** @type {number} */ hours) => new Date(now.getTime() - hours * 3600_000).toISOString()
 
-  /** @type {FixtureStory[]} */
-  const stories = STORY_SPECS.map((spec, index) => {
+  /** @type {Omit<FixtureStory, 'overview' | 'sources' | 'aiGenerated'>[]} */
+  const base = STORY_SPECS.map((spec, index) => {
     const [
       issueSlug,
       childSlug,
@@ -534,13 +741,9 @@ export function buildFixtures(now, apiOrigin) {
       antifactors,
       verdict,
     ] = spec
-    const issue = issueSpec(issueSlug)
-    const child = issue?.children.find(([slug]) => slug === childSlug)
     const feed = FEEDS.find(f => f.id === feedId) ?? FEEDS[0]
-    const feedIssue = issueSpec(feed.issueSlug)
     const slug = slugify(title)
-    /** @type {Omit<FixtureStory, 'aiGenerated'>} */
-    const story = {
+    return {
       id: `fixture-story-${index + 1}`,
       slug,
       sourceUrl: `https://example.org/fixture/${slug}`,
@@ -549,7 +752,7 @@ export function buildFixtures(now, apiOrigin) {
       titleLabel,
       dateCrawled: hoursAgo(ageHours + 2),
       datePublished: hoursAgo(ageHours),
-      status: 'published',
+      status: /** @type {const} */ ('published'),
       relevancePre: Math.max(1, relevance - 1),
       relevance,
       emotionTag,
@@ -560,25 +763,46 @@ export function buildFixtures(now, apiOrigin) {
       relevanceReasons: reasons.map(r => `- ${r}`).join('\n'),
       relevanceSummary: verdict,
       antifactors: antifactors.map(a => `- ${a}`).join('\n'),
-      issue: child ? { name: child[1], slug: child[0] } : { name: issue?.name ?? '', slug: issue?.slug ?? '' },
-      feed: {
-        id: feed.id,
-        title: feed.title,
-        displayTitle: feed.displayTitle,
-        issue: { name: feedIssue?.name ?? '', slug: feedIssue?.slug ?? '' },
-      },
-    }
-    return {
-      ...story,
-      aiGenerated: {
-        fields: AI_STORY_FIELDS.filter(field => Boolean(/** @type {Record<string, unknown>} */ (story)[field])),
-        model: 'fixture-model',
-        digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA,
-      },
+      issue: storyIssue(childSlug ?? issueSlug),
+      feed: { id: feed.id, title: feed.title, displayTitle: feed.displayTitle, issue: storyIssue(feed.issueSlug) },
     }
   }).sort((a, b) => String(b.datePublished).localeCompare(String(a.datePublished)))
 
-  const storyTopLevel = (/** @type {FixtureStory} */ story) => topLevelSlug(story.issue?.slug ?? '') ?? story.feed.issue.slug
+  // A few researched stories: the cards' outside sources, and the cited version their link lands on
+  const researched = new Map(
+    RESEARCH_SPECS.map(spec => {
+      const story = base.find(s => s.title === spec.title)
+      if (!story?.slug) throw new Error(`research names a story the fixtures do not have: ${spec.title}`)
+      return [story.id, researchFor({ ...story, slug: story.slug }, spec)]
+    }),
+  )
+  const overviews = buildOverviews({
+    stories: base,
+    issueOf: storyIssue,
+    now,
+    compactTimeline: product.compactTimeline,
+    homepageSections: ISSUE_SPECS.map(spec => spec.slug),
+  })
+  const glossary = buildGlossary({ stories: base, overviews: overviews.pages, now })
+
+  /** @type {FixtureStory[]} */
+  const stories = base.map(story => {
+    const listed = { ...story, overview: overviews.fieldOfStory[story.id] ?? null, sources: researched.get(story.id)?.sources ?? null }
+    return { ...listed, aiGenerated: aiMarker(listed) }
+  })
+
+  /** @type {Record<string, FixtureStoryDetail>} */
+  const storyDetails = Object.fromEntries(
+    stories.flatMap(story => {
+      if (!story.slug) return []
+      const research = researched.get(story.id)?.research ?? null
+      // `aiGeneratedDetailMarker`: `research` joins the fields with a researched version; no story has Updates
+      const aiGenerated = { ...story.aiGenerated, fields: [...story.aiGenerated.fields, ...(research ? ['research'] : [])] }
+      return [[story.slug, { ...story, research, researched: research !== null, updates: [], aiGenerated }]]
+    }),
+  )
+
+  const storyTopLevel = (/** @type {FixtureStory} */ story) => story.issue?.parent?.slug ?? story.issue?.slug ?? story.feed.issue.slug
   const sourceNamesFor = (/** @type {string} */ slug) => FEEDS.filter(feed => feed.issueSlug === slug).map(feed => feed.displayTitle ?? feed.title)
 
   /** @type {PublicIssue[]} */
@@ -621,16 +845,18 @@ export function buildFixtures(now, apiOrigin) {
     storiesByIssue: Object.fromEntries(
       ISSUE_SPECS.map(spec => {
         const own = stories.filter(story => storyTopLevel(story) === spec.slug)
+        const bucket = (/** @type {(s: FixtureStory) => boolean} */ keep) => own.filter(keep).slice(0, STORIES_PER_BUCKET)
         return [
           spec.slug,
           {
-            uplifting: own.filter(s => s.emotionTag === 'uplifting'),
-            calm: own.filter(s => s.emotionTag === 'calm'),
-            negative: own.filter(s => s.emotionTag === 'frustrating' || s.emotionTag === 'scary'),
+            uplifting: bucket(s => s.emotionTag === 'uplifting'),
+            calm: bucket(s => s.emotionTag === 'calm'),
+            negative: bucket(s => s.emotionTag === 'frustrating' || s.emotionTag === 'scary'),
           },
         ]
       }),
     ),
+    ongoing: overviews.homepage,
   }
 
   /** @type {FixtureSources} */
@@ -675,8 +901,10 @@ export function buildFixtures(now, apiOrigin) {
       slug: `fixture-issue-${number}`,
       // Shaped like a real issue title ("Week 42, 2026")
       title: `Fixture week ${number}, 2026`,
+      // Only the full edition: Actually Uplifting's issues go out once its segments are set
+      edition: /** @type {const} */ ('full'),
       publishedAt: hoursAgo(30 + week * 24 * 7),
-      aiLabel: { lead: NEWSLETTER_TOP_LABEL.lead, text: NEWSLETTER_TOP_LABEL.text },
+      aiLabel: { lead: copy.NEWSLETTER_TOP_LABEL.lead, text: copy.NEWSLETTER_TOP_LABEL.text },
       content: `${sections.join('\n\n---\n\n')}\n`,
       stories: picked.map(newsletterStory),
       aiGenerated: { fields: ['content', 'stories'], digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA },
@@ -687,6 +915,7 @@ export function buildFixtures(now, apiOrigin) {
   const newsletterSummaries = newsletters.map(issue => ({
     slug: issue.slug,
     title: issue.title,
+    edition: issue.edition,
     publishedAt: issue.publishedAt,
     storyCount: issue.stories.length,
   }))
@@ -707,7 +936,7 @@ export function buildFixtures(now, apiOrigin) {
       {
         story: null,
         turns: [
-          { speaker: 'Host A', text: PODCAST_OPENER },
+          { speaker: 'Host A', text: copy.PODCAST_OPENER },
           { speaker: 'Host B', text: `This is fixture episode ${number}, made up for the site harness. ${picked.length} stories this week.` },
         ],
       },
@@ -719,12 +948,13 @@ export function buildFixtures(now, apiOrigin) {
           { speaker: 'Host A', text: `Why it matters: ${story.relevanceSummary}` },
         ]),
       })),
-      { story: null, turns: [{ speaker: 'Host A', text: PODCAST_SIGN_OFF }] },
+      { story: null, turns: [{ speaker: 'Host A', text: copy.PODCAST_SIGN_OFF }] },
     ]
     return {
       id: `fixture-episode-${number}`,
       title: `Fixture episode ${number}: ${picked.map(s => String(s.titleLabel).toLowerCase()).join(', ')}`,
-      aiLine: PODCAST_EPISODE_AI_LINE,
+      edition: /** @type {const} */ ('full'),
+      aiLine: copy.PODCAST_EPISODE_AI_LINE,
       summary: `An invented episode about ${picked.map(s => String(s.titleLabel).toLowerCase()).join(', ')}.`,
       publishedAt: hoursAgo(20 + week * 24 * 7),
       durationSec: 312 - week * 17,
@@ -741,7 +971,7 @@ export function buildFixtures(now, apiOrigin) {
   const podcast = {
     show: {
       title: 'Actually Relevant',
-      description: PODCAST_SHOW_DESCRIPTION,
+      description: copy.PODCAST_SHOW_DESCRIPTION,
       feedUrl: `${apiOrigin}/api/podcast/feed.xml`,
       artworkUrl: `${apiOrigin}/fixture-media/artwork.svg`,
       listenLinks: [
@@ -758,24 +988,39 @@ export function buildFixtures(now, apiOrigin) {
       }
       return listed
     }),
+    // Actually Uplifting's show is closed in production (`isEditionOpen` in server/src/services/podcastEdition.ts)
+    upliftingShowOpen: false,
   }
 
-  return { stories, issues, homepage, sources, newsletters, newsletterSummaries, podcast, episodes }
+  /** @type {StoryContextView} the answer of every story's context while the step is off: no cards */
+  const storyContext = { boxes: [], sources: [], asOf: null, aiGenerated: { fields: [], model: 'fixture-model', digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA } }
+
+  /** The outside outlets' hosts the research names, whose icons the fixture API answers. */
+  const sourceHosts = [...new Set([...researched.values()].flatMap(r => r.research.sources.flatMap(s => (s.origin === 'source' && s.host ? [s.host] : []))))]
+
+  return { stories, storyDetails, issues, homepage, sources, newsletters, newsletterSummaries, podcast, episodes, overviews, glossary, storyContext, sourceHosts }
 }
 
 /**
  * The site's pages these fixtures fill, for `--list-routes`: the static pages, then each child
- * issue, story, newsletter issue and episode transcript (the dynamic routes in client/src/App.tsx).
+ * issue, story, newsletter issue, episode transcript, ongoing story and glossary entry (the dynamic
+ * routes in client/src/App.tsx), with the ongoing and glossary indexes before their pages.
  * @param {ReturnType<typeof buildFixtures>} fixtures
  * @param {string[]} staticPaths the paths in shared/routes.json
  * @returns {string[]}
  */
 export function fixtureRoutes(fixtures, staticPaths) {
-  return [
+  const routes = [
     ...staticPaths,
     ...fixtures.issues.flatMap(issue => (issue.children ?? []).map(child => `/issues/${child.slug}`)),
     ...fixtures.stories.map(story => `/stories/${story.slug}`),
     ...fixtures.newsletters.map(issue => `/newsletter/${issue.slug}`),
     ...fixtures.episodes.map(episode => `/podcast/${episode.id}/transcript`),
+    '/ongoing',
+    ...fixtures.overviews.pages.map(overview => `/ongoing/${overview.slug}`),
+    '/glossary',
+    ...fixtures.glossary.pages.map(entry => `/glossary/${entry.slug}`),
   ]
+  // A static path may already name an index
+  return [...new Set(routes)]
 }
