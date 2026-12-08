@@ -229,11 +229,15 @@ export default function SubscribeForm({ onSuccess, autoFocus = false, idPrefix =
         <h2 ref={successHeadingRef} tabIndex={-1} className="text-xl font-bold text-neutral-900 mb-2 focus:outline-none">
           Check your email
         </h2>
+        {/* The server answers alike when it sends nothing (an address already subscribed, or one sent a
+            link recently), so these words must hold then too (.context/subscription.md, "Client Behavior"). */}
         <p className="text-neutral-600 text-sm mb-3">
-          A confirmation link is on its way to <strong>{email}</strong>. Click the link to start receiving our weekly newsletter.
+          A confirmation link is on its way to <strong>{email}</strong>, unless you're already subscribed. Click the link to start receiving our weekly
+          newsletter.
         </p>
         <p className="text-neutral-600 text-sm mb-6">
-          It usually arrives within minutes, but at busy times it can take a few hours. If you can't find it, please check your spam folder.
+          It usually arrives within minutes, but at busy times it can take a few hours. If you can't find it, please check your spam folder. Signed up recently?
+          We don't send a second link that soon, so use the earlier one.
         </p>
         {onSuccess && (
           <button

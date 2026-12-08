@@ -212,7 +212,8 @@ describe('SubscribeForm', () => {
     expect(mockSubscribe).toHaveBeenCalledWith({ email: 'hello@example.com', formToken: 'test-token' })
   })
 
-  it('says on success that the email can take a few hours at busy times and may be in the spam folder', async () => {
+  // The server answers alike when it sends nothing (already subscribed, a link sent recently), so the words must hold then too.
+  it('says on success that no email comes to a subscribed address or soon after a recent signup, that it can take hours, and to check spam', async () => {
     mockSubscribe.mockResolvedValue({ success: true, message: 'Check your email to confirm your subscription.' })
     const user = userEvent.setup()
 
@@ -222,9 +223,11 @@ describe('SubscribeForm', () => {
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Check your email' })).toBeInTheDocument())
     const status = screen.getByRole('status')
-    expect(status).toHaveTextContent('A confirmation link is on its way to hello@example.com. Click the link to start receiving our weekly newsletter.')
     expect(status).toHaveTextContent(
-      "It usually arrives within minutes, but at busy times it can take a few hours. If you can't find it, please check your spam folder.",
+      "A confirmation link is on its way to hello@example.com, unless you're already subscribed. Click the link to start receiving our weekly newsletter.",
+    )
+    expect(status).toHaveTextContent(
+      "It usually arrives within minutes, but at busy times it can take a few hours. If you can't find it, please check your spam folder. Signed up recently? We don't send a second link that soon, so use the earlier one.",
     )
   })
 
