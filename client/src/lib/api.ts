@@ -18,6 +18,7 @@ import type {
   PublicGlossaryPage,
 } from '@shared/types'
 import type { ServedHomepageOngoing, ServedOverviewListItem } from './ongoing-served'
+import { fetchWithResponseTimeout } from './responseTimeout'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
 
@@ -78,8 +79,24 @@ export function isRateLimited(error: unknown): boolean {
   return error instanceof ApiError && error.status === 429
 }
 
+/**
+ * How long a public read waits for the API's response to start (its headers) before it gives up,
+ * as a failed request: a stalled connection then ends in the page's "couldn't load" state or a
+ * form's "can't load" line, after the caller's usual retry, rather than an endless skeleton or
+ * "Loading...". Only the wait for the headers is limited, never the body's download.
+ * `.context/ui-conventions.md`, "Load failures".
+ */
+export const READ_RESPONSE_TIMEOUT_MS = 20_000
+
+/**
+ * A read (GET) gives up after `READ_RESPONSE_TIMEOUT_MS`. A write waits for as long as the server
+ * takes and is sent once: its handler may wait on outside services for longer than that, and
+ * giving up would not stop it, so the reader would be told it failed while it went through.
+ */
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, options)
+  const url = `${API_BASE}${path}`
+  const isRead = (options?.method ?? 'GET').toUpperCase() === 'GET'
+  const res = isRead ? await fetchWithResponseTimeout(url, options, READ_RESPONSE_TIMEOUT_MS) : await fetch(url, options)
 
   if (!res.ok) {
     const body = await res.json().catch(() => ({ error: res.statusText }))
