@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -86,6 +86,8 @@ beforeEach(() => {
   mockApi.overviews.list.mockResolvedValue({ on: true, overviews: [] })
 })
 
+afterEach(() => vi.unstubAllGlobals())
+
 describe('IssuePage when the issue does not load', () => {
   it('says the issue was not found when the API answers 404', async () => {
     renderIssue('no-such-issue')
@@ -172,6 +174,21 @@ describe('IssuePage story list', () => {
     next.answer(page([climateStory2], 2, 2))
     expect(await screen.findByText('Second page headline')).toBeInTheDocument()
     expect(screen.queryByText('Climate headline')).toBeNull()
+  })
+
+  it.each([
+    ['smoothly', false, 'smooth'],
+    ['at once for a reader who asks for less motion', true, 'auto'],
+  ] as const)('scrolls to the top %s when another page is picked', async (_, reduce, behavior) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduce && query === '(prefers-reduced-motion: reduce)', media: query }))
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    mockApi.stories.list.mockResolvedValue(page([climateStory], 1, 2))
+    renderIssue()
+    await screen.findByText('Climate headline')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Page 2' }))
+
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior })
   })
 
   it('after another page is picked, moves focus to the issue heading and says which page shows once it is in', async () => {

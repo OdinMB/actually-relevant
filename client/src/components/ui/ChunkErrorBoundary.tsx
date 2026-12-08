@@ -55,16 +55,15 @@ export class ChunkErrorBoundary extends Component<Props, State> {
           >
             Reload page
           </button>
-          {!this.state.chunkLoadFailed && (
-            <p className="mt-4">
-              <a
-                href="/"
-                className="inline-block rounded px-1 text-sm leading-6 text-brand-700 underline underline-offset-2 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              >
-                Go to the homepage
-              </a>
-            </p>
-          )}
+          {/* A full page load: a way out also when reloading fails again */}
+          <p className="mt-4">
+            <a
+              href="/"
+              className="inline-block rounded px-1 text-sm leading-6 text-brand-700 underline underline-offset-2 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            >
+              Go to the homepage
+            </a>
+          </p>
         </div>
       </div>
     )

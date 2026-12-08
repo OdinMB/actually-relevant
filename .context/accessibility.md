@@ -20,7 +20,8 @@ This site targets WCAG 2.2 Level AA compliance.
 - A list of links: drop the row gap and any fixed row height (`auto-rows-[…]`), and let each row take its link's height, so the space between two lines of text belongs to a link and the spacing looks unchanged. A fixed row lets a label that wraps overflow into the next link, and two hit areas then overlap. Phones get more where the layout allows (the footer: 32px below `md`, 28px from `md` up).
 - Icon-only actions get 44x44px on phones (below `md`), a comfortable thumb target; 24x24px from `md` up. In a row of them (the story page's bookmark and share buttons) that is a real box, `ROW_ICON_TARGET` in `client/src/lib/control-classes.ts`, and the row takes a line of its own on phones. An icon that sits beside other content and must not move (a story card's bookmark) keeps its box and grows an invisible `::after` (`relative max-md:after:absolute max-md:after:-inset…`) into the card's padding, reaching toward the neighboring link no further than the gap between them, so two hit areas never overlap (`BookmarkButton.tsx`, "corner").
 - WCAG exempts a link inside running text, and an undersized target whose 24px circle (centered on it) meets no other target or circle. Don't build new UI on the spacing exception: it fails silently the next time a gap is tightened.
-- jsdom can't measure, so a test checks the classes instead: `SiteFooter.test.tsx` fails when a footer link is inline or under 24px at any breakpoint; `ShareButtons.test.tsx`, `BookmarkButton.test.tsx` and `StoryCard.test.tsx` check the 44px phone targets with the readers in `client/src/test/classes.ts`.
+- A slider's input is as tall as its thumb, not as its track: the news-mix slider (`PositivitySlider.tsx`) is a transparent `h-6` input, and `index.css` draws its 8px track (`::-webkit-slider-runnable-track`, `::-moz-range-track`) and a 24px thumb (`box-sizing: border-box`; in WebKit `margin-top: -8px` centers it on the track). The focus ring goes around the whole 24px input.
+- jsdom can't measure, so a test checks the classes instead: `SiteFooter.test.tsx` fails when a footer link is inline or under 24px at any breakpoint; `ShareButtons.test.tsx`, `BookmarkButton.test.tsx` and `StoryCard.test.tsx` check the 44px phone targets with the readers in `client/src/test/classes.ts`. A rule in `index.css` is checked as text: `client/src/test/stylesheet.ts` reads the file from disk (under Vitest a CSS import, `?raw` included, is an empty string); `PositivitySlider.test.tsx` checks the slider's track and thumb that way.
 
 **Forms**
 - Every input needs a `<label>` with `htmlFor` matching the input's `id`
@@ -68,7 +69,7 @@ This site targets WCAG 2.2 Level AA compliance.
 **Color Contrast**
 - Normal text: 4.5:1 minimum (use `text-brand-700` for links, not brand-600)
 - Grey text on white: `text-neutral-500` (4.7:1) is the lightest that passes; `text-neutral-400` (2.5:1) fails at any size, so never use it for text. On a dark background (the footer) the light greys are fine
-- Placeholder text: one rule in `index.css` (`input::placeholder, textarea::placeholder`) sets `neutral-500` for every field, 4.5:1 on the public forms' `bg-neutral-50` and 4.7:1 on white; don't override it with a `placeholder:` class
+- Placeholder text: one rule in `index.css` (`input::placeholder, textarea::placeholder`) sets `neutral-500` for every field, 4.5:1 on the public forms' `bg-neutral-50` and 4.7:1 on white; don't override it with a `placeholder:` class (`SearchPage.test.tsx` checks the search page's box)
 - Large text (18pt+ or 14pt+ bold): 3:1 minimum
 - UI components: 3:1 minimum, icons that are a control or name a field included (the search toggle, the search field's icon): `text-neutral-500` or darker, as for text
 - Text in a category hue uses `getCategoryColor(slug).textHex` (the 700 shade, at least 4.5:1 on white) at full opacity, never `hex` (the 400 shade, 1.7:1 to 3:1) or the 500 `dot` shade. The topics page's "View stories" links use it, and their hover underlines rather than fades, since a fade drops below 4.5:1. The story page's analysis numbers use it too ("Caveats" a quarter darker, `shiftHex(textHex, -0.25)`); they are 24px bold, large text, so their bar is 3:1 and the 700 shade clears it with room. Tests: `IssuesPage.test.tsx`, `StoryPage.test.tsx`
@@ -77,6 +78,14 @@ This site targets WCAG 2.2 Level AA compliance.
 - A link inside running text is underlined (`underline`, as in `CrossLinks.tsx` and `.prose a`): `text-brand-700` against the grey body text is under 3:1, so color alone does not mark it (1.4.1). A link that stands on its own line, such as a title in a list or a "back" link, needs no underline
 - Add text labels, icons, or patterns alongside color indicators
 - Example: Error states should have text, not just red color
+
+### Motion
+
+**Reduced motion (2.3.3)**, an AAA criterion the site holds to:
+- When the reader's system asks for less motion (`prefers-reduced-motion: reduce`), nothing pulses, spins or scrolls smoothly. One `@media` rule at the end of `client/src/index.css` stops `.animate-pulse` (skeletons) and `.animate-spin` (spinners) and sets `scroll-behavior: auto !important` on every element. It stands outside the Tailwind layers, after `@tailwind utilities`, so it wins over the utilities; inside an `@layer` it would be moved ahead of them and lose. Tailwind appends variant classes after it (the file has no `@tailwind variants`), so a variant animation such as `md:animate-pulse` would still run: give one `motion-safe:` instead
+- The stylesheet cannot reach a script's scroll: a `scrollTo` or `scrollIntoView` that scrolls smoothly passes `behavior: scrollBehavior()` (`client/src/lib/motion.ts`: `'smooth'`, or `'auto'` under reduced motion), never `'smooth'` written out (the issue page's pagination)
+- A movement on hover or focus takes `motion-safe:` (the ongoing links' arrow, `OngoingLink.tsx`, `OngoingTitle.tsx`); a sliding panel takes `motion-reduce:transition-none` (`ContextSheet.tsx`)
+- Tests: `motion.test.ts` (the helper, and the stylesheet's rule read as text), `IssuePage.test.tsx`
 
 ### Navigation
 
