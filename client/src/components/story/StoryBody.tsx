@@ -3,6 +3,7 @@ import Markdown from 'react-markdown'
 import type { PublicStoryDetail, PublicStoryUpdate, ResearchedCitedText, ResearchedStory } from '@shared/types'
 import { shiftHex, type CategoryColor } from '../../lib/category-colors'
 import { parsePoints } from '../../lib/parse-points'
+import AiText from '../ai/AiText'
 import { quoteAttributionLine } from '../ai/aiDisclosureCopy'
 import { Citation, type SourcesById } from '../research/Citation'
 import { CitedParagraphs, CitedSentences } from '../research/CitedText'
@@ -36,7 +37,7 @@ function AnalysisSection({
   notes?: ReactNode[]
 }) {
   return (
-    <section className="mb-10" data-ai-generated={aiField}>
+    <AiText as="section" className="mb-10" field={aiField}>
       {/* Ruled heading with colored dot — larger text. An h2 under the headline, like "Related Stories" */}
       <h2 className="ruled-heading mb-6 !text-sm !tracking-wider">
         <span className="flex items-center gap-2">
@@ -64,7 +65,7 @@ function AnalysisSection({
           </div>
         ))}
       </div>
-    </section>
+    </AiText>
   )
 }
 
@@ -146,25 +147,25 @@ export function StoryBody({
     <>
       {/* The researched story in place of the summary, or the summary */}
       {research ? (
-        <section className="mb-10" data-ai-generated="research">
+        <AiText as="section" className="mb-10" field="research">
           <div className="prose drop-cap" style={dropCap}>
             <CitedParagraphs paragraphs={research.paragraphs} sources={sources} notes={paragraphNotes} after={paragraphMarks} />
           </div>
-        </section>
+        </AiText>
       ) : (
         story.summary && (
-          <section className="mb-10" data-ai-generated="summary">
+          <AiText as="section" className="mb-10" field="summary">
             <div className={paragraphNotes[0] ? 'prose drop-cap relative' : 'prose drop-cap'} style={dropCap}>
               <Markdown>{story.summary}</Markdown>
               {paragraphNotes[0]}
             </div>
-          </section>
+          </AiText>
         )
       )}
 
       {/* Key quote — editorial pull-quote style */}
       {story.quote && (
-        <div className="py-6 md:py-8 text-center max-w-2xl mx-auto mb-10" data-ai-generated="quote quoteAttribution">
+        <AiText as="div" className="py-6 md:py-8 text-center max-w-2xl mx-auto mb-10" field="quote quoteAttribution">
           <div className="relative">
             <span
               aria-hidden="true"
@@ -187,7 +188,7 @@ export function StoryBody({
               )}
             </p>
           </div>
-        </div>
+        </AiText>
       )}
 
       {/* Background: a researched article's short explanations, inside the article and under its AI label */}

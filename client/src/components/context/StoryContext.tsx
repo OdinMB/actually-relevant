@@ -1,5 +1,6 @@
 import type { ContextBoxView } from '@shared/types'
 import type { CategoryColor } from '../../lib/category-colors'
+import AiText from '../ai/AiText'
 import type { SourcesById } from '../research/Citation'
 import { ContextCard } from './ContextCard'
 import { SheetNote } from './ContextSheet'
@@ -21,7 +22,7 @@ export function StoryContext({ boxes, sources, colors, wide }: { boxes: ContextB
   // To the notes' right edge (2.5rem gap + 17rem note), or centered on the column within the window
   const grid = wide ? 'lg:w-[calc(100%+19.5rem)]' : 'lg:relative lg:left-1/2 lg:w-[min(70rem,calc(100vw-3rem))] lg:-translate-x-1/2'
   return (
-    <section aria-labelledby={HEADING_ID} className="mb-10" data-ai-generated="context" data-clear-notes="">
+    <AiText as="section" aria-labelledby={HEADING_ID} className="mb-10" field="context" data-clear-notes="">
       <h2 id={HEADING_ID} className="ruled-heading mb-6 !text-sm !tracking-wider">
         <span className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: colors.hex }} aria-hidden="true" />
@@ -46,6 +47,6 @@ export function StoryContext({ boxes, sources, colors, wide }: { boxes: ContextB
           </li>
         ))}
       </ul>
-    </section>
+    </AiText>
   )
 }

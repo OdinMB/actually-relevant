@@ -76,6 +76,14 @@ describe('GlossaryPage', () => {
     expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://actuallyrelevant.news/glossary/el-nino')
   })
 
+  it('marks the headword, the sentences and the stories it explains as AI-written, by their API fields', async () => {
+    mockApi.glossary.get.mockResolvedValue(page)
+    renderAt('/glossary/el-nino')
+    await screen.findByRole('heading', { level: 1, name: 'El Niño' })
+    const marked = Array.from(document.querySelectorAll('[data-ai-generated]')).map(el => `${el.localName} ${el.getAttribute('data-ai-generated')}`)
+    expect(marked).toEqual(['h1 headword', 'p sentences', 'section storyList'])
+  })
+
   it('is not found, with noindex, for an entry not shown or while the glossary is off', async () => {
     mockApi.glossary.get.mockRejectedValue(new ApiError(404, 'Glossary entry not found'))
     renderAt('/glossary/el-nino')
@@ -91,6 +99,13 @@ describe('GlossaryIndexPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Glossary' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'El Niño' })).toHaveAttribute('href', '/glossary/el-nino')
     expect(screen.getByText('Explains 3 stories')).toBeInTheDocument()
+  })
+
+  it('marks each headword as AI-written, by its API field', async () => {
+    mockApi.glossary.list.mockResolvedValue({ on: true, entries: [{ slug: 'el-nino', headword: 'El Niño', stories: 3 }] })
+    renderAt('/glossary')
+    expect(await screen.findByRole('link', { name: 'El Niño' })).toHaveAttribute('data-ai-generated', 'headword')
+    expect(document.querySelectorAll('[data-ai-generated]')).toHaveLength(1)
   })
 
   it.each([

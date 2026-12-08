@@ -4,6 +4,7 @@ import type { PublicOverviewEntry } from '@shared/types'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
 import { markdownToPlainText } from '../../lib/plainText'
 import { getHeadline } from '../../lib/title-label'
+import AiText from '../ai/AiText'
 import StoryTitleLabel from '../StoryTitleLabel'
 import { OverviewHeading } from './OverviewStands'
 import { roleLine } from './overviewCopy'
@@ -106,7 +107,7 @@ export function OverviewTimeline({ entries, accent }: { entries: PublicOverviewE
     </button>
   )
   return (
-    <section aria-labelledby="timeline-heading" className="mb-10" data-ai-generated="entries">
+    <AiText as="section" aria-labelledby="timeline-heading" className="mb-10" field="entries">
       <OverviewHeading id="timeline-heading" accent={accent}>
         Timeline
       </OverviewHeading>
@@ -122,6 +123,6 @@ export function OverviewTimeline({ entries, accent }: { entries: PublicOverviewE
           <Month key={month.key} month={month} accent={accent} />
         ))}
       </ol>
-    </section>
+    </AiText>
   )
 }

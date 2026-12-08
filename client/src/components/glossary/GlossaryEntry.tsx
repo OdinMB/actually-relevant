@@ -3,6 +3,7 @@ import type { GlossarySource, PublicGlossaryEntry } from '@shared/types'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
 import { isHttpUrl } from '../../lib/urls'
 import AiBadge from '../ai/AiBadge'
+import AiText from '../ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../ai/aiDisclosureCopy'
 import { checkedLine, glossaryPath, storiesLine } from './glossaryCopy'
 
@@ -30,7 +31,7 @@ export function GlossaryLabel({ className = '' }: { className?: string }) {
 export function GlossarySentences({ entry, className = '' }: { entry: Pick<PublicGlossaryEntry, 'sentences' | 'sources'>; className?: string }) {
   const numberOf = new Map(entry.sources.map((s, i) => [s.id, i + 1]))
   return (
-    <p className={`leading-relaxed text-neutral-800 ${className}`.trim()} data-ai-generated="sentences">
+    <AiText as="p" className={`leading-relaxed text-neutral-800 ${className}`.trim()} field="sentences">
       {entry.sentences.map((s, i) => {
         const cited = s.sourceIds.flatMap(id => (numberOf.has(id) ? [numberOf.get(id)!] : []))
         return (
@@ -41,7 +42,7 @@ export function GlossarySentences({ entry, className = '' }: { entry: Pick<Publi
           </span>
         )
       })}
-    </p>
+    </AiText>
   )
 }
 
@@ -85,9 +86,16 @@ export function GlossaryMeta({ entry, className = '' }: { entry: Pick<PublicGlos
       {entry.timeline && (
         <p className="mt-1">
           Timeline:{' '}
-          <Link to={`/ongoing/${encodeURIComponent(entry.timeline.slug)}`} className={TEXT_LINK} data-ai-generated="overview">
-            <AiBadge className="mr-1 align-middle" /> {entry.timeline.title}
-          </Link>
+          <AiText
+            as={Link}
+            to={`/ongoing/${encodeURIComponent(entry.timeline.slug)}`}
+            className={TEXT_LINK}
+            field="overview"
+            badge
+            badgeClassName="mr-1 align-middle"
+          >
+            {entry.timeline.title}
+          </AiText>
         </p>
       )}
     </div>
@@ -98,9 +106,9 @@ export function GlossaryMeta({ entry, className = '' }: { entry: Pick<PublicGlos
 export function GlossaryCard({ entry }: { entry: PublicGlossaryEntry }) {
   return (
     <article className="rounded-lg border border-neutral-200 bg-white p-5" aria-labelledby={`glossary-${entry.slug}`}>
-      <h3 id={`glossary-${entry.slug}`} className="text-lg font-bold text-neutral-900" data-ai-generated="headword">
+      <AiText as="h3" id={`glossary-${entry.slug}`} className="text-lg font-bold text-neutral-900" field="headword">
         {entry.headword}
-      </h3>
+      </AiText>
       <GlossaryLabel className="mb-3" />
       <GlossarySentences entry={entry} />
       <GlossarySources sources={entry.sources} className="mt-3" />

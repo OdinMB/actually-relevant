@@ -9,6 +9,7 @@ import type { PublicPodcastEpisodeDetail } from '@shared/types'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { ApiError } from '../lib/api'
 import { PODCAST_SUBSCRIBE_PATH } from '../lib/podcast'
+import { announcedText } from '../test/stories'
 
 const mockApi = vi.hoisted(() => ({ podcastEpisode: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -117,6 +118,14 @@ describe('PodcastTranscriptPage', () => {
     const description = `AI: ${summary}`
     await waitFor(() => expect(metaContent('meta[name="description"]')).toBe(description.slice(0, 160)))
     expect(metaContent('meta[property="og:description"]')).toBe(description.slice(0, 200))
+  })
+
+  it('marks the title, behind its "AI" badge, and the transcript as AI-written, by their API fields', async () => {
+    renderPage()
+    const title = await screen.findByRole('heading', { level: 1 })
+    expect(announcedText(title)).toBe('AI-generated W42: Clean air')
+    const marked = Array.from(document.querySelectorAll('[data-ai-generated]')).map(el => `${el.localName} ${el.getAttribute('data-ai-generated')}`)
+    expect(marked).toEqual(['h1 title', 'section transcript'])
   })
 
   it('renders one paragraph per turn, each under its host name', async () => {

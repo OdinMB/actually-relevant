@@ -9,6 +9,7 @@ import { formatEpisodeDate } from '../lib/podcast'
 import StructuredData from '../components/StructuredData'
 import StoryTitleLabel from '../components/StoryTitleLabel'
 import AiBadge from '../components/ai/AiBadge'
+import AiText from '../components/ai/AiText'
 import { PodcastCrossLink } from '../components/CrossLinks'
 import { NewsletterIssueSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
@@ -258,9 +259,9 @@ export default function NewsletterIssuePage() {
             </p>
           </div>
 
-          <div className="px-5 pt-2 pb-10 sm:px-10" data-ai-generated="content">
+          <AiText as="div" className="px-5 pt-2 pb-10 sm:px-10" field="content">
             <Markdown components={issueComponents(issue.stories, categories)}>{issue.content}</Markdown>
-          </div>
+          </AiText>
 
           <footer className="border-t border-neutral-200 bg-neutral-50 px-5 py-6 sm:px-10">
             <div className="flex flex-wrap justify-between gap-4">

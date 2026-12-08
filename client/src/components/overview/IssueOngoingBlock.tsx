@@ -4,6 +4,7 @@ import type { PublicOverviewListItem } from '@shared/types'
 import type { CategoryColor } from '../../lib/category-colors'
 import { FOCUS_RING } from '../../lib/control-classes'
 import type { IssueOngoingBlock as Block } from '../../lib/ongoing-blocks'
+import AiText from '../ai/AiText'
 import { ActivityStrip, MonthAxis } from './ActivityStrip'
 import { LatestStoryLine } from './LatestStoryLine'
 import { ongoingPath, OngoingTitleText } from './OngoingTitle'
@@ -42,9 +43,10 @@ export function IssueOngoingBlock({ block, issueName, color, className = '' }: {
   const foldId = useId()
   const [expanded, setExpanded] = useState(false)
   return (
-    <aside
+    <AiText
+      as="aside"
       aria-labelledby={headingId}
-      data-ai-generated="overview"
+      field="overview"
       className={`rounded-r-lg border border-l-4 border-neutral-200 bg-white px-5 pb-3 pt-4 ${className}`.trim()}
       style={{ borderLeftColor: color.hex }}
     >
@@ -97,6 +99,6 @@ export function IssueOngoingBlock({ block, issueName, color, className = '' }: {
           </button>
         </>
       )}
-    </aside>
+    </AiText>
   )
 }

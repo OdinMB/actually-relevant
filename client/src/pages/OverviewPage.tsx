@@ -11,6 +11,7 @@ import { usePublicOverview } from '../hooks/usePublicOverviews'
 import StructuredData from '../components/StructuredData'
 import LoadFailure from '../components/LoadFailure'
 import AiBadge from '../components/ai/AiBadge'
+import AiText from '../components/ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { useFeedback } from '../components/FeedbackProvider'
 import { SourcesList } from '../components/research/SourcesList'
@@ -133,9 +134,9 @@ export default function OverviewPage() {
               </Link>
             )}
           </p>
-          <h1 className="mb-4 text-3xl md:text-4xl lg:text-5xl font-bold leading-tight" data-ai-generated="title">
+          <AiText as="h1" className="mb-4 text-3xl md:text-4xl lg:text-5xl font-bold leading-tight" field="title">
             {overview.title}
-          </h1>
+          </AiText>
           <p className="mb-2 text-sm text-neutral-600">{countLine(overview)}</p>
           <OverviewLabel />
           {/* Its own feed: its stories as they come, each item labeled like every feed's */}

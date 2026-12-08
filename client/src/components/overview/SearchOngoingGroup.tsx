@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { PublicStory, PublicStoryOverview } from '@shared/types'
 import { sectionColor } from '../../lib/category-colors'
 import { FOCUS_RING } from '../../lib/control-classes'
+import AiText from '../ai/AiText'
 import StoryCard from '../StoryCard'
 import { ActivityStrip } from './ActivityStrip'
 import { Dots } from './OngoingLink'
@@ -31,9 +32,10 @@ export function SearchOngoingGroup({ overview, stories }: { overview: PublicStor
   const shown = expanded ? stories : stories.slice(0, GROUP_VISIBLE)
   const hidden = stories.length - GROUP_VISIBLE
   return (
-    <section
+    <AiText
+      as="section"
       aria-labelledby={titleId}
-      data-ai-generated="overview"
+      field="overview"
       className="my-4 rounded-xl border border-neutral-200 px-4 pb-2 pt-4 md:px-6 md:pt-5"
       style={{ backgroundColor: `${color.hex}0f` }}
     >
@@ -48,9 +50,9 @@ export function SearchOngoingGroup({ overview, stories }: { overview: PublicStor
         to={ongoingPath(overview.slug)}
         className={`group/title mt-1 inline-block rounded font-nexa text-xl font-bold leading-snug text-neutral-900 md:text-2xl ${FOCUS_RING}`}
       >
-        <span data-ai-generated="title" className="underline-offset-4 group-hover/title:underline">
+        <AiText field="title" className="underline-offset-4 group-hover/title:underline">
           {overview.title}
-        </span>
+        </AiText>
         <span aria-hidden="true" className="ml-1.5" style={{ color: color.textHex }}>
           &rarr;
         </span>
@@ -72,6 +74,6 @@ export function SearchOngoingGroup({ overview, stories }: { overview: PublicStor
           {expanded ? 'Show fewer' : `Show ${hidden} more from this story`}
         </button>
       )}
-    </section>
+    </AiText>
   )
 }

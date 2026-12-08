@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { OverviewActivity, PublicStoryTimeline, PublicTimelineRow } from '@shared/types'
 import { FOCUS_RING } from '../../lib/control-classes'
 import { getHeadline } from '../../lib/title-label'
+import AiText from '../ai/AiText'
 import { ActivityStrip } from './ActivityStrip'
 import { OngoingTitleLink } from './OngoingTitle'
 import { monthYear, moreStories, newerStories, roleKindName, storyCount } from './overviewCopy'
@@ -106,9 +107,10 @@ export function OngoingTimeline({
   const phoneHidden = hidden + (phoneDrop ? 1 : 0)
   const storyYear = current ? yearOf(current.datePublished) : new Date().getUTCFullYear()
   return (
-    <section
+    <AiText
+      as="section"
       aria-labelledby={headingId}
-      data-ai-generated="overview"
+      field="overview"
       data-testid="ongoing-timeline"
       style={{ borderLeftColor: accent }}
       className={`rounded-lg border border-l-4 border-neutral-200 bg-neutral-50 px-4 py-3 md:px-5 md:py-4 ${className}`.trim()}
@@ -122,7 +124,7 @@ export function OngoingTimeline({
         {storyCount(overview.stories)} since {monthYear(overview.since)}
       </p>
       {activity && <ActivityStrip activity={activity} color={accent} height={20} dot={8} labels markDate={markDate} className="mt-3 max-w-xl" />}
-      <ol className="ml-1.5 mt-3 border-l-2 border-neutral-200" data-ai-generated="entries" aria-label="Timeline excerpt">
+      <AiText as="ol" className="ml-1.5 mt-3 border-l-2 border-neutral-200" field="entries" aria-label="Timeline excerpt">
         {began && <Row row={began} accent={accent} storyYear={storyYear} />}
         {began && phoneHidden > 0 && (
           <CountRow className={hidden === 0 ? 'sm:hidden' : ''}>
@@ -153,7 +155,7 @@ export function OngoingTimeline({
             })
           : // An answer of before 2026-12-04 has no `after`: the newer stories counted
             later > 0 && <CountRow>{newerStories(later)}</CountRow>}
-      </ol>
-    </section>
+      </AiText>
+    </AiText>
   )
 }

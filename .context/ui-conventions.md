@@ -34,6 +34,10 @@ Defined in `client/src/index.css`:
 
 The site URL and the Ko-fi, Bluesky, Mastodon and GitHub addresses are constants in `client/src/config.ts` (`SITE_URL`, `KOFI_URL`, `BLUESKY_PROFILE_URL`, `MASTODON_PROFILE_URL`, `GITHUB_REPO_URL`); `SEO.siteUrl` is `SITE_URL`. Import them rather than writing an address inline. `index.html` and the build scripts in `client/scripts/` cannot import them and keep their own copies, as does the server's newsletter email template (`config.links` in `server/src/config.ts`).
 
+## AI-Written Text
+
+Mark AI-written text on a public page with `AiText` (`client/src/components/ai/AiText.tsx`), never a hand-typed `data-ai-generated`: `field` names the API field it comes from, `as` the element, and `badge` adds the "AI" badge where `.context/ai-transparency.md` says the place shows one.
+
 ## Bundle Splitting
 
 The client uses `React.lazy()` to split code and reduce initial bundle size. Homepage visitors only download homepage code; other pages load on demand.

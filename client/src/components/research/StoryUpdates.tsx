@@ -1,5 +1,6 @@
 import type { PublicStoryUpdate } from '@shared/types'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
+import AiText from '../ai/AiText'
 import type { SourcesById } from './Citation'
 import { CitedSentences } from './CitedText'
 
@@ -69,7 +70,7 @@ function UpdateEntry({ update }: { update: PublicStoryUpdate }) {
       {earlier.length > 0 && (
         <div className="mt-2 space-y-2">
           {earlier.map(change => (
-            <details key={change.section} data-ai-generated="updates">
+            <AiText as="details" key={change.section} field="updates">
               <summary className={SUMMARY}>
                 {change.removed ? UPDATE_COPY.removed(sectionName(change.section)) : UPDATE_COPY.earlier(sectionName(change.section))}
               </summary>
@@ -78,7 +79,7 @@ function UpdateEntry({ update }: { update: PublicStoryUpdate }) {
                   <CitedSentences items={[change.before!]} sources={sources} />
                 </p>
               </div>
-            </details>
+            </AiText>
           ))}
         </div>
       )}
@@ -89,7 +90,7 @@ function UpdateEntry({ update }: { update: PublicStoryUpdate }) {
 export function StoryUpdates({ updates }: { updates: PublicStoryUpdate[] }) {
   if (updates.length === 0) return null
   return (
-    <section id={UPDATES_ID} aria-labelledby="updates-heading" className="mb-10 scroll-mt-24" data-ai-generated="updates">
+    <AiText as="section" id={UPDATES_ID} aria-labelledby="updates-heading" className="mb-10 scroll-mt-24" field="updates">
       <h2 id="updates-heading" className="ruled-heading mb-6 !text-sm !tracking-wider">
         <span className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full shrink-0 bg-neutral-400" aria-hidden="true" />
@@ -101,7 +102,7 @@ export function StoryUpdates({ updates }: { updates: PublicStoryUpdate[] }) {
           <UpdateEntry key={`${update.date}-${i}`} update={update} />
         ))}
       </ol>
-    </section>
+    </AiText>
   )
 }
 
