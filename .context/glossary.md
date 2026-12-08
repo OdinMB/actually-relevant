@@ -4,7 +4,7 @@ A fully automatic glossary of the terms our stories use that a general reader ma
 
 ## The switch
 
-One switch: the `build_glossary` job's enabled flag (`services/glossarySwitch.ts`, `glossaryOn()`, kept 30 s in memory, forgotten at once by `updateJob`).
+One switch: the `build_glossary` job's enabled flag (`services/glossarySwitch.ts`, `glossaryOn()`, kept 30 s in memory, forgotten at once by `updateJob`). **The job is enabled in production** (the owner, by 2026-12-08): the row was seeded disabled and the owner switched it on, so the step runs nightly and readers see the entries shown. Were it disabled again, everything would answer as **Off** below.
 
 - **Off** (seeded so by `20261203005324_glossary` and `seed-jobs.ts`): a run does nothing, Run now included; every public read answers as if no entry existed (no story entries, `/glossary` says `on: false`, entry pages 404, no sitemap lines, no link previews). Switching off empties the caches that may hold an entry (`GLOSSARY_CACHES`: `sitemap`, `link-preview-pages`, `glossary-list`, `glossary-page`, `glossary-story`).
 - **On:** the step runs nightly as the last step of `daily_edition_chain`. Nothing is public until an entry is shown beside at least one published story.
