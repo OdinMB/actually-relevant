@@ -8,7 +8,7 @@ import type { PublicStory } from '@shared/types'
 import { makeStory, announcedText } from '../test/stories'
 import { focusRingProblems } from '../test/classes'
 
-const mockApi = vi.hoisted(() => ({ homepage: vi.fn(), newsletterArchive: vi.fn() }))
+const mockApi = vi.hoisted(() => ({ homepage: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
@@ -87,7 +87,6 @@ const NO_UPLIFTING = homepage({
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  mockApi.newsletterArchive.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 20, totalPages: 0 })
 })
 
 describe('HomePage when the mix leaves it with no stories', () => {
@@ -104,7 +103,7 @@ describe('HomePage when the mix leaves it with no stories', () => {
 
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
     expect(sectionHeadings()).toEqual([])
-    expect(screen.queryByTestId('latest-issue-slot')).toBeNull()
+    expect(screen.queryByTestId('newsletter-slot')).toBeNull()
     expect(screen.queryByText(SUPPORT)).toBeNull()
     expect(screen.queryByText(NEWSLETTER)).toBeNull()
     expect(screen.queryByText(EMPTY)).toBeNull()
@@ -176,8 +175,8 @@ describe('HomePage when the mix leaves some sections with no stories', () => {
     expect(sectionHeadings()).toEqual(['Planet & Climate', 'Existential Threats', 'Science & Technology'])
     expect(screen.queryByRole('status')).toBeNull()
 
-    // The first section shown sits under the newsletter card's slot, which takes its top margin
-    const slot = screen.getByTestId('latest-issue-slot')
+    // The first section shown sits under the newsletter button's slot, which takes its top margin
+    const slot = screen.getByTestId('newsletter-slot')
     expect(precedes(slot, section('Planet & Climate'))).toBe(true)
     expect(section('Planet & Climate')).not.toHaveClass('mt-14')
     expect(section('Existential Threats')).toHaveClass('mt-14')

@@ -7,7 +7,7 @@ import { monthAxis, STRIP_DAYS, stripLayout } from './stripLayout'
  * turning points a little larger and more solid, a faint track from the first story to the last, a
  * stub at the start for the stories before the window. `labels` adds "+N before Jun … Now" under it;
  * `markDate` rings that story in the brand color, with "● This story" between the two labels while it
- * is in the window. Decorative (`aria-hidden`): the counts beside it say the same in text. The geometry
+ * is in the window and not the newest story (the newest is the last dot, which needs no legend). Decorative (`aria-hidden`): the counts beside it say the same in text. The geometry
  * is `stripLayout.ts`'s; positions change with every story, so they are inline styles.
  */
 
@@ -81,7 +81,7 @@ export function ActivityStrip({
             {layout.earlier > 0 && `+${layout.earlier} before `}
             {layout.startMonth}
           </span>
-          {layout.markShown && <span className="font-semibold text-brand-700">&#9679; This story</span>}
+          {layout.markShown && !layout.markIsLatest && <span className="font-semibold text-brand-700">&#9679; This story</span>}
           <span>Now</span>
         </span>
       )}

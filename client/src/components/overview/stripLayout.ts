@@ -39,6 +39,8 @@ export interface StripLayout {
   startMonth: string
   /** Whether the marked story is one of the window's dots. */
   markShown: boolean
+  /** Whether the marked story is the development's newest: its dot is the strip's last, so it needs no legend. */
+  markIsLatest: boolean
 }
 
 interface Window {
@@ -84,6 +86,7 @@ export function stripLayout(
     ticks: monthStarts(w).map(time => positionIn(w, time)),
     startMonth: MONTH.format(new Date(w.from)),
     markShown: dots.some(d => d.mark),
+    markIsLatest: last?.mark ?? false,
   }
 }
 
