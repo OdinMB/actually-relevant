@@ -108,7 +108,7 @@ What runs in production is decided in three places: environment variables on the
 | `DIFFBOT_TOKEN` (or `PIPFEED_API_KEY` with `EXTRACTION_API=pipfeed`) | env, `sync: false` | unset: the tier is skipped | The crawl's third extraction tier, for an article the first two could not read (`content-extraction.md`, "Tier 3: External API") | that API's plan |
 | `DEDUP_ENABLED` | env, not in `render.yaml` (runs on its code default) | on | `false` skips story dedup (`dedup.md`, "Configuration") | OpenAI while on |
 | `FEEDBACK_IP_HASH_SECRET` | env, `sync: false` | unset: every feedback submission is refused with 503 | The feedback form accepts submissions ("Client IPs behind Cloudflare and Render", below) | nothing |
-| `NTFY_TOPIC`, `NTFY_TOKEN` | env, `sync: false` | unset: no push | Owner notices pushed to phone and desktop, per kind as set in the admin ("Owner push (ntfy)", below) | nothing (a free ntfy.sh account) |
+| `NTFY_TOPIC`, `NTFY_TOKEN` | env, `sync: false` | unset: no push | Owner notices pushed to phone and desktop, per kind as set in the admin, one by one or in the hourly-updated daily bundle ("Owner push (ntfy)", below) | the owner's ntfy.sh Supporter account (until 2027-12-12) |
 | `WEBHOOK_URL` | env, not in `render.yaml` | unset; not set in production as of 2026-10-13 | Every owner notice is also forwarded to the webhook (`admin-notices.md`) | nothing |
 | `PUBLIC_API_KEY` | env, not in `render.yaml` | unset; not set in production as of 2026-10-13 | A partner sending the key gets ten times the public API's rate limit and no other access (`authentication.md`) | nothing of its own |
 | `SIMPLE_ANALYTICS_EVENTS_ENABLED` | env, fixed in `render.yaml` | code default `false`; `true` in production | Anonymous usage events for widget loads and outside API calls (`public-website.md`, "Usage counting") | nothing (Simple Analytics' free plan) |
@@ -127,7 +127,7 @@ No other variable changes what research does (owner decision 2026-11-14: "Env va
 
 ## Owner push (ntfy)
 
-`NTFY_TOPIC` and `NTFY_TOKEN` on the API service (`sync: false` in `render.yaml`, set in the dashboard) switch on the push of owner notices to the owner's phone and desktop (`.context/admin-notices.md`, "Push"): the unguessable topic of the owner's free ntfy.sh account and its access token. Without a topic nothing pushes, and the admin's push settings page says "Not configured". `NTFY_URL` (default `https://ntfy.sh`) is in the blueprint test's `RUNS_ON_ITS_CODE_DEFAULT`. Which kinds push, and how loudly, is set per kind in the admin, not in the environment.
+`NTFY_TOPIC` and `NTFY_TOKEN` on the API service (`sync: false` in `render.yaml`, set in the dashboard) switch on the push of owner notices to the owner's phone and desktop (`.context/admin-notices.md`, "Push"): a topic on the owner's ntfy.sh account, on the Supporter plan until 2027-12-12, and that account's access token. The topic is not reserved, so anyone who knows it can read it: it must be long and random (for example 32 random characters) and written nowhere but the dashboard (ADR-0090). Without a topic nothing pushes, the hourly bundle job included, and the admin's push settings page says "Not configured". `NTFY_URL` (default `https://ntfy.sh`) is in the blueprint test's `RUNS_ON_ITS_CODE_DEFAULT`. Which kinds push, how loudly and whether one by one or in the daily bundle is set per kind in the admin, not in the environment.
 
 ## Client IPs behind Cloudflare and Render
 

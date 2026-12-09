@@ -44,7 +44,8 @@ export function bundlePush(day: string, bundle: unknown, priority: number): Ntfy
   const lines = countsOf(bundle).map(([kind, counts]) => lineOf(kind, counts))
   if (lines.length === 0) return null
   return {
-    title: `Today's notices (UTC ${day})`,
+    // Named by its day, not "today": yesterday's bundle can still be republished after midnight
+    title: `Notices of ${day} (UTC)`,
     message: lines.join('\n'),
     priority: PRIORITIES.find(p => p === priority) ?? 1,
     link: '/admin/notices',

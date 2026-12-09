@@ -47,7 +47,7 @@ beforeEach(() => {
 describe('bundlePush', () => {
   it("lists each kind's label and count in catalog order, split by name where it has names, at the bundle's priority", () => {
     expect(bundlePush('2026-12-06', BUNDLE, 2)).toEqual({
-      title: "Today's notices (UTC 2026-12-06)",
+      title: 'Notices of 2026-12-06 (UTC)',
       message: 'Issue sent: 3 (Actually Relevant 2, Actually Uplifting 1)\nPermanent bounce: 3',
       priority: 2,
       link: '/admin/notices',
@@ -95,7 +95,7 @@ describe('publishPushBundle', () => {
   it("publishes yesterday's bundle after midnight under yesterday's date", async () => {
     changedOn('2026-12-06')
     expect(await publishPushBundle(AFTER_MIDNIGHT)).toEqual(['2026-12-06'])
-    expect(mockPublish).toHaveBeenCalledWith(expect.objectContaining({ title: "Today's notices (UTC 2026-12-06)", sequenceId: 'actually-relevant-2026-12-06' }))
+    expect(mockPublish).toHaveBeenCalledWith(expect.objectContaining({ title: 'Notices of 2026-12-06 (UTC)', sequenceId: 'actually-relevant-2026-12-06' }))
   })
 
   it('gives the claim back when the cap turns it away, and sends the pause once', async () => {
