@@ -24,12 +24,10 @@ import { quoteAttributionLine } from '../components/ai/aiDisclosureCopy'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildWebSiteSchema, buildOrganizationSchema, toJsonLd } from '../lib/structured-data'
 import SupportBanner from '../components/SupportBanner'
-import NewsletterBanner from '../components/NewsletterBanner'
-import { isUpliftingPath, usePositivity, useUpliftingEdition, withMix } from '../contexts/PositivityContext'
+import NewsletterBanner, { NewsletterButton } from '../components/NewsletterBanner'
+import { isUpliftingPath, usePositivity, withMix } from '../contexts/PositivityContext'
 import { mixHomepageSections, pickHero } from '../lib/mix-stories'
 import { TEXT_LINK } from '../lib/control-classes'
-import { useLatestNewsletterIssue, type LatestNewsletterIssue } from '../hooks/useNewsletterArchive'
-import LatestIssueCard from '../components/LatestIssueCard'
 
 // ---------------------------------------------------------------------------
 // Hero
@@ -157,7 +155,7 @@ function IssueSection({
   layout: LayoutVariant
   divider?: 'quote' | 'diamond' | 'none'
   quoteVariantIndex?: number
-  /** No top margin: the space above it is already there (the first section, under LatestIssueSlot) */
+  /** No top margin: the space above it is already there (the first section, under NewsletterSlot) */
   flushTop?: boolean
 }) {
   const [featured, ...rest] = stories
@@ -247,19 +245,17 @@ function QuoteDivider({ stories, variantIndex }: { stories: PublicStory[]; varia
 }
 
 // ---------------------------------------------------------------------------
-// This week's newsletter, above the first section
+// The newsletter button, above the first section
 // ---------------------------------------------------------------------------
 
 /**
- * The newest issue's card, in a place kept for it whether or not it comes: the slot takes the
- * place of the first section's top margin, so the card, which loads on its own and may arrive
- * after the stories, never pushes them down, and without it the page looks as it always did. On
- * phones it holds the card's two rows (the link, then "Get it by email") and the gap under them.
+ * "Get the newsletter" under the hero, opening the signup dialog: one button, centered, in the
+ * place of the first section's top margin (`flushTop`), so the page keeps its spacing.
  */
-function LatestIssueSlot({ issue }: { issue: LatestNewsletterIssue | null }) {
+function NewsletterSlot() {
   return (
-    <div data-testid="latest-issue-slot" className="flex min-h-[8.5rem] items-start justify-center md:min-h-28 md:items-center">
-      {issue && <LatestIssueCard issue={issue} />}
+    <div data-testid="newsletter-slot" className="flex min-h-24 items-center justify-center md:min-h-28">
+      <NewsletterButton />
     </div>
   )
 }
@@ -329,10 +325,6 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
   const loadState = loadStateOf(homepageQuery)
   const isLoading = loadState === 'loading'
   const data = homepageQuery.data
-  // Asked for from the start, alongside the stories, so it is usually there when they are. The
-  // edition the dial is in: Actually Uplifting's newest issue at "Only uplifting", the full newsletter's
-  // anywhere else, switching as the dial moves
-  const latestIssue = useLatestNewsletterIssue(useUpliftingEdition() ? 'uplifting' : 'full')
 
   const issues = data?.issues ?? []
   const storiesByIssueBuckets = data?.storiesByIssue ?? {}
@@ -373,7 +365,7 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
           <LoadFailure title="The stories couldn't load" headingLevel={headingLevel} query={homepageQuery} className="py-12" />
         ) : showsStories ? (
           <>
-            <LatestIssueSlot issue={latestIssue} />
+            <NewsletterSlot />
             {sections
               .map(({ issue, mixed, stories }, idx) => {
                 const layout = LAYOUTS[idx % LAYOUTS.length]!
@@ -409,7 +401,7 @@ export function HomeStories({ headingLevel = 1 }: { headingLevel?: FeedHeadingLe
                 if (idx === 1) {
                   acc.push(<SupportBanner key="support-banner" />)
                 }
-                // Newsletter banner after the 3rd, well apart from this week's issue card above the
+                // Newsletter banner after the 3rd, well apart from the newsletter button above the
                 // 1st section, so the page doesn't ask to subscribe twice in a row
                 if (idx === 2) {
                   acc.push(<NewsletterBanner key="newsletter-banner" />)

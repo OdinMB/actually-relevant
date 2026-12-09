@@ -35,6 +35,13 @@ describe('stripLayout', () => {
     expect(markShown).toBe(true)
   })
 
+  it('says whether the marked story is the newest, so the strip can leave out its legend', () => {
+    expect(stripLayout(activityAt(NOW, [30, 20, 10]), { now: NOW, markDate: daysBefore(NOW, 10) }).markIsLatest).toBe(true)
+    const older = stripLayout(activityAt(NOW, [30, 20, 10]), { now: NOW, markDate: daysBefore(NOW, 20) })
+    expect([older.markShown, older.markIsLatest]).toEqual([true, false])
+    expect(stripLayout(activityAt(NOW, [10]), { now: NOW }).markIsLatest).toBe(false)
+  })
+
   it('says when the marked story falls outside the window, or is not among the stories', () => {
     expect(stripLayout(activityAt(NOW, [10], { earlier: 1 }), { now: NOW, markDate: daysBefore(NOW, 300) }).markShown).toBe(false)
     expect(stripLayout(activityAt(NOW, [10]), { now: NOW, markDate: daysBefore(NOW, 11) }).markShown).toBe(false)

@@ -133,6 +133,19 @@ describe('OngoingTimeline', () => {
     expect(strip).toHaveTextContent(/^\+3 before \w{3}● This storyNow$/)
   })
 
+  it('rings this story without the "This story" legend when it is the newest, the strip\'s last dot', () => {
+    const now = new Date()
+    const activity = activityAt(now, [2, 9, 40], { earlier: 3 })
+    render(
+      <MemoryRouter>
+        <OngoingTimeline timeline={timeline} accent="#e11d48" activity={activity} markDate={daysBefore(now, 2)} />
+      </MemoryRouter>,
+    )
+    const strip = screen.getByTestId('activity-strip')
+    expect(strip.querySelectorAll('[data-mark]')).toHaveLength(1)
+    expect(strip).toHaveTextContent(/^\+3 before \w{3}Now$/)
+  })
+
   it('shows no strip without the activity', () => {
     renderBox()
     expect(screen.queryByTestId('activity-strip')).toBeNull()

@@ -1,19 +1,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { PaginatedResponse, PublicNewsletterIssueSummary } from '@shared/types'
 import HomePage from './HomePage'
 import { aiMarkers, makeStory, announcedText } from '../test/stories'
 import { homepageDev, oldHomepageDev } from '../test/overviews'
 import { focusRingProblems } from '../test/classes'
 import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
 
-const mockApi = vi.hoisted(() => ({ newsletterArchive: vi.fn() }))
+// The page asks the public API for nothing beyond the mocked homepage data
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
-  publicApi: mockApi,
+  publicApi: {},
 }))
 
 const hero = makeStory({
@@ -68,24 +67,12 @@ vi.mock('../components/SubscribeProvider', () => ({
 }))
 
 const NOW = new Date('2026-10-25T09:00:00Z')
-const DAY_MS = 24 * 60 * 60 * 1000
-
-function archive(...issues: { slug: string; title: string; daysAgo: number; storyCount: number }[]): PaginatedResponse<PublicNewsletterIssueSummary> {
-  return {
-    data: issues.map(({ daysAgo, ...rest }) => ({ ...rest, edition: 'full', publishedAt: new Date(NOW.getTime() - daysAgo * DAY_MS).toISOString() })),
-    total: issues.length,
-    page: 1,
-    pageSize: 20,
-    totalPages: issues.length > 0 ? 1 : 0,
-  }
-}
 
 let queryClient: QueryClient
 
 beforeEach(() => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  mockApi.newsletterArchive.mockReset().mockResolvedValue(archive())
   openSubscribe.mockReset()
   heroReasons.current = null
   heroExtra.current = {}
@@ -127,118 +114,23 @@ function renderHome(path = '/', withDial = false) {
   )
 }
 
-/** Waits until the archive request has answered or failed. */
-async function archiveSettled() {
-  await waitFor(() => expect(['success', 'error']).toContain(queryClient.getQueryState(['public-newsletter-archive', 1, 'full'])?.status))
-}
-
-describe('HomePage newsletter card', () => {
-  const newsletterLinks = () => screen.queryAllByRole('link').filter(link => link.getAttribute('href')?.startsWith('/newsletter'))
-
-  it("leads to the latest issue's web edition in one link, named by its visible text", async () => {
-    mockApi.newsletterArchive.mockResolvedValue(
-      archive(
-        { slug: 'week-43-2026', title: 'Week 43, 2026', daysAgo: 1, storyCount: 6 },
-        { slug: 'week-42-2026', title: 'Week 42, 2026', daysAgo: 8, storyCount: 5 },
-      ),
-    )
+describe('HomePage newsletter button', () => {
+  it('puts one "Get the newsletter" button under the hero, before the first section, and it opens the signup dialog', async () => {
     renderHome()
 
-    const card = await screen.findByRole('link', { name: 'This week’s newsletter Week 43, 2026 · 6 stories' })
-    expect(card).toHaveAttribute('href', '/newsletter/week-43-2026')
-    expect(newsletterLinks()).toEqual([card])
-    expect(focusRingProblems(card)).toEqual([])
-  })
-
-  it('opens the signup dialog from "Get it by email" beside the issue, on phones as on wider screens', async () => {
-    mockApi.newsletterArchive.mockResolvedValue(archive({ slug: 'week-43-2026', title: 'Week 43, 2026', daysAgo: 1, storyCount: 6 }))
-    renderHome()
-
-    const card = await screen.findByRole('link', { name: /^This week’s newsletter/ })
-    const signup = screen.getByRole('button', { name: 'Get it by email' })
-    // Inside the card, after the link to the issue
-    expect(screen.getByTestId('latest-issue-slot')).toContainElement(signup)
-    expect(card.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // Nothing hides it below a breakpoint (jsdom applies no media queries, so the classes stand in)
-    for (let el: HTMLElement | null = signup; el && el !== screen.getByTestId('latest-issue-slot'); el = el.parentElement) {
-      expect(el.className).not.toMatch(/(^|\s)hidden(\s|$)/)
-    }
+    const slot = await screen.findByTestId('newsletter-slot')
+    const signup = within(slot).getByRole('button', { name: 'Get the newsletter' })
+    expect(within(slot).queryAllByRole('link')).toEqual([])
+    const heroHeading = screen.getByRole('heading', { level: 1, name: 'Hero headline' })
+    const firstSection = screen.getByRole('heading', { level: 2, name: 'Human Development' }).closest('section')!
+    expect(heroHeading.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(slot.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The slot takes the place of the first section's top margin (jsdom can't measure, so the classes stand in)
+    expect(firstSection).not.toHaveClass('mt-14')
     expect(focusRingProblems(signup)).toEqual([])
 
     signup.click()
     expect(openSubscribe).toHaveBeenCalledTimes(1)
-  })
-
-  it('calls an issue a week old or older the latest, not this week’s', async () => {
-    mockApi.newsletterArchive.mockResolvedValue(archive({ slug: 'week-40-2026', title: 'Week 40, 2026', daysAgo: 20, storyCount: 1 }))
-    renderHome()
-
-    expect(await screen.findByRole('link', { name: 'Latest newsletter Week 40, 2026 · 1 story' })).toHaveAttribute('href', '/newsletter/week-40-2026')
-  })
-
-  it('asks for the full newsletter’s newest issue on the main site, and for the newest Actually Uplifting issue inside that edition', async () => {
-    mockApi.newsletterArchive.mockResolvedValue(archive({ slug: 'week-43-2026', title: 'Week 43, 2026', daysAgo: 1, storyCount: 4 }))
-    const { unmount } = renderHome()
-    await screen.findByRole('link', { name: /^This week’s newsletter/ })
-    expect(mockApi.newsletterArchive).toHaveBeenLastCalledWith(1, 'full')
-    unmount()
-
-    // (This file's stories are all calm, so the edition shows no section to put the card above)
-    renderHome('/?mix=uplifting')
-    await waitFor(() => expect(mockApi.newsletterArchive).toHaveBeenLastCalledWith(1, 'uplifting'))
-  })
-
-  it('switches edition as the dial moves into Actually Uplifting and back out, without a reload', async () => {
-    mockApi.newsletterArchive.mockImplementation((_page: number, edition: string) =>
-      Promise.resolve(
-        edition === 'uplifting'
-          ? archive({ slug: 'actually-uplifting-week-43-2026', title: 'Uplifting week 43', daysAgo: 1, storyCount: 3 })
-          : archive({ slug: 'week-43-2026', title: 'Week 43, 2026', daysAgo: 1, storyCount: 10 }),
-      ),
-    )
-    renderHome('/', true)
-    expect(await screen.findByRole('link', { name: /^This week’s newsletter Week 43, 2026/ })).toHaveAttribute('href', '/newsletter/week-43-2026')
-
-    await act(async () => screen.getByRole('button', { name: 'Dial to 100' }).click())
-    await waitFor(() => expect(mockApi.newsletterArchive).toHaveBeenLastCalledWith(1, 'uplifting'))
-
-    await act(async () => screen.getByRole('button', { name: 'Dial to 75' }).click())
-    expect(await screen.findByRole('link', { name: /^This week’s newsletter Week 43, 2026/ })).toHaveAttribute('href', '/newsletter/week-43-2026')
-    expect(screen.queryByRole('link', { name: /Uplifting week 43/ })).toBeNull()
-  })
-
-  it.each([
-    ['no issue is published', () => mockApi.newsletterArchive.mockResolvedValue(archive())],
-    ['the archive fails to load', () => mockApi.newsletterArchive.mockRejectedValue(new Error('Network error'))],
-  ])('is not shown when %s, and says nothing about it', async (_, arrange) => {
-    arrange()
-    renderHome()
-    await archiveSettled()
-
-    expect(newsletterLinks()).toEqual([])
-    expect(screen.queryByText(/newsletter Week/)).toBeNull()
-    expect(screen.getByTestId('latest-issue-slot')).toBeEmptyDOMElement()
-  })
-
-  it('arrives into a place kept for it above the first section, so it moves nothing already shown', async () => {
-    let answer!: (value: PaginatedResponse<PublicNewsletterIssueSummary>) => void
-    mockApi.newsletterArchive.mockReturnValue(new Promise(resolve => (answer = resolve)))
-    renderHome()
-
-    const slot = screen.getByTestId('latest-issue-slot')
-    const firstSection = screen.getByRole('heading', { level: 2, name: 'Human Development' }).closest('section')!
-    expect(slot).toBeEmptyDOMElement()
-    expect(slot.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-
-    await act(async () => answer(archive({ slug: 'week-43-2026', title: 'Week 43, 2026', daysAgo: 1, storyCount: 6 })))
-
-    const card = await screen.findByRole('link', { name: /^This week’s newsletter/ })
-    expect(screen.getByTestId('latest-issue-slot')).toBe(slot)
-    expect(slot).toContainElement(card)
-    // The slot takes the place of the first section's top margin (jsdom can't measure, so the classes stand in)
-    // On phones the card's two rows (the link, then "Get it by email") are 115px; the slot keeps 136
-    expect(slot).toHaveClass('min-h-[8.5rem]', 'md:min-h-28')
-    expect(firstSection).not.toHaveClass('mt-14')
   })
 })
 
