@@ -20,7 +20,7 @@ import { runCleanupOldStories } from './cleanupOldStories.js'
 import { runSendQueuedConfirmations } from './sendQueuedConfirmations.js'
 import { runChain } from './chains.js'
 import { JOB_NAMES } from './jobNames.js'
-import { publishPushBundle } from '../services/noticePushBundle.js'
+import { publishPushDigest } from '../services/noticePushDigest.js'
 
 export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   // Chains run their steps in order (chains.ts); the steps below them have no schedule of their own
@@ -60,8 +60,8 @@ export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   publish_uplifting_podcast: () => runPublishUpliftingPodcast(),
   poll_plunk_activity: () => runPollPlunkActivity(),
   send_queued_confirmations: runSendQueuedConfirmations,
-  // Hourly: republishes the day's push bundle when something joined it (services/noticePushBundle.ts)
-  publish_push_bundle: () => publishPushBundle().then(() => {}),
+  // Monday morning: publishes the push digest of each ended week, once (services/noticePushDigest.ts)
+  publish_push_digest: () => publishPushDigest().then(() => {}),
   cleanup_old_stories: async () => {
     await runCleanupOldStories()
   },

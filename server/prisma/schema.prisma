@@ -1505,7 +1505,7 @@ model NoticePushSetting {
   @@map("notice_push_settings")
 }
 
-/// Pushes per UTC day, for the daily cap (services/noticePushDays.ts), that day's last failed publish (a short reason, never error text), and its bundle. Rows older than 30 days are pruned
+/// Pushes per UTC day, for the daily cap (services/noticePushDays.ts), and that day's last failed publish (a short reason, never error text). Rows older than 30 days are pruned
 model NoticePushDay {
   day           DateTime  @id @db.Date
   /// Pushes: at most the cap, plus those at priority 3 and above, which the cap never turns away
@@ -1519,15 +1519,22 @@ model NoticePushDay {
   pauseSent     Boolean   @default(false) @map("pause_sent")
   lastFailureAt DateTime? @map("last_failure_at")
   lastFailure   String?   @map("last_failure")
-  /// The day's bundled notices, counted by kind and code-defined name (`{ "<kind>": { "<name or ''>": <count> } }`)
-  bundle            Json      @default("{}")
-  /// The highest priority among them, the bundle's own
-  bundlePriority    Int       @default(0) @map("bundle_priority")
-  /// When a notice last joined the bundle, and when it was last claimed for publishing (database clock, microseconds)
-  bundleChangedAt   DateTime? @map("bundle_changed_at") @db.Timestamp(6)
-  bundlePublishedAt DateTime? @map("bundle_published_at") @db.Timestamp(6)
 
   @@map("notice_push_days")
+}
+
+/// The weekly push digest (services/noticePushWeeks.ts): one row per ISO week (UTC, Monday to Sunday) a bundled notice joined. Weeks before the current one and the 7 before it are pruned
+model NoticePushWeek {
+  /// The week's Monday (UTC)
+  week        DateTime  @id @db.Date
+  /// The week's bundled notices, counted by kind and code-defined name (`{ "<kind>": { "<name or ''>": <count> } }`)
+  bundle      Json      @default("{}")
+  /// The highest priority among them, the digest's own
+  priority    Int       @default(0)
+  /// When the week's digest was claimed for its one publish (database clock, microseconds); null until the week has ended and gone out
+  publishedAt DateTime? @map("published_at") @db.Timestamp(6)
+
+  @@map("notice_push_weeks")
 }
 
 /// Each good-news threshold a kind reached (services/noticeGoodNews.ts): its early pings and milestones, each claimed once under the key

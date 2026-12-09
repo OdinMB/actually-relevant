@@ -1,7 +1,8 @@
 /**
  * Whether and how an owner alert goes out as a push (`.context/admin-notices.md`, "Push"), the third
- * step of `notify()`: the decision (the kind's setting, good news, the bundle, the claim on the
- * notice, the noise rule, a slot under the daily cap in `noticePushDays.ts`), then the ntfy publish.
+ * step of `notify()`: the decision (the kind's setting, good news, the weekly digest in
+ * `noticePushWeeks.ts`, the claim on the notice, the noise rule, a slot under the daily cap in
+ * `noticePushDays.ts`), then the ntfy publish.
  * Also the settings page's status and the test push.
  *
  * A push says only its kind's catalog template (`lib/noticeKinds.ts`, `pushTextOf`): the notice's own
@@ -9,8 +10,8 @@
  *
  * Never throws and never waits long (`lib/ntfy.ts` bounds the publish), so `notify()` keeps its
  * contract. A database error falls back on the setting last read, an unclaimed push and an in-process
- * count, so an alert raised while the database is down still reaches the owner, unless its kind is
- * bundled. A crash's decision has a deadline (`pushDeadline`), so a hanging database cannot hold its
+ * count, so an alert raised while the database is down still reaches the owner, unless its kind goes
+ * in the weekly digest. A crash's decision has a deadline (`pushDeadline`), so a hanging database cannot hold its
  * push past it either.
  */
 import { config } from '../config.js'
@@ -32,7 +33,8 @@ import { BadRequestError } from '../utils/errors.js'
 import { claimNoticePush, releaseNoticePush, type NoticeInput, type PushClaim } from './adminNotices.js'
 import { claimGoodNews } from './noticeGoodNews.js'
 import { cachedPushSettingFor, pushSettingFor } from './noticePushSettings.js'
-import { addToBundle, claimPushPause, readPushDay, recordPushFailure, takePushSlot } from './noticePushDays.js'
+import { claimPushPause, readPushDay, recordPushFailure, takePushSlot } from './noticePushDays.js'
+import { addToDigest } from './noticePushWeeks.js'
 
 const log = createLogger('notice-push')
 
@@ -117,8 +119,8 @@ export async function pauseInstead(now: Date, kind: string): Promise<NtfyPush | 
   return null
 }
 
-/** The fill's name, the bundle's split key (`''` without one). */
-function bundleName(fill: PushFill | undefined): string {
+/** The fill's name, the weekly digest's split key (`''` without one). */
+function digestName(fill: PushFill | undefined): string {
   const name = fill?.name
   return typeof name === 'string' ? name : ''
 }
@@ -147,8 +149,8 @@ const noticePush = (input: NoticeInput, setting: PushSetting): NtfyPush => ({
 /**
  * The push decision. The push to publish (the notice's template, a good-news ping, or the day's one
  * pause message), or null for none. An early ping or a milestone pushes at once at `QUIET_PRIORITY`
- * under its kind's caps, or joins the bundle when they turn it away; a bundled kind joins the day's
- * bundle and pushes nothing itself; anything else is claimed (the noise rule) and takes a slot. Past
+ * under its kind's caps, or joins the weekly digest when they turn it away; a bundled kind joins the
+ * week's digest and pushes nothing itself; anything else is claimed (the noise rule) and takes a slot. Past
  * the daily cap only pushes at 3 and above get one; the first other push turned away gives its claim
  * back and returns the pause message. A kind with its own smaller cap (`kindDailyCaps`) also stops there.
  */
@@ -162,11 +164,11 @@ async function decide(input: NoticeInput, noticeId: string | null, now: Date): P
 
   if (ping) {
     if (await takePushSlot(now, { exempt: false, kind })) return { ...ping, priority: QUIET_PRIORITY, goodNews: true, link: input.link }
-    await addToBundle(now, kind, bundleName(fill), setting.priority)
+    await addToDigest(now, kind, digestName(fill), setting.priority)
     return pauseInstead(now, kind)
   }
   if (setting.delivery === 'bundled') {
-    await addToBundle(now, kind, bundleName(fill), setting.priority)
+    await addToDigest(now, kind, digestName(fill), setting.priority)
     return null
   }
 
@@ -179,7 +181,7 @@ async function decide(input: NoticeInput, noticeId: string | null, now: Date): P
 
 /**
  * The push when the decision missed its deadline: the notice by the setting last read, without waiting
- * for the claim or the cap. A bundled kind pushes nothing (the bundle needs the database), and so does
+ * for the claim or the cap. A bundled kind pushes nothing (the digest needs the database), and so does
  * a good-news kind, whose thresholds cannot be claimed, unless the owner set it to push now.
  */
 function pushWithoutDatabase(input: NoticeInput): NtfyPush | null {

@@ -179,7 +179,7 @@ describe('notice push settings', () => {
       expect(mockPrisma.noticePushSetting.upsert).not.toHaveBeenCalled()
     })
 
-    it('refuses the bundle for a kind above the silent priority, and stores nothing', async () => {
+    it('refuses the weekly digest for a kind above the silent priority, and stores nothing', async () => {
       await expect(updatePushSetting(PRIVATE_KIND, { enabled: true, priority: 3, delivery: 'bundled' }, 'user-1')).rejects.toBeInstanceOf(BadRequestError)
       expect(mockPrisma.noticePushSetting.upsert).not.toHaveBeenCalled()
     })

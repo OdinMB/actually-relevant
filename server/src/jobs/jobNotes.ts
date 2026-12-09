@@ -240,9 +240,10 @@ export const NOTES: Readonly<Record<string, () => string>> = {
   send_queued_confirmations: () =>
     `Sends the confirmation emails of signups that had to wait for the hourly limit, oldest first, keeping to ${config.subscribe.globalHourlyMax} emails in any hour together with direct signups. ` +
     `Only this job sends them, so keep it enabled. A signup still waiting after ${count(config.subscribe.confirmTokenExpiryHours, 'hour')} is dropped with a notice, and nothing is sent while signups are switched off.`,
-  publish_push_bundle: () =>
-    "Republishes today's push bundle (and yesterday's, for what came in just before midnight UTC) when a notice joined it since its last publish, as one notification your phone updates in place. " +
-    `Each republish counts toward the ${count(config.notices.push.dailyCap, 'push', 'pushes')} a day. It does nothing while push is not configured; switched off, bundled notices are only counted.`,
+  publish_push_digest: () =>
+    'Publishes the weekly push digest once a week has ended (UTC, Monday to Sunday): one notification counting the notices set to the weekly digest. A week without any sends nothing. ' +
+    `It counts toward that day's ${count(config.notices.push.dailyCap, 'push', 'pushes')}; one the limit turns away waits for the next run, and after a missed Monday the next run sends every ended week still owed. ` +
+    'It does nothing while push is not configured; switched off, the notices are only counted.',
   cleanup_old_stories: () =>
     `Deletes rejected and trashed stories, and stories never fully analyzed, crawled more than ${count(config.storyRetention.maxAgeMonths, 'month')} ago. ` +
     'It keeps any that a social post, a newsletter, a podcast or a published story about the same event still uses, and counts every deleted story in the lifetime totals. ' +

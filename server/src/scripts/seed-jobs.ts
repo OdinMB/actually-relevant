@@ -185,11 +185,11 @@ async function main() {
       update: {},
       create: { jobName: 'send_queued_confirmations', cronExpression: '*/10 * * * *', enabled: false },
     }),
-    // Hourly: republishes the owner's daily push bundle when a notice joined it (services/noticePushBundle.ts)
+    // Monday 08:00 on Berlin's clock (jobs/jobTimeZones.ts): the owner's weekly push digest of each ended week (services/noticePushDigest.ts)
     prisma.jobRun.upsert({
-      where: { jobName: 'publish_push_bundle' },
+      where: { jobName: 'publish_push_digest' },
       update: {},
-      create: { jobName: 'publish_push_bundle', cronExpression: '50 * * * *', enabled: true },
+      create: { jobName: 'publish_push_digest', cronExpression: '0 8 * * 1', enabled: true },
     }),
     // Monthly story retention: roll up, then delete old unkept stories (.context/story-retention.md)
     prisma.jobRun.upsert({
@@ -199,7 +199,7 @@ async function main() {
     }),
   ])
 
-  console.log(`Seeded ${jobs.length} job runs (all disabled but research_stories and publish_push_bundle)`)
+  console.log(`Seeded ${jobs.length} job runs (all disabled but research_stories and publish_push_digest)`)
 }
 
 main()

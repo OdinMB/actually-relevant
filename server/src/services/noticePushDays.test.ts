@@ -11,7 +11,7 @@ vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 const mockLog = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }))
 vi.mock('../lib/logger.js', () => ({ createLogger: () => mockLog }))
 
-const { takePushSlot, claimPushPause, recordPushFailure, readPushDay, addToBundle, _resetPushMemory } = await import('./noticePushDays.js')
+const { takePushSlot, claimPushPause, recordPushFailure, readPushDay, _resetPushMemory } = await import('./noticePushDays.js')
 const { config } = await import('../config.js')
 
 const CAP = config.notices.push.dailyCap
@@ -108,14 +108,6 @@ describe('claimPushPause', () => {
     expect(await claimPushPause(NOW)).toBe(true)
     mockPrisma.$queryRaw.mockResolvedValueOnce([])
     expect(await claimPushPause(NOW)).toBe(false)
-  })
-})
-
-describe('addToBundle', () => {
-  it('resolves, with a warning, when the database cannot answer: the notice is lost', async () => {
-    mockPrisma.$transaction.mockRejectedValue(new Error('db down'))
-    await expect(addToBundle(NOW, 'plunk_bounce', '', 2)).resolves.toBeUndefined()
-    expect(mockLog.warn).toHaveBeenCalledWith(expect.objectContaining({ kind: 'plunk_bounce' }), expect.stringMatching(/bundle/))
   })
 })
 

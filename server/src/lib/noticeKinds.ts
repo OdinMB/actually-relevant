@@ -20,12 +20,12 @@ import type { NoticeSource } from '../services/adminNotices.js'
 /** ntfy's priorities: 1 min, 2 low, 3 default, 4 high, 5 urgent (never used here: `MAX_PRIORITY`). Only 3 and above make a sound. */
 export type PushPriority = 1 | 2 | 3 | 4 | 5
 
-/** One by one as it happens, or counted in the day's one bundle notification. */
+/** One by one as it happens, or counted in the week's one digest notification (`bundled`). */
 export type PushDelivery = 'now' | 'bundled'
 
 export const PUSH_DELIVERIES = ['now', 'bundled'] as const satisfies readonly PushDelivery[]
 
-/** The highest priority a bundled kind, a kind the public can raise, and every early ping and milestone push at. */
+/** The highest priority a bundled kind (the weekly digest), a kind the public can raise, and every early ping and milestone push at. */
 export const QUIET_PRIORITY = 2
 
 export interface PushSetting {
@@ -34,7 +34,7 @@ export interface PushSetting {
   delivery: PushDelivery
 }
 
-/** A name from a fixed list in the code: a push may print it, and the bundle splits a kind's count by it. */
+/** A name from a fixed list in the code: a push may print it, and the weekly digest splits a kind's count by it. */
 export type PushName = JobName | NewsletterEdition | PodcastEdition | FeedbackCategory | SpendScope
 
 /** Who raised a good-news event: a reader, or one of our own accounts (left out of every count). */
@@ -72,7 +72,7 @@ const fixed = (title: string, message: string) => (): PushText => ({ title, mess
 
 const EDITION_LABELS: Record<NewsletterEdition | PodcastEdition, string> = { full: 'Actually Relevant', uplifting: 'Actually Uplifting' }
 
-/** Every name a push may print, with its label; the bundle reads its stored names back through it. */
+/** Every name a push may print, with its label; the weekly digest reads its stored names back through it. */
 const NAME_LABELS: ReadonlyMap<string, string> = new Map([
   ...JOB_NAMES.map(job => [job, jobDisplayName(job)] as const),
   ...Object.entries(EDITION_LABELS),
@@ -80,7 +80,7 @@ const NAME_LABELS: ReadonlyMap<string, string> = new Map([
   ...[ALL_SPEND, EDITOR_RESEARCH].map(scope => [scope, spendScopeName(scope)] as const),
 ])
 
-/** The label of a code-defined name; null for a string that is none (a bundle key stored before a rename). */
+/** The label of a code-defined name; null for a string that is none (a digest key stored before a rename). */
 export function pushNameLabel(name: string): string | null {
   return NAME_LABELS.get(name) ?? null
 }
@@ -112,7 +112,7 @@ interface NoticeKindEntry {
   /** A public request (a signup, a confirmation, a footer link, the feedback form) can raise it: never above `QUIET_PRIORITY`. */
   public?: true
   goodNews?: GoodNews
-  /** The push's title and message; the only text a push or the bundle ever carries for this kind. */
+  /** The push's title and message; the only text a push or the weekly digest ever carries for this kind. */
   push: (fill: never) => PushText
 }
 
@@ -224,7 +224,7 @@ export const NOTICE_KINDS = {
     label: 'Research update failed',
     description: 'Research found a published story out of date and its rewrite failed the checks; the article is unchanged.',
     priority: 2,
-    // One per story, several a run: counted in the bundle unless set to "now"
+    // One per story, several a run: counted in the weekly digest unless set to "now"
     delivery: 'bundled',
     push: fixed('Research update failed', "A story's rewrite failed its checks; the article is unchanged."),
   },
@@ -425,7 +425,7 @@ export const NOTICE_KINDS = {
     label: 'Permanent bounce',
     description: 'An email bounced permanently.',
     priority: 2,
-    // Each bounce is its own notice, and one send can bring several: counted in the bundle unless set to "now"
+    // Each bounce is its own notice, and one send can bring several: counted in the weekly digest unless set to "now"
     delivery: 'bundled',
     push: fixed('Permanent bounce', 'An email bounced permanently.'),
   },
@@ -453,7 +453,7 @@ export const NOTICE_KINDS = {
 
 export type NoticeKind = keyof typeof NOTICE_KINDS
 
-/** The kinds in catalog order, which is the settings page's and the bundle's order. */
+/** The kinds in catalog order, which is the settings page's and the weekly digest's order. */
 export const NOTICE_KIND_IDS = Object.keys(NOTICE_KINDS) as NoticeKind[]
 
 export function isNoticeKind(value: unknown): value is NoticeKind {
@@ -473,7 +473,7 @@ interface AnyTemplate {
   push(fill: PushFill): PushText
 }
 
-/** A notice's push text: its kind's template over its fill. The only text a push or the bundle carries. */
+/** A notice's push text: its kind's template over its fill. The only text a push or the weekly digest carries. */
 export function pushTextOf(kind: NoticeKind, fill: PushFill | undefined): PushText {
   const entry: AnyTemplate = NOTICE_KINDS[kind]
   return entry.push(fill ?? {})

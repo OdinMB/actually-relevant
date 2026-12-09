@@ -119,18 +119,18 @@ describe('NoticePushPage', () => {
     await waitFor(() => expect(mockApi.noticePush.updateKind).toHaveBeenCalledWith('podcast_ready', { enabled: false, priority: 5, delivery: 'now' }))
   })
 
-  it('moves a kind into the daily bundle with its on/off and priority kept', async () => {
+  it('moves a kind into the weekly digest with its on/off and priority kept', async () => {
     renderPage()
     await screen.findByText('Episode ready')
     fireEvent.change(screen.getByRole('combobox', { name: 'Delivery for Episode ready' }), { target: { value: 'bundled' } })
     await waitFor(() => expect(mockApi.noticePush.updateKind).toHaveBeenCalledWith('podcast_ready', { enabled: false, priority: 2, delivery: 'bundled' }))
   })
 
-  it('offers the daily bundle only at priority 2 and below', async () => {
+  it('offers the weekly digest only at priority 2 and below', async () => {
     renderPage()
     await screen.findByText('Job failed')
-    expect(optionsOf(screen.getByRole('combobox', { name: 'Delivery for Job failed' }))).toEqual({ Now: false, 'Daily bundle': true })
-    expect(optionsOf(screen.getByRole('combobox', { name: 'Delivery for Episode ready' }))).toEqual({ Now: false, 'Daily bundle': false })
+    expect(optionsOf(screen.getByRole('combobox', { name: 'Delivery for Job failed' }))).toEqual({ Now: false, 'Weekly digest': true })
+    expect(optionsOf(screen.getByRole('combobox', { name: 'Delivery for Episode ready' }))).toEqual({ Now: false, 'Weekly digest': false })
   })
 
   it('offers no priority above 2 while a kind is bundled', async () => {

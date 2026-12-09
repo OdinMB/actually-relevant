@@ -1045,7 +1045,7 @@ export const config = {
     },
     /**
      * Push to the owner's phone and desktop through ntfy (services/noticePush.ts). Off without a
-     * topic; which kinds push, how loudly and whether one by one or in the daily bundle, is set per
+     * topic; which kinds push, how loudly and whether one by one or in the weekly digest, is set per
      * kind in the admin, not here.
      */
     push: {
@@ -1063,11 +1063,16 @@ export const config = {
         return process.env.NTFY_TOKEN || ''
       },
       /**
-       * Pushes per UTC day, each republish of the bundle included; past it one push says "paused
-       * until tomorrow" and the rest are skipped. Pushes at priority 3 and above count but are never
+       * Pushes per UTC day, the weekly digest included; past it one push says "paused until
+       * tomorrow" and the rest are skipped. Pushes at priority 3 and above count but are never
        * turned away.
        */
       dailyCap: 50,
+      /**
+       * publish_push_digest runs on this zone's clock (Monday 08:00), so it follows summer and winter
+       * time; the weeks it publishes are UTC weeks, Monday to Sunday (services/noticePushWeeks.ts).
+       */
+      digestTimeZone: 'Europe/Berlin',
       /**
        * Pushes per UTC day for the kinds the public can raise, within the cap, so a burst of feedback
        * or signups cannot use it up and silence the other alerts. A push turned away by its kind's cap

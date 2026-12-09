@@ -86,7 +86,7 @@ describe('publishNtfy', () => {
     expect(new Set(mockPost.mock.calls.map(c => (c[1] as { click: string }).click))).toEqual(new Set([`${config.clientUrl}/admin/notices`]))
   })
 
-  it('sends a sequence id only when given (the bundle)', async () => {
+  it('sends a sequence id only when given (the weekly digest)', async () => {
     await publishNtfy(push)
     expect(sentBody()).not.toHaveProperty('sequence_id')
 

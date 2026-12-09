@@ -18,7 +18,7 @@ export interface NtfyPush {
   link?: string | null
   /** An early ping or a milestone: tagged as good news. */
   goodNews?: boolean
-  /** Replaces the earlier notification with the same id in the apps (the day's bundle). */
+  /** Replaces the earlier notification with the same id in the apps (the weekly digest). */
   sequenceId?: string
 }
 

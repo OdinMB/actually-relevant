@@ -5,7 +5,7 @@
  *
  * Three rules hold whatever is stored: no kind pushes above `MAX_PRIORITY` (4), a kind the public
  * can raise never pushes above `QUIET_PRIORITY`, so a bot can never make the phone ring, and a kind
- * above it always pushes now, never bundled. A change that breaks one is refused; a row stored before
+ * above it always pushes now, never in the weekly digest. A change that breaks one is refused; a row stored before
  * the rules is read clamped.
  */
 import prisma from '../lib/prisma.js'
@@ -148,8 +148,8 @@ export interface PushSettingChange {
 
 /**
  * Override one kind's push. A kind outside the catalog is a NotFoundError; a priority above
- * `MAX_PRIORITY`, one above `QUIET_PRIORITY` for a kind the public can raise, or the bundle for a kind
- * above it, a BadRequestError.
+ * `MAX_PRIORITY`, one above `QUIET_PRIORITY` for a kind the public can raise, or the weekly digest for a
+ * kind above it, a BadRequestError.
  */
 export async function updatePushSetting(kind: string, value: PushSettingChange, userId: string): Promise<KindPushSetting> {
   if (!isNoticeKind(kind)) throw new NotFoundError('Unknown notice kind')
@@ -162,7 +162,7 @@ export async function updatePushSetting(kind: string, value: PushSettingChange, 
     )
   }
   if (delivery === 'bundled' && priority > QUIET_PRIORITY) {
-    throw new BadRequestError(`Only notices at priority ${QUIET_PRIORITY} or lower can go in the daily bundle.`)
+    throw new BadRequestError(`Only notices at priority ${QUIET_PRIORITY} or lower can go in the weekly digest.`)
   }
   const row: OverrideRow = await prisma.noticePushSetting.upsert({
     where: { kind },

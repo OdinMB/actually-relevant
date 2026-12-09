@@ -12,8 +12,11 @@ vi.mock('./adminNotices.js', async importOriginal => ({
   ...mockNotices,
 }))
 
-const mockDays = vi.hoisted(() => ({ takePushSlot: vi.fn(), claimPushPause: vi.fn(), recordPushFailure: vi.fn(), readPushDay: vi.fn(), addToBundle: vi.fn() }))
+const mockDays = vi.hoisted(() => ({ takePushSlot: vi.fn(), claimPushPause: vi.fn(), recordPushFailure: vi.fn(), readPushDay: vi.fn() }))
 vi.mock('./noticePushDays.js', () => mockDays)
+
+const mockWeeks = vi.hoisted(() => ({ addToDigest: vi.fn() }))
+vi.mock('./noticePushWeeks.js', () => mockWeeks)
 
 const mockGoodNews = vi.hoisted(() => ({ claimGoodNews: vi.fn() }))
 vi.mock('./noticeGoodNews.js', () => mockGoodNews)
@@ -96,7 +99,7 @@ beforeEach(() => {
   mockDays.takePushSlot.mockResolvedValue(true)
   mockDays.claimPushPause.mockResolvedValue(false)
   mockDays.recordPushFailure.mockResolvedValue(undefined)
-  mockDays.addToBundle.mockResolvedValue(undefined)
+  mockWeeks.addToDigest.mockResolvedValue(undefined)
   mockGoodNews.claimGoodNews.mockResolvedValue(null)
   mockPublish.mockResolvedValue({ ok: true })
 })
@@ -248,11 +251,11 @@ describe('pushNotice', () => {
   })
 
   describe('a bundled kind', () => {
-    it('joins the day’s bundle under its name at its priority, and publishes nothing on its own (no claim, no slot)', async () => {
+    it('joins the week’s digest under its name at its priority, and publishes nothing on its own (no claim, no slot)', async () => {
       mockSettings.pushSettingFor.mockResolvedValue(bundled(2))
       await pushNotice(bounce, 'n-1', { now: NOW })
       await pushNotice({ ...notice, kind: 'newsletter_sent', pushFill: { name: 'uplifting' } }, 'n-2', { now: NOW })
-      expect(mockDays.addToBundle.mock.calls).toEqual([
+      expect(mockWeeks.addToDigest.mock.calls).toEqual([
         [NOW, 'plunk_bounce', '', 2],
         [NOW, 'newsletter_sent', 'uplifting', 2],
       ])
@@ -284,7 +287,7 @@ describe('pushNotice', () => {
       expect(mockGoodNews.claimGoodNews).toHaveBeenCalledWith('reader_feedback')
       expect(mockDays.takePushSlot).toHaveBeenCalledWith(NOW, { exempt: false, kind: 'reader_feedback' })
       expect(mockPublish).toHaveBeenCalledWith(expect.objectContaining({ title: 'Reader feedback #3', priority: 2, goodNews: true }))
-      expect(mockDays.addToBundle).not.toHaveBeenCalled()
+      expect(mockWeeks.addToDigest).not.toHaveBeenCalled()
     })
 
     it('pings a milestone the same way', async () => {
@@ -294,20 +297,20 @@ describe('pushNotice', () => {
       expect(titles()).toEqual(['25 feedback messages from readers'])
     })
 
-    it('sends a ping the cap turns away to the bundle instead, and the pause rule', async () => {
+    it('sends a ping the cap turns away to the weekly digest instead, and the pause rule', async () => {
       mockSettings.pushSettingFor.mockResolvedValue(bundled(1))
       mockGoodNews.claimGoodNews.mockResolvedValue(7)
       mockDays.takePushSlot.mockResolvedValue(false)
       mockDays.claimPushPause.mockResolvedValueOnce(true)
       await pushNotice(feedback(), 'n-1', { now: NOW })
-      expect(mockDays.addToBundle).toHaveBeenCalledWith(NOW, 'reader_feedback', 'bug', 1)
+      expect(mockWeeks.addToDigest).toHaveBeenCalledWith(NOW, 'reader_feedback', 'bug', 1)
       expect(titles()).toEqual([PAUSED_TITLE])
     })
 
-    it('counts an event between thresholds in the bundle, by its setting', async () => {
+    it('counts an event between thresholds in the weekly digest, by its setting', async () => {
       mockSettings.pushSettingFor.mockResolvedValue(bundled(1))
       await pushNotice(feedback(), 'n-1', { now: NOW })
-      expect(mockDays.addToBundle).toHaveBeenCalledWith(NOW, 'reader_feedback', 'bug', 1)
+      expect(mockWeeks.addToDigest).toHaveBeenCalledWith(NOW, 'reader_feedback', 'bug', 1)
       expect(mockPublish).not.toHaveBeenCalled()
     })
 
@@ -316,7 +319,7 @@ describe('pushNotice', () => {
       mockGoodNews.claimGoodNews.mockResolvedValue(3)
       await pushNotice(feedback('staff'), 'n-1', { now: NOW })
       expect(mockGoodNews.claimGoodNews).not.toHaveBeenCalled()
-      expect(mockDays.addToBundle).not.toHaveBeenCalled()
+      expect(mockWeeks.addToDigest).not.toHaveBeenCalled()
       expect(mockPublish).not.toHaveBeenCalled()
     })
 
@@ -326,7 +329,7 @@ describe('pushNotice', () => {
       await pushNotice(feedback(), 'n-1', { now: NOW })
       expect(mockGoodNews.claimGoodNews).toHaveBeenCalledOnce()
       expect(mockDays.takePushSlot).not.toHaveBeenCalled()
-      expect(mockDays.addToBundle).not.toHaveBeenCalled()
+      expect(mockWeeks.addToDigest).not.toHaveBeenCalled()
       expect(mockPublish).not.toHaveBeenCalled()
     })
 
@@ -334,7 +337,7 @@ describe('pushNotice', () => {
       mockSettings.pushSettingFor.mockResolvedValue(bundled(1))
       mockGoodNews.claimGoodNews.mockRejectedValue(new Error('db down'))
       await pushNotice(feedback(), 'n-1', { now: NOW })
-      expect(mockDays.addToBundle).toHaveBeenCalledOnce()
+      expect(mockWeeks.addToDigest).toHaveBeenCalledOnce()
       expect(mockPublish).not.toHaveBeenCalled()
     })
   })

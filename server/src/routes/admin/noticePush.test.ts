@@ -140,7 +140,7 @@ describe('Admin notice push API', () => {
 
     it.each([
       ['a priority above 2 for a kind the public can raise', 'reader_feedback', { enabled: true, priority: 3 }],
-      ['the bundle for a kind above 2', 'job_failed', { enabled: true, priority: 3, delivery: 'bundled' }],
+      ['the weekly digest for a kind above 2', 'job_failed', { enabled: true, priority: 3, delivery: 'bundled' }],
       ['a delivery that is neither', 'job_failed', { enabled: true, priority: 2, delivery: 'later' }],
     ])('answers 400 for %s, and stores nothing', async (_label, kind, body) => {
       const res = await request(app).put(`/api/admin/notice-push/kinds/${kind}`).set(authHeader()).send(body)

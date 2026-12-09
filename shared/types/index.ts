@@ -77,7 +77,7 @@ export type JobName =
   | 'publish_uplifting_podcast'
   | 'poll_plunk_activity'
   | 'send_queued_confirmations'
-  | 'publish_push_bundle'
+  | 'publish_push_digest'
   | 'cleanup_old_stories'
 
 export type JobStatus = 'idle' | 'running' | 'failed'

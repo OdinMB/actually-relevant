@@ -8,6 +8,7 @@ import { PUBLISH_PODCAST_JOB, PUBLISH_UPLIFTING_PODCAST_JOB } from '../services/
 const JOB_TIME_ZONES: Readonly<Record<string, string>> = {
   [PUBLISH_PODCAST_JOB]: config.podcast.publishTimeZone,
   [PUBLISH_UPLIFTING_PODCAST_JOB]: config.podcast.publishTimeZone,
+  publish_push_digest: config.notices.push.digestTimeZone,
 }
 
 /** The IANA zone the job's cron expression is read in, or null for the server's own. */

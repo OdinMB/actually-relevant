@@ -24,11 +24,11 @@ const PRIORITIES: { value: PushPriority; label: string }[] = [
 
 const DELIVERIES: { value: PushDelivery; label: string }[] = [
   { value: 'now', label: 'Now' },
-  { value: 'bundled', label: 'Daily bundle' },
+  { value: 'bundled', label: 'Weekly digest' },
 ]
 
-/** The highest priority the daily bundle takes: the server refuses `bundled` above it, and the bundle above a bundled kind. */
-const BUNDLE_MAX_PRIORITY = 2
+/** The highest priority the weekly digest takes: the server refuses `bundled` above it, and a priority above it for a bundled kind. */
+const DIGEST_MAX_PRIORITY = 2
 
 function toPriority(value: string): PushPriority | null {
   return PRIORITIES.find(p => String(p.value) === value)?.value ?? null
@@ -40,9 +40,9 @@ function toDelivery(value: string): PushDelivery | null {
 
 /** Options the server would refuse are shown disabled: it stays the guard, a refused save shows the error toast. */
 const priorityRefused = (item: NoticePushKind, priority: PushPriority) =>
-  priority > item.maxPriority || (item.delivery === 'bundled' && priority > BUNDLE_MAX_PRIORITY)
+  priority > item.maxPriority || (item.delivery === 'bundled' && priority > DIGEST_MAX_PRIORITY)
 
-const deliveryRefused = (item: NoticePushKind, delivery: PushDelivery) => delivery === 'bundled' && item.priority > BUNDLE_MAX_PRIORITY
+const deliveryRefused = (item: NoticePushKind, delivery: PushDelivery) => delivery === 'bundled' && item.priority > DIGEST_MAX_PRIORITY
 
 /** Whether ntfy is set up, today's count against the cap, the last failure, and the test push. */
 function PushStatus({ data }: { data: NoticePushSettings }) {
@@ -101,7 +101,7 @@ function KindRow({ item }: { item: NoticePushKind }) {
       { kind: item.kind, enabled, priority, delivery },
       {
         onSuccess: () =>
-          toast('success', `${item.label}: ${enabled ? `push on, priority ${priority}${delivery === 'bundled' ? ', daily bundle' : ''}` : 'push off'}`),
+          toast('success', `${item.label}: ${enabled ? `push on, priority ${priority}${delivery === 'bundled' ? ', weekly digest' : ''}` : 'push off'}`),
         onError: () => toast('error', `${item.label}: the change could not be saved`),
       },
     )

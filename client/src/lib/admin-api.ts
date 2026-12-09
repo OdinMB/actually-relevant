@@ -100,7 +100,7 @@ export interface AdminNotice {
 /** ntfy's priorities: 1 min, 2 low, 3 default, 4 high, 5 urgent. */
 export type PushPriority = 1 | 2 | 3 | 4 | 5
 
-/** Pushed as it happens, or counted into the day's one bundle notification. */
+/** Pushed as it happens, or counted into the week's one digest notification (`bundled`). */
 export type PushDelivery = 'now' | 'bundled'
 
 /** One kind of notice on the push settings page: what it is and how it pushes (its override, or the default). */

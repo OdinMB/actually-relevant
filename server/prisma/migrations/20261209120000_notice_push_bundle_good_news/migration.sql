@@ -1,20 +1,25 @@
 -- Owner push in line with the add-ntfy skill (.context/admin-notices.md, "Push"): a per-kind
--- delivery switch (now, or the day's one bundle), the day's bundle on the push day ledger, the
--- good-news thresholds each kind reached, and the hourly job that publishes the bundle, on from the
--- deploy, and the old page's unchosen priorities reset to the new defaults. Nothing is dropped. Written in the shape db:migrate:create gives, without its
+-- delivery switch (now, or the week's one digest), the weekly digest's ledger, the good-news
+-- thresholds each kind reached, and the Monday job that publishes the digest of each ended week, on
+-- from the deploy, and the old page's unchosen priorities reset to the new defaults. Nothing is
+-- dropped. Written in the shape db:migrate:create gives, without its
 -- `DROP INDEX "story_embeddings_embedding_idx"`; the CHECK and the job row added by hand.
 
 -- AlterTable
 ALTER TABLE "notice_push_settings" ADD COLUMN     "delivery" TEXT;
 
--- One by one, or in the day's bundle; null is the kind's default
+-- One by one, or in the week's digest; null is the kind's default
 ALTER TABLE "notice_push_settings" ADD CONSTRAINT "notice_push_settings_delivery_check" CHECK ("delivery" IN ('now', 'bundled'));
 
--- AlterTable
-ALTER TABLE "notice_push_days" ADD COLUMN     "bundle" JSONB NOT NULL DEFAULT '{}',
-ADD COLUMN     "bundle_changed_at" TIMESTAMP(6),
-ADD COLUMN     "bundle_priority" INTEGER NOT NULL DEFAULT 0,
-ADD COLUMN     "bundle_published_at" TIMESTAMP(6);
+-- CreateTable
+CREATE TABLE "notice_push_weeks" (
+    "week" DATE NOT NULL,
+    "bundle" JSONB NOT NULL DEFAULT '{}',
+    "priority" INTEGER NOT NULL DEFAULT 0,
+    "published_at" TIMESTAMP(6),
+
+    CONSTRAINT "notice_push_weeks_pkey" PRIMARY KEY ("week")
+);
 
 -- CreateTable
 CREATE TABLE "notice_push_milestones" (
@@ -44,7 +49,8 @@ UPDATE "notice_push_settings" SET "priority" = 1 WHERE "priority" = 2 AND "kind"
 
 UPDATE "notice_push_settings" SET "priority" = 4 WHERE "priority" = 5;
 
--- The hourly bundle publish (services/noticePushBundle.ts), seeded enabled
+-- The weekly digest's publish (services/noticePushDigest.ts), Monday 08:00 on Berlin's clock
+-- (jobs/jobTimeZones.ts), seeded enabled
 INSERT INTO "job_runs" ("id", "job_name", "enabled", "cron_expression", "created_at", "updated_at")
-VALUES (gen_random_uuid(), 'publish_push_bundle', true, '50 * * * *', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+VALUES (gen_random_uuid(), 'publish_push_digest', true, '0 8 * * 1', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT DO NOTHING;
