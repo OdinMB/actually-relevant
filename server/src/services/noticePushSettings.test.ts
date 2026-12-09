@@ -6,12 +6,12 @@ const mockPrisma = vi.hoisted(() => ({
 vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 
 const { listPushSettings, pushSettingFor, cachedPushSettingFor, updatePushSetting, _resetPushSettingsCache } = await import('./noticePushSettings.js')
-const { NOTICE_KIND_IDS, QUIET_PRIORITY, isPublicKind, kindDefault } = await import('../lib/noticeKinds.js')
+const { MAX_PRIORITY, NOTICE_KIND_IDS, QUIET_PRIORITY, isPublicKind, kindDefault } = await import('../lib/noticeKinds.js')
 const { BadRequestError, NotFoundError } = await import('../utils/errors.js')
 
 const UPDATED_AT = new Date('2026-12-06T10:00:00Z')
 const override = { kind: 'job_failed', enabled: false, priority: 2, delivery: null, updatedAt: UPDATED_AT, updatedBy: { name: 'Odin' } }
-const crashOff = { kind: 'process_crash', enabled: false, priority: 5, delivery: null, updatedAt: UPDATED_AT, updatedBy: { name: 'Odin' } }
+const crashOff = { kind: 'process_crash', enabled: false, priority: 3, delivery: null, updatedAt: UPDATED_AT, updatedBy: { name: 'Odin' } }
 const row = (kind: string, priority: number, delivery: string | null) => ({ kind, enabled: true, priority, delivery, updatedAt: UPDATED_AT, updatedBy: null })
 
 const PUBLIC_KIND = NOTICE_KIND_IDS.find(isPublicKind)!
@@ -45,6 +45,11 @@ describe('notice push settings', () => {
       expect(await pushSettingFor(PUBLIC_KIND)).toMatchObject({ priority: QUIET_PRIORITY })
     })
 
+    it('reads a priority stored at 5 as 4: nothing pushes at 5 on this side project', async () => {
+      mockPrisma.noticePushSetting.findMany.mockResolvedValue([row('process_crash', 5, null)])
+      expect(await pushSettingFor('process_crash')).toEqual({ enabled: true, priority: 4, delivery: 'now' })
+    })
+
     it('lets a database error through, for the caller to fall back', async () => {
       mockPrisma.noticePushSetting.findMany.mockRejectedValue(new Error('db down'))
       await expect(pushSettingFor('job_failed')).rejects.toThrow('db down')
@@ -60,7 +65,7 @@ describe('notice push settings', () => {
     it('follows the overrides of every kind as the last read found them', async () => {
       mockPrisma.noticePushSetting.findMany.mockResolvedValue([override, crashOff])
       await pushSettingFor('job_failed')
-      expect(cachedPushSettingFor('process_crash')).toEqual({ enabled: false, priority: 5, delivery: 'now' })
+      expect(cachedPushSettingFor('process_crash')).toEqual({ enabled: false, priority: 3, delivery: 'now' })
 
       // A later read without the row puts the default back
       mockPrisma.noticePushSetting.findMany.mockResolvedValue([])
@@ -78,8 +83,8 @@ describe('notice push settings', () => {
 
     it('takes an update made in this process, even before any read', async () => {
       mockPrisma.noticePushSetting.upsert.mockResolvedValue(crashOff)
-      await updatePushSetting('process_crash', { enabled: false, priority: 5 }, 'user-1')
-      expect(cachedPushSettingFor('process_crash')).toEqual({ enabled: false, priority: 5, delivery: 'now' })
+      await updatePushSetting('process_crash', { enabled: false, priority: 3 }, 'user-1')
+      expect(cachedPushSettingFor('process_crash')).toEqual({ enabled: false, priority: 3, delivery: 'now' })
     })
   })
 
@@ -94,7 +99,7 @@ describe('notice push settings', () => {
         enabled: false,
         priority: 2,
         delivery: 'now',
-        maxPriority: 5,
+        maxPriority: MAX_PRIORITY,
         goodNews: false,
         isDefault: false,
         updatedBy: { name: 'Odin' },
@@ -111,7 +116,7 @@ describe('notice push settings', () => {
     it('tells the page how loud each kind may push and which have good news', async () => {
       mockPrisma.noticePushSetting.findMany.mockResolvedValue([])
       const kinds = await listPushSettings()
-      for (const kind of kinds) expect(kind.maxPriority, kind.kind).toBe(isPublicKind(kind.kind) ? QUIET_PRIORITY : 5)
+      for (const kind of kinds) expect(kind.maxPriority, kind.kind).toBe(isPublicKind(kind.kind) ? QUIET_PRIORITY : MAX_PRIORITY)
       expect(kinds.find(k => k.kind === 'reader_feedback')?.goodNews).toBe(true)
     })
 
@@ -167,6 +172,11 @@ describe('notice push settings', () => {
 
       mockPrisma.noticePushSetting.upsert.mockResolvedValue(row(PUBLIC_KIND, 2, 'now'))
       await expect(updatePushSetting(PUBLIC_KIND, { enabled: true, priority: 2, delivery: 'now' }, 'user-1')).resolves.toMatchObject({ priority: 2 })
+    })
+
+    it('refuses priority 5 for any kind, and stores nothing', async () => {
+      await expect(updatePushSetting(PRIVATE_KIND, { enabled: true, priority: 5 }, 'user-1')).rejects.toThrow(/priority 4 at most/)
+      expect(mockPrisma.noticePushSetting.upsert).not.toHaveBeenCalled()
     })
 
     it('refuses the bundle for a kind above the silent priority, and stores nothing', async () => {

@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readFileSync } from 'fs'
+import { dirname, join } from 'path'
+import { fileURLToPath } from 'url'
 
 const mockPublish = vi.hoisted(() => vi.fn())
 vi.mock('../lib/ntfy.js', () => ({ publishNtfy: mockPublish }))
@@ -10,6 +13,7 @@ const { pushNotice, pushStatus } = await import('./noticePush.js')
 const { config } = await import('../config.js')
 const { notify } = await import('../lib/notify.js')
 const { crashNotice, FATAL_NOTICE_WAIT_MS } = await import('../lib/processErrors.js')
+const { NOTICE_KIND_IDS, kindDefault } = await import('../lib/noticeKinds.js')
 type NoticeInput = import('./adminNotices.js').NoticeInput
 
 const NOW = new Date('2026-12-06T10:00:00Z')
@@ -152,6 +156,71 @@ describeDb('notice push (PostgreSQL)', () => {
       })
       expect(mockPublish).toHaveBeenCalledOnce()
     })
+  })
+
+  it("the migration gives a row still at its kind's old default the new default, keeps a chosen priority, and makes 5 a 4", async () => {
+    const migration = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'prisma', 'migrations', '20261209120000_notice_push_bundle_good_news', 'migration.sql'),
+      'utf8',
+    )
+    const updates = migration
+      .replace(/--[^\n]*/g, '')
+      .split(';')
+      .map(s => s.trim())
+      .filter(s => /^UPDATE "notice_push_settings"/.test(s))
+    expect(updates.length).toBeGreaterThan(0)
+
+    // What the old settings page saved with an on/off toggle: ADR-0089's default by severity
+    // (critical 5, warning 4, info 3), and the two kinds that set their own
+    const OLD_DEFAULT: Record<string, number> = {
+      ...Object.fromEntries(['scheduler_start_failed', 'process_crash', 'plunk_complaint'].map(kind => [kind, 5])),
+      ...Object.fromEntries(
+        [
+          'chain_review_waiting',
+          'cleanup_result',
+          'overview_recentered',
+          'newsletter_sent',
+          'newsletter_already_sent',
+          'newsletter_uplifting_no_stories',
+          'podcast_ready',
+          'podcast_waiting',
+          'podcast_published',
+          'podcast_short_week',
+          'reader_feedback',
+        ].map(kind => [kind, 3]),
+      ),
+      newsletter_signup: 2,
+    }
+    const oldDefault = (kind: string) => OLD_DEFAULT[kind] ?? 4
+    await prisma.noticePushSetting.createMany({
+      data: NOTICE_KIND_IDS.map((kind, i) => ({ kind, enabled: i % 2 === 0, priority: oldDefault(kind) })),
+    })
+
+    for (const sql of updates) await prisma.$executeRawUnsafe(sql)
+
+    for (const [i, kind] of NOTICE_KIND_IDS.entries()) {
+      const stored = await prisma.noticePushSetting.findUniqueOrThrow({ where: { kind } })
+      expect({ kind, enabled: stored.enabled, priority: stored.priority }).toEqual({ kind, enabled: i % 2 === 0, priority: kindDefault(kind).priority })
+    }
+
+    // Chosen priorities: kept, but 5 becomes 4
+    await prisma.noticePushSetting.deleteMany()
+    await prisma.noticePushSetting.createMany({
+      data: [
+        { kind: 'job_failed', enabled: true, priority: 3 },
+        { kind: 'job_interrupted', enabled: true, priority: 5 },
+        { kind: 'process_crash', enabled: false, priority: 4 },
+        { kind: 'cleanup_result', enabled: true, priority: 5 },
+      ],
+    })
+    for (const sql of updates) await prisma.$executeRawUnsafe(sql)
+    const after = await prisma.noticePushSetting.findMany({ select: { kind: true, enabled: true, priority: true }, orderBy: { kind: 'asc' } })
+    expect(after).toEqual([
+      { kind: 'cleanup_result', enabled: true, priority: 4 },
+      { kind: 'job_failed', enabled: true, priority: 3 },
+      { kind: 'job_interrupted', enabled: true, priority: 4 },
+      { kind: 'process_crash', enabled: false, priority: 4 },
+    ])
   })
 
   it('refuses a priority outside 1–5, and a delivery other than now or bundled, in the database', async () => {

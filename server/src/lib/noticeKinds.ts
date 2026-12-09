@@ -17,7 +17,7 @@ import { JOB_NAMES, type JobName } from '../jobs/jobNames.js'
 import { FEEDBACK_CATEGORY_LABELS } from '../schemas/feedback.js'
 import type { NoticeSource } from '../services/adminNotices.js'
 
-/** ntfy's priorities: 1 min, 2 low, 3 default, 4 high, 5 urgent. Only 3 and above make a sound. */
+/** ntfy's priorities: 1 min, 2 low, 3 default, 4 high, 5 urgent (never used here: `MAX_PRIORITY`). Only 3 and above make a sound. */
 export type PushPriority = 1 | 2 | 3 | 4 | 5
 
 /** One by one as it happens, or counted in the day's one bundle notification. */
@@ -496,9 +496,12 @@ export function isPublicKind(kind: NoticeKind): boolean {
   return entry.public === true
 }
 
-/** The loudest a kind may push: `QUIET_PRIORITY` for one the public can raise, else 5. */
+/** The loudest any kind may push: nothing at 5 ("urgent") on this side project. */
+export const MAX_PRIORITY = 4
+
+/** The loudest a kind may push: `QUIET_PRIORITY` for one the public can raise, else `MAX_PRIORITY`. */
 export function maxPriorityOf(kind: NoticeKind): PushPriority {
-  return isPublicKind(kind) ? QUIET_PRIORITY : 5
+  return isPublicKind(kind) ? QUIET_PRIORITY : MAX_PRIORITY
 }
 
 /** A kind's push without an override: on, at its entry's priority and delivery. */

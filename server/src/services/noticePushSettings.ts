@@ -3,18 +3,21 @@
  * overrides of the catalog's defaults (`lib/noticeKinds.ts`). A kind without a row pushes by its
  * default, so a new kind needs no migration; a row for a kind no longer in the catalog is ignored.
  *
- * Two rules hold whatever is stored: a kind the public can raise never pushes above
- * `QUIET_PRIORITY`, so a bot can never make the phone ring, and a kind above it always pushes now,
- * never bundled. A change that breaks either is refused; a row stored before the rules is read clamped.
+ * Three rules hold whatever is stored: no kind pushes above `MAX_PRIORITY` (4), a kind the public
+ * can raise never pushes above `QUIET_PRIORITY`, so a bot can never make the phone ring, and a kind
+ * above it always pushes now, never bundled. A change that breaks one is refused; a row stored before
+ * the rules is read clamped.
  */
 import prisma from '../lib/prisma.js'
 import {
   NOTICE_KINDS,
+  MAX_PRIORITY,
   NOTICE_KIND_IDS,
   PUSH_DELIVERIES,
   QUIET_PRIORITY,
   isGoodNewsKind,
   isNoticeKind,
+  isPublicKind,
   kindDefault,
   maxPriorityOf,
   type NoticeKind,
@@ -31,7 +34,7 @@ export interface KindPushSetting extends PushSetting {
   group: NoticeSource
   label: string
   description: string
-  /** The highest priority the server accepts for it: `QUIET_PRIORITY` for a kind the public can raise. */
+  /** The highest priority the server accepts for it: `QUIET_PRIORITY` for a kind the public can raise, else `MAX_PRIORITY`. */
   maxPriority: PushPriority
   /** Its early pings and milestones push at `QUIET_PRIORITY` whatever its priority says. */
   goodNews: boolean
@@ -64,8 +67,8 @@ function isPushDelivery(value: string | null): value is PushDelivery {
 }
 
 /**
- * A stored override as a setting, under the two rules: a public kind's priority capped at
- * `QUIET_PRIORITY`, and anything louder pushed now. A priority outside 1–5 or a delivery the CHECK
+ * A stored override as a setting, under the rules: its priority capped at `maxPriorityOf` (4, or
+ * `QUIET_PRIORITY` for a public kind), and anything louder than `QUIET_PRIORITY` pushed now. A priority outside 1–5 or a delivery the CHECK
  * forbids falls back to the default's.
  */
 function overrideSetting(kind: NoticeKind, row: StoredSetting): PushSetting {
@@ -145,13 +148,18 @@ export interface PushSettingChange {
 
 /**
  * Override one kind's push. A kind outside the catalog is a NotFoundError; a priority above
- * `QUIET_PRIORITY` for a kind the public can raise, or the bundle for a kind above it, a BadRequestError.
+ * `MAX_PRIORITY`, one above `QUIET_PRIORITY` for a kind the public can raise, or the bundle for a kind
+ * above it, a BadRequestError.
  */
 export async function updatePushSetting(kind: string, value: PushSettingChange, userId: string): Promise<KindPushSetting> {
   if (!isNoticeKind(kind)) throw new NotFoundError('Unknown notice kind')
   const { enabled, priority, delivery } = value
   if (priority > maxPriorityOf(kind)) {
-    throw new BadRequestError(`The public can raise this notice, so it pushes at priority ${QUIET_PRIORITY} at most.`)
+    throw new BadRequestError(
+      isPublicKind(kind)
+        ? `The public can raise this notice, so it pushes at priority ${QUIET_PRIORITY} at most.`
+        : `Notices push at priority ${MAX_PRIORITY} at most.`,
+    )
   }
   if (delivery === 'bundled' && priority > QUIET_PRIORITY) {
     throw new BadRequestError(`Only notices at priority ${QUIET_PRIORITY} or lower can go in the daily bundle.`)
