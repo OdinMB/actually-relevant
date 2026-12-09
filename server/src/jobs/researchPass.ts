@@ -60,6 +60,7 @@ async function notifyFailedStories(taken: number, failed: number): Promise<void>
       'Switch the step off on the Jobs page if it keeps happening.',
     link: '/admin/jobs',
     dedupeKey: `stories-failing:${RESEARCH_PASS_JOB}`,
+    pushFill: { name: RESEARCH_PASS_JOB, failed, of: taken },
   })
 }
 

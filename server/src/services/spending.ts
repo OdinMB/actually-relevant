@@ -12,15 +12,15 @@ import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { notify } from '../lib/notify.js'
 import { CHAINS, isChain } from '../jobs/chainDefinitions.js'
-import { jobDisplayName } from '../jobs/jobDisplayName.js'
+import { ALL_SPEND, EDITOR_RESEARCH, spendScopeName, type SpendScope } from '../jobs/jobDisplayName.js'
+import { isJobName, type JobName } from '../jobs/jobNames.js'
 import { MODEL_JOBS } from '../jobs/modelJobs.js'
 import { BadRequestError } from '../utils/errors.js'
 import { monthToDateChars, utcMonthStart } from './podcastGuards.js'
 
-/** The scope of research started by an editor, which runs outside any job. */
-export const EDITOR_RESEARCH = 'editor_research'
-/** The scope of the total: every job and research started by an editor. */
-export const ALL_SPEND = 'all'
+// The scopes that are no job: research started by an editor, which runs outside any job, and the
+// total of every job and that research. Kept with the job names, which a push may name too.
+export { ALL_SPEND, EDITOR_RESEARCH }
 
 export type SpendWarningKind = 'passed' | 'on_pace'
 
@@ -220,12 +220,16 @@ export async function setSpendWarning(scope: string, levelUsd: number | null): P
   else await prisma.spendWarning.upsert({ where: { scope }, create: { scope, levelUsd }, update: { levelUsd } })
 }
 
-const scopeName = (scope: string) => (scope === ALL_SPEND ? 'Spending' : scope === EDITOR_RESEARCH ? 'Research started by an editor' : jobDisplayName(scope))
-
 const usd = (value: number) => `$${value.toFixed(2)}`
 
+/** The scope as a push may name it: the total, an editor's research or a job the server knows; else none. */
+function pushScope(scope: string): { name?: JobName | SpendScope } {
+  if (scope === ALL_SPEND || scope === EDITOR_RESEARCH) return { name: scope }
+  return isJobName(scope) ? { name: scope } : {}
+}
+
 function spendNotice(due: DueWarning, totals: SpendTotals, now: Date) {
-  const name = scopeName(due.scope)
+  const name = spendScopeName(due.scope)
   const since = utcMonthStart(now).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
   const who = due.scope === ALL_SPEND ? 'All jobs together have' : 'It has'
   return {
@@ -239,6 +243,7 @@ function spendNotice(due: DueWarning, totals: SpendTotals, now: Date) {
     link: '/admin/spending',
     // One key per kind, so a pace notice early in the month never keeps the passed notice out
     dedupeKey: `spend-warn:${due.scope}:${monthKey(utcMonthStart(now))}:${due.kind === 'passed' ? 'passed' : 'pace'}`,
+    pushFill: { ...pushScope(due.scope), state: due.kind === 'passed' ? ('passed' as const) : ('pace' as const), levelUsd: due.levelUsd },
   }
 }
 

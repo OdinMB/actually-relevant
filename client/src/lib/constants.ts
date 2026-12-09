@@ -47,6 +47,7 @@ export const JOB_DISPLAY_NAMES: Record<JobName, string> = {
   publish_uplifting_podcast: 'Publish Actually Uplifting Podcast',
   poll_plunk_activity: 'Plunk Complaints',
   send_queued_confirmations: 'Send Queued Confirmations',
+  publish_push_bundle: 'Publish Push Bundle',
   cleanup_old_stories: 'Clean Up Old Stories',
 }
 
@@ -87,6 +88,7 @@ export const JOB_PIPELINE_ORDER: JobName[] = [
   'publish_uplifting_podcast',
   'poll_plunk_activity',
   'send_queued_confirmations',
+  'publish_push_bundle',
   'cleanup_old_stories',
 ]
 

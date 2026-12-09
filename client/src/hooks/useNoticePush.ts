@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { adminApi, ApiError, type PushPriority } from '../lib/admin-api'
+import { adminApi, ApiError, type PushDelivery, type PushPriority } from '../lib/admin-api'
 
 const PUSH_KEY = ['admin', 'noticePush'] as const
 
@@ -16,8 +16,8 @@ export function useNoticePush() {
 export function useUpdateNoticeKind() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ kind, enabled, priority }: { kind: string; enabled: boolean; priority: PushPriority }) =>
-      adminApi.noticePush.updateKind(kind, { enabled, priority }),
+    mutationFn: ({ kind, enabled, priority, delivery }: { kind: string; enabled: boolean; priority: PushPriority; delivery: PushDelivery }) =>
+      adminApi.noticePush.updateKind(kind, { enabled, priority, delivery }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: PUSH_KEY }),
   })
 }

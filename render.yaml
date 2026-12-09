@@ -87,7 +87,7 @@ services:
       - key: AUTH_COOKIE_SAMESITE
         sync: false
       # Owner alerts pushed to phone and desktop through ntfy.sh (.context/admin-notices.md, "Push"):
-      # the free account's unguessable topic and its access token; without a topic, nothing pushes
+      # the Supporter account's unreserved, unguessable topic and its access token; without a topic, nothing pushes
       - key: NTFY_TOPIC
         sync: false
       - key: NTFY_TOKEN

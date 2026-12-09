@@ -2,19 +2,39 @@
  * The owner's per-kind push settings (`notice_push_settings`, `.context/admin-notices.md`, "Push"):
  * overrides of the catalog's defaults (`lib/noticeKinds.ts`). A kind without a row pushes by its
  * default, so a new kind needs no migration; a row for a kind no longer in the catalog is ignored.
+ *
+ * Two rules hold whatever is stored: a kind the public can raise never pushes above
+ * `QUIET_PRIORITY`, so a bot can never make the phone ring, and a kind above it always pushes now,
+ * never bundled. A change that breaks either is refused; a row stored before the rules is read clamped.
  */
 import prisma from '../lib/prisma.js'
-import { NOTICE_KINDS, NOTICE_KIND_IDS, isNoticeKind, kindDefault, type NoticeKind, type PushPriority, type PushSetting } from '../lib/noticeKinds.js'
-import { NotFoundError } from '../utils/errors.js'
-import type { NoticeSeverity, NoticeSource } from './adminNotices.js'
+import {
+  NOTICE_KINDS,
+  NOTICE_KIND_IDS,
+  PUSH_DELIVERIES,
+  QUIET_PRIORITY,
+  isGoodNewsKind,
+  isNoticeKind,
+  kindDefault,
+  maxPriorityOf,
+  type NoticeKind,
+  type PushDelivery,
+  type PushPriority,
+  type PushSetting,
+} from '../lib/noticeKinds.js'
+import { BadRequestError, NotFoundError } from '../utils/errors.js'
+import type { NoticeSource } from './adminNotices.js'
 
-/** One row of the settings page: the kind, what it is, and how it pushes. */
+/** One row of the settings page: the kind, what it is, how it pushes, and how loud it may. */
 export interface KindPushSetting extends PushSetting {
   kind: NoticeKind
   group: NoticeSource
   label: string
   description: string
-  severity: NoticeSeverity
+  /** The highest priority the server accepts for it: `QUIET_PRIORITY` for a kind the public can raise. */
+  maxPriority: PushPriority
+  /** Its early pings and milestones push at `QUIET_PRIORITY` whatever its priority says. */
+  goodNews: boolean
   /** No override: the catalog's default. */
   isDefault: boolean
   updatedBy: { name: string } | null
@@ -25,29 +45,47 @@ interface OverrideRow {
   kind: string
   enabled: boolean
   priority: number
+  /** null: the kind's default delivery. */
+  delivery: string | null
   updatedAt: Date
   updatedBy: { name: string } | null
 }
 
-const OVERRIDE_SELECT = { kind: true, enabled: true, priority: true, updatedAt: true, updatedBy: { select: { name: true } } } as const
+type StoredSetting = Pick<OverrideRow, 'enabled' | 'priority' | 'delivery'>
+
+const OVERRIDE_SELECT = { kind: true, enabled: true, priority: true, delivery: true, updatedAt: true, updatedBy: { select: { name: true } } } as const
 
 function isPushPriority(value: number): value is PushPriority {
   return Number.isInteger(value) && value >= 1 && value <= 5
 }
 
-/** A stored override as a setting; a priority outside 1–5 (the CHECK forbids it) falls back to the default's. */
-function overrideSetting(kind: NoticeKind, row: Pick<OverrideRow, 'enabled' | 'priority'>): PushSetting {
-  return { enabled: row.enabled, priority: isPushPriority(row.priority) ? row.priority : kindDefault(kind).priority }
+function isPushDelivery(value: string | null): value is PushDelivery {
+  return (PUSH_DELIVERIES as readonly (string | null)[]).includes(value)
+}
+
+/**
+ * A stored override as a setting, under the two rules: a public kind's priority capped at
+ * `QUIET_PRIORITY`, and anything louder pushed now. A priority outside 1–5 or a delivery the CHECK
+ * forbids falls back to the default's.
+ */
+function overrideSetting(kind: NoticeKind, row: StoredSetting): PushSetting {
+  const fallback = kindDefault(kind)
+  const stored = isPushPriority(row.priority) ? row.priority : fallback.priority
+  const max = maxPriorityOf(kind)
+  const priority = stored > max ? max : stored
+  const delivery = priority > QUIET_PRIORITY ? 'now' : isPushDelivery(row.delivery) ? row.delivery : fallback.delivery
+  return { enabled: row.enabled, priority, delivery }
 }
 
 function merged(kind: NoticeKind, row: OverrideRow | undefined): KindPushSetting {
-  const { group, label, description, severity } = NOTICE_KINDS[kind]
+  const { group, label, description } = NOTICE_KINDS[kind]
   return {
     kind,
     group,
     label,
     description,
-    severity,
+    maxPriority: maxPriorityOf(kind),
+    goodNews: isGoodNewsKind(kind),
     ...(row ? overrideSetting(kind, row) : kindDefault(kind)),
     isDefault: !row,
     updatedBy: row?.updatedBy ?? null,
@@ -61,10 +99,10 @@ function merged(kind: NoticeKind, row: OverrideRow | undefined): KindPushSetting
  * read, so every kind has its default; every read of the overrides replaces it, and a change made
  * here updates it.
  */
-let lastRead = new Map<string, Pick<OverrideRow, 'enabled' | 'priority'>>()
+let lastRead = new Map<string, StoredSetting>()
 
-function remember(rows: Pick<OverrideRow, 'kind' | 'enabled' | 'priority'>[]): void {
-  lastRead = new Map(rows.map(({ kind, enabled, priority }) => [kind, { enabled, priority }]))
+function remember(rows: Pick<OverrideRow, 'kind' | 'enabled' | 'priority' | 'delivery'>[]): void {
+  lastRead = new Map(rows.map(({ kind, enabled, priority, delivery }) => [kind, { enabled, priority, delivery }]))
 }
 
 /** Test-only: forget the overrides last read. */
@@ -86,7 +124,7 @@ export function cachedPushSettingFor(kind: NoticeKind): PushSetting {
  * `cachedPushSettingFor` is whole. A database error is thrown, for the caller to fall back on that copy.
  */
 export async function pushSettingFor(kind: NoticeKind): Promise<PushSetting> {
-  remember(await prisma.noticePushSetting.findMany({ select: { kind: true, enabled: true, priority: true } }))
+  remember(await prisma.noticePushSetting.findMany({ select: { kind: true, enabled: true, priority: true, delivery: true } }))
   return cachedPushSettingFor(kind)
 }
 
@@ -98,16 +136,32 @@ export async function listPushSettings(): Promise<KindPushSetting[]> {
   return NOTICE_KIND_IDS.map(kind => merged(kind, byKind.get(kind)))
 }
 
-/** Override one kind's push; a kind outside the catalog is a NotFoundError. */
-export async function updatePushSetting(kind: string, value: PushSetting, userId: string): Promise<KindPushSetting> {
+/** A change of one kind's push; without `delivery`, its stored delivery stays (its default on a new row). */
+export interface PushSettingChange {
+  enabled: boolean
+  priority: PushPriority
+  delivery?: PushDelivery
+}
+
+/**
+ * Override one kind's push. A kind outside the catalog is a NotFoundError; a priority above
+ * `QUIET_PRIORITY` for a kind the public can raise, or the bundle for a kind above it, a BadRequestError.
+ */
+export async function updatePushSetting(kind: string, value: PushSettingChange, userId: string): Promise<KindPushSetting> {
   if (!isNoticeKind(kind)) throw new NotFoundError('Unknown notice kind')
-  const { enabled, priority } = value
+  const { enabled, priority, delivery } = value
+  if (priority > maxPriorityOf(kind)) {
+    throw new BadRequestError(`The public can raise this notice, so it pushes at priority ${QUIET_PRIORITY} at most.`)
+  }
+  if (delivery === 'bundled' && priority > QUIET_PRIORITY) {
+    throw new BadRequestError(`Only notices at priority ${QUIET_PRIORITY} or lower can go in the daily bundle.`)
+  }
   const row: OverrideRow = await prisma.noticePushSetting.upsert({
     where: { kind },
-    create: { kind, enabled, priority, updatedById: userId },
-    update: { enabled, priority, updatedById: userId },
+    create: { kind, enabled, priority, delivery: delivery ?? null, updatedById: userId },
+    update: { enabled, priority, delivery, updatedById: userId },
     select: OVERRIDE_SELECT,
   })
-  lastRead.set(kind, { enabled: row.enabled, priority: row.priority })
+  lastRead.set(kind, { enabled: row.enabled, priority: row.priority, delivery: row.delivery })
   return merged(kind, row)
 }

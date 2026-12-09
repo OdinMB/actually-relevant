@@ -131,6 +131,7 @@ async function alertRefusedAll(refused: Refusal[]): Promise<void> {
     message: `Plunk refused ${n} queued confirmation emails in one run (HTTP ${statusList(refused)}) and the run sent none. A refusal of every email points at Plunk's side (a changed validation rule, the template or the sender), not at the addresses, so none of these signups was removed: send_queued_confirmations tries them again on its next runs, and each is still removed unsent ${config.subscribe.confirmTokenExpiryHours} hours after signing up. Check the Plunk dashboard and the job's log for the reason.`,
     link: '/admin/subscribers',
     dedupeKey: 'signup-queue-refused',
+    pushFill: { count: n },
   })
 }
 
@@ -147,6 +148,7 @@ async function removeExpired(now: Date): Promise<void> {
     message: `${count} queued ${count === 1 ? 'signup' : 'signups'} waited ${config.subscribe.confirmTokenExpiryHours} hours without a confirmation email and ${count === 1 ? 'was' : 'were'} removed unsent. They were told the email was on its way; they can sign up again.`,
     link: '/admin/subscribers',
     dedupeKey: 'signup-queue-expired',
+    pushFill: { count },
   })
 }
 

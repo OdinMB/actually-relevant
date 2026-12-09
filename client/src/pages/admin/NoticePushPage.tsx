@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { ADMIN_NOTICE_SOURCES, ApiError, type NoticePushKind, type NoticePushSettings, type PushPriority } from '../../lib/admin-api'
+import { ADMIN_NOTICE_SOURCES, ApiError, type NoticePushKind, type NoticePushSettings, type PushDelivery, type PushPriority } from '../../lib/admin-api'
 import { useNoticePush, useSendTestPush, useUpdateNoticeKind } from '../../hooks/useNoticePush'
 import { useToast } from '../../components/ui/Toast'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -22,9 +22,27 @@ const PRIORITIES: { value: PushPriority; label: string }[] = [
   { value: 5, label: '5 urgent' },
 ]
 
+const DELIVERIES: { value: PushDelivery; label: string }[] = [
+  { value: 'now', label: 'Now' },
+  { value: 'bundled', label: 'Daily bundle' },
+]
+
+/** The highest priority the daily bundle takes: the server refuses `bundled` above it, and the bundle above a bundled kind. */
+const BUNDLE_MAX_PRIORITY = 2
+
 function toPriority(value: string): PushPriority | null {
   return PRIORITIES.find(p => String(p.value) === value)?.value ?? null
 }
+
+function toDelivery(value: string): PushDelivery | null {
+  return DELIVERIES.find(d => d.value === value)?.value ?? null
+}
+
+/** Options the server would refuse are shown disabled: it stays the guard, a refused save shows the error toast. */
+const priorityRefused = (item: NoticePushKind, priority: PushPriority) =>
+  priority > item.maxPriority || (item.delivery === 'bundled' && priority > BUNDLE_MAX_PRIORITY)
+
+const deliveryRefused = (item: NoticePushKind, delivery: PushDelivery) => delivery === 'bundled' && item.priority > BUNDLE_MAX_PRIORITY
 
 /** Whether ntfy is set up, today's count against the cap, the last failure, and the test push. */
 function PushStatus({ data }: { data: NoticePushSettings }) {
@@ -73,16 +91,17 @@ function PushStatus({ data }: { data: NoticePushSettings }) {
   )
 }
 
-/** One kind: what it is, its on/off switch and priority, saved at once. */
+/** One kind: what it is, its on/off switch, priority and delivery, saved at once. */
 function KindRow({ item }: { item: NoticePushKind }) {
   const { toast } = useToast()
   const update = useUpdateNoticeKind()
 
-  const save = (enabled: boolean, priority: PushPriority) => {
+  const save = (enabled: boolean, priority: PushPriority, delivery: PushDelivery) => {
     update.mutate(
-      { kind: item.kind, enabled, priority },
+      { kind: item.kind, enabled, priority, delivery },
       {
-        onSuccess: () => toast('success', `${item.label}: ${enabled ? `push on, priority ${priority}` : 'push off'}`),
+        onSuccess: () =>
+          toast('success', `${item.label}: ${enabled ? `push on, priority ${priority}${delivery === 'bundled' ? ', daily bundle' : ''}` : 'push off'}`),
         onError: () => toast('error', `${item.label}: the change could not be saved`),
       },
     )
@@ -96,6 +115,12 @@ function KindRow({ item }: { item: NoticePushKind }) {
           {item.isDefault && <Badge>default</Badge>}
         </div>
         <p className="mt-1 text-sm text-neutral-600">{item.description}</p>
+        {item.goodNews && (
+          <p className="mt-1 text-sm text-neutral-600">
+            The first 10 and each milestone after them (25, 50, 100, 250, …) push at once at priority 2, whatever the priority here says. Your team&apos;s own
+            addresses are not counted.
+          </p>
+        )}
         {!item.isDefault && item.updatedBy && item.updatedAt && (
           <p className="mt-1 text-xs text-neutral-500">
             Set by {item.updatedBy.name}, <NoticeTime dateStr={item.updatedAt} />
@@ -107,22 +132,38 @@ function KindRow({ item }: { item: NoticePushKind }) {
           value={item.priority}
           onChange={e => {
             const priority = toPriority(e.target.value)
-            if (priority) save(item.enabled, priority)
+            if (priority) save(item.enabled, priority, item.delivery)
           }}
           disabled={update.isPending}
           className={SELECT_CLASS}
           aria-label={`Priority for ${item.label}`}
         >
           {PRIORITIES.map(p => (
-            <option key={p.value} value={p.value}>
+            <option key={p.value} value={p.value} disabled={priorityRefused(item, p.value)}>
               {p.label}
+            </option>
+          ))}
+        </select>
+        <select
+          value={item.delivery}
+          onChange={e => {
+            const delivery = toDelivery(e.target.value)
+            if (delivery) save(item.enabled, item.priority, delivery)
+          }}
+          disabled={update.isPending}
+          className={SELECT_CLASS}
+          aria-label={`Delivery for ${item.label}`}
+        >
+          {DELIVERIES.map(d => (
+            <option key={d.value} value={d.value} disabled={deliveryRefused(item, d.value)}>
+              {d.label}
             </option>
           ))}
         </select>
         <Switch
           on={item.enabled}
           label={`${item.enabled ? 'Turn off' : 'Turn on'} push for ${item.label}`}
-          onToggle={() => save(!item.enabled, item.priority)}
+          onToggle={() => save(!item.enabled, item.priority, item.delivery)}
           disabled={update.isPending}
         />
       </div>

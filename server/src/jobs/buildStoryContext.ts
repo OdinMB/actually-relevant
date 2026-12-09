@@ -83,6 +83,7 @@ async function notifyFailedStories(taken: number, failed: number): Promise<void>
       "Each story's Context section shows the error; switch the step off on the Jobs page if it keeps happening.",
     link: '/admin/jobs',
     dedupeKey: `stories-failing:${JOB}`,
+    pushFill: { name: JOB, failed, of: taken },
   })
 }
 

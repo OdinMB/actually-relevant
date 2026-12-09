@@ -159,6 +159,7 @@ async function notifyFailing(items: number, failed: number): Promise<void> {
       'Nothing paused, and what readers see is unchanged. Each item is tried again at the next run. Switch the step off on the Jobs page if it keeps happening.',
     link: '/admin/jobs',
     dedupeKey: `items-failing:${BUILD_GLOSSARY_JOB}`,
+    pushFill: { name: BUILD_GLOSSARY_JOB, failed, of: items },
   })
 }
 

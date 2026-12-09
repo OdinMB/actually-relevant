@@ -1,7 +1,8 @@
 import axios from 'axios'
 import { config } from '../config.js'
 import { createLogger } from './logger.js'
-import { recordNotice, type NoticeInput, type NoticeSource, type RecordOptions } from '../services/adminNotices.js'
+import { jobNameFill } from '../jobs/jobNames.js'
+import { recordNotice, type NoticeInput, type NoticeOf, type NoticeSource, type RecordOptions } from '../services/adminNotices.js'
 import { pushDeadline, pushNotice } from '../services/noticePush.js'
 import { beforeDeadline, DeadlineExceededError } from './deadline.js'
 
@@ -65,8 +66,8 @@ const JOB_FAILURE_HOMES: Record<string, { source: NoticeSource; link: string }> 
   send_queued_confirmations: { source: 'subscriptions', link: '/admin/subscribers' },
 }
 
-/** The notice for a failed job run: one row per job, reopened by each new failure. */
-export function jobFailureNotice(jobName: string, error: string): NoticeInput {
+/** The notice for a failed job run: one row per job, reopened by each new failure; its push names only a job the server knows. */
+export function jobFailureNotice(jobName: string, error: string): NoticeOf<'job_failed'> {
   const home = JOB_FAILURE_HOMES[jobName] ?? { source: 'jobs', link: '/admin/jobs' }
   return {
     source: home.source,
@@ -76,5 +77,6 @@ export function jobFailureNotice(jobName: string, error: string): NoticeInput {
     message: error,
     link: home.link,
     dedupeKey: `job-failure:${jobName}`,
+    pushFill: jobNameFill(jobName),
   }
 }

@@ -10,7 +10,7 @@
 import { Prisma } from '@prisma/client'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
-import type { NoticeKind } from '../lib/noticeKinds.js'
+import type { NoticeKind, PushFillOf } from '../lib/noticeKinds.js'
 
 export const NOTICE_SOURCES = ['jobs', 'newsletter', 'podcast', 'subscriptions', 'plunk', 'feedback'] as const
 export type NoticeSource = (typeof NOTICE_SOURCES)[number]
@@ -21,11 +21,10 @@ export type NoticeSeverity = (typeof NOTICE_SEVERITIES)[number]
 /** Job errors can carry Prisma meta; a notice keeps at most this much of a message. */
 export const MAX_NOTICE_MESSAGE_LENGTH = 2000
 
-export interface NoticeInput {
+interface NoticeFields {
   source: NoticeSource
   severity: NoticeSeverity
-  /** What the notice means, for its push setting (`lib/noticeKinds.ts`); not stored. */
-  kind: NoticeKind
+  /** Stored and forwarded to the webhook; never pushed (the push says its kind's template). */
   title: string
   message: string
   /** A relative admin path such as `/admin/podcasts/<id>`. */
@@ -33,6 +32,17 @@ export interface NoticeInput {
   /** A repeat of the key updates its one row instead of adding another. */
   dedupeKey?: string | null
 }
+
+/**
+ * A notice of one kind: what it means, for its push (`lib/noticeKinds.ts`), and the fill of that
+ * kind's push template when it takes one. Neither is stored.
+ */
+export type NoticeOf<K extends NoticeKind> = NoticeFields & { kind: K } & (PushFillOf<K> extends undefined
+    ? { pushFill?: undefined }
+    : { pushFill: PushFillOf<K> })
+
+/** Any notice: naming a kind makes a caller give that kind's fill, or fail the typecheck. */
+export type NoticeInput = { [K in NoticeKind]: NoticeOf<K> }[NoticeKind]
 
 export interface AdminNotice {
   id: string

@@ -147,6 +147,7 @@ async function notifyFailedUpkeep(items: number, failed: number): Promise<void> 
       'Switch the step off on the Jobs page if it keeps happening.',
     link: '/admin/jobs',
     dedupeKey: `upkeep-failing:${LINK_OVERVIEWS_JOB}`,
+    pushFill: { name: LINK_OVERVIEWS_JOB, failed, of: items },
   })
 }
 
@@ -180,6 +181,7 @@ export async function notifyFailedStories(taken: number, failed: number, givenUp
       'Switch the step off on the Jobs page if it keeps happening.',
     link: '/admin/jobs',
     dedupeKey: `stories-failing:${LINK_OVERVIEWS_JOB}`,
+    pushFill: { name: LINK_OVERVIEWS_JOB, failed: failed + unwritten, of: taken },
   })
 }
 

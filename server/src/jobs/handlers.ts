@@ -19,6 +19,8 @@ import { runPollPlunkActivity } from './pollPlunkActivity.js'
 import { runCleanupOldStories } from './cleanupOldStories.js'
 import { runSendQueuedConfirmations } from './sendQueuedConfirmations.js'
 import { runChain } from './chains.js'
+import { JOB_NAMES } from './jobNames.js'
+import { publishPushBundle } from '../services/noticePushBundle.js'
 
 export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   // Chains run their steps in order (chains.ts); the steps below them have no schedule of their own
@@ -58,6 +60,8 @@ export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   publish_uplifting_podcast: () => runPublishUpliftingPodcast(),
   poll_plunk_activity: () => runPollPlunkActivity(),
   send_queued_confirmations: runSendQueuedConfirmations,
+  // Hourly: republishes the day's push bundle when something joined it (services/noticePushBundle.ts)
+  publish_push_bundle: () => publishPushBundle().then(() => {}),
   cleanup_old_stories: async () => {
     await runCleanupOldStories()
   },
@@ -89,36 +93,7 @@ export const SPLIT_STEPS: Readonly<Record<string, SplitStep>> = {
 
 /**
  * The order the boot catch-up runs overdue jobs in, one after another (scheduler.ts): each stage
- * before the stages that consume its output. A job missing here runs last. Same order as the
- * admin's JOB_PIPELINE_ORDER (client/src/lib/constants.ts); the server does not import shared/.
+ * before the stages that consume its output. A job missing here runs last. The one list of job
+ * names (`jobNames.ts`), the admin's order too.
  */
-export const JOB_PIPELINE_ORDER: readonly string[] = [
-  'intake_chain',
-  'crawl_feeds',
-  'preassess_stories',
-  'assess_stories',
-  'daily_edition_chain',
-  'select_stories',
-  'research_stories',
-  'publish_stories',
-  'build_story_context',
-  'research_pass',
-  'link_overviews',
-  'build_glossary',
-  'social_auto_post',
-  'bluesky_update_metrics',
-  'mastodon_update_metrics',
-  'newsletter_chain',
-  'generate_newsletter',
-  'publish_newsletter',
-  'generate_uplifting_newsletter',
-  'publish_uplifting_newsletter',
-  'podcast_chain',
-  'generate_podcast',
-  'generate_uplifting_podcast',
-  'publish_podcast',
-  'publish_uplifting_podcast',
-  'poll_plunk_activity',
-  'send_queued_confirmations',
-  'cleanup_old_stories',
-]
+export const JOB_PIPELINE_ORDER: readonly string[] = JOB_NAMES

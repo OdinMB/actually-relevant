@@ -462,6 +462,8 @@ async function attemptStart(attempt: number, alertedReason: string | null): Prom
         ...jobFailureNotice('scheduler', `scheduler started after ${attempt - 1} failed attempts: ${alertedReason}`),
         kind: 'scheduler_recovered',
         title: 'Scheduler started after failures',
+        // The scheduler's kinds push fixed words: no job's name
+        pushFill: undefined,
       }).catch(() => {})
     }
     return
@@ -480,6 +482,7 @@ async function attemptStart(attempt: number, alertedReason: string | null): Prom
         severity: 'critical',
         kind: 'scheduler_start_failed',
         title: 'Scheduler could not start',
+        pushFill: undefined,
       }).catch(() => {})
     }
 

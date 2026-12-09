@@ -185,6 +185,12 @@ async function main() {
       update: {},
       create: { jobName: 'send_queued_confirmations', cronExpression: '*/10 * * * *', enabled: false },
     }),
+    // Hourly: republishes the owner's daily push bundle when a notice joined it (services/noticePushBundle.ts)
+    prisma.jobRun.upsert({
+      where: { jobName: 'publish_push_bundle' },
+      update: {},
+      create: { jobName: 'publish_push_bundle', cronExpression: '50 * * * *', enabled: true },
+    }),
     // Monthly story retention: roll up, then delete old unkept stories (.context/story-retention.md)
     prisma.jobRun.upsert({
       where: { jobName: 'cleanup_old_stories' },
@@ -193,7 +199,7 @@ async function main() {
     }),
   ])
 
-  console.log(`Seeded ${jobs.length} job runs (all disabled but research_stories)`)
+  console.log(`Seeded ${jobs.length} job runs (all disabled but research_stories and publish_push_bundle)`)
 }
 
 main()

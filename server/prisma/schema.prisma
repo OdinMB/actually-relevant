@@ -1496,6 +1496,8 @@ model NoticePushSetting {
   enabled     Boolean
   /// ntfy priority, 1 (min) to 5 (urgent); a CHECK in the migration holds the range
   priority    Int
+  /// 'now' or 'bundled' (a CHECK holds them); null: the kind's default
+  delivery    String?
   updatedById String?  @map("updated_by_id")
   updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -1503,10 +1505,10 @@ model NoticePushSetting {
   @@map("notice_push_settings")
 }
 
-/// Pushes per UTC day, for the daily cap (services/noticePushDays.ts), and that day's last failed publish (a short reason, never error text). Rows older than 30 days are pruned
+/// Pushes per UTC day, for the daily cap (services/noticePushDays.ts), that day's last failed publish (a short reason, never error text), and its bundle. Rows older than 30 days are pruned
 model NoticePushDay {
   day           DateTime  @id @db.Date
-  /// Notices pushed: at most the cap, plus critical ones, which the cap never turns away
+  /// Pushes: at most the cap, plus those at priority 3 and above, which the cap never turns away
   sent          Int       @default(0)
   /// The same pushes by kind (`{ "<kind>": <count> }`), which a kind with its own smaller cap is held to
   kindSent      Json      @default("{}") @map("kind_sent")
@@ -1517,8 +1519,25 @@ model NoticePushDay {
   pauseSent     Boolean   @default(false) @map("pause_sent")
   lastFailureAt DateTime? @map("last_failure_at")
   lastFailure   String?   @map("last_failure")
+  /// The day's bundled notices, counted by kind and code-defined name (`{ "<kind>": { "<name or ''>": <count> } }`)
+  bundle            Json      @default("{}")
+  /// The highest priority among them, the bundle's own
+  bundlePriority    Int       @default(0) @map("bundle_priority")
+  /// When a notice last joined the bundle, and when it was last claimed for publishing (database clock, microseconds)
+  bundleChangedAt   DateTime? @map("bundle_changed_at") @db.Timestamp(6)
+  bundlePublishedAt DateTime? @map("bundle_published_at") @db.Timestamp(6)
 
   @@map("notice_push_days")
+}
+
+/// Each good-news threshold a kind reached (services/noticeGoodNews.ts): its early pings and milestones, each claimed once under the key
+model NoticePushMilestone {
+  kind      String
+  reached   Int
+  reachedAt DateTime @default(now()) @map("reached_at")
+
+  @@id([kind, reached])
+  @@map("notice_push_milestones")
 }
 
 // --- Auth Tables ---

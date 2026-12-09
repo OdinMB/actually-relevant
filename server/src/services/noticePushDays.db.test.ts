@@ -1,8 +1,8 @@
-import { it, expect } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { describeDb, useTestDatabase } from '../test/db/harness.js'
-import { claimPushPause, readPushDay, recordPushFailure, takePushSlot } from './noticePushDays.js'
+import { addToBundle, claimBundlePublish, claimPushPause, readPushDay, recordPushFailure, releaseBundlePublish, takePushSlot } from './noticePushDays.js'
 
 const CAP = config.notices.push.dailyCap
 const KIND_CAPS: [string, number][] = Object.entries(config.notices.push.kindDailyCaps)
@@ -10,9 +10,10 @@ const NOW = new Date('2026-12-06T10:00:00Z')
 const TOMORROW = new Date('2026-12-07T09:00:00Z')
 const DAY = new Date('2026-12-06T00:00:00Z')
 
-const OTHER = { critical: false, kind: 'job_failed' }
-const CRITICAL = { critical: true, kind: 'process_crash' }
-const capped = (kind: string) => ({ critical: false, kind })
+const OTHER = { exempt: false, kind: 'job_failed' }
+// A push at priority 3 or above
+const EXEMPT = { exempt: true, kind: 'process_crash' }
+const capped = (kind: string) => ({ exempt: false, kind })
 
 const days = async () => (await prisma.noticePushDay.findMany({ orderBy: { day: 'asc' } })).map(d => ({ ...d, day: d.day.toISOString().slice(0, 10) }))
 const today = async () => (await prisma.noticePushDay.findUnique({ where: { day: DAY } }))!
@@ -53,9 +54,9 @@ describeDb('notice push days (PostgreSQL)', () => {
     expect((await today()).sent).toBe(CAP)
   })
 
-  it('grants a critical push at slot 60, and counts it', async () => {
+  it('grants an exempt push at slot 60, and counts it', async () => {
     await dayAt(CAP + 9)
-    expect(await takePushSlot(NOW, CRITICAL)).toBe(true)
+    expect(await takePushSlot(NOW, EXEMPT)).toBe(true)
     expect((await today()).sent).toBe(CAP + 10)
     expect(await takePushSlot(NOW, OTHER)).toBe(false)
   })
@@ -112,5 +113,50 @@ describeDb('notice push days (PostgreSQL)', () => {
   it('records a failure on a day with no pushes yet', async () => {
     await recordPushFailure('timed out', NOW)
     expect(await today()).toMatchObject({ sent: 0, kindSent: {}, pauseSent: false, lastFailure: 'timed out' })
+  })
+
+  describe('the bundle', () => {
+    const DAY_KEY = '2026-12-06'
+
+    it('counts bundled notices by kind and name, keeps the highest priority, and marks the bundle changed', async () => {
+      await addToBundle(NOW, 'newsletter_sent', 'full', 1)
+      await Promise.all([
+        addToBundle(NOW, 'newsletter_sent', 'full', 1),
+        addToBundle(NOW, 'newsletter_sent', 'uplifting', 2),
+        addToBundle(NOW, 'plunk_bounce', '', 1),
+      ])
+
+      const row = await today()
+      expect(row.bundle).toEqual({ newsletter_sent: { full: 2, uplifting: 1 }, plunk_bounce: { '': 1 } })
+      expect(row.bundlePriority).toBe(2)
+      expect(row.bundleChangedAt).not.toBeNull()
+      // Bundling pushes nothing: the cap's count is untouched
+      expect(row.sent).toBe(0)
+    })
+
+    it('claims a publish only when something joined since the last one, once when many processes claim at once', async () => {
+      expect(await claimBundlePublish(DAY_KEY)).toBeNull()
+      await addToBundle(NOW, 'plunk_bounce', '', 2)
+
+      const claims = await Promise.all(Array.from({ length: 4 }, () => claimBundlePublish(DAY_KEY)))
+      expect(claims.filter(Boolean)).toHaveLength(1)
+      expect(claims.find(Boolean)).toMatchObject({ day: DAY_KEY, bundle: { plunk_bounce: { '': 1 } }, priority: 2, previous: null })
+      expect(await claimBundlePublish(DAY_KEY)).toBeNull()
+
+      await addToBundle(NOW, 'plunk_bounce', '', 1)
+      expect((await claimBundlePublish(DAY_KEY))?.bundle).toEqual({ plunk_bounce: { '': 2 } })
+    })
+
+    it('puts the mark back on release, so the next tick publishes again; a stale release changes nothing', async () => {
+      await addToBundle(NOW, 'cleanup_result', '', 1)
+      const first = (await claimBundlePublish(DAY_KEY))!
+      await releaseBundlePublish(first)
+      expect((await today()).bundlePublishedAt).toBeNull()
+
+      const second = await claimBundlePublish(DAY_KEY)
+      expect(second).not.toBeNull()
+      await releaseBundlePublish(first)
+      expect(await claimBundlePublish(DAY_KEY)).toBeNull()
+    })
   })
 })

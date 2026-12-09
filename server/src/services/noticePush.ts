@@ -1,38 +1,54 @@
 /**
  * Whether and how an owner alert goes out as a push (`.context/admin-notices.md`, "Push"), the third
- * step of `notify()`: the decision (the kind's setting, the claim on the notice, the noise rule, a
- * slot under the daily cap in `noticePushDays.ts`), then the ntfy publish. Also the settings page's
- * status and the test push.
+ * step of `notify()`: the decision (the kind's setting, good news, the bundle, the claim on the
+ * notice, the noise rule, a slot under the daily cap in `noticePushDays.ts`), then the ntfy publish.
+ * Also the settings page's status and the test push.
+ *
+ * A push says only its kind's catalog template (`lib/noticeKinds.ts`, `pushTextOf`): the notice's own
+ * title and message are stored and forwarded, never pushed.
  *
  * Never throws and never waits long (`lib/ntfy.ts` bounds the publish), so `notify()` keeps its
  * contract. A database error falls back on the setting last read, an unclaimed push and an in-process
- * count, so an alert raised while the database is down still reaches the owner. A crash's decision has
- * a deadline (`pushDeadline`), so a hanging database cannot hold its push past it either.
+ * count, so an alert raised while the database is down still reaches the owner, unless its kind is
+ * bundled. A crash's decision has a deadline (`pushDeadline`), so a hanging database cannot hold its
+ * push past it either.
  */
 import { config } from '../config.js'
 import { beforeDeadline, DeadlineExceededError } from '../lib/deadline.js'
 import { createLogger } from '../lib/logger.js'
-import { isNoticeKind, severityDefault, type NoticeKind, type PushPriority, type PushSetting } from '../lib/noticeKinds.js'
+import {
+  goodNewsText,
+  isGoodNewsKind,
+  isNoticeKind,
+  pushTextOf,
+  QUIET_PRIORITY,
+  type NoticeKind,
+  type PushFill,
+  type PushSetting,
+  type PushText,
+} from '../lib/noticeKinds.js'
 import { publishNtfy, type NtfyPush, type PublishResult } from '../lib/ntfy.js'
 import { BadRequestError } from '../utils/errors.js'
 import { claimNoticePush, releaseNoticePush, type NoticeInput, type PushClaim } from './adminNotices.js'
+import { claimGoodNews } from './noticeGoodNews.js'
 import { cachedPushSettingFor, pushSettingFor } from './noticePushSettings.js'
-import { claimPushPause, readPushDay, recordPushFailure, takePushSlot } from './noticePushDays.js'
+import { addToBundle, claimPushPause, readPushDay, recordPushFailure, takePushSlot } from './noticePushDays.js'
 
 const log = createLogger('notice-push')
 
+/** A push at this priority or above makes a sound, so the cap never turns it away (it still counts). */
+const EXEMPT_PRIORITY = 3
+
 const PAUSED: NtfyPush = {
   title: 'Push paused until tomorrow (UTC)',
-  message: `${config.notices.push.dailyCap} pushes went out today, the daily limit. Notices are still recorded on the Notices page, and critical ones still push; the rest resume at midnight UTC.`,
-  severity: 'warning',
-  priority: 4,
+  message: `${config.notices.push.dailyCap} pushes went out today, the daily limit. Notices are still recorded on the Notices page, and those at priority 3 and above still push; the rest resume at midnight UTC.`,
+  priority: QUIET_PRIORITY,
   link: '/admin/notices',
 }
 
 const TEST: NtfyPush = {
   title: 'Test notification',
   message: 'Push notifications from Actually Relevant reach this device.',
-  severity: 'info',
   priority: 3,
   link: '/admin/notices/push',
 }
@@ -51,23 +67,17 @@ export function pushDeadline(kind: string, now = Date.now()): number | null {
   return DEADLINE_KINDS.has(kind) ? now + config.notices.push.crashDecisionMs : null
 }
 
-/** The setting without asking the database: as this process last read it, else the default; a kind outside the catalog by its severity. */
-function settingWithoutDatabase({ kind, severity }: NoticeInput): PushSetting {
-  return isNoticeKind(kind) ? cachedPushSettingFor(kind) : severityDefault(severity)
-}
-
-/** The kind's setting; the one last read when the database cannot answer, its severity's for a kind outside the catalog. */
-async function settingFor(input: NoticeInput): Promise<PushSetting> {
-  const { kind } = input
+/** The kind's setting, the one last read when the database cannot answer; null for a kind outside the catalog, which pushes nothing. */
+async function settingFor(kind: NoticeKind): Promise<PushSetting | null> {
   if (!isNoticeKind(kind)) {
-    log.warn({ kind: String(kind) }, 'unknown notice kind: pushing by its severity')
-    return severityDefault(input.severity)
+    log.warn({ kind: String(kind) }, 'unknown notice kind: it has no push template, so nothing is pushed')
+    return null
   }
   try {
     return await pushSettingFor(kind)
   } catch (err) {
     log.warn({ err, kind }, 'push settings unavailable: using the setting last read')
-    return settingWithoutDatabase(input)
+    return cachedPushSettingFor(kind)
   }
 }
 
@@ -90,8 +100,8 @@ async function release(pushClaim: PushClaim): Promise<void> {
   }
 }
 
-/** Publish; a failure is logged and kept on today's row for the settings page. */
-async function publish(push: NtfyPush, kind: string, now: Date): Promise<PublishResult> {
+/** Publish; a failure is logged and kept on today's row for the settings page, and never retried later. */
+export async function publishPush(push: NtfyPush, kind: string, now: Date): Promise<PublishResult> {
   const result = await publishNtfy(push)
   if (!result.ok) {
     log.warn({ reason: result.reason, kind }, 'push failed')
@@ -100,34 +110,84 @@ async function publish(push: NtfyPush, kind: string, now: Date): Promise<Publish
   return result
 }
 
-function noticePush(input: NoticeInput, priority: PushPriority): NtfyPush {
-  return { title: input.title, message: input.message, severity: input.severity, priority, link: input.link }
-}
-
-/**
- * The push decision: the kind's setting, the claim (noise rule), a slot under the cap. The push to
- * publish (the notice, or the day's one pause message), or null for none. Past the daily cap only
- * critical notices get a slot; the first other notice turned away gives its claim back and returns
- * the pause message. A kind with its own smaller cap (`kindDailyCaps`) also stops there.
- */
-async function decide(input: NoticeInput, noticeId: string | null, now: Date): Promise<NtfyPush | null> {
-  const setting = await settingFor(input)
-  if (!setting.enabled) return null
-  const pushClaim = noticeId ? await claim(noticeId) : null
-  if (pushClaim === 'refused') return null
-
-  if (await takePushSlot(now, { critical: input.severity === 'critical', kind: input.kind })) return noticePush(input, setting.priority)
-  if (pushClaim) await release(pushClaim)
+/** In place of a push the cap turned away: the day's one pause message once the cap is full, else nothing. */
+export async function pauseInstead(now: Date, kind: string): Promise<NtfyPush | null> {
   if (await claimPushPause(now)) return PAUSED
-  log.debug({ kind: input.kind }, 'push skipped: daily cap reached')
+  log.debug({ kind }, 'push skipped: daily cap reached')
   return null
 }
 
-/** The push when the decision missed its deadline: the notice by the setting last read, without waiting for the claim or the cap. */
+/** The fill's name, the bundle's split key (`''` without one). */
+function bundleName(fill: PushFill | undefined): string {
+  const name = fill?.name
+  return typeof name === 'string' ? name : ''
+}
+
+/** A good-news event raised by one of our own accounts: neither pinged nor counted. */
+const isStaffEvent = (fill: PushFill | undefined) => fill?.who === 'staff'
+
+/** The ping of a good-news event that reached an early ping or a milestone, or null; claimed even while the kind is off, so no stale one fires later. */
+async function goodNewsPing(kind: NoticeKind): Promise<PushText | null> {
+  if (!isGoodNewsKind(kind)) return null
+  try {
+    const reached = await claimGoodNews(kind)
+    return reached === null ? null : goodNewsText(kind, reached)
+  } catch (err) {
+    log.warn({ err, kind }, 'could not count the good news: going on without a ping')
+    return null
+  }
+}
+
+const noticePush = (input: NoticeInput, setting: PushSetting): NtfyPush => ({
+  ...pushTextOf(input.kind, input.pushFill),
+  priority: setting.priority,
+  link: input.link,
+})
+
+/**
+ * The push decision. The push to publish (the notice's template, a good-news ping, or the day's one
+ * pause message), or null for none. An early ping or a milestone pushes at once at `QUIET_PRIORITY`
+ * under its kind's caps, or joins the bundle when they turn it away; a bundled kind joins the day's
+ * bundle and pushes nothing itself; anything else is claimed (the noise rule) and takes a slot. Past
+ * the daily cap only pushes at 3 and above get one; the first other push turned away gives its claim
+ * back and returns the pause message. A kind with its own smaller cap (`kindDailyCaps`) also stops there.
+ */
+async function decide(input: NoticeInput, noticeId: string | null, now: Date): Promise<NtfyPush | null> {
+  const { kind } = input
+  const fill: PushFill | undefined = input.pushFill
+  const setting = await settingFor(kind)
+  if (!setting || isStaffEvent(fill)) return null
+  const ping = await goodNewsPing(kind)
+  if (!setting.enabled) return null
+
+  if (ping) {
+    if (await takePushSlot(now, { exempt: false, kind })) return { ...ping, priority: QUIET_PRIORITY, goodNews: true, link: input.link }
+    await addToBundle(now, kind, bundleName(fill), setting.priority)
+    return pauseInstead(now, kind)
+  }
+  if (setting.delivery === 'bundled') {
+    await addToBundle(now, kind, bundleName(fill), setting.priority)
+    return null
+  }
+
+  const pushClaim = noticeId ? await claim(noticeId) : null
+  if (pushClaim === 'refused') return null
+  if (await takePushSlot(now, { exempt: setting.priority >= EXEMPT_PRIORITY, kind })) return noticePush(input, setting)
+  if (pushClaim) await release(pushClaim)
+  return pauseInstead(now, kind)
+}
+
+/**
+ * The push when the decision missed its deadline: the notice by the setting last read, without waiting
+ * for the claim or the cap. A bundled kind pushes nothing (the bundle needs the database), and so does
+ * a good-news kind, whose thresholds cannot be claimed, unless the owner set it to push now.
+ */
 function pushWithoutDatabase(input: NoticeInput): NtfyPush | null {
+  if (!isNoticeKind(input.kind) || isStaffEvent(input.pushFill)) return null
+  const setting = cachedPushSettingFor(input.kind)
+  if (!setting.enabled || setting.delivery === 'bundled') return null
   log.warn({ kind: input.kind }, 'the database did not answer in time: pushing by the setting last read')
-  const setting = settingWithoutDatabase(input)
-  return setting.enabled ? noticePush(input, setting.priority) : null
+  return noticePush(input, setting)
 }
 
 export interface PushOptions {
@@ -150,7 +210,7 @@ export async function pushNotice(input: NoticeInput, noticeId: string | null, { 
       if (err instanceof DeadlineExceededError) return pushWithoutDatabase(input)
       throw err
     })
-    if (push) await publish(push, input.kind, now)
+    if (push) await publishPush(push, input.kind, now)
   } catch (err) {
     log.warn({ err, kind: input.kind }, 'push failed unexpectedly')
   }
@@ -159,13 +219,13 @@ export async function pushNotice(input: NoticeInput, noticeId: string | null, { 
 /** The settings page's test push: past settings, claim and cap; its failure is recorded like any other. */
 export async function sendTestPush(now = new Date()): Promise<PublishResult> {
   if (!config.notices.push.topic) throw new BadRequestError('Push is not configured: set NTFY_TOPIC and NTFY_TOKEN on the API service.')
-  return publish(TEST, 'test', now)
+  return publishPush(TEST, 'test', now)
 }
 
 export interface PushStatus {
   /** A topic is set; the topic and token themselves are never returned. */
   configured: boolean
-  /** Today's pushes against the cap; critical pushes can take `sent` past `limit`. */
+  /** Today's pushes against the cap; pushes at 3 and above can take `sent` past `limit`. */
   cap: { sent: number; limit: number }
   lastFailure: { at: Date; reason: string } | null
 }

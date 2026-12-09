@@ -23,7 +23,9 @@ const notice: NoticeInput = {
   message: 'connection timeout',
   link: '/admin/jobs',
   dedupeKey: 'job-failure:crawl_feeds',
+  pushFill: { name: 'crawl_feeds' },
 }
+const PUSHED_TITLE = 'Job failed: Crawl Feeds'
 
 const days = async () => (await prisma.noticePushDay.findMany({ orderBy: { day: 'asc' } })).map(d => ({ ...d, day: d.day.toISOString().slice(0, 10) }))
 const titles = () => mockPublish.mock.calls.map(c => (c[0] as { title: string }).title)
@@ -58,15 +60,23 @@ describeDb('notice push (PostgreSQL)', () => {
     // Still unseen, but no push went out for it: its repeat pushes once the cap allows
     const repeat = await recordNotice({ ...notice, message: 'still failing' })
     await pushNotice(notice, repeat!.id, { now: TOMORROW })
-    expect(titles()).toEqual(['Push paused until tomorrow (UTC)', notice.title])
+    expect(titles()).toEqual(['Push paused until tomorrow (UTC)', PUSHED_TITLE])
   })
 
-  it('pushes a critical notice past the cap, counting it', async () => {
+  it('pushes a notice of a kind set to 3 past the cap, counting it', async () => {
+    await prisma.noticePushSetting.create({ data: { kind: 'job_failed', enabled: true, priority: 3 } })
     await prisma.noticePushDay.create({ data: { day: new Date('2026-12-06T00:00:00Z'), sent: CAP + 9 } })
+    const recorded = await recordNotice(notice)
+    await pushNotice(notice, recorded!.id, { now: NOW })
+    expect(titles()).toEqual([PUSHED_TITLE])
+    expect((await days())[0]).toMatchObject({ sent: CAP + 10, pauseSent: false })
+  })
+
+  it('holds a critical notice of a kind at 2 to the cap', async () => {
+    await prisma.noticePushDay.create({ data: { day: new Date('2026-12-06T00:00:00Z'), sent: CAP } })
     const recorded = await recordNotice({ ...notice, severity: 'critical' })
     await pushNotice({ ...notice, severity: 'critical' }, recorded!.id, { now: NOW })
-    expect(titles()).toEqual([notice.title])
-    expect((await days())[0]).toMatchObject({ sent: CAP + 10, pauseSent: false })
+    expect(titles()).toEqual(['Push paused until tomorrow (UTC)'])
   })
 
   it("records a failed publish on today's row, which the status reports", async () => {
@@ -144,7 +154,8 @@ describeDb('notice push (PostgreSQL)', () => {
     })
   })
 
-  it('refuses a priority outside 1–5 in the database', async () => {
+  it('refuses a priority outside 1–5, and a delivery other than now or bundled, in the database', async () => {
     await expect(prisma.noticePushSetting.create({ data: { kind: 'job_failed', enabled: true, priority: 6 } })).rejects.toThrow()
+    await expect(prisma.noticePushSetting.create({ data: { kind: 'job_failed', enabled: true, priority: 2, delivery: 'later' } })).rejects.toThrow()
   })
 })

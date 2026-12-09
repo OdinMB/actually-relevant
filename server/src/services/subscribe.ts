@@ -8,7 +8,9 @@ import { contactStatus } from './plunkContacts.js'
 import { checkSendAllowance } from './subscribeLimits.js'
 import { confirmationLinkExpiry, sendConfirmationEmail } from './confirmationEmail.js'
 import type { NoticeInput } from './adminNotices.js'
+import { isStaffEmail } from './noticeGoodNews.js'
 import { notify } from '../lib/notify.js'
+import type { PushWho } from '../lib/noticeKinds.js'
 import { responseStatus } from '../lib/retry.js'
 import { createLogger } from '../lib/logger.js'
 
@@ -218,19 +220,28 @@ const CHOSEN_EDITION_LINES: Record<NewsletterEdition, string> = {
 }
 
 /**
- * The owner's ping on a new subscriber (`.context/admin-notices.md`, "Push"): the edition the reader
- * chose while the editions are open, else a fixed line, never the address, the row or the Plunk
- * contact, since the push leaves for ntfy. Each confirmation is an event of its own (no dedupe key).
+ * The owner's notice of a new subscriber (`.context/admin-notices.md`, "Push"): the edition the
+ * reader chose while the editions are open, else a fixed line, never the address, the row or the
+ * Plunk contact. Its push names that edition at most, and whether the address is one of our own
+ * accounts, which good news leaves out. Each confirmation is an event of its own (no dedupe key).
  */
-function newSubscriberNotice(edition: NewsletterEdition): NoticeInput {
+function newSubscriberNotice(edition: NewsletterEdition, who: PushWho): NoticeInput {
+  const open = config.newsletter.editionsOpen
   return {
     source: 'subscriptions',
     severity: 'info',
     kind: 'newsletter_signup',
     title: 'New newsletter subscriber',
-    message: config.newsletter.editionsOpen ? CHOSEN_EDITION_LINES[edition] : 'A reader confirmed their newsletter subscription.',
+    message: open ? CHOSEN_EDITION_LINES[edition] : 'A reader confirmed their newsletter subscription.',
     link: '/admin/subscribers',
+    pushFill: { ...(open ? { name: edition } : {}), who },
   }
+}
+
+/** Tell the owner of a confirmation once it is saved, without waiting for the notice; an address the check cannot read counts as a reader's. */
+async function alertNewSubscriber(edition: NewsletterEdition, email: string): Promise<void> {
+  const staff = await isStaffEmail(email).catch(() => false)
+  alertOwner(newSubscriberNotice(edition, staff ? 'staff' : 'reader'))
 }
 
 export async function confirmSubscription(token: string, rawEmail: string) {
@@ -276,7 +287,7 @@ export async function confirmSubscription(token: string, rawEmail: string) {
   })
 
   log.info({ subscriptionId: pending.id, plunkContactId }, 'subscription confirmed')
-  alertOwner(newSubscriberNotice(pending.edition))
+  await alertNewSubscriber(pending.edition, email)
 
   if (upsertFailure) {
     alertOwner({

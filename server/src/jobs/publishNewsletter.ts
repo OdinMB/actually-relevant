@@ -69,6 +69,7 @@ export async function publishWeeklyIssue(edition: NewsletterEdition, now: Date =
       message: reason,
       link: '/admin/newsletters',
       dedupeKey: `${keyPrefix}-not-sent:${weekKey}`,
+      pushFill: { name: edition },
     })
   }
   const alreadySent = async (newsletterId: string, title: string) => {
@@ -81,6 +82,7 @@ export async function publishWeeklyIssue(edition: NewsletterEdition, now: Date =
       message: `${title} (${weekKey}) was already sent or published before ${job} ran, so it sent nothing.`,
       link: '/admin/newsletters',
       dedupeKey: `${keyPrefix}-already-sent:${weekKey}`,
+      pushFill: { name: edition },
     })
   }
 
@@ -133,6 +135,7 @@ export async function publishWeeklyIssue(edition: NewsletterEdition, now: Date =
     title: `${what} sent`,
     message: `${issue.title} (${weekKey}) was sent to ${audienceWords(edition)} and marked published.`,
     link: '/admin/newsletters',
+    pushFill: { name: edition },
   })
 }
 

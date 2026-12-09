@@ -34,6 +34,7 @@ import { runJob } from './scheduler.js'
 import { CHAINS, GOES_ON_PAST_FAILURE, nextStepTime } from './chainDefinitions.js'
 import { jobTimeZone } from './jobTimeZones.js'
 import { RESUMABLE_JOBS } from './interruptedRuns.js'
+import { jobNameFill } from './jobNames.js'
 
 const log = createLogger('chains')
 
@@ -237,6 +238,7 @@ export async function runChain(chainName: string, mode: 'start' | 'continue' = '
         message: `${step} has finished and is set to Review. Check its results, then continue the chain from the Jobs page; ${next} runs next.`,
         link: '/admin/jobs',
         dedupeKey: `chain-review:${chainName}`,
+        pushFill: jobNameFill(chainName),
       }).catch(() => {})
       return
     }

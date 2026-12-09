@@ -124,6 +124,7 @@ async function announceReady(id: string, now: Date): Promise<void> {
       title: episodeNoticeTitle(episode.edition, 'ready'),
       message: lines.join('\n'),
       link: `/admin/podcasts/${id}`,
+      pushFill: { name: episode.edition },
     })
   } catch (err) {
     log.warn({ err, podcastId: id }, 'could not send the podcast ready notice')

@@ -14,7 +14,12 @@ describe('failureShareNotice', () => {
       message: FAILURE_SHARE_MESSAGES.build_story_context,
       link: '/admin/jobs',
       dedupeKey: 'step-failing:build_story_context',
+      pushFill: { name: 'build_story_context', failed: 14, of: 45 },
     })
+  })
+
+  it('names in its push only a job the server knows', () => {
+    expect(failureShareNotice('retired_job', usage(20, 5))!.pushFill).toEqual({ failed: 5, of: 20 })
   })
 
   it('gives any other job whose run counts items the plain message', () => {

@@ -29,6 +29,8 @@ vi.mock('./subscribeLimits.js', () => ({
   checkSendAllowance: (...args: unknown[]) => mockCheckSendAllowance(...args),
 }))
 vi.mock('../lib/notify.js', () => ({ notify: (...args: unknown[]) => mockNotify(...args) }))
+const mockIsStaffEmail = vi.hoisted(() => vi.fn())
+vi.mock('./noticeGoodNews.js', () => ({ isStaffEmail: mockIsStaffEmail }))
 
 const mockLogger = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }))
 vi.mock('../lib/logger.js', () => ({ createLogger: () => mockLogger }))
@@ -50,6 +52,7 @@ describe('subscribe service', () => {
     mockPrisma.pendingSubscription.delete.mockResolvedValue({ id: '1' })
     mockPrisma.pendingSubscription.update.mockResolvedValue({ id: '1' })
     mockPlunk.createContact.mockResolvedValue({ id: 'contact-1' })
+    mockIsStaffEmail.mockResolvedValue(false)
     // A confirmed address is still subscribed unless a test says otherwise
     mockPlunk.findContactsByEmail.mockResolvedValue([{ id: 'contact-1', email: 'x@example.com', subscribed: true, snoozedUntil: null }])
     mockPlunk.hasComplaintOrBounce.mockResolvedValue(false)
@@ -812,6 +815,25 @@ describe('subscribe service', () => {
 
         expect(uplifting).toBe(full)
         expect(full).not.toContain('Actually Uplifting')
+      })
+
+      it("fills its push with the chosen edition while the editions are open, and whether the address is one of our own accounts'", async () => {
+        mockPrisma.pendingSubscription.findFirst.mockResolvedValue(pending('uplifting'))
+        openEditions(true)
+        mockIsStaffEmail.mockResolvedValueOnce(false)
+        await confirmSubscription('t', 'x@example.com')
+        openEditions(false)
+        mockIsStaffEmail.mockResolvedValueOnce(true)
+        await confirmSubscription('t', 'X@Example.com')
+        mockIsStaffEmail.mockRejectedValueOnce(new Error('db down'))
+        await confirmSubscription('t', 'x@example.com')
+
+        expect(mockIsStaffEmail).toHaveBeenCalledWith('x@example.com')
+        expect(pings().map(p => (p as Notice & { pushFill: unknown }).pushFill)).toEqual([
+          { name: 'uplifting', who: 'reader' },
+          { who: 'staff' },
+          { who: 'reader' },
+        ])
       })
 
       // The guard behind "no personal data in a notice" for this ping: ntfy keeps what it carries

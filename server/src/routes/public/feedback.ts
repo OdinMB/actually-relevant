@@ -12,7 +12,8 @@ import { hashFeedbackIp } from '../../lib/feedbackIpHash.js'
 import { issueFormToken, verifyFormToken } from '../../lib/formToken.js'
 import { verifyTurnstile, type TurnstileResult } from '../../lib/turnstile.js'
 import { BadRequestError } from '../../utils/errors.js'
-import { FEEDBACK_CATEGORIES } from '../../schemas/feedback.js'
+import { FEEDBACK_CATEGORIES, FEEDBACK_CATEGORY_LABELS } from '../../schemas/feedback.js'
+import { isStaffEmail } from '../../services/noticeGoodNews.js'
 import { overviewReport } from '../../services/overviewReport.js'
 
 const router = Router()
@@ -26,36 +27,29 @@ const TURNSTILE_MESSAGES: Record<Exclude<TurnstileResult, 'ok'>, string> = {
 /** A report on an ongoing story readers no longer see (hidden, no longer followed, or the module switched off). */
 const OVERVIEW_GONE_MESSAGE = 'This ongoing story is no longer on the site, so the report was not sent.'
 
-/** How the owner's notice names a submission's category. */
-const CATEGORY_LABELS: Record<FeedbackCategory, string> = {
-  general: 'General',
-  bug: 'Bug',
-  suggestion: 'Suggestion',
-  other: 'Other',
-  correction: 'Report an error',
-}
-
 /**
- * Tell the owner about a stored submission (`.context/admin-notices.md`, "Push"): its category and
- * the story it is about, never the reader's message, address or IP hash. Fired without holding up
- * the reply; each submission is an event of its own (no dedupe key).
+ * Tell the owner about a stored submission (`.context/admin-notices.md`, "Push"). The notice names
+ * its category and the story it is about, never the reader's message, address or IP hash; its push
+ * names the category only, and whether one of our own accounts sent it, which good news leaves out.
+ * Fired without holding up the reply; each submission is an event of its own (no dedupe key).
  */
-function alertOwnerOfFeedback(category: FeedbackCategory, storyTitle: string | null, overviewId: string | undefined): void {
+function alertOwnerOfFeedback(category: FeedbackCategory, storyTitle: string | null, overviewId: string | undefined, email: string | undefined): void {
   const about = async () => {
     if (storyTitle) return storyTitle
     if (!overviewId) return null
     const overview = await prisma.overview.findUnique({ where: { id: overviewId }, select: { title: true } }).catch(() => null)
     return overview?.title ?? null
   }
-  about()
-    .then(title =>
+  Promise.all([about(), isStaffEmail(email).catch(() => false)])
+    .then(([title, staff]) =>
       notify({
         source: 'feedback',
         severity: 'info',
         kind: 'reader_feedback',
-        title: `Reader feedback: ${CATEGORY_LABELS[category]}`,
+        title: `Reader feedback: ${FEEDBACK_CATEGORY_LABELS[category]}`,
         message: title ?? 'No story',
         link: '/admin/feedback',
+        pushFill: { name: category, who: staff ? 'staff' : 'reader' },
       }),
     )
     .catch(() => {})
@@ -144,7 +138,7 @@ router.post('/', failsWith('Something went wrong. Please try again.'), feedbackL
   })
 
   log.info({ category, hasEmail: !!email, hasStory: !!storyId, hasOverview: !!overviewId, queuesReview: report?.queuesReview ?? false }, 'feedback submitted')
-  alertOwnerOfFeedback(category, story ? (story.title ?? story.sourceTitle) : null, overviewId)
+  alertOwnerOfFeedback(category, story ? (story.title ?? story.sourceTitle) : null, overviewId, email)
   res.json({ success: true })
 })
 

@@ -6,25 +6,29 @@
  */
 import axios from 'axios'
 import { config } from '../config.js'
-import { truncateNoticeMessage, type NoticeSeverity } from '../services/adminNotices.js'
+import { truncateNoticeMessage } from '../services/adminNotices.js'
 import type { PushPriority } from './noticeKinds.js'
-import { responseStatus, withRetry } from './retry.js'
+import { isRetryableError, responseStatus, withRetry } from './retry.js'
 
 export interface NtfyPush {
   title: string
   message: string
-  severity: NoticeSeverity
   priority: PushPriority
   /** A relative admin path; the Notices page without one. */
   link?: string | null
+  /** An early ping or a milestone: tagged as good news. */
+  goodNews?: boolean
+  /** Replaces the earlier notification with the same id in the apps (the day's bundle). */
+  sequenceId?: string
 }
 
 export type PublishResult = { ok: true } | { ok: false; reason: string }
 
-const TAGS: Record<NoticeSeverity, string> = {
-  critical: 'rotating_light',
-  warning: 'warning',
-  info: 'information_source',
+/** ntfy's one emoji tag: by how loud the push is, or good news. */
+function tagOf({ priority, goodNews }: NtfyPush): string {
+  if (goodNews) return 'tada'
+  if (priority >= 4) return 'rotating_light'
+  return priority === 3 ? 'warning' : 'information_source'
 }
 
 const ELLIPSIS = '…'
@@ -55,25 +59,39 @@ function failureReason(err: unknown): string {
 }
 
 /**
- * Publish one push. One attempt and one retry on a timeout, a 429 or a 5xx, each bounded by the
- * timeout, so a caller waits seconds at most. A retried timeout can deliver twice; a duplicate push
- * is harmless. Never throws.
+ * Worth a second attempt: a timeout, a dropped connection or a 5xx. Never a 429 or another 4xx: the
+ * rate bucket refills one request every 5 s, so an immediate retry only spends more of the budget.
+ */
+function retryable(err: unknown): boolean {
+  const status = responseStatus(err)
+  return status === undefined ? isRetryableError(err) : status >= 500
+}
+
+/**
+ * Publish one push. One attempt and one retry on a timeout, a dropped connection or a 5xx, each
+ * bounded by the timeout, so a caller waits seconds at most. A retried timeout can deliver twice; a
+ * duplicate push is harmless. Never throws.
  */
 export async function publishNtfy(push: NtfyPush): Promise<PublishResult> {
-  const { url, topic, token, timeoutMs, maxMessageBytes } = config.notices.push
+  const { url, topic, token, timeoutMs, maxTitleBytes, maxMessageBytes } = config.notices.push
   if (!topic) return { ok: false, reason: 'not configured' }
 
   const body = {
     topic,
-    title: push.title,
+    title: cutToBytes(push.title, maxTitleBytes),
     message: cutToBytes(truncateNoticeMessage(push.message), maxMessageBytes),
     priority: push.priority,
-    tags: [TAGS[push.severity]],
+    tags: [tagOf(push)],
     click: `${config.clientUrl}${push.link || '/admin/notices'}`,
+    ...(push.sequenceId ? { sequence_id: push.sequenceId } : {}),
   }
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
   try {
-    await withRetry(() => axios.post(url, body, { headers, timeout: timeoutMs, maxContentLength: 64 * 1024 }), { retries: 1, baseDelayMs: 500 })
+    await withRetry(() => axios.post(url, body, { headers, timeout: timeoutMs, maxContentLength: 64 * 1024 }), {
+      retries: 1,
+      baseDelayMs: 500,
+      retryOn: retryable,
+    })
     return { ok: true }
   } catch (err) {
     return { ok: false, reason: failureReason(err) }

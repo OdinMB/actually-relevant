@@ -1045,12 +1045,16 @@ export const config = {
     },
     /**
      * Push to the owner's phone and desktop through ntfy (services/noticePush.ts). Off without a
-     * topic; which kinds push, and how loudly, is set per kind in the admin, not here.
+     * topic; which kinds push, how loudly and whether one by one or in the daily bundle, is set per
+     * kind in the admin, not here.
      */
     push: {
       /** The ntfy server; hosted ntfy.sh unless self-hosted. */
       url: (process.env.NTFY_URL || 'https://ntfy.sh').replace(/\/+$/, ''),
-      /** The unguessable topic of the owner's free ntfy account ('' = push off). Never logged or returned. */
+      /**
+       * The topic ('' = push off): an unreserved, unguessable one on the owner's Supporter account
+       * (until 2027-12-12), safe because a push carries only its catalog template. Never logged or returned.
+       */
       get topic(): string {
         return process.env.NTFY_TOPIC || ''
       },
@@ -1059,8 +1063,9 @@ export const config = {
         return process.env.NTFY_TOKEN || ''
       },
       /**
-       * Notices pushed per UTC day; past it one push says "paused until tomorrow" and the rest are
-       * skipped. Critical notices count but are never turned away.
+       * Pushes per UTC day, each republish of the bundle included; past it one push says "paused
+       * until tomorrow" and the rest are skipped. Pushes at priority 3 and above count but are never
+       * turned away.
        */
       dailyCap: 50,
       /**
@@ -1077,6 +1082,8 @@ export const config = {
        */
       crashDecisionMs: 500,
       timeoutMs: 5000,
+      /** ntfy's title limit (a longer one is refused with HTTP 400); cut, never split mid-character. */
+      maxTitleBytes: 1024,
       /** ntfy's message limit; a longer message is cut, never split mid-character. */
       maxMessageBytes: 4096,
     },

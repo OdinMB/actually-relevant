@@ -3,17 +3,32 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const mockPost = vi.hoisted(() => vi.fn())
 vi.mock('axios', () => ({ default: { post: mockPost } }))
 
+// Every log line the publish writes, the retry's included; serialized as pino would, through the real error serializer
+const mockLog = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }))
+vi.mock('./logger.js', async importOriginal => ({ ...(await importOriginal<typeof import('./logger.js')>()), createLogger: () => mockLog }))
+
 const { publishNtfy } = await import('./ntfy.js')
+const { serializeError } = await import('./logger.js')
 const { config } = await import('../config.js')
 
 const TOPIC = 'topic-abc123'
 const TOKEN = 'tk_test_token'
-const push = { title: 'Job crawl_feeds failed', message: 'connection timeout', severity: 'warning' as const, priority: 4 as const, link: '/admin/jobs' }
+const push = { title: 'Job failed: Crawl Feeds', message: 'Its error is on the admin page.', priority: 2 as const, link: '/admin/jobs' }
 
-/** An axios-shaped error: an answer with a status, or none and a code. */
+/** An axios-shaped error: an answer with a status, or none and a code; like axios's, it carries the request it failed on. */
 function httpError(status: number) {
-  return Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status } })
+  return Object.assign(new Error(`Request failed with status code ${status}`), {
+    isAxiosError: true,
+    response: { status },
+    config: { url: config.notices.push.url, headers: { Authorization: `Bearer ${TOKEN}` }, data: JSON.stringify({ topic: TOPIC }) },
+  })
 }
+
+/** What the log calls would write: each call's fields, an `err` through the logger's serializer. */
+const loggedLines = () =>
+  Object.values(mockLog)
+    .flatMap(fn => fn.mock.calls)
+    .map(args => JSON.stringify(args.map(arg => (arg && typeof arg === 'object' && 'err' in arg ? { ...arg, err: serializeError(arg.err) } : arg))))
 function networkError(code: string, message = code) {
   return Object.assign(new Error(message), { isAxiosError: true, code })
 }
@@ -50,18 +65,41 @@ describe('publishNtfy', () => {
       topic: TOPIC,
       title: push.title,
       message: push.message,
-      priority: 4,
-      tags: ['warning'],
+      priority: 2,
+      tags: ['information_source'],
       click: `${config.clientUrl}/admin/jobs`,
     })
     expect(sentOptions().timeout).toBe(config.notices.push.timeoutMs)
   })
 
-  it('tags each severity and links to the Notices page without a link', async () => {
-    await publishNtfy({ ...push, severity: 'critical', link: null })
-    await publishNtfy({ ...push, severity: 'info', link: undefined })
-    expect(mockPost.mock.calls.map(c => (c[1] as { tags: string[] }).tags)).toEqual([['rotating_light'], ['information_source']])
-    expect(mockPost.mock.calls.map(c => (c[1] as { click: string }).click)).toEqual([`${config.clientUrl}/admin/notices`, `${config.clientUrl}/admin/notices`])
+  it('tags by priority, good news with tada, and links to the Notices page without a link', async () => {
+    for (const priority of [1, 2, 3, 4, 5] as const) await publishNtfy({ ...push, priority, link: null })
+    await publishNtfy({ ...push, priority: 2, goodNews: true, link: undefined })
+    expect(mockPost.mock.calls.map(c => (c[1] as { tags: string[] }).tags)).toEqual([
+      ['information_source'],
+      ['information_source'],
+      ['warning'],
+      ['rotating_light'],
+      ['rotating_light'],
+      ['tada'],
+    ])
+    expect(new Set(mockPost.mock.calls.map(c => (c[1] as { click: string }).click))).toEqual(new Set([`${config.clientUrl}/admin/notices`]))
+  })
+
+  it('sends a sequence id only when given (the bundle)', async () => {
+    await publishNtfy(push)
+    expect(sentBody()).not.toHaveProperty('sequence_id')
+
+    mockPost.mockClear()
+    await publishNtfy({ ...push, sequenceId: 'actually-relevant-2026-12-09' })
+    expect(sentBody().sequence_id).toBe('actually-relevant-2026-12-09')
+  })
+
+  it('cuts a title to 1,024 bytes without splitting a character', async () => {
+    await publishNtfy({ ...push, title: '€'.repeat(400) })
+    const title = sentBody().title as string
+    expect(Buffer.byteLength(title, 'utf8')).toBeLessThanOrEqual(config.notices.push.maxTitleBytes)
+    expect(title).toMatch(/^€+…$/)
   })
 
   it('sends the token as a Bearer header, and no Authorization header without one', async () => {
@@ -123,7 +161,7 @@ describe('publishNtfy', () => {
     expect(await publishNtfy(push)).toEqual({ ok: false, reason: 'request failed' })
   })
 
-  it('retries a 5xx once and a 4xx not at all', async () => {
+  it('retries a 5xx, a timeout or a dropped connection once, and a 429 or any other 4xx not at all', async () => {
     mockPost.mockRejectedValueOnce(httpError(503)).mockResolvedValueOnce({ status: 200 })
     expect(await publishNtfy(push)).toEqual({ ok: true })
     expect(mockPost).toHaveBeenCalledTimes(2)
@@ -133,9 +171,29 @@ describe('publishNtfy', () => {
     expect(await publishNtfy(push)).toEqual({ ok: false, reason: 'HTTP 503' })
     expect(mockPost).toHaveBeenCalledTimes(2)
 
-    mockPost.mockReset()
-    mockPost.mockRejectedValue(httpError(401))
-    expect(await publishNtfy(push)).toEqual({ ok: false, reason: 'HTTP 401' })
-    expect(mockPost).toHaveBeenCalledTimes(1)
+    for (const err of [networkError('ECONNABORTED', 'timeout of 5000ms exceeded'), networkError('ECONNRESET', 'socket hang up')]) {
+      mockPost.mockReset()
+      mockPost.mockRejectedValueOnce(err).mockResolvedValueOnce({ status: 200 })
+      expect(await publishNtfy(push)).toEqual({ ok: true })
+      expect(mockPost).toHaveBeenCalledTimes(2)
+    }
+
+    for (const status of [429, 401, 400]) {
+      mockPost.mockReset()
+      mockPost.mockRejectedValue(httpError(status))
+      expect(await publishNtfy(push)).toEqual({ ok: false, reason: `HTTP ${status}` })
+      expect(mockPost).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('never writes the topic or the token to a log line, a retried failure included', async () => {
+    mockPost.mockRejectedValue(httpError(503))
+    expect(await publishNtfy(push)).toEqual({ ok: false, reason: 'HTTP 503' })
+    // The retry logged its error; written as pino would write it, it holds neither
+    expect(loggedLines().length).toBeGreaterThan(0)
+    for (const line of loggedLines()) {
+      expect(line).not.toContain(TOPIC)
+      expect(line).not.toContain(TOKEN)
+    }
   })
 })

@@ -27,8 +27,9 @@ const { NOTICE_KIND_IDS } = await import('../../lib/noticeKinds.js')
 const TOPIC = 'secret-topic-7f3a9c'
 const TOKEN = 'tk_secret_token_0b1d'
 
-function editorHeader() {
-  const token = jwt.sign({ userId: 'test-editor-id', email: 'editor@test.com', role: 'editor' }, TEST_JWT_SECRET, { expiresIn: '15m' })
+/** A signed-in session of a role below admin. */
+function roleHeader(role: 'editor' | 'viewer') {
+  const token = jwt.sign({ userId: `test-${role}-id`, email: `${role}@test.com`, role }, TEST_JWT_SECRET, { expiresIn: '15m' })
   return { Authorization: `Bearer ${token}` }
 }
 
@@ -55,10 +56,18 @@ describe('Admin notice push API', () => {
     }
   })
 
-  it('refuses editors on every route', async () => {
-    expect((await request(app).get('/api/admin/notice-push').set(editorHeader())).status).toBe(403)
-    expect((await request(app).put('/api/admin/notice-push/kinds/job_failed').set(editorHeader()).send({ enabled: true, priority: 3 })).status).toBe(403)
-    expect((await request(app).post('/api/admin/notice-push/test').set(editorHeader())).status).toBe(403)
+  it.each([
+    ['an editor', roleHeader('editor'), 403],
+    ['a viewer', roleHeader('viewer'), 403],
+    ['no session', {}, 401],
+  ])('refuses %s on every route', async (_label, header, status) => {
+    expect((await request(app).get('/api/admin/notice-push').set(header)).status).toBe(status)
+    expect((await request(app).put('/api/admin/notice-push/kinds/job_failed').set(header).send({ enabled: true, priority: 3 })).status).toBe(status)
+    expect(
+      (await request(app).put('/api/admin/notice-push/kinds/job_failed').set(header).send({ enabled: true, priority: 2, delivery: 'bundled' })).status,
+    ).toBe(status)
+    expect((await request(app).post('/api/admin/notice-push/test').set(header)).status).toBe(status)
+    expect(mockPrisma.noticePushSetting.findMany).not.toHaveBeenCalled()
     expect(mockPrisma.noticePushSetting.upsert).not.toHaveBeenCalled()
     expect(mockPublish).not.toHaveBeenCalled()
   })
@@ -110,6 +119,31 @@ describe('Admin notice push API', () => {
       ['a missing priority', { enabled: true }],
     ])('refuses %s', async (_label, body) => {
       const res = await request(app).put('/api/admin/notice-push/kinds/podcast_ready').set(authHeader()).send(body)
+      expect(res.status).toBe(400)
+      expect(mockPrisma.noticePushSetting.upsert).not.toHaveBeenCalled()
+    })
+
+    it('saves the delivery switch', async () => {
+      mockPrisma.noticePushSetting.upsert.mockResolvedValue({
+        kind: 'job_failed',
+        enabled: true,
+        priority: 2,
+        delivery: 'bundled',
+        updatedAt: new Date(),
+        updatedBy: { name: 'Admin' },
+      })
+      const res = await request(app).put('/api/admin/notice-push/kinds/job_failed').set(authHeader()).send({ enabled: true, priority: 2, delivery: 'bundled' })
+      expect(res.status).toBe(200)
+      expect(res.body).toMatchObject({ delivery: 'bundled' })
+      expect(mockPrisma.noticePushSetting.upsert.mock.calls[0]![0].create).toMatchObject({ delivery: 'bundled' })
+    })
+
+    it.each([
+      ['a priority above 2 for a kind the public can raise', 'reader_feedback', { enabled: true, priority: 3 }],
+      ['the bundle for a kind above 2', 'job_failed', { enabled: true, priority: 3, delivery: 'bundled' }],
+      ['a delivery that is neither', 'job_failed', { enabled: true, priority: 2, delivery: 'later' }],
+    ])('answers 400 for %s, and stores nothing', async (_label, kind, body) => {
+      const res = await request(app).put(`/api/admin/notice-push/kinds/${kind}`).set(authHeader()).send(body)
       expect(res.status).toBe(400)
       expect(mockPrisma.noticePushSetting.upsert).not.toHaveBeenCalled()
     })

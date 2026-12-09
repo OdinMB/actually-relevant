@@ -11,7 +11,7 @@ vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 const mockLog = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }))
 vi.mock('../lib/logger.js', () => ({ createLogger: () => mockLog }))
 
-const { takePushSlot, claimPushPause, recordPushFailure, readPushDay, _resetPushMemory } = await import('./noticePushDays.js')
+const { takePushSlot, claimPushPause, recordPushFailure, readPushDay, addToBundle, _resetPushMemory } = await import('./noticePushDays.js')
 const { config } = await import('../config.js')
 
 const CAP = config.notices.push.dailyCap
@@ -19,12 +19,13 @@ const KIND_CAPS: [string, number][] = Object.entries(config.notices.push.kindDai
 const NOW = new Date('2026-12-06T10:00:00Z')
 const TOMORROW = new Date('2026-12-07T00:30:00Z')
 
-const OTHER = { critical: false, kind: 'job_failed' }
-const CRITICAL = { critical: true, kind: 'process_crash' }
-const capped = (kind: string) => ({ critical: false, kind })
+const OTHER = { exempt: false, kind: 'job_failed' }
+// A push at priority 3 or above
+const EXEMPT = { exempt: true, kind: 'process_crash' }
+const capped = (kind: string) => ({ exempt: false, kind })
 
 /** Take `n` slots and return how many were granted. */
-async function take(n: number, request: { critical: boolean; kind: string }, now = NOW): Promise<number> {
+async function take(n: number, request: { exempt: boolean; kind: string }, now = NOW): Promise<number> {
   let granted = 0
   for (let i = 0; i < n; i++) if (await takePushSlot(now, request)) granted += 1
   return granted
@@ -54,10 +55,10 @@ describe('takePushSlot', () => {
       expect(mockLog.warn).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(/counting in memory/))
     })
 
-    it('grants a critical push at slot 60 and beyond, and counts it', async () => {
+    it('grants an exempt push at slot 60 and beyond, and counts it', async () => {
       expect(await take(CAP, OTHER)).toBe(CAP)
-      expect(await take(10, CRITICAL)).toBe(10)
-      // Critical pushes count toward the day: the cap is still full for the rest
+      expect(await take(10, EXEMPT)).toBe(10)
+      // Exempt pushes count toward the day: the cap is still full for the rest
       expect(await takePushSlot(NOW, OTHER)).toBe(false)
     })
 
@@ -107,6 +108,14 @@ describe('claimPushPause', () => {
     expect(await claimPushPause(NOW)).toBe(true)
     mockPrisma.$queryRaw.mockResolvedValueOnce([])
     expect(await claimPushPause(NOW)).toBe(false)
+  })
+})
+
+describe('addToBundle', () => {
+  it('resolves, with a warning, when the database cannot answer: the notice is lost', async () => {
+    mockPrisma.$transaction.mockRejectedValue(new Error('db down'))
+    await expect(addToBundle(NOW, 'plunk_bounce', '', 2)).resolves.toBeUndefined()
+    expect(mockLog.warn).toHaveBeenCalledWith(expect.objectContaining({ kind: 'plunk_bounce' }), expect.stringMatching(/bundle/))
   })
 })
 

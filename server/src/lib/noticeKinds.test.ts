@@ -2,27 +2,60 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { SRC, sourceFiles } from '../test/writeFence.js'
-import { NOTICE_KINDS, NOTICE_KIND_IDS, isNoticeKind, kindDefault, severityDefault, type NoticeKind } from './noticeKinds.js'
+import {
+  NOTICE_KINDS,
+  NOTICE_KIND_IDS,
+  QUIET_PRIORITY,
+  goodNewsText,
+  isGoodNewsKind,
+  isNoticeKind,
+  isPublicKind,
+  kindDefault,
+  maxPriorityOf,
+  pushNameLabel,
+  type NoticeKind,
+} from './noticeKinds.js'
+
+const KINDS = NOTICE_KIND_IDS.map(kind => [kind] as [NoticeKind])
 
 describe('push defaults', () => {
-  it('follow the severity: critical on at 5, warning on at 4, info off at 3', () => {
-    expect(severityDefault('critical')).toEqual({ enabled: true, priority: 5 })
-    expect(severityDefault('warning')).toEqual({ enabled: true, priority: 4 })
-    expect(severityDefault('info')).toEqual({ enabled: false, priority: 3 })
+  it.each(KINDS)('%s is on by default', kind => {
+    expect(kindDefault(kind).enabled).toBe(true)
   })
 
-  it("take a kind's severity unless its entry overrides one", () => {
-    const plain = NOTICE_KIND_IDS.find(k => {
-      const entry: { defaultEnabled?: boolean; defaultPriority?: number } = NOTICE_KINDS[k]
-      return entry.defaultEnabled === undefined && entry.defaultPriority === undefined
-    })!
-    expect(kindDefault(plain)).toEqual(severityDefault(NOTICE_KINDS[plain].severity))
+  it.each(KINDS)('%s is bundled by default only at a silent priority', kind => {
+    const { priority, delivery } = kindDefault(kind)
+    if (delivery === 'bundled') expect(priority).toBeLessThanOrEqual(QUIET_PRIORITY)
+  })
 
-    for (const kind of NOTICE_KIND_IDS) {
-      const entry: { severity: 'critical' | 'warning' | 'info'; defaultEnabled?: boolean; defaultPriority?: number } = NOTICE_KINDS[kind]
-      const base = severityDefault(entry.severity)
-      expect(kindDefault(kind)).toEqual({ enabled: entry.defaultEnabled ?? base.enabled, priority: entry.defaultPriority ?? base.priority })
+  it.each(KINDS)('%s, if the public can raise it, stays silent by default and at most', kind => {
+    if (!isPublicKind(kind)) return
+    expect(kindDefault(kind).priority).toBeLessThanOrEqual(QUIET_PRIORITY)
+    expect(maxPriorityOf(kind)).toBe(QUIET_PRIORITY)
+  })
+
+  it('has public kinds and bundled kinds to hold the rules to, and no default above 3 on this side project', () => {
+    expect(NOTICE_KIND_IDS.some(isPublicKind)).toBe(true)
+    expect(NOTICE_KIND_IDS.some(kind => kindDefault(kind).delivery === 'bundled')).toBe(true)
+    for (const kind of NOTICE_KIND_IDS) expect(kindDefault(kind).priority, kind).toBeLessThanOrEqual(3)
+  })
+
+  it('gives every good-news kind its pings: "#n" up to its early pings, a milestone above them', () => {
+    const goodNews = NOTICE_KIND_IDS.filter(isGoodNewsKind)
+    expect(goodNews.length).toBeGreaterThan(0)
+    for (const kind of goodNews) {
+      const { earlyPings } = NOTICE_KINDS[kind].goodNews
+      expect(goodNewsText(kind, earlyPings).title).toMatch(new RegExp(`#${earlyPings}$`))
+      expect(goodNewsText(kind, 100).title).toMatch(/^100 /)
     }
+  })
+
+  it('labels only code-defined names', () => {
+    expect(pushNameLabel('crawl_feeds')).toBe('Crawl Feeds')
+    expect(pushNameLabel('uplifting')).toBe('Actually Uplifting')
+    expect(pushNameLabel('correction')).toBe('Report an error')
+    expect(pushNameLabel('all')).toBe('Spending')
+    expect(pushNameLabel('someone@example.com')).toBeNull()
   })
 
   it('recognizes only catalogued kinds', () => {

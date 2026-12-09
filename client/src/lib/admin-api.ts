@@ -100,15 +100,22 @@ export interface AdminNotice {
 /** ntfy's priorities: 1 min, 2 low, 3 default, 4 high, 5 urgent. */
 export type PushPriority = 1 | 2 | 3 | 4 | 5
 
+/** Pushed as it happens, or counted into the day's one bundle notification. */
+export type PushDelivery = 'now' | 'bundled'
+
 /** One kind of notice on the push settings page: what it is and how it pushes (its override, or the default). */
 export interface NoticePushKind {
   kind: string
   group: AdminNoticeSource
   label: string
   description: string
-  severity: AdminNoticeSeverity
   enabled: boolean
   priority: PushPriority
+  delivery: PushDelivery
+  /** The highest priority the server accepts for it (2 for a kind the public can raise). */
+  maxPriority: PushPriority
+  /** Its first registrations and milestones push at priority 2 whatever its own priority says. */
+  goodNews: boolean
   /** No override: the kind's default. */
   isDefault: boolean
   updatedBy: { name: string } | null
@@ -580,7 +587,7 @@ export const adminApi = {
   // Push notifications to the owner's devices (admins only; .context/admin-notices.md, "Push")
   noticePush: {
     get: () => request<NoticePushSettings>('/notice-push'),
-    updateKind: (kind: string, data: { enabled: boolean; priority: PushPriority }) =>
+    updateKind: (kind: string, data: { enabled: boolean; priority: PushPriority; delivery: PushDelivery }) =>
       request<NoticePushKind>(`/notice-push/kinds/${encodeURIComponent(kind)}`, { method: 'PUT', body: JSON.stringify(data) }),
     test: () => request<TestPushResult>('/notice-push/test', { method: 'POST' }),
   },

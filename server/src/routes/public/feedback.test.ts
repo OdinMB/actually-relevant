@@ -37,6 +37,8 @@ vi.mock('../../lib/prisma.js', () => ({ default: mockPrisma }))
 // The owner's ping (.context/admin-notices.md, "Push"): what the route hands notify() is checked here
 const mockNotify = vi.hoisted(() => vi.fn())
 vi.mock('../../lib/notify.js', () => ({ notify: mockNotify }))
+const mockIsStaffEmail = vi.hoisted(() => vi.fn())
+vi.mock('../../services/noticeGoodNews.js', () => ({ isStaffEmail: mockIsStaffEmail }))
 
 // The overview's report rules are overviewReport.ts's (its db test); here only what the route does with the answer
 const mockOverviewReport = vi.hoisted(() => vi.fn())
@@ -77,6 +79,7 @@ describe('Public Feedback API', () => {
     vi.clearAllMocks()
     mockVerifyTurnstile.mockResolvedValue('ok')
     mockNotify.mockResolvedValue(undefined)
+    mockIsStaffEmail.mockResolvedValue(false)
   })
 
   describe('GET /api/feedback/token', () => {
@@ -340,6 +343,23 @@ describe('Public Feedback API', () => {
 
     beforeEach(() => {
       mockPrisma.feedback.create.mockResolvedValue({ id: 'fb-20' })
+      mockIsStaffEmail.mockResolvedValue(false)
+    })
+
+    it("fills its push with the category only, and whether the address is one of our own accounts'", async () => {
+      await post({ category: 'bug', message: READER_MESSAGE, email: READER_EMAIL })
+      expect((await notice()).pushFill).toEqual({ name: 'bug', who: 'reader' })
+      expect(mockIsStaffEmail).toHaveBeenCalledWith(READER_EMAIL)
+
+      mockNotify.mockClear()
+      mockIsStaffEmail.mockResolvedValue(true)
+      await post({ category: 'general', message: READER_MESSAGE, email: 'editor@example.com' })
+      expect((await notice()).pushFill).toEqual({ name: 'general', who: 'staff' })
+
+      mockNotify.mockClear()
+      mockIsStaffEmail.mockRejectedValue(new Error('db down'))
+      await post({ category: 'general', message: READER_MESSAGE })
+      expect((await notice()).pushFill).toEqual({ name: 'general', who: 'reader' })
     })
 
     /** The one notice the stored submission raised. */

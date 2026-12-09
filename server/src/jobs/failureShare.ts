@@ -10,6 +10,7 @@ import { config } from '../config.js'
 import type { RunUsage } from '../lib/runUsage.js'
 import type { NoticeInput } from '../services/adminNotices.js'
 import { jobDisplayName } from './jobDisplayName.js'
+import { jobNameFill } from './jobNames.js'
 
 /** Whether a run's tally passes the failure share: more than `share` failed of at least `minItems` checked. */
 export function failureShareExceeded(checked: number, failed: number): boolean {
@@ -51,5 +52,6 @@ export function failureShareNotice(jobName: string, usage: RunUsage): NoticeInpu
     message: FAILURE_SHARE_MESSAGES[jobName] ?? PLAIN_MESSAGE,
     link: '/admin/jobs',
     dedupeKey: `step-failing:${jobName}`,
+    pushFill: { ...jobNameFill(jobName), failed, of: checked },
   }
 }
