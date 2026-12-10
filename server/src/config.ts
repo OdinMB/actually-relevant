@@ -925,8 +925,10 @@ export const config = {
     // delay starts at initRetryBaseMs and doubles up to initRetryMaxMs, forever.
     initRetryBaseMs: 5_000,
     initRetryMaxMs: 5 * 60_000,
-    // One critical notice (notify) after this many failed attempts.
-    initAlertAfterAttempts: 3,
+    // One critical notice (notify) after this many failed attempts. The 7th fails about 5 minutes
+    // after boot (5+10+20+40+80+160 s between tries), so a database blip at a restart that heals
+    // within that time stays silent.
+    initAlertAfterAttempts: 7,
     // SCHEDULER_ENABLED=false (or 0/no/off) schedules nothing in this process, e.g. a second
     // process against the production database; the admin Run button still works there.
     enabled: !['false', '0', 'no', 'off'].includes((process.env.SCHEDULER_ENABLED ?? '').trim().toLowerCase()),
