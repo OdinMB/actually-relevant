@@ -15,6 +15,10 @@
  *   headline always has a label beside it. None: empty.
  *
  * Both are plain text on one line; `renderHtml()` escapes the preview text into the email.
+ *
+ * The web archive lists each issue with the same ranking's top headlines (`topHeadlines`,
+ * `newsletterArchive.ts`), ranked by today's ratings, so it matches the email's subject and preview
+ * unless a story was re-rated after the send.
  */
 import type { NewsletterEdition, Prisma } from '@prisma/client'
 import { NEWSLETTER_PREVIEW_AI_MARKER, NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
@@ -89,25 +93,42 @@ export function leadLine(title: string, leadHeadline: string, editionLabel = '')
   return `${prefix}${shorten(oneLine(leadHeadline), room)}`
 }
 
+/**
+ * The headlines of the issue's `count` most relevant stories by `byRelevance`, each whole and on one
+ * line: the subject's lead first, then the stories the preview text names.
+ */
+export function topHeadlines(stories: InboxStory[], count: number): string[] {
+  return byRelevance(stories)
+    .slice(0, count)
+    .map(story => oneLine(story.headline))
+}
+
 /** The subject line and preview text for an issue with this title and these stories (in the email's order). */
 export function inboxPreview(title: string, stories: InboxStory[], editionLabel = ''): InboxPreview {
-  const [lead, ...others] = byRelevance(stories)
-  if (!lead) return { subject: `${editionLabel}${title}`, preheader: '' }
+  const [lead, ...next] = topHeadlines(stories, 1 + PREVIEW_STORIES)
+  if (lead === undefined) return { subject: `${editionLabel}${title}`, preheader: '' }
 
-  const subject = leadLine(title, lead.headline, editionLabel)
-
-  const next = others.slice(0, PREVIEW_STORIES).map(story => oneLine(story.headline))
+  const subject = leadLine(title, lead, editionLabel)
   const preheader = next.length > 0 ? `${NEWSLETTER_PREVIEW_AI_MARKER} ${next.join(' · ')}` : `${NEWSLETTER_TOP_LABEL.lead} ${NEWSLETTER_TOP_LABEL.text}`
   return { subject, preheader }
 }
 
-/** The stories the issue's email shows, in its order, each with its story's stored relevance. */
-export async function inboxStories(content: string, client: Prisma.TransactionClient = prisma): Promise<InboxStory[]> {
-  const headings = storyHeadings(content)
-  const ids = [...new Set(headings.flatMap(heading => (heading.storyId ? [heading.storyId] : [])))]
+/**
+ * The stories each issue's email shows, in its order, each with its story's stored relevance: one
+ * list per content, in the order given, from one query for all of them.
+ */
+export async function inboxStoriesOf(contents: string[], client: Prisma.TransactionClient = prisma): Promise<InboxStory[][]> {
+  const headings = contents.map(content => storyHeadings(content))
+  const ids = [...new Set(headings.flat().flatMap(heading => (heading.storyId ? [heading.storyId] : [])))]
   const rows = ids.length > 0 ? await client.story.findMany({ where: { id: { in: ids } }, select: { id: true, relevance: true } }) : []
   const relevance = new Map(rows.map(row => [row.id, row.relevance]))
-  return headings.map(({ headline, storyId }) => ({ headline, relevance: storyId ? (relevance.get(storyId) ?? null) : null }))
+  return headings.map(issue => issue.map(({ headline, storyId }) => ({ headline, relevance: storyId ? (relevance.get(storyId) ?? null) : null })))
+}
+
+/** The stories the issue's email shows, in its order, each with its story's stored relevance. */
+export async function inboxStories(content: string, client: Prisma.TransactionClient = prisma): Promise<InboxStory[]> {
+  const [stories = []] = await inboxStoriesOf([content], client)
+  return stories
 }
 
 /** The subject line and preview text of an issue as it is stored now. */

@@ -54,8 +54,22 @@ function renderPage(path = '/newsletter', { withDial = false } = {}) {
 
 const ARCHIVE = {
   data: [
-    { slug: 'week-42-2026', title: 'Week 42, 2026', edition: 'full', publishedAt: '2026-10-18T09:00:00.000Z', storyCount: 8 },
-    { slug: 'week-41-2026', title: 'Week 41, 2026', edition: 'full', publishedAt: '2026-10-11T09:00:00.000Z', storyCount: 1 },
+    {
+      slug: 'week-42-2026',
+      title: 'Week 42, 2026',
+      edition: 'full',
+      publishedAt: '2026-10-18T09:00:00.000Z',
+      storyCount: 8,
+      topHeadlines: ['Cities cut smog by a third', 'Malaria vaccine reaches a million children', 'Coral reefs recover off Fiji'],
+    },
+    {
+      slug: 'week-41-2026',
+      title: 'Week 41, 2026',
+      edition: 'full',
+      publishedAt: '2026-10-11T09:00:00.000Z',
+      storyCount: 1,
+      topHeadlines: ['Rivers run clean'],
+    },
   ],
   total: 2,
   page: 1,
@@ -89,6 +103,30 @@ describe('NewsletterPage', () => {
     expect(screen.getByText(/8 stories/)).toBeInTheDocument()
     expect(screen.getByText(/1 story$/)).toBeInTheDocument()
     expect(mockApi.newsletterArchive).toHaveBeenCalledWith(1, undefined)
+  })
+
+  it("names each issue's top headlines between its title and its date, as AI text and not as links", async () => {
+    renderPage()
+    const title = await screen.findByRole('link', { name: 'Week 42, 2026' })
+    const issue = title.closest('li')!
+
+    const headlines = within(issue).getByText('Cities cut smog by a third · Malaria vaccine reaches a million children · Coral reefs recover off Fiji')
+    expect(headlines).toHaveAttribute('data-ai-generated', 'topHeadlines')
+    expect(within(issue).getAllByRole('link')).toEqual([title])
+    expect(title.compareDocumentPosition(headlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(headlines.compareDocumentPosition(within(issue).getByText('October 18, 2026')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('Rivers run clean')).toHaveAttribute('data-ai-generated', 'topHeadlines')
+  })
+
+  it.each([
+    ['has no story headings', { topHeadlines: [] }],
+    ['comes in a response cached before the headlines were served', {}],
+  ])('names no headline for an issue that %s', async (_, headlines) => {
+    const issue = { slug: 'week-40-2026', title: 'Week 40, 2026', edition: 'full', publishedAt: '2026-10-04T09:00:00.000Z', storyCount: 0, ...headlines }
+    mockApi.newsletterArchive.mockResolvedValue({ ...ARCHIVE, data: [issue], total: 1 })
+    renderPage()
+    await screen.findByRole('link', { name: 'Week 40, 2026' })
+    expect(document.querySelector('[data-ai-generated="topHeadlines"]')).toBeNull()
   })
 
   it('says what a subscriber gets in the left-aligned column, without a link back to this page', async () => {

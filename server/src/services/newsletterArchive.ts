@@ -14,6 +14,7 @@ import { isUniqueViolation } from '../utils/errors.js'
 import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
 import { AI_GENERATED_NEWSLETTER_FIELDS, IPTC_TRAINED_ALGORITHMIC_MEDIA } from '../lib/aiProvenance.js'
 import { storyHeadlines, storyMarker, toWebMarkdown } from './newsletterContent.js'
+import { inboxStoriesOf, topHeadlines } from './newsletterInbox.js'
 
 /** Path segments under /newsletter/ that belong to pages or redirects, never to an issue. */
 const RESERVED_SLUGS = new Set(['archive'])
@@ -61,9 +62,15 @@ export function newsletterIssueUrl(slug: string): string {
 
 const PUBLIC_WHERE = { status: 'published', slug: { not: null } } as const satisfies Prisma.NewsletterWhereInput
 
+/** Newest first: the archive's order and the feed's. */
+const NEWEST_FIRST: Prisma.NewsletterOrderByWithRelationInput[] = [{ publishedAt: 'desc' }, { createdAt: 'desc' }]
+
+/** How many story headlines the archive lists under an issue. */
+const ARCHIVE_HEADLINES = 3
+
 const SUMMARY_SELECT = { slug: true, title: true, edition: true, publishedAt: true, createdAt: true, selectedStoryIds: true } satisfies Prisma.NewsletterSelect
 
-/** A public issue as the archive lists it, and as a story page names the issue the story was in. */
+/** A public issue as the archive lists it without its headlines: as the feed lists it, and as a story page names the issue the story was in. */
 function toIssueSummary(issue: Prisma.NewsletterGetPayload<{ select: typeof SUMMARY_SELECT }>) {
   return {
     slug: issue.slug!,
@@ -74,29 +81,44 @@ function toIssueSummary(issue: Prisma.NewsletterGetPayload<{ select: typeof SUMM
   }
 }
 
-/** The public issues, newest first: both editions', or one edition's. */
+/**
+ * The public issues, newest first: both editions', or one edition's. Each carries the headlines of its
+ * three most relevant stories, ranked as its email's subject and preview text rank them
+ * (`topHeadlines`); its content is read for them and never handed on, and one query reads the ratings
+ * of the whole page's stories.
+ */
 export async function listPublishedIssues(page: number, pageSize: number, edition?: NewsletterEdition) {
   const where: Prisma.NewsletterWhereInput = edition ? { ...PUBLIC_WHERE, edition } : PUBLIC_WHERE
   const result = await paginate({
     findMany: () =>
       prisma.newsletter.findMany({
         where,
-        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+        orderBy: NEWEST_FIRST,
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: SUMMARY_SELECT,
+        select: { ...SUMMARY_SELECT, content: true },
       }),
     count: () => prisma.newsletter.count({ where }),
     page,
     pageSize,
   })
-  return { ...result, data: result.data.map(toIssueSummary) }
+  const stories = await inboxStoriesOf(result.data.map(issue => issue.content))
+  return {
+    ...result,
+    data: result.data.map((issue, i) => ({ ...toIssueSummary(issue), topHeadlines: topHeadlines(stories[i] ?? [], ARCHIVE_HEADLINES) })),
+  }
+}
+
+/** The newest public issues of both editions, for the RSS feed: no headlines, so no issue's content is read. */
+export async function listNewestIssues(limit: number) {
+  const issues = await prisma.newsletter.findMany({ where: PUBLIC_WHERE, orderBy: NEWEST_FIRST, take: limit, select: SUMMARY_SELECT })
+  return issues.map(toIssueSummary)
 }
 
 /**
- * The first public issue that carried the story, as the archive lists it: the story is on its
- * shortlist or named by a story heading in its content, the stories its web edition shows
- * (`getPublishedIssue`). Null when no public issue did.
+ * The first public issue that carried the story, as the archive lists it without its headlines: the
+ * story is on its shortlist or named by a story heading in its content, the stories its web edition
+ * shows (`getPublishedIssue`). Null when no public issue did.
  */
 export async function findFirstIssueWithStory(storyId: string) {
   const issue = await prisma.newsletter.findFirst({

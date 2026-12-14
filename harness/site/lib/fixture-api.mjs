@@ -292,6 +292,12 @@ function clusterMembers(fixtures, slug) {
   })
 }
 
+/** A newsletter list item as a story's appearances serve it: no `topHeadlines`. */
+function appearanceIssue(summary) {
+  if (!summary) return null
+  return Object.fromEntries(Object.entries(summary).filter(([key]) => key !== 'topHeadlines'))
+}
+
 /** The first newsletter issue and podcast episode that carried the story, each as its list serves it. */
 function storyAppearances(fixtures, slug) {
   const story = fixtures.stories.find(s => s.slug === slug)
@@ -300,7 +306,8 @@ function storyAppearances(fixtures, slug) {
   const issue = [...fixtures.newsletters].sort(oldestFirst).find(n => n.stories.some(s => s.slug === slug))
   const episode = [...fixtures.podcast.episodes].sort(oldestFirst).find(e => e.stories.some(s => s.slug === slug))
   return json(200, {
-    newsletterIssue: (issue && fixtures.newsletterSummaries.find(n => n.slug === issue.slug)) ?? null,
+    // As the real API: the list item without `topHeadlines`
+    newsletterIssue: appearanceIssue(issue && fixtures.newsletterSummaries.find(n => n.slug === issue.slug)),
     podcastEpisode: episode ?? null,
   })
 }

@@ -2,17 +2,92 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Prisma } from '@prisma/client'
 
 const mockPrisma = vi.hoisted(() => ({
-  newsletter: { findFirst: vi.fn(), update: vi.fn() },
+  newsletter: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), update: vi.fn() },
+  story: { findMany: vi.fn() },
 }))
 vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 
 // Publication dates are the lifecycle's publish move (newsletterLifecycle.db.test.ts)
-const { newsletterSlugBase, ensureNewsletterSlug, findFirstIssueWithStory } = await import('./newsletterArchive.js')
+const { newsletterSlugBase, ensureNewsletterSlug, findFirstIssueWithStory, listPublishedIssues, listNewestIssues } = await import('./newsletterArchive.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
   mockPrisma.newsletter.findFirst.mockResolvedValue(null)
+  mockPrisma.newsletter.findMany.mockResolvedValue([])
+  mockPrisma.newsletter.count.mockResolvedValue(0)
   mockPrisma.newsletter.update.mockResolvedValue({})
+  mockPrisma.story.findMany.mockResolvedValue([])
+})
+
+/** A public issue's row as the archive reads it. */
+const issueRow = (slug: string, content: string) => ({
+  slug,
+  title: 'Week 50, 2026',
+  edition: 'full',
+  publishedAt: new Date('2026-12-12T04:30:00Z'),
+  createdAt: new Date('2026-12-12T04:00:00Z'),
+  selectedStoryIds: ['s1', 's2'],
+  content,
+})
+
+describe('listPublishedIssues', () => {
+  it('gives each issue the headlines of its three most relevant stories, as the email ranks them, reading the ratings once for the page', async () => {
+    mockPrisma.newsletter.findMany.mockResolvedValue([
+      issueRow(
+        'week-50-2026',
+        ['# Planet & Climate {planet-climate}', '', '## Low {story:s1}', '## High {story:s2}', '## Mid {story:s3}', '## Higher {story:s4}'].join('\n'),
+      ),
+      issueRow('week-49-2026', '## Only one {story:s2}\nPublisher · [original article](https://news.example/2)'),
+      issueRow('week-48-2026', 'An issue without story headings.'),
+    ])
+    mockPrisma.newsletter.count.mockResolvedValue(3)
+    mockPrisma.story.findMany.mockResolvedValue([
+      { id: 's1', relevance: 3 },
+      { id: 's2', relevance: 9 },
+      { id: 's3', relevance: 5 },
+      { id: 's4', relevance: 7 },
+    ])
+
+    const result = await listPublishedIssues(1, 20)
+
+    expect(result.data.map(issue => issue.topHeadlines)).toEqual([['High', 'Higher', 'Mid'], ['Only one'], []])
+    expect(mockPrisma.story.findMany).toHaveBeenCalledTimes(1)
+    expect(mockPrisma.story.findMany.mock.calls[0]![0].where).toEqual({ id: { in: ['s1', 's2', 's3', 's4'] } })
+    // The content is read for the headlines, never handed on
+    expect(result.data[1]).toEqual({
+      slug: 'week-49-2026',
+      title: 'Week 50, 2026',
+      edition: 'full',
+      publishedAt: '2026-12-12T04:30:00.000Z',
+      storyCount: 2,
+      topHeadlines: ['Only one'],
+    })
+  })
+
+  it('reads only public issues, newest first, one page at a time', async () => {
+    await listPublishedIssues(2, 10, 'uplifting')
+    const query = mockPrisma.newsletter.findMany.mock.calls[0]![0]
+    expect(query.where).toEqual({ status: 'published', slug: { not: null }, edition: 'uplifting' })
+    expect(query.orderBy).toEqual([{ publishedAt: 'desc' }, { createdAt: 'desc' }])
+    expect([query.skip, query.take]).toEqual([10, 10])
+    expect(mockPrisma.story.findMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('listNewestIssues', () => {
+  it("lists the newest public issues of both editions without reading their content or their stories' ratings", async () => {
+    mockPrisma.newsletter.findMany.mockResolvedValue([issueRow('week-50-2026', '## High {story:s2}')])
+
+    expect(await listNewestIssues(50)).toEqual([
+      { slug: 'week-50-2026', title: 'Week 50, 2026', edition: 'full', publishedAt: '2026-12-12T04:30:00.000Z', storyCount: 2 },
+    ])
+    const query = mockPrisma.newsletter.findMany.mock.calls[0]![0]
+    expect(query.where).toEqual({ status: 'published', slug: { not: null } })
+    expect(query.orderBy).toEqual([{ publishedAt: 'desc' }, { createdAt: 'desc' }])
+    expect(query.take).toBe(50)
+    expect(query.select.content).toBeUndefined()
+    expect(mockPrisma.story.findMany).not.toHaveBeenCalled()
+  })
 })
 
 describe('newsletterSlugBase', () => {

@@ -486,6 +486,13 @@ const newsletterIssueSummarySchema = z
     edition: newsletterEditionSchema,
     publishedAt: z.string().datetime().openapi({ description: 'When the issue was first published.' }),
     storyCount: z.number().int(),
+    topHeadlines: z.array(z.string()).openapi({
+      description: aiField(
+        "Headlines of the issue's three most relevant stories, most relevant first, written by an AI model, as the issue shows them. " +
+          'Fewer for an issue with fewer stories; empty for an issue without story headings.',
+      ),
+      example: ['Cities cut smog by a third', 'Malaria vaccine reaches a million children', 'Coral reefs recover off Fiji'],
+    }),
   })
   .openapi({ ref: 'NewsletterIssueSummary' })
 

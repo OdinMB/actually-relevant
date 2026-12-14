@@ -1,8 +1,9 @@
 /**
  * Where a published story appeared in the site's two weekly products, for the end of its page
  * (.context/public-website.md, "Cross-links"): the first public newsletter issue and the first
- * published podcast episode that carried it, each in the shape its own public list serves, so the
- * episode keeps its AI line and machine-readable marker.
+ * published podcast episode that carried it, each in the shape its own public list serves (the issue
+ * without its headlines, which the page does not show), so the episode keeps its AI line and
+ * machine-readable marker.
  */
 import prisma from '../lib/prisma.js'
 import { findFirstIssueWithStory } from './newsletterArchive.js'

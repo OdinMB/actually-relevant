@@ -8,7 +8,7 @@ import { config } from '../../config.js'
 import { failsWith } from '../../middleware/routeErrors.js'
 import { validateQuery } from '../../middleware/validate.js'
 import { publicNewsletterQuerySchema } from '../../schemas/newsletter.js'
-import { getPublishedIssue, listPublishedIssues, newsletterIssueUrl } from '../../services/newsletterArchive.js'
+import { getPublishedIssue, listNewestIssues, listPublishedIssues, newsletterIssueUrl } from '../../services/newsletterArchive.js'
 import { labeledTitle } from '../../services/newsletterEdition.js'
 import { NEWSLETTER_TOP_LABEL, rssChannelDescription } from '../../lib/aiLabelCopy.js'
 import { buildFeed, setRssHeaders } from '../../lib/rssFeed.js'
@@ -32,14 +32,14 @@ router.get('/', failsWith('Failed to load the newsletter archive'), validateQuer
  * Routed before `/:slug` (a slug never has a dot, but the order keeps it unambiguous).
  */
 router.get('/feed.xml', failsWith('Failed to generate the newsletter feed'), async (_req, res) => {
-  const { data } = await listPublishedIssues(1, config.feed.size)
+  const issues = await listNewestIssues(config.feed.size)
   const feed = buildFeed({
     title: 'Actually Relevant — Newsletter',
     description: rssChannelDescription('Weekly newsletter'),
     feedPath: NEWSLETTER_FEED_PATH,
     link: `${config.siteUrl}/newsletter`,
   })
-  for (const issue of data) {
+  for (const issue of issues) {
     const url = newsletterIssueUrl(issue.slug)
     feed.addItem({
       title: labeledTitle(issue.edition, issue.title),

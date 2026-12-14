@@ -695,6 +695,12 @@ export interface PublicNewsletterIssueSummary {
   edition: NewsletterEdition
   publishedAt: string
   storyCount: number
+  /**
+   * The AI headlines of the issue's three most relevant stories, as the issue shows them, most relevant
+   * first (the email's subject and preview text rank them the same way); fewer for a smaller issue,
+   * none for an issue without story headings.
+   */
+  topHeadlines: string[]
 }
 
 /** One published issue's web edition (`GET /api/newsletters/:slug`). */
@@ -990,10 +996,11 @@ export interface PublicPodcastResponse {
 
 /**
  * `GET /api/stories/:slug/appearances`: the first published newsletter issue and podcast episode
- * that carried the story, each as its own public list serves it; null where none did.
+ * that carried the story, each as its own public list serves it (the issue without its headlines);
+ * null where none did.
  */
 export interface PublicStoryAppearances {
-  newsletterIssue: PublicNewsletterIssueSummary | null
+  newsletterIssue: Omit<PublicNewsletterIssueSummary, 'topHeadlines'> | null
   podcastEpisode: PublicPodcastEpisode | null
 }
 

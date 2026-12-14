@@ -9,6 +9,7 @@ import SubscribeForm from '../components/SubscribeForm'
 import Pagination from '../components/Pagination'
 import { PodcastCrossLink } from '../components/CrossLinks'
 import AiSubtitle from '../components/ai/AiSubtitle'
+import AiText from '../components/ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { NewsletterArchiveSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
@@ -73,7 +74,21 @@ function ArchiveFilterButtons({ filter, onChange }: { filter: ArchiveFilter; onC
 }
 
 /**
- * The published issues `filter` names, newest first, paginated. Loads client-side (never asked for while
+ * The headlines of an issue's most relevant stories, on one quiet line under its title: AI text, marked
+ * by its API field. The page's AI subtitle is its label. Nothing for an issue without any, or from a
+ * response cached before the API served them.
+ */
+function IssueHeadlines({ headlines }: { headlines: string[] | undefined }) {
+  if (!headlines?.length) return null
+  return (
+    <AiText as="p" field="topHeadlines" className="mt-1 text-sm text-neutral-700">
+      {headlines.join(' · ')}
+    </AiText>
+  )
+}
+
+/**
+ * The published issues `filter` names, newest first, paginated, each with its top headlines. Loads client-side (never asked for while
  * prerendering, so no dated list is baked in). Another page moves focus to the section's `heading` and is announced once it is in.
  */
 function IssueList({ filter, heading, onPageChange }: { filter: ArchiveFilter; heading: RefObject<HTMLHeadingElement | null>; onPageChange: () => void }) {
@@ -113,6 +128,7 @@ function IssueList({ filter, heading, onPageChange }: { filter: ArchiveFilter; h
                   {issue.title}
                 </Link>
               </div>
+              <IssueHeadlines headlines={issue.topHeadlines} />
               <p className="mt-1 text-sm text-neutral-600">
                 <time dateTime={issue.publishedAt}>{formatEpisodeDate(issue.publishedAt)}</time>
                 {issue.storyCount > 0 && (

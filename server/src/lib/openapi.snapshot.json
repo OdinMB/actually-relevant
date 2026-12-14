@@ -138,9 +138,10 @@
           "publishedAt": { "format": "date-time", "type": "string" },
           "slug": { "type": "string" },
           "storyCount": { "type": "integer" },
-          "title": { "type": "string" }
+          "title": { "type": "string" },
+          "topHeadlines": { "items": { "type": "string" }, "type": "array" }
         },
-        "required": ["edition", "publishedAt", "slug", "storyCount", "title"],
+        "required": ["edition", "publishedAt", "slug", "storyCount", "title", "topHeadlines"],
         "type": "object"
       },
       "OverviewActivity": {

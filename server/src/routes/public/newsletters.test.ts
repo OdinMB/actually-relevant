@@ -34,7 +34,7 @@ beforeEach(() => {
 })
 
 describe('GET /api/newsletters', () => {
-  it('lists published issues only, newest first, with caching headers', async () => {
+  it('lists published issues only, newest first, each with its top headlines, with caching headers', async () => {
     mockPrisma.newsletter.findMany.mockResolvedValue([
       {
         slug: 'week-42-2026',
@@ -43,16 +43,31 @@ describe('GET /api/newsletters', () => {
         publishedAt: new Date('2026-10-18T09:00:00Z'),
         createdAt: new Date('2026-10-17T04:00:00Z'),
         selectedStoryIds: ['s1', 's2'],
+        content: ['## Cities cut smog {story:s1}', 'Why it matters.', '', '## Rivers run clean {story:s2}'].join('\n'),
       },
     ])
     mockPrisma.newsletter.count.mockResolvedValue(1)
+    mockPrisma.story.findMany.mockResolvedValue([
+      { id: 's1', relevance: 6 },
+      { id: 's2', relevance: 8 },
+    ])
 
     const res = await request(app).get('/api/newsletters?page=1&pageSize=10')
 
     expect(res.status).toBe(200)
     expect(res.headers['cache-control']).toMatch(/^public, max-age=\d+$/)
+    // Only the headlines leave the database's copy of the content, never the content itself
     expect(res.body).toEqual({
-      data: [{ slug: 'week-42-2026', title: 'Week 42, 2026', edition: 'full', publishedAt: '2026-10-18T09:00:00.000Z', storyCount: 2 }],
+      data: [
+        {
+          slug: 'week-42-2026',
+          title: 'Week 42, 2026',
+          edition: 'full',
+          publishedAt: '2026-10-18T09:00:00.000Z',
+          storyCount: 2,
+          topHeadlines: ['Rivers run clean', 'Cities cut smog'],
+        },
+      ],
       total: 1,
       page: 1,
       pageSize: 10,
@@ -61,8 +76,6 @@ describe('GET /api/newsletters', () => {
     const args = mockPrisma.newsletter.findMany.mock.calls[0][0]
     expect(args.where).toEqual({ status: 'published', slug: { not: null } })
     expect(args.orderBy[0]).toEqual({ publishedAt: 'desc' })
-    // The draft's content never leaves the database through this route
-    expect(args.select.content).toBeUndefined()
   })
 
   it('rejects a page size above the limit', async () => {

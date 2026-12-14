@@ -877,12 +877,16 @@ export function buildFixtures(now, apiOrigin, product) {
     slug: story.slug,
   })
 
+  /** Two stories per section for the issue `week` weeks back, in the issue's order. */
+  const newsletterPicks = (/** @type {number} */ week) =>
+    ISSUE_SPECS.flatMap(spec => stories.filter(story => storyTopLevel(story) === spec.slug).slice(week, week + 2))
+
   /** @type {PublicNewsletterIssue[]} */
   const newsletters = [0, 1, 2].map(week => {
-    // Two stories per section, laid out as buildContent() in server/src/services/newsletter.ts
-    // writes them (after toWebMarkdown() took the markers out): a publisher line, then the
-    // summary, or the quote for every third story that has one
-    const picked = ISSUE_SPECS.flatMap(spec => stories.filter(story => storyTopLevel(story) === spec.slug).slice(week, week + 2))
+    // Laid out as buildContent() in server/src/services/newsletter.ts writes them (after
+    // toWebMarkdown() took the markers out): a publisher line, then the summary, or the quote for
+    // every third story that has one
+    const picked = newsletterPicks(week)
     let position = 0
     const storyBlock = (/** @type {FixtureStory} */ story) => {
       const useQuote = position++ % 3 === 2 && story.quote && story.quoteAttribution
@@ -912,12 +916,18 @@ export function buildFixtures(now, apiOrigin, product) {
   })
 
   /** @type {PublicNewsletterIssueSummary[]} */
-  const newsletterSummaries = newsletters.map(issue => ({
+  const newsletterSummaries = newsletters.map((issue, week) => ({
     slug: issue.slug,
     title: issue.title,
     edition: issue.edition,
     publishedAt: issue.publishedAt,
     storyCount: issue.stories.length,
+    // Ranked as the API ranks them (topHeadlines, server/src/services/newsletterInbox.ts): most
+    // relevant first, ties in the issue's order
+    topHeadlines: [...newsletterPicks(week)]
+      .sort((a, b) => (b.relevance ?? -1) - (a.relevance ?? -1))
+      .slice(0, 3)
+      .map(story => String(story.title)),
   }))
 
   const episodeStory = (/** @type {FixtureStory} */ story) => ({

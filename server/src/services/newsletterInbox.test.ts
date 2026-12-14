@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Prisma } from '@prisma/client'
 import { NEWSLETTER_PREVIEW_AI_MARKER, NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
-import { inboxPreview, inboxStories, SUBJECT_MAX_CHARS, type InboxStory } from './newsletterInbox.js'
+import { inboxPreview, inboxStories, inboxStoriesOf, SUBJECT_MAX_CHARS, topHeadlines, type InboxStory } from './newsletterInbox.js'
 
 const story = (headline: string, relevance: number | null = 5): InboxStory => ({ headline, relevance })
 
@@ -144,15 +144,77 @@ describe('inboxPreview: the preview text', () => {
   })
 })
 
+describe('topHeadlines', () => {
+  it("names the subject's lead, then the two stories the preview text names, in that order", () => {
+    const stories = [story('Five', 5), story('Nine', 9), story('Seven', 7), story('Eight', 8)]
+    const { subject, preheader } = inboxPreview('Week 7, 2026', stories)
+
+    expect(topHeadlines(stories, 3)).toEqual(['Nine', 'Eight', 'Seven'])
+    expect(subject).toBe('Week 7: Nine')
+    expect(preheader).toBe('AI-curated: Eight · Seven')
+  })
+
+  it("keeps the issue's order for ties and puts unrated stories last", () => {
+    expect(topHeadlines([story('Unrated', null), story('First seven', 7), story('Six', 6), story('Second seven', 7)], 3)).toEqual([
+      'First seven',
+      'Second seven',
+      'Six',
+    ])
+    expect(topHeadlines([story('One', null), story('Two', null), story('Three', null), story('Four', null)], 3)).toEqual(['One', 'Two', 'Three'])
+  })
+
+  it('names fewer for a smaller issue, and none for an issue without stories', () => {
+    expect(topHeadlines([story('Lead', 9), story('Other', 3)], 3)).toEqual(['Lead', 'Other'])
+    expect(topHeadlines([], 3)).toEqual([])
+  })
+
+  it('gives each headline whole, on one line', () => {
+    const long = 'Global coalition of ninety countries agrees to phase out unabated coal power plants by the end of 2035 after marathon talks'
+    expect(topHeadlines([story(long, 9), story('Fish & "chips"\r\n<win>', 1)], 3)).toEqual([long, 'Fish & "chips" <win>'])
+  })
+})
+
+const ID_A = '3f2b8c1e-0000-4000-8000-00000000000a'
+const ID_B = '3f2b8c1e-0000-4000-8000-00000000000b'
+
+function fakeClient(rows: { id: string; relevance: number | null }[]) {
+  const findMany = vi.fn().mockResolvedValue(rows)
+  return { client: { story: { findMany } } as unknown as Prisma.TransactionClient, findMany }
+}
+
+describe('inboxStoriesOf', () => {
+  it("reads every issue's ratings in one query, and gives each issue its own stories in its order", async () => {
+    const { client, findMany } = fakeClient([
+      { id: ID_A, relevance: 4 },
+      { id: ID_B, relevance: 8 },
+    ])
+    const first = [`## A {story:${ID_A}}`, 'Text.', '', `## B {story:${ID_B}}`].join('\n')
+    const second = [`## B again {story:${ID_B}}`, '', '## Unmarked'].join('\n')
+
+    expect(await inboxStoriesOf([first, second, 'No story headings.'], client)).toEqual([
+      [
+        { headline: 'A', relevance: 4 },
+        { headline: 'B', relevance: 8 },
+      ],
+      [
+        { headline: 'B again', relevance: 8 },
+        { headline: 'Unmarked', relevance: null },
+      ],
+      [],
+    ])
+    expect(findMany).toHaveBeenCalledTimes(1)
+    expect(findMany).toHaveBeenCalledWith({ where: { id: { in: [ID_A, ID_B] } }, select: { id: true, relevance: true } })
+  })
+
+  it('reads nothing when no issue has a marked heading', async () => {
+    const { client, findMany } = fakeClient([])
+    expect(await inboxStoriesOf(['## Unmarked', ''], client)).toEqual([[{ headline: 'Unmarked', relevance: null }], []])
+    expect(await inboxStoriesOf([], client)).toEqual([])
+    expect(findMany).not.toHaveBeenCalled()
+  })
+})
+
 describe('inboxStories', () => {
-  const ID_A = '3f2b8c1e-0000-4000-8000-00000000000a'
-  const ID_B = '3f2b8c1e-0000-4000-8000-00000000000b'
-
-  function fakeClient(rows: { id: string; relevance: number | null }[]) {
-    const findMany = vi.fn().mockResolvedValue(rows)
-    return { client: { story: { findMany } } as unknown as Prisma.TransactionClient, findMany }
-  }
-
   it("pairs each heading the email shows with its story's stored relevance, in the content's order", async () => {
     const content = [
       '# Planet & Climate {planet-climate}',
