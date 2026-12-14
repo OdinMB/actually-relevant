@@ -157,7 +157,7 @@ const WHAT_MOVES: LeadItem[] = [
   {
     lead: 'The podcast.',
     // Plain text, not a link: the feed answers with XML.
-    text: 'Its feed at actuallyrelevant.news/podcast.xml, listed in Apple Podcasts, Spotify, Pocket Casts, and Podcast Index. It moves with the site and keeps working for everyone who already listens.',
+    text: 'Its feed at actuallyrelevant.news/podcast.xml, listed in Apple Podcasts, Spotify, Amazon Music, Pocket Casts, and Podcast Index. It moves with the site and keeps working for everyone who already listens.',
   },
 ]
 
