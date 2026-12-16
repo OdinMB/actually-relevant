@@ -13,6 +13,7 @@ vi.mock('../../lib/prisma.js', () => ({ default: {} }))
 vi.mock('../../middleware/rateLimit.js', () => ({
   apiLimiter: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => res.status(429).json({ error: 'limited' }),
   searchLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
+  crawlerLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
 
 const { default: sourceFaviconRouter } = await import('./sourceFavicon.js')

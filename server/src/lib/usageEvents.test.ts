@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { countedRoute, ownSiteHosts, usageEvent, type UsageRequest } from './usageEvents.js'
+import { countedRoute, crawledRoute, ownSiteHosts, usageEvent, type UsageRequest } from './usageEvents.js'
 
 const OWN_HOSTS = ['actuallyrelevant.news']
 
@@ -13,6 +13,7 @@ function request(overrides: Partial<UsageRequest> = {}): UsageRequest {
     fromWidget: false,
     issueSlug: undefined,
     doNotTrack: false,
+    crawler: null,
     status: 200,
     ...overrides,
   }
@@ -157,5 +158,56 @@ describe('usageEvent', () => {
 
   it('counts nothing on a route outside the counted ones', () => {
     expect(usageEvent(request({ path: '/api/feed', origin: 'https://news.example.org' }), OWN_HOSTS)).toBeNull()
+  })
+
+  describe("a crawler's visit", () => {
+    const gptbot = { family: 'openai', kind: 'crawler' } as const
+
+    it('is a crawler_request with the family, kind, route pattern and status, on pages and images too', () => {
+      expect(usageEvent(request({ crawler: gptbot, path: '/api/story-page/a-story-slug', status: 429 }), OWN_HOSTS)).toEqual({
+        event: 'crawler_request',
+        metadata: { crawler: 'openai', kind: 'crawler', route: '/api/story-page/*', status: 429 },
+      })
+      expect(usageEvent(request({ crawler: gptbot, path: '/api/stories/a-story-slug' }), OWN_HOSTS)?.metadata).toMatchObject({ route: '/api/stories/:slug' })
+      expect(usageEvent(request({ crawler: gptbot, path: '/api/stories/a-story-slug/og.png' }), OWN_HOSTS)?.metadata).toMatchObject({
+        route: '/api/stories/:slug/og.png',
+      })
+    })
+
+    it("is counted from our own site's origin and with privacy headers: a crawler is no person", () => {
+      const event = usageEvent(request({ crawler: gptbot, origin: 'https://actuallyrelevant.news', doNotTrack: true }), OWN_HOSTS)
+      expect(event?.event).toBe('crawler_request')
+    })
+
+    it('is never also an api_request or widget_view', () => {
+      expect(usageEvent(request({ crawler: gptbot, fromWidget: true, origin: 'https://blog.example.com' }), OWN_HOSTS)?.event).toBe('crawler_request')
+    })
+
+    it('counts nothing on auth, admin, health or the forms, nor anything but GET and HEAD', () => {
+      for (const path of ['/api/auth/login', '/api/admin/stories', '/health', '/api/feedback', '/api/subscribe/token']) {
+        expect(usageEvent(request({ crawler: gptbot, path }), OWN_HOSTS)).toBeNull()
+      }
+      expect(usageEvent(request({ crawler: gptbot, method: 'POST' }), OWN_HOSTS)).toBeNull()
+      expect(usageEvent(request({ crawler: gptbot, method: 'HEAD' }), OWN_HOSTS)?.event).toBe('crawler_request')
+    })
+  })
+})
+
+describe('crawledRoute', () => {
+  it.each([
+    ['/api/stories/a-slug', '/api/stories/:slug'],
+    ['/api/story-page/a-slug', '/api/story-page/*'],
+    ['/api/page/newsletter/2026-11-01-the-week', '/api/page/*'],
+    ['/api/feed', '/api/feed'],
+    ['/api/feed/planet-climate', '/api/feed/*'],
+    ['/api/sitemap.xml', '/api/sitemap.xml'],
+    ['/api/feeds/0b6f4a5e/favicon', '/api/feeds/*'],
+  ])('reports %s as %s', (path, route) => {
+    expect(crawledRoute(path)).toBe(route)
+  })
+
+  it('never mistakes a route that merely starts alike', () => {
+    expect(crawledRoute('/api/feedback')).toBeNull()
+    expect(crawledRoute('/api/pages')).toBeNull()
   })
 })

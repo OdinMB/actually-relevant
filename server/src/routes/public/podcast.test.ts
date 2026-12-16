@@ -8,6 +8,7 @@ const uplifting = vi.hoisted(() => ({ open: false }))
 // A limiter that refuses everything: whatever passes it was never rate-limited.
 vi.mock('../../middleware/rateLimit.js', () => ({
   apiLimiter: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => res.status(429).json({ error: 'limited' }),
+  crawlerLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
 vi.mock('../../services/podcastPublish.js', () => mockPublish)
 vi.mock('../../services/podcastEdition.js', async importOriginal => ({

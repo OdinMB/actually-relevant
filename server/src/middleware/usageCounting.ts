@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from 'express'
 import { config } from '../config.js'
+import { crawlerOf } from '../lib/crawlers.js'
 import { sendAnalyticsEvent } from '../lib/simpleAnalytics.js'
 import { ownSiteHosts, usageEvent, type UsageRequest } from '../lib/usageEvents.js'
 
@@ -13,11 +14,12 @@ function arrivalFacts(req: Request): Omit<UsageRequest, 'status'> {
     fromWidget: req.query.ref === 'widget',
     issueSlug: typeof req.query.issueSlug === 'string' ? req.query.issueSlug : undefined,
     doNotTrack: req.get('dnt') === '1' || req.get('sec-gpc') === '1',
+    crawler: crawlerOf(req.get('user-agent')),
   }
 }
 
 /**
- * Counts widget loads and outside calls of the public API in Simple Analytics
+ * Counts widget loads, outside calls of the public API and crawlers' visits in Simple Analytics
  * (.context/public-website.md, "Usage counting"). The event goes out after the response has
  * finished and is never awaited, so counting cannot delay or fail a request.
  */
@@ -26,7 +28,8 @@ export const countUsage: RequestHandler = (req, res, next) => {
   const facts = arrivalFacts(req)
   res.on('finish', () => {
     const event = usageEvent({ ...facts, status: res.statusCode }, ownSiteHosts([config.frontendUrl, config.siteUrl]))
-    if (event) void sendAnalyticsEvent(event)
+    // Crawlers spend their own hourly allowance, so a crawl cannot crowd out the API's and widget's counts
+    if (event) void sendAnalyticsEvent(event, facts.crawler ? 'crawlers' : 'usage')
   })
   next()
 }

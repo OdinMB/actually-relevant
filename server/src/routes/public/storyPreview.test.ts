@@ -16,6 +16,7 @@ vi.mock('../../services/storyCardImage.js', async importOriginal => {
 vi.mock('../../middleware/rateLimit.js', () => ({
   apiLimiter: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => res.status(429).json({ error: 'limited' }),
   searchLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
+  crawlerLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
 
 const { storyImageRouter, storyPageRouter } = await import('./storyPreview.js')

@@ -54,7 +54,7 @@ describe('countUsage', () => {
   it('counts an outside call once its response has finished, by the route it was routed to', async () => {
     await request(buildApp()).get('/api/stories/a-story-slug').set('Origin', 'https://news.example.org').expect(200)
     await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
-    expect(mockSend).toHaveBeenCalledWith({ event: 'api_request', metadata: { route: '/api/stories/:slug', caller: 'news.example.org', status: 200 } })
+    expect(mockSend).toHaveBeenCalledWith({ event: 'api_request', metadata: { route: '/api/stories/:slug', caller: 'news.example.org', status: 200 } }, 'usage')
   })
 
   it("sends none of the caller's IP address, user agent, query values or the requested slug", async () => {
@@ -74,7 +74,7 @@ describe('countUsage', () => {
     await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
     await settle()
     expect(mockSend).toHaveBeenCalledTimes(1)
-    expect(mockSend).toHaveBeenCalledWith({ event: 'widget_view', metadata: { site: 'blog.example.com', issue: 'planet-climate' } })
+    expect(mockSend).toHaveBeenCalledWith({ event: 'widget_view', metadata: { site: 'blog.example.com', issue: 'planet-climate' } }, 'usage')
   })
 
   it('counts nothing from the site FRONTEND_URL names', async () => {
@@ -88,6 +88,20 @@ describe('countUsage', () => {
     await request(buildApp()).get('/api/stories').set('Origin', 'https://news.example.org').set('Sec-GPC', '1').expect(200)
     await settle()
     expect(mockSend).not.toHaveBeenCalled()
+  })
+
+  it("counts a crawler's visit by its family on its own allowance, even from our own site's origin", async () => {
+    await request(buildApp())
+      .get('/api/stories/a-story-slug')
+      .set('Origin', 'https://actuallyrelevant.news')
+      .set('User-Agent', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)')
+      .expect(200)
+    await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
+    expect(mockSend).toHaveBeenCalledWith(
+      { event: 'crawler_request', metadata: { crawler: 'openai', kind: 'crawler', route: '/api/stories/:slug', status: 200 } },
+      'crawlers',
+    )
+    expect(JSON.stringify(mockSend.mock.calls)).not.toContain('GPTBot')
   })
 
   it('never holds up the response, even when the send never completes', async () => {

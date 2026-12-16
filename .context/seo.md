@@ -9,7 +9,7 @@
 
 ## robots.txt
 
-Static file that rarely changes. Points crawlers to the sitemap and states the AI usage preference.
+Static file that rarely changes. Points crawlers to the sitemap, states the AI usage preference and turns away the crawlers that collect only for AI model training.
 
 ```txt
 User-agent: *
@@ -17,8 +17,22 @@ Allow: /
 # AI usage preference (IETF AIPREF draft): AI search yes, AI model training no
 Content-Usage: train-ai=n, search=y
 
+# Crawlers that collect for AI model training only (the train-ai=n above). ...
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: meta-externalagent
+User-agent: cohere-training-data-crawler
+Disallow: /
+
 Sitemap: https://actuallyrelevant.news/sitemap.xml
 ```
+
+**Training crawlers are disallowed by name** (since 2026-12-16), the enforcing side of the owner's `train-ai=n` (below): `Content-Usage` is a draft few crawlers read, while every listed operator documents that its crawler obeys `robots.txt`. Only crawlers whose operator documents them as training-only are listed; AI search and user-triggered fetchers (`OAI-SearchBot`, `ChatGPT-User`, `Claude-SearchBot`, `Claude-User`, `PerplexityBot`) and the search engines stay allowed, because `search=y`. A crawler that matches a named group ignores the `*` group, so the named group needs no `Content-Usage` of its own. Crawlers that ignore `robots.txt` meet the API's crawler throttle instead (`.context/public-website.md`, "Crawlers"). This file is the static site's: the API host (`api.actuallyrelevant.news`) serves no `robots.txt` (404, which crawlers read as "everything allowed"); the throttle covers it.
 
 ### AI usage preference (`Content-Usage`)
 

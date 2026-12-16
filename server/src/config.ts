@@ -980,6 +980,9 @@ export const config = {
     // Requests carrying the valid PUBLIC_API_KEY: one shared budget for the key, whatever the IP
     // (middleware/rateLimit.ts, .context/authentication.md)
     publicApiKeyMax: parseWholeNumber(process.env.RATE_LIMIT_PUBLIC_API_KEY_MAX, publicRateLimitMax * 10, 'RATE_LIMIT_PUBLIC_API_KEY_MAX'),
+    // Self-declared crawlers other than search engines and link previews: one budget per crawler
+    // family per public window, whatever their IPs (lib/crawlers.ts, middleware/rateLimit.ts)
+    crawlerMax: parseWholeNumber(process.env.RATE_LIMIT_CRAWLER_MAX, 300, 'RATE_LIMIT_CRAWLER_MAX'),
     expensiveWindowMs: parseWholeNumber(process.env.RATE_LIMIT_EXPENSIVE_WINDOW_MS, 60 * 60 * 1000, 'RATE_LIMIT_EXPENSIVE_WINDOW_MS'),
     expensiveMax: parseWholeNumber(process.env.RATE_LIMIT_EXPENSIVE_MAX, 1000, 'RATE_LIMIT_EXPENSIVE_MAX'),
     searchWindowMs: parseWholeNumber(process.env.RATE_LIMIT_SEARCH_WINDOW_MS, 15 * 60 * 1000, 'RATE_LIMIT_SEARCH_WINDOW_MS'),
@@ -1244,6 +1247,11 @@ export const config = {
      * cause one, so the cap keeps a caller looping on the API from using up the plan's data points.
      */
     maxEventsPerHour: 200,
+    /**
+     * Crawlers' visits have their own hourly allowance per process, beside the one above, so a crawl
+     * neither crowds out the API's and widget's counts nor uses up the plan's data points.
+     */
+    maxCrawlerEventsPerHour: 300,
   },
   /**
    * Process memory log (lib/memoryMonitor.ts, .context/logging.md "Memory"). Render's starter

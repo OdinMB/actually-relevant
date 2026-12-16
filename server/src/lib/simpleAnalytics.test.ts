@@ -95,4 +95,15 @@ describe('sendAnalyticsEvent', () => {
     await sendAnalyticsEvent(event)
     expect(fetchMock).toHaveBeenCalledTimes(cap + 1)
   })
+
+  it("gives crawlers' events their own cap, so a crawl leaves the usage counts' allowance alone", async () => {
+    const crawlerCap = config.simpleAnalytics.maxCrawlerEventsPerHour
+    const crawlerEvent = { event: 'crawler_request', metadata: { crawler: 'openai', kind: 'crawler', route: '/api/story-page/*', status: 200 } }
+    for (let i = 0; i < crawlerCap + 5; i++) await sendAnalyticsEvent(crawlerEvent, 'crawlers')
+    expect(fetchMock).toHaveBeenCalledTimes(crawlerCap)
+    expect(mockLog.warn).toHaveBeenCalledTimes(1)
+
+    await sendAnalyticsEvent(event)
+    expect(fetchMock).toHaveBeenCalledTimes(crawlerCap + 1)
+  })
 })

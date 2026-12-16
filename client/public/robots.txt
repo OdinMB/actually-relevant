@@ -3,4 +3,17 @@ Allow: /
 # AI usage preference (IETF AIPREF draft): AI search yes, AI model training no
 Content-Usage: train-ai=n, search=y
 
+# Crawlers that collect for AI model training only (the train-ai=n above). AI search crawlers
+# (OAI-SearchBot, Claude-SearchBot, PerplexityBot) and search engines stay allowed.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: meta-externalagent
+User-agent: cohere-training-data-crawler
+Disallow: /
+
 Sitemap: https://actuallyrelevant.news/sitemap.xml

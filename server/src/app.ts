@@ -7,6 +7,7 @@ import helmet from 'helmet'
 import { randomUUID } from 'crypto'
 import type { Request, Response } from 'express'
 import { createLogger } from './lib/logger.js'
+import { crawlerOf } from './lib/crawlers.js'
 import { config } from './config.js'
 import { errorHandler } from './middleware/routeErrors.js'
 import { countUsage } from './middleware/usageCounting.js'
@@ -64,7 +65,9 @@ app.use((req, res, next) => {
     const ms = Date.now() - start
     const status = res.statusCode
     const level = status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info'
-    httpLog[level]({ requestId: req.id }, `${req.method} ${req.originalUrl} ${status} ${ms}ms`)
+    // A self-declared crawler's family (lib/crawlers.ts), so the log shows who is crawling; never the user agent itself
+    const crawler = crawlerOf(req.get('user-agent'))?.family
+    httpLog[level]({ requestId: req.id, ...(crawler ? { crawler } : {}) }, `${req.method} ${req.originalUrl} ${status} ${ms}ms`)
   })
   next()
 })

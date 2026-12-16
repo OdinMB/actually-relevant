@@ -68,7 +68,8 @@ export default function PrivacyPage() {
             Our server also sends Simple Analytics anonymous counts of requests to our public API from other websites and apps, and of views of our news widget
             on other websites. A count carries only the calling or embedding website&apos;s address (such as example.com), which part of the API was used or
             which topic the widget shows, and whether the request succeeded. It never includes your IP address, your browser&apos;s details, or any other
-            personal data.
+            personal data. It also counts visits by automated crawlers that name themselves, such as search engines and AI crawlers, by the crawler&apos;s name
+            (such as Googlebot), never by anything about a person.
           </p>
 
           <h3 className="text-lg font-normal mt-6 mb-2">Newsletter (Optional)</h3>
@@ -156,8 +157,8 @@ export default function PrivacyPage() {
                   <td className="align-top py-2 pr-4">Privacy-first analytics</td>
                   <td className="align-top py-2">
                     Anonymous page views, and anonymous counts of API requests and widget views that our server sends with the calling or embedding
-                    website&apos;s address. Your IP address reaches it with each page view, and it states that it drops the address without storing it. No
-                    cookies.
+                    website&apos;s address, and of crawler visits by the crawler&apos;s name. Your IP address reaches it with each page view, and it states that
+                    it drops the address without storing it. No cookies.
                   </td>
                 </tr>
                 <tr className="border-b border-neutral-100">

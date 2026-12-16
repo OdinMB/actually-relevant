@@ -17,16 +17,37 @@ export interface AnalyticsEvent {
 
 const HOUR_MS = 60 * 60 * 1000
 
-/** This process's current hour: events sent, and whether it has warned yet. */
-const hour = { start: 0, sent: 0, failureWarned: false, capWarned: false }
+/**
+ * Which hourly allowance an event spends: `usage` for the API's and widget's counts, `crawlers` for
+ * crawlers' visits, so a crawl cannot use up the counts of real use.
+ */
+export type EventBudget = 'usage' | 'crawlers'
 
-function currentHour(now: number): typeof hour {
-  if (now - hour.start >= HOUR_MS) Object.assign(hour, { start: now, sent: 0, failureWarned: false, capWarned: false })
+interface Hour {
+  start: number
+  sent: Record<EventBudget, number>
+  capWarned: Record<EventBudget, boolean>
+  failureWarned: boolean
+}
+
+function freshHour(start: number): Hour {
+  return { start, sent: { usage: 0, crawlers: 0 }, capWarned: { usage: false, crawlers: false }, failureWarned: false }
+}
+
+/** This process's current hour: events sent per allowance, and whether it has warned yet. */
+let hour = freshHour(0)
+
+function currentHour(now: number): Hour {
+  if (now - hour.start >= HOUR_MS) hour = freshHour(now)
   return hour
 }
 
+function capOf(budget: EventBudget): number {
+  return budget === 'crawlers' ? config.simpleAnalytics.maxCrawlerEventsPerHour : config.simpleAnalytics.maxEventsPerHour
+}
+
 /** The first failure of an hour is a warning, the rest go to debug, so an outage writes one line an hour. */
-function logFailure(current: typeof hour, details: Record<string, unknown>): void {
+function logFailure(current: Hour, details: Record<string, unknown>): void {
   if (current.failureWarned) {
     log.debug(details, 'usage event not sent')
     return
@@ -39,18 +60,20 @@ function logFailure(current: typeof hour, details: Record<string, unknown>): voi
  * Send one event to Simple Analytics' server-side endpoint
  * (https://docs.simpleanalytics.com/events/server-side). Never throws and never retries, unlike other
  * outside calls (`withRetry()`): a lost count is acceptable, and a retry would keep the request's
- * work alive for seconds after its response. Drops the event once the hour's cap is reached.
+ * work alive for seconds after its response. Drops the event once its allowance's cap for the hour
+ * is reached.
  */
-export async function sendAnalyticsEvent({ event, metadata }: AnalyticsEvent): Promise<void> {
+export async function sendAnalyticsEvent({ event, metadata }: AnalyticsEvent, budget: EventBudget = 'usage'): Promise<void> {
   const current = currentHour(Date.now())
-  if (current.sent >= config.simpleAnalytics.maxEventsPerHour) {
-    if (!current.capWarned) {
-      current.capWarned = true
-      log.warn({ cap: config.simpleAnalytics.maxEventsPerHour }, 'hourly cap of usage events reached; the rest of this hour is not counted')
+  const cap = capOf(budget)
+  if (current.sent[budget] >= cap) {
+    if (!current.capWarned[budget]) {
+      current.capWarned[budget] = true
+      log.warn({ budget, cap }, 'hourly cap of usage events reached; the rest of this hour is not counted')
     }
     return
   }
-  current.sent++
+  current.sent[budget]++
 
   try {
     const response = await fetch(config.simpleAnalytics.eventsUrl, {
@@ -68,5 +91,5 @@ export async function sendAnalyticsEvent({ event, metadata }: AnalyticsEvent): P
 
 /** Test-only: start a fresh hour. */
 export function _resetAnalyticsState(): void {
-  Object.assign(hour, { start: 0, sent: 0, failureWarned: false, capWarned: false })
+  hour = freshHour(0)
 }

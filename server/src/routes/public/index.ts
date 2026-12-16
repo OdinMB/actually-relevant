@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { apiLimiter } from '../../middleware/rateLimit.js'
+import { apiLimiter, crawlerLimiter } from '../../middleware/rateLimit.js'
 import storiesRouter from './stories.js'
 import issuesRouter from './issues.js'
 import feedRouter from './feed.js'
@@ -20,6 +20,11 @@ import feedFaviconRouter from './feedFavicon.js'
 import sourceFaviconRouter from './sourceFavicon.js'
 
 const router = Router()
+
+// First of all: self-declared crawlers (not search engines or link previews) get one budget per
+// crawler family on every public route but the feeds, the page previews included
+// (middleware/rateLimit.ts, .context/public-website.md "Crawlers").
+router.use(crawlerLimiter)
 
 // Before the shared limiter: podcast directories poll the feed, possibly all from one proxy
 // address behind the /podcast.xml rewrite. The router rate-limits its JSON route itself.

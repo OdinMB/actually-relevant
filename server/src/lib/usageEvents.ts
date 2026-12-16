@@ -1,10 +1,12 @@
+import type { Crawler } from './crawlers.js'
 import type { AnalyticsEvent } from './simpleAnalytics.js'
 
 /**
  * Which requests usage counting reports to Simple Analytics, and what it says about them
  * (.context/public-website.md, "Usage counting"). Only what this module puts in an event leaves
- * the server: a route pattern, a calling site's hostname, an HTTP status and the widget's issue
- * filter; never an address, a user agent, a query value or an id from the path.
+ * the server: a route pattern, a calling site's hostname, an HTTP status, the widget's issue
+ * filter and a crawler's family from a fixed list (lib/crawlers.ts); never an address, a user
+ * agent, a query value or an id from the path.
  */
 
 /** What usage counting reads off a request and its response. */
@@ -20,6 +22,8 @@ export interface UsageRequest {
   issueSlug: string | undefined
   /** The browser sent `DNT: 1` or `Sec-GPC: 1`. */
   doNotTrack: boolean
+  /** The crawler the user agent names (lib/crawlers.ts), or null for anything else. */
+  crawler: Crawler | null
   status: number
 }
 
@@ -97,15 +101,68 @@ function reportableHost(host: string): string {
   return /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith('[') ? 'ip-address' : host
 }
 
+/**
+ * The public routes beyond the JSON API that a crawler's visit is counted on, each with what lies
+ * under it: the pages and images the site's rewrites and link previews serve from here, favicons,
+ * feeds, the ongoing stories, the glossary and the sitemap. Auth, admin, the forms and `/health`
+ * are never counted.
+ */
+const CRAWLED_PATHS = [
+  '/api/story-page',
+  '/api/page',
+  '/api/section-images',
+  '/api/feeds',
+  '/api/source-favicons',
+  '/api/feed',
+  '/api/podcast',
+  '/api/newsletters',
+  '/api/overviews',
+  '/api/glossary',
+  '/api/sitemap.xml',
+] as const
+
+const STORY_IMAGE = /^\/api\/stories\/[^/]+\/og\.png$/
+
+/**
+ * The route a crawler's visit is reported under: a counted route's pattern, the story image's, or
+ * one of `CRAWLED_PATHS` with `/*` when the path goes below it; else null.
+ */
+export function crawledRoute(path: string): string | null {
+  const counted = countedRoute(path)
+  if (counted) return counted
+  const lower = path.toLowerCase().replace(/(.)\/$/, '$1')
+  if (STORY_IMAGE.test(lower)) return '/api/stories/:slug/og.png'
+  for (const base of CRAWLED_PATHS) {
+    if (lower === base) return base
+    if (lower.startsWith(`${base}/`)) return `${base}/*`
+  }
+  return null
+}
+
+/**
+ * A crawler's visit: a `crawler_request` with the crawler's family and kind, the route pattern and
+ * the status (a 429 shows the crawler throttle at work). Counted whatever origin it claims and
+ * whatever privacy headers it sends: a crawler is no person, and headless crawlers render the
+ * site's own pages, whose API calls carry the site's origin.
+ */
+function crawlerEvent(request: UsageRequest, crawler: Crawler): AnalyticsEvent | null {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null
+  const route = crawledRoute(request.path)
+  if (!route) return null
+  return { event: 'crawler_request', metadata: { crawler: crawler.family, kind: crawler.kind, route, status: request.status } }
+}
+
 /** An issue slug's shape and length; anything else the embedding site configured is left out. */
 const ISSUE_SLUG = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /**
- * The event to send for a finished request, or null when it is not counted: anything but a GET of
- * a counted route, a browser asking not to be tracked, and every call from our own site. A widget
- * request is a `widget_view` and nothing else; any other is an `api_request`.
+ * The event to send for a finished request, or null when it is not counted. A self-declared
+ * crawler's request is a `crawler_request` and nothing else (`crawlerEvent`). Otherwise not counted:
+ * anything but a GET of a counted route, a browser asking not to be tracked, and every call from
+ * our own site. A widget request is a `widget_view` and nothing else; any other is an `api_request`.
  */
 export function usageEvent(request: UsageRequest, ownHosts: readonly string[]): AnalyticsEvent | null {
+  if (request.crawler) return crawlerEvent(request, request.crawler)
   if (request.method !== 'GET' || request.doNotTrack) return null
   const route = countedRoute(request.path)
   if (!route) return null

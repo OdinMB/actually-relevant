@@ -14,6 +14,7 @@ vi.mock('../../lib/prisma.js', () => ({ default: mockPrisma }))
 vi.mock('../../middleware/rateLimit.js', () => ({
   apiLimiter: (_req: unknown, res: { status: (n: number) => { json: (b: unknown) => void } }) => res.status(429).json({ error: 'limited' }),
   searchLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
+  crawlerLimiter: (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
 
 // The real read (null while overviews are switched off, as the gate held closed here keeps them), wrapped so a test can make one public
