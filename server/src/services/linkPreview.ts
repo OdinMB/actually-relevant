@@ -51,9 +51,16 @@ export interface LinkPreview {
 
 interface Shell {
   html: string
+  /** The shell cut once at `</head>`, its own page tags taken out (`splitShell`); null when it has no head. */
+  parts: ShellParts | null
   etag: string | null
   lastModified: string | null
   fetchedAt: number
+}
+
+interface ShellParts {
+  head: string
+  rest: string
 }
 
 let shell: Shell | null = null
@@ -93,7 +100,7 @@ async function fetchShell(previous: Shell | null): Promise<Shell> {
   if (!res.ok) throw new ShellFetchError(res)
   const html = await res.text()
   if (!/<\/head>/i.test(html) || !/<div id="root"/.test(html)) throw new Error('shell is not the client index.html')
-  return { html, etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified'), fetchedAt: Date.now() }
+  return { html, parts: splitShell(html), etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified'), fetchedAt: Date.now() }
 }
 
 /**
@@ -157,19 +164,33 @@ export function buildHeadTags(preview: LinkPreview): string {
  * Returns the shell unchanged if its head cannot be found.
  */
 export function injectHeadTags(html: string, tags: string): string {
+  const parts = splitShell(html)
+  return parts ? joinShell(parts, tags) : html
+}
+
+/** The shell's head without the tags a page sets, and everything from `</head>` on; null without a head. */
+function splitShell(html: string): ShellParts | null {
   const headEnd = html.search(/<\/head>/i)
-  if (headEnd < 0) return html
+  if (headEnd < 0) return null
   const head = html
     .slice(0, headEnd)
     .replace(/<title\b[^>]*>[\s\S]*?<\/title>\s*/gi, '')
     .replace(/<(meta|link)\b[^>]*\bdata-rh="true"[^>]*>\s*/gi, '')
     .replace(/<script\b[^>]*\bdata-rh="true"[^>]*>[\s\S]*?<\/script>\s*/gi, '')
-  return `${head}  ${tags}\n  ${html.slice(headEnd)}`
+  return { head, rest: html.slice(headEnd) }
+}
+
+function joinShell(parts: ShellParts, tags: string): string {
+  return `${parts.head}  ${tags}\n  ${parts.rest}`
 }
 
 // --- Pages ---
 
-const pageCache = new BoundedCache<string>(config.storyPreview.pageCacheEntries, config.storyPreview.pageCacheSeconds * 1000)
+// Each page's head tags (about 2 KB), or null for no such page; never the page itself. A whole page is
+// a copy of the shell, which carries the prerendered homepage (about 340 KB on the heap each): 200 of
+// them, kept full by crawlers walking story pages, held some 66 MB and tipped the 04:00 crawl past the
+// heap cap on 2026-12-16 (.context/seo.md, "Link previews").
+const pageCache = new BoundedCache<string | null>(config.storyPreview.pageCacheEntries, config.storyPreview.pageCacheSeconds * 1000)
 registerPublicCache('link-preview-pages', pageCache)
 
 /** A page that gets its own preview: its cache key (its path on the site) and how to read what its head says. */
@@ -187,18 +208,20 @@ export interface PreviewTarget {
 export async function renderPreviewPage(target: PreviewTarget | null): Promise<string | null> {
   const html = await getShell()
   if (!html || !target) return html
-  const cacheKey = `${target.key}\n${shell?.etag ?? shell?.fetchedAt ?? ''}`
-  const hit = pageCache.get(cacheKey)
-  if (hit) return hit
-  try {
-    const preview = await target.find()
-    const page = preview ? injectHeadTags(html, buildHeadTags(preview)) : html
-    pageCache.set(cacheKey, page)
-    return page
-  } catch (err) {
-    log.error({ err, page: target.key }, 'failed to build link-preview tags, serving the plain shell')
-    return html
+  const parts = shell?.html === html ? shell.parts : splitShell(html)
+  if (!parts) return html
+  let tags = pageCache.get(target.key)
+  if (tags === undefined) {
+    try {
+      const preview = await target.find()
+      tags = preview ? buildHeadTags(preview) : null
+      pageCache.set(target.key, tags)
+    } catch (err) {
+      log.error({ err, page: target.key }, 'failed to build link-preview tags, serving the plain shell')
+      return html
+    }
   }
+  return tags === null ? html : joinShell(parts, tags)
 }
 
 /** Tests only: forget the cached shell and pages. */

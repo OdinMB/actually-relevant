@@ -27,4 +27,14 @@ describe('BoundedCache', () => {
     vi.advanceTimersByTime(2)
     expect(cache.get('k')).toBeUndefined()
   })
+
+  it('lets go of expired entries that are never read again', () => {
+    vi.useFakeTimers()
+    const cache = new BoundedCache<string>(10, 1000)
+    for (const k of ['a', 'b', 'c']) cache.set(k, k)
+    vi.advanceTimersByTime(1001)
+    cache.set('d', 'd')
+    expect(cache.size).toBe(1)
+    expect(cache.get('d')).toBe('d')
+  })
 })
