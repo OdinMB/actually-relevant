@@ -33,6 +33,7 @@ The admin dashboard is a React SPA at `/admin/*`, JWT-based auth with httpOnly r
   /admin/subscribers  → SubscribersPage (read-only: local DB vs Plunk reconciliation)
   /admin/podcasts     → PodcastsPage
   /admin/podcasts/:id → PodcastDetailPage
+  /admin/notes        → NotesPage (one-off notes for the next issue or episode; ?open=new|<id> opens the form; no sidebar item, linked from the Newsletters and Podcasts headers; .context/newsletter-podcast.md, "One-off notes")
   /admin/overviews    → OverviewsPage (?scope=, ?status=, ?frozen=, ?hidden=)
   /admin/overviews/:id → OverviewDetailPage (an overview, the editor's actions and Edit charter, its decision log with Undo)
   /admin/jobs         → JobsPage (auto-refreshes every 10s)

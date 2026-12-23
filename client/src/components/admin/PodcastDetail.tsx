@@ -6,6 +6,7 @@ import { BRAND } from '../../config'
 import { formatDate } from '../../lib/constants'
 import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard'
 import { AssignedStoriesList } from './AssignedStoriesList'
+import { HeldNoteCard } from './HeldNoteCard'
 import { PodcastActionBar } from './PodcastActionBar'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 import { PodcastAudioTab } from './PodcastAudioTab'
@@ -90,7 +91,7 @@ function useEpisodeTab(podcast: Podcast) {
 /**
  * The episode page: the title as heading (pencil to edit), the status badges with the "edited by a
  * person" chip, problems and the live activity, then the stages as tabs (Stories, Script, Audio),
- * each a form with its own actions, and a bar fixed to the bottom with the player, Resume, Publish
+ * each a form with its own actions, the one-off note under them, and a bar fixed to the bottom with the player, Resume, Publish
  * and Delete. Unsaved edits in a tab hold a tab switch or leaving the page until confirmed.
  */
 export function PodcastDetail({ podcast }: { podcast: Podcast }) {
@@ -130,6 +131,20 @@ export function PodcastDetail({ podcast }: { podcast: Podcast }) {
                 script: <PodcastScriptTab podcast={podcast} pendingEdits={pendingEdits} onDirtyChange={setPendingEdits} />,
                 audio: <PodcastAudioTab podcast={podcast} pendingEdits={pendingEdits} onBackToScript={() => setTab('script')} />,
               }}
+            />
+            {/* One-off note: in the show notes only, never spoken */}
+            <HeldNoteCard
+              kind="podcast"
+              id={podcast.id}
+              version={`${podcast.updatedAt}|${podcast.inProgress}`}
+              heading="h2"
+              busy={podcast.inProgress ? 'A run is working on this episode; wait until it ends.' : null}
+              takesHint={
+                podcast.kind === 'weekly'
+                  ? 'Writing the script takes the oldest note waiting for this show.'
+                  : 'A standalone episode takes a note only when one is attached here.'
+              }
+              changeHint="Written show notes are rebuilt. The note is never spoken."
             />
           </>
         )}

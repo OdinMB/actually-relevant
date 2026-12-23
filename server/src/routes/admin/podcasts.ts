@@ -6,7 +6,16 @@ import { findOrCreateWeekEpisode, resumeEpisode, startAdminRun, type AdminRunReq
 import { getWeekSlot } from '../../services/podcastWeekSlot.js'
 import { editionRunRefusal } from '../../services/podcastEdition.js'
 import { rewindEpisode } from '../../services/podcastPipeline.js'
-import { getEpisodeStoryPool, replaceEpisodeStories, saveEpisodeScript, updateEpisodeMeta } from '../../services/podcastEditing.js'
+import {
+  attachEpisodeNote,
+  detachEpisodeNote,
+  episodeNote,
+  getEpisodeStoryPool,
+  replaceEpisodeStories,
+  saveEpisodeScript,
+  updateEpisodeMeta,
+} from '../../services/podcastEditing.js'
+import { attachNoteSchema } from '../../schemas/oneOffNote.js'
 import { monthToDateChars, PodcastRefusedError } from '../../services/podcastGuards.js'
 import { publishEpisode, unpublishEpisode } from '../../services/podcastPublish.js'
 import { createStandaloneEpisode, saveStandaloneStories, searchStandaloneStories, suggestStandaloneStories } from '../../services/podcastStandalone.js'
@@ -174,6 +183,25 @@ router.put('/:id/script', failsWith('Failed to save the script', podcastNotFound
   if (!(await findOr404(req.params.id!, res))) return
   const { warnings } = await saveEpisodeScript(req.params.id!, req.body)
   res.json({ podcast: await podcastService.getPodcastById(req.params.id!), warnings })
+})
+
+/** The one-off note the episode's show notes carry, and the waiting ones of its show (.context/podcast.md, "One-off notes"). */
+router.get('/:id/note', failsWith('Failed to fetch the episode note'), async (req, res) => {
+  res.json(await episodeNote(req.params.id!))
+})
+
+/** Attach a waiting note by hand (409 while it carries one, once published, or in progress); answers the episode. */
+router.put('/:id/note', failsWith('Failed to attach the note', podcastNotFound), validateBody(attachNoteSchema), async (req, res) => {
+  if (!(await findOr404(req.params.id!, res))) return
+  await attachEpisodeNote(req.params.id!, req.body.noteId)
+  res.json(await podcastService.getPodcastById(req.params.id!))
+})
+
+/** The episode's note goes back to waiting (409 once published, or in progress); answers the episode. */
+router.delete('/:id/note', failsWith('Failed to remove the note', podcastNotFound), async (req, res) => {
+  if (!(await findOr404(req.params.id!, res))) return
+  await detachEpisodeNote(req.params.id!)
+  res.json(await podcastService.getPodcastById(req.params.id!))
 })
 
 /** List a ready episode in the feed and on /podcast (409 unless ready, live and at rest). */

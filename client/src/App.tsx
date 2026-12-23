@@ -58,6 +58,7 @@ const NewsletterDetailPage = lazy(() => import('./pages/admin/NewsletterDetailPa
 const SubscribersPage = lazy(() => import('./pages/admin/SubscribersPage'))
 const PodcastsPage = lazy(() => import('./pages/admin/PodcastsPage'))
 const PodcastDetailPage = lazy(() => import('./pages/admin/PodcastDetailPage'))
+const NotesPage = lazy(() => import('./pages/admin/NotesPage'))
 const JobsPage = lazy(() => import('./pages/admin/JobsPage'))
 const UsersPage = lazy(() => import('./pages/admin/UsersPage'))
 const ClustersPage = lazy(() => import('./pages/admin/ClustersPage'))
@@ -432,6 +433,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
       <Route path="subscribers" element={<SubscribersPage />} />
       <Route path="podcasts" element={<PodcastsPage />} />
       <Route path="podcasts/:id" element={<PodcastDetailPage />} />
+      <Route path="notes" element={<NotesPage />} />
       <Route path="jobs" element={<JobsPage />} />
       <Route path="clusters" element={<ClustersPage />} />
       <Route path="overviews" element={<OverviewsPage />} />

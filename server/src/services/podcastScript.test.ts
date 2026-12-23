@@ -25,6 +25,7 @@ const { PodcastBlockedError } = await import('./podcastGuards.js')
 const { podcastEditionInfo } = await import('./podcastEdition.js')
 const { PODCAST_EPISODE_AI_LINE, PODCAST_EPISODE_AI_LINE_EDITED, PODCAST_EPISODE_COPY } = await import('../lib/aiLabelCopy.js')
 const { config } = await import('../config.js')
+const { renderNote } = await import('../lib/noteText.js')
 
 function poolStory(n: number, issue = `Issue ${n}`) {
   return {
@@ -302,6 +303,28 @@ describe('buildShowNotes', () => {
     const { aiLine, aiLineEdited } = PODCAST_EPISODE_COPY.standalone
     expect(buildShowNotes('The summary.', stories, false, 'standalone', 'full').split('\n')[0]).toBe(aiLine)
     expect(buildShowNotes('The summary.', stories, true, 'standalone', 'full').split('\n')[0]).toBe(aiLineEdited)
+  })
+
+  it("puts a person's one-off note after the AI line and the summary, before the stories, its addresses as written", () => {
+    const note = renderNote({ body: 'Thank you for listening.\nAll year.\n\nMore at https://example.org/x.', signedBy: 'The editor' })
+    const lines = buildShowNotes('The summary.', stories, false, 'weekly', 'full', note).split('\n')
+    expect(lines.slice(0, 10)).toEqual([
+      PODCAST_EPISODE_AI_LINE,
+      '',
+      'The summary.',
+      '',
+      'A note from The editor:',
+      'Thank you for listening. All year.',
+      '',
+      'More at https://example.org/x.',
+      '',
+      'Stories in this episode:',
+    ])
+  })
+
+  it('is unchanged without a note', () => {
+    expect(buildShowNotes('The summary.', stories, false, 'weekly', 'full', null)).toBe(buildShowNotes('The summary.', stories, false, 'weekly', 'full'))
+    expect(buildShowNotes('The summary.', stories, false, 'weekly', 'full').split('\n').slice(2, 5)).toEqual(['The summary.', '', 'Stories in this episode:'])
   })
 })
 

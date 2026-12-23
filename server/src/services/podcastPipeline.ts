@@ -22,6 +22,8 @@ import { buildShowNotes, episodeSnapshots, loadEpisodeStories, selectEpisodeStor
 import { deleteEpisodeObjects, finishEpisode, voiceEpisode, type AudioStageContext, type VoicedChunk } from './podcastAudioStages.js'
 import { podcastEditionInfo } from './podcastEdition.js'
 import { PodcastRefusedError, PodcastStoppedError, wasPublished } from './podcastGuards.js'
+import { oldestWaitingPlacement, PODCAST_NOTE_TARGET, podcastNote, WAITING_PLACEMENT } from './oneOffNotes.js'
+import { renderNote, type RenderedNote } from '../lib/noteText.js'
 
 const log = createLogger('podcast-pipeline')
 
@@ -69,9 +71,18 @@ async function renewLease(id: string): Promise<void> {
   if (renewed === 0) throw new LeaseLostError(id)
 }
 
-async function fencedUpdate(id: string, data: Prisma.PodcastUpdateManyMutationInput): Promise<void> {
-  const { count } = await prisma.podcast.updateMany({ where: { id, leaseOwner: PROCESS_ID }, data })
-  if (count === 0) throw new LeaseLostError(id)
+/** A write to the episode while this process holds its lease; with `alongside`, both commit or neither does. */
+async function fencedUpdate(id: string, data: Prisma.PodcastUpdateManyMutationInput, alongside?: AlongsideWrite): Promise<void> {
+  if (!alongside) {
+    const { count } = await prisma.podcast.updateMany({ where: { id, leaseOwner: PROCESS_ID }, data })
+    if (count === 0) throw new LeaseLostError(id)
+    return
+  }
+  await prisma.$transaction(async tx => {
+    const { count } = await tx.podcast.updateMany({ where: { id, leaseOwner: PROCESS_ID }, data })
+    if (count === 0) throw new LeaseLostError(id)
+    await alongside(tx)
+  })
 }
 
 /** Insert a voiced chunk only while this process holds the lease; the row lock orders it against a takeover. */
@@ -108,11 +119,14 @@ export async function releaseHeldLeases(): Promise<number> {
   return count
 }
 
+/** Another table's write that must land together with an episode's fenced write, in its transaction. */
+export type AlongsideWrite = (tx: Prisma.TransactionClient) => Promise<unknown>
+
 export interface HeldEpisode {
   /** The episode as read after the lease was taken. */
   episode: Podcast
-  /** A write fenced on this process's lease. */
-  update(data: Prisma.PodcastUpdateManyMutationInput): Promise<void>
+  /** A write fenced on this process's lease; `alongside` commits in the same transaction. */
+  update(data: Prisma.PodcastUpdateManyMutationInput, alongside?: AlongsideWrite): Promise<void>
 }
 
 /**
@@ -123,7 +137,7 @@ export async function withEpisodeLease<T>(id: string, fn: (held: HeldEpisode) =>
   if (!(await claimEpisode(id))) throw new PodcastRefusedError(`the episode is in progress and cannot be ${action}`)
   try {
     const episode = await prisma.podcast.findUniqueOrThrow({ where: { id } })
-    return await fn({ episode, update: data => fencedUpdate(id, data) })
+    return await fn({ episode, update: (data, alongside) => fencedUpdate(id, data, alongside) })
   } finally {
     await releaseEpisode(id)
   }
@@ -172,16 +186,43 @@ async function selectStage(episode: Podcast): Promise<StageWrite> {
   return { stage: 'selected', episodeStories: snapshots, storyIds: snapshots.map(s => s.id), storiesSelectedAt: anchor }
 }
 
+/** At most this many tries to take a waiting note another episode took first. */
+const NOTE_TAKE_ATTEMPTS = 3
+
+/**
+ * The one-off note the episode's show notes carry: the one it already holds (kept through a rewind),
+ * else, for a weekly episode never published, its show's oldest waiting note, taken now. A standalone
+ * episode carries only a note a person attached. The note is never part of the dialogue: nothing
+ * voices it.
+ */
+async function noteForShowNotes(episode: Podcast): Promise<RenderedNote | null> {
+  const held = await podcastNote(prisma, episode.id)
+  if (held) return renderNote(held)
+  if (episode.kind !== 'weekly' || wasPublished(episode)) return null
+  for (let attempt = 0; attempt < NOTE_TAKE_ATTEMPTS; attempt++) {
+    const oldest = await oldestWaitingPlacement(prisma, PODCAST_NOTE_TARGET[episode.edition])
+    if (!oldest) return null
+    const { count } = await prisma.oneOffNotePlacement.updateMany({ where: { id: oldest.id, ...WAITING_PLACEMENT }, data: { podcastId: episode.id } })
+    if (count === 1) {
+      log.info({ podcastId: episode.id, placementId: oldest.id }, 'episode took a one-off note')
+      const taken = await podcastNote(prisma, episode.id)
+      return taken && renderNote(taken)
+    }
+  }
+  return null
+}
+
 /** selected → scripted: write and validate the dialogue for the frozen stories; the title gets the week prefix. */
 async function writeScriptStage(episode: Podcast): Promise<StageWrite> {
   const snapshots = episodeSnapshots(episode)
   const { dialogue, modelId } = await writeEpisodeScript(await loadEpisodeStories(snapshots), episode.kind, episode.edition)
   const label = weekLabel(episode.weekKey)
+  const note = await noteForShowNotes(episode)
   return {
     stage: 'scripted',
     title: label ? `${label}: ${dialogue.episodeTitle}` : dialogue.episodeTitle,
     episodeSummary: dialogue.episodeSummary,
-    showNotes: buildShowNotes(dialogue.episodeSummary, snapshots, episode.humanEdited, episode.kind, episode.edition),
+    showNotes: buildShowNotes(dialogue.episodeSummary, snapshots, episode.humanEdited, episode.kind, episode.edition, note),
     script: renderScript(assembleSpokenSegments(dialogue, episode.kind)),
     dialogue,
     scriptModelId: modelId,

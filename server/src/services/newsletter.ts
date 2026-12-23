@@ -17,6 +17,7 @@ import { createLogger } from '../lib/logger.js'
 import { getLLMByTier, rateLimitDelay } from './llm.js'
 import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
 import { escapeHtml } from '../lib/xml.js'
+import { noteHeading, noteParagraphHtml, type RenderedNote } from '../lib/noteText.js'
 import { feedFaviconUrl } from '../lib/feedFaviconUrl.js'
 import { topicColor } from '../lib/topicColors.js'
 import { isBasedOnLine, parseStoryHeading, storyHeading, storyMetaLines, TIMELINE_LINK_TEXT } from './newsletterContent.js'
@@ -263,12 +264,14 @@ export async function generateCarouselForNewsletter(newsletterId: string): Promi
  * `preheader` is the inbox preview text (`newsletterInbox.ts`), hidden at the top of the body; none
  * when empty. The issue's edition gives the masthead line under the logo (Actually Uplifting only)
  * and, while `editionsOpen`, the footer link to the other edition (`newsletterEdition.ts`); a full
- * issue rendered while the editions are closed carries nothing of the editions.
+ * issue rendered while the editions are closed carries nothing of the editions. `note`, the one-off
+ * note the issue carries, goes in a tinted box after the AI label line, before everything else; an
+ * issue without one renders as before.
  */
 export function renderHtml(
   newsletter: { title: string; content: string; edition: NewsletterEdition },
   webUrl: string,
-  { preheader = '', editionsOpen = false }: { preheader?: string; editionsOpen?: boolean } = {},
+  { preheader = '', editionsOpen = false, note = null }: { preheader?: string; editionsOpen?: boolean; note?: RenderedNote | null } = {},
 ): string {
   const edition = editionCopy(newsletter.edition)
   // Split on --- separators to get individual blocks
@@ -439,6 +442,8 @@ export function renderHtml(
     }
   }
 
+  const noteSection = note ? noteEmailSection(note) : ''
+
   const introSection = introHtml
     ? `
           <!-- Intro -->
@@ -519,7 +524,7 @@ export function renderHtml(
               <p style="margin: 8px 0 0; font-size: 13px; color: #525252; line-height: 1.5;"><span style="display: inline-block; padding: 1px 4px; border: 1px solid #525252; border-radius: 3px; font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0.05em; vertical-align: middle;">${NEWSLETTER_TOP_LABEL.lead}</span> ${NEWSLETTER_TOP_LABEL.text}</p>
             </td>
           </tr>
-${introSection}
+${noteSection}${introSection}
           <!-- Stories -->
           <tr>
             <td style="padding: 8px 32px;">
@@ -573,6 +578,32 @@ ${introSection}
 </html>`
 
   return html
+}
+
+/**
+ * The email's row for a one-off note: a tinted box with "A note from <sign-off>" and the person's
+ * paragraphs, escaped, their bare https addresses as links. No AI label: a person wrote it.
+ */
+export function noteEmailSection(note: RenderedNote): string {
+  const paragraphs = note.paragraphs
+    .map(
+      paragraph =>
+        `\n                    <p style="margin: 8px 0 0; font-size: 15px; color: #404040; line-height: 1.6;">${noteParagraphHtml(paragraph, 'color: #2563eb; text-decoration: underline;')}</p>`,
+    )
+    .join('')
+  return `
+          <!-- A one-off note from a person, in their own words (not AI-generated) -->
+          <tr>
+            <td style="padding: 18px 32px 6px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #fdf2f8; border-radius: 8px;">
+                <tr>
+                  <td style="padding: 16px 20px; text-align: left;">
+                    <p style="margin: 0; font-size: 15px; font-weight: 700; color: #171717; line-height: 1.4;">${escapeHtml(noteHeading(note.signedBy))}</p>${paragraphs}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
 }
 
 // --- Newsletter sends ---

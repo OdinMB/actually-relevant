@@ -109,6 +109,7 @@
           "aiLabel": { "properties": { "lead": { "type": "string" }, "text": { "type": "string" } }, "required": ["lead", "text"], "type": "object" },
           "content": { "type": "string" },
           "edition": { "enum": ["full", "uplifting"], "type": "string" },
+          "note": { "oneOf": [{ "$ref": "#/components/schemas/PersonNote" }, { "type": "null" }] },
           "publishedAt": { "format": "date-time", "type": "string" },
           "slug": { "type": "string" },
           "stories": {
@@ -129,7 +130,7 @@
           },
           "title": { "type": "string" }
         },
-        "required": ["aiGenerated", "aiLabel", "content", "edition", "publishedAt", "slug", "stories", "title"],
+        "required": ["aiGenerated", "aiLabel", "content", "edition", "note", "publishedAt", "slug", "stories", "title"],
         "type": "object"
       },
       "NewsletterIssueSummary": {
@@ -170,6 +171,24 @@
         "type": "object"
       },
       "ParentIssueRef": { "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }, "required": ["name", "slug"], "type": "object" },
+      "PersonNote": {
+        "properties": {
+          "paragraphs": {
+            "items": {
+              "items": {
+                "properties": { "href": { "format": "uri", "type": "string" }, "text": { "type": "string" } },
+                "required": ["text"],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "signedBy": { "type": "string" }
+        },
+        "required": ["paragraphs", "signedBy"],
+        "type": "object"
+      },
       "PodcastEpisode": {
         "properties": {
           "aiGenerated": {
@@ -186,6 +205,7 @@
           "durationSec": { "type": ["integer", "null"] },
           "edition": { "enum": ["full", "uplifting"], "type": "string" },
           "id": { "format": "uuid", "type": "string" },
+          "note": { "oneOf": [{ "$ref": "#/components/schemas/PersonNote" }, { "type": "null" }] },
           "publishedAt": { "format": "date-time", "type": "string" },
           "stories": {
             "items": {
@@ -212,6 +232,7 @@
           "durationSec",
           "edition",
           "id",
+          "note",
           "publishedAt",
           "stories",
           "summary",
@@ -236,6 +257,7 @@
           "durationSec": { "type": ["integer", "null"] },
           "edition": { "enum": ["full", "uplifting"], "type": "string" },
           "id": { "format": "uuid", "type": "string" },
+          "note": { "oneOf": [{ "$ref": "#/components/schemas/PersonNote" }, { "type": "null" }] },
           "publishedAt": { "format": "date-time", "type": "string" },
           "stories": {
             "items": {
@@ -289,6 +311,7 @@
           "durationSec",
           "edition",
           "id",
+          "note",
           "publishedAt",
           "stories",
           "summary",

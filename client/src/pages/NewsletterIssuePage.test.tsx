@@ -28,6 +28,7 @@ const ISSUE: PublicNewsletterIssue = {
   edition: 'full',
   publishedAt: '2026-10-18T09:00:00.000Z',
   aiLabel: { lead: 'AI', text: 'selected the stories in this issue and wrote the headlines and summaries.' },
+  note: null,
   content: [
     'A hopeful week for clean air.',
     '',
@@ -312,5 +313,45 @@ describe('NewsletterIssuePage', () => {
     const { container } = renderPage()
     await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  describe("a person's one-off note", () => {
+    const NOTE: PublicNewsletterIssue['note'] = {
+      signedBy: 'The editors',
+      paragraphs: [
+        [{ text: 'Thanks for reading this year.' }],
+        [{ text: 'Tell us what to cover: ' }, { text: 'https://example.org/ask', href: 'https://example.org/ask' }, { text: '.' }],
+      ],
+    }
+
+    it('shows it after the AI label and before the AI-written text, outside it, with no AI badge and its link', async () => {
+      mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, note: NOTE })
+      renderPage()
+      const heading = await screen.findByRole('heading', { level: 2, name: 'A note from The editors' })
+      const block = heading.closest('[data-person-note]')!
+      const label = screen.getByText(ISSUE.aiLabel.text, { exact: false })
+      const intro = screen.getByText('A hopeful week for clean air.')
+      expect(label.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(block.compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(block.closest('[data-ai-generated]')).toBeNull()
+      expect(block.querySelector('[data-ai-generated]')).toBeNull()
+      expect(within(block as HTMLElement).queryByText('AI')).toBeNull()
+      expect(within(block as HTMLElement).getByText('Thanks for reading this year.')).toBeInTheDocument()
+      expect(within(block as HTMLElement).getByRole('link', { name: 'https://example.org/ask' })).toHaveAttribute('href', 'https://example.org/ask')
+    })
+
+    it('shows nothing of a note for an issue without one', async () => {
+      renderPage()
+      await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
+      expect(document.querySelector('[data-person-note]')).toBeNull()
+      expect(screen.queryByText(/A note from/)).toBeNull()
+    })
+
+    it('has no detectable accessibility violations with a note', async () => {
+      mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, note: NOTE })
+      const { container } = renderPage()
+      await screen.findByRole('heading', { level: 2, name: 'A note from The editors' })
+      expect(await axe(container)).toHaveNoViolations()
+    })
   })
 })

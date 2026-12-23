@@ -34,6 +34,7 @@ const EPISODE: PublicPodcastEpisodeDetail = {
   edition: 'full',
   aiLine: 'AI-generated: Everything in this episode was written and voiced by AI.',
   summary: 'Two stories.',
+  note: null,
   publishedAt: '2026-10-12T07:30:00.000Z',
   durationSec: 372,
   audioUrl: AUDIO_URL,

@@ -37,6 +37,7 @@ const EPISODE = {
   transcriptUrl: null,
   chaptersUrl: null,
   publishedAt: new Date('2026-10-12T07:30:00Z'),
+  note: null,
 }
 const UPLIFTING_EPISODE = { ...EPISODE, id: 'podcast-u1', title: 'W42: Good news', edition: 'uplifting' as const }
 
@@ -199,6 +200,7 @@ describe('GET /api/podcast/episodes/:id', () => {
       'durationSec',
       'edition',
       'id',
+      'note',
       'publishedAt',
       'stories',
       'summary',
@@ -207,6 +209,8 @@ describe('GET /api/podcast/episodes/:id', () => {
       'transcriptUrl',
     ])
     expect(res.body.aiGenerated.fields).toContain('transcript')
+    // A person's note is never named as AI-generated
+    expect(res.body.aiGenerated.fields).not.toContain('note')
     expect(res.body.transcript[2]).toEqual({
       story: { title: 'Air', publisher: 'Nation', sourceUrl: 'https://news.example/1', slug: 'air' },
       turns: [{ speaker: 'Host B', text: 'Air data.' }],

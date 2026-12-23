@@ -25,6 +25,7 @@ import { useNewerCoverage } from '../../hooks/useStories'
 import { AssignedStoriesList } from './AssignedStoriesList'
 import type { StoryListAction } from './AssignedStoriesList'
 import { NewerCoverageNote } from './NewerCoverageNote'
+import { HeldNoteCard } from './HeldNoteCard'
 
 interface NewsletterDetailProps {
   newsletter: Newsletter
@@ -180,6 +181,13 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
   const [editingContent, setEditingContent] = useState(false)
   const [content, setContent] = useState(newsletter.content)
   const [html, setHtml] = useState(newsletter.html)
+  // The stored HTML the page last took over: a render on the server (a note attached or removed)
+  // replaces an unedited preview; an edit in progress stays
+  const [storedHtml, setStoredHtml] = useState(newsletter.html)
+  if (storedHtml !== newsletter.html) {
+    if (html === storedHtml) setHtml(newsletter.html)
+    setStoredHtml(newsletter.html)
+  }
   const [editingHtml, setEditingHtml] = useState(false)
   const { toast } = useToast()
 
@@ -483,6 +491,17 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
             </div>
           )}
         </div>
+
+        {/* One-off note: taken by Generate Content, shown in the email and the web edition */}
+        <HeldNoteCard
+          kind="newsletter"
+          id={newsletter.id}
+          version={newsletter.updatedAt}
+          heading="h3"
+          busy={hasUnsavedChanges ? 'Save or cancel your edits first.' : null}
+          takesHint="Generate Content takes the oldest note waiting for this edition and rebuilds a built email with it."
+          changeHint="The email is rebuilt from the content, replacing any hand edits to its HTML; send a new test before the live send."
+        />
 
         {/* Email HTML */}
         <div className="bg-white rounded-lg border border-neutral-200 p-4">

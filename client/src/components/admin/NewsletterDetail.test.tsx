@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { Newsletter, NewsletterSend, Story } from '@shared/types'
 import { ToastProvider } from '../ui/Toast'
 
-const mockNewsletters = vi.hoisted(() => ({ listSends: vi.fn(), markSendFailed: vi.fn(), select: vi.fn() }))
+const mockNewsletters = vi.hoisted(() => ({ listSends: vi.fn(), markSendFailed: vi.fn(), select: vi.fn(), note: vi.fn(), attachNote: vi.fn() }))
 const mockStories = vi.hoisted(() => ({ batch: vi.fn(), newerCoverage: vi.fn() }))
 vi.mock('../../lib/admin-api', async importOriginal => ({
   ...(await importOriginal<typeof import('../../lib/admin-api')>()),
@@ -48,17 +48,20 @@ const send = (overrides: Partial<NewsletterSend>): NewsletterSend => ({
   ...overrides,
 })
 
+/** Render the page; `rerenderWith` gives it the issue as the cache would after a change on the server. */
 function renderDetail(newsletter: Newsletter) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
+  const tree = (current: Newsletter) => (
     <MemoryRouter>
       <QueryClientProvider client={client}>
         <ToastProvider>
-          <NewsletterDetail newsletter={newsletter} />
+          <NewsletterDetail newsletter={current} />
         </ToastProvider>
       </QueryClientProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  const result = render(tree(newsletter))
+  return { ...result, rerenderWith: (current: Newsletter) => result.rerender(tree(current)) }
 }
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
@@ -71,6 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockStories.batch.mockResolvedValue([])
   mockStories.newerCoverage.mockResolvedValue([])
+  mockNewsletters.note.mockResolvedValue({ note: null, waiting: [], refusal: null })
 })
 
 const story = (id: string, title: string) => ({ id, title, sourceTitle: title, dateCrawled: '2026-10-20T00:00:00Z', relevance: 7 }) as Story
@@ -174,5 +178,41 @@ describe('NewsletterDetail', () => {
 
     await userEvent.click(button('Select Stories'))
     expect(await screen.findByText('Stories selected')).toBeInTheDocument()
+  })
+
+  it('shows the email a note change rendered on the server, but keeps an HTML edit in progress', async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    const { rerenderWith } = renderDetail(issue())
+    expect(screen.getByTitle('Email preview')).toHaveAttribute('srcdoc', HTML)
+
+    rerenderWith(issue({ html: '<p>v2 with a note</p>' }))
+    expect(screen.getByTitle('Email preview')).toHaveAttribute('srcdoc', '<p>v2 with a note</p>')
+
+    // The HTML section's Edit (the Content section's comes first)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]!)
+    const htmlBox = document.getElementById('nl-html') as HTMLTextAreaElement
+    fireEvent.change(htmlBox, { target: { value: '<p>mine</p>' } })
+    rerenderWith(issue({ html: '<p>v3</p>' }))
+    expect(htmlBox).toHaveValue('<p>mine</p>')
+  })
+
+  it("offers the edition's waiting notes, and holds a note change while edits are unsaved", async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    mockNewsletters.note.mockResolvedValue({
+      note: null,
+      waiting: [{ id: 'note-1', body: 'Thanks for reading this year.', signedBy: 'The editors', createdAt: '2026-12-20T00:00:00Z' }],
+      refusal: null,
+    })
+    renderDetail(issue())
+
+    const menu = await screen.findByLabelText('Attach a waiting note')
+    expect(mockNewsletters.note).toHaveBeenCalledWith('nl-1')
+    await userEvent.selectOptions(menu, 'note-1')
+    expect(button('Attach')).toBeEnabled()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]!)
+    fireEvent.change(document.getElementById('nl-content')!, { target: { value: 'An edit' } })
+    expect(button('Attach')).toBeDisabled()
+    expect(screen.getByText('Save or cancel your edits first.')).toBeInTheDocument()
   })
 })

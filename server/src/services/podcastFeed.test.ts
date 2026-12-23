@@ -5,6 +5,7 @@ import type { PublishedEpisode } from './podcastShow.js'
 import { config } from '../config.js'
 import { PODCAST_EPISODE_AI_LINE, PODCAST_EPISODE_AI_LINE_EDITED, PODCAST_SHOW_DESCRIPTION, PODCAST_UPLIFTING_SHOW_DESCRIPTION } from '../lib/aiLabelCopy.js'
 import { podcastEditionInfo } from './podcastEdition.js'
+import { renderNote } from '../lib/noteText.js'
 
 const UPLIFTING = podcastEditionInfo('uplifting')
 
@@ -28,6 +29,7 @@ function episode(overrides: Partial<PublishedEpisode> = {}): PublishedEpisode {
     transcriptUrl: 'https://audio.actuallyrelevant.news/episodes/2026-W42-1a2b3c4d.vtt',
     chaptersUrl: 'https://audio.actuallyrelevant.news/episodes/2026-W42-1a2b3c4d.chapters.json',
     publishedAt: new Date('2026-10-12T07:30:00Z'),
+    note: null,
     ...overrides,
   }
 }
@@ -109,6 +111,28 @@ describe('buildPodcastFeedXml', () => {
       `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
     ])
     expect(plain.at(-1)).toContain(config.links.kofi)
+  })
+
+  it("puts a person's one-off note, escaped, after the summary and before the stories in both descriptions", async () => {
+    const note = renderNote({ body: 'A <b>word</b> & more.\n\nSee https://example.org/a?x=1&y=2.', signedBy: 'The "editor"' })
+    const [item] = (await parser.parseString(buildPodcastFeedXml([episode({ note })], 'full', NOW))).items
+    const html = item['content:encoded'] as string
+    const heading = '<p>A note from The &quot;editor&quot;:</p>'
+    expect(html).toContain(
+      `${heading}<p>A &lt;b&gt;word&lt;/b&gt; &amp; more.</p><p>See <a href="https://example.org/a?x=1&amp;y=2">https://example.org/a?x=1&amp;y=2</a>.</p><p>Stories in this episode:</p>`,
+    )
+    expect(html.indexOf(heading)).toBeGreaterThan(html.indexOf('<p>Two stories that matter.</p>'))
+
+    const plain = item.content!
+    expect(plain).toContain(
+      'Two stories that matter.\n\nA note from The "editor":\nA <b>word</b> & more.\n\nSee https://example.org/a?x=1&y=2.\n\nStories in this episode:',
+    )
+  })
+
+  it('leaves both descriptions as they were for an episode without a note', async () => {
+    const [item] = (await parser.parseString(buildPodcastFeedXml([episode()], 'full', NOW))).items
+    expect(item.content).toContain('Two stories that matter.\n\nStories in this episode:')
+    expect(item['content:encoded'] as string).toContain('<p>Two stories that matter.</p><p>Stories in this episode:</p>')
   })
 
   it('escapes titles and URLs, and links our analysis only for stories with a page', async () => {

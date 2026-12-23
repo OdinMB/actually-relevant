@@ -30,6 +30,9 @@ const moves = vi.hoisted(() => ({
   sendTest: vi.fn(),
   sendLive: vi.fn(),
   markSendFailed: vi.fn(),
+  issueNote: vi.fn(),
+  attachNote: vi.fn(),
+  detachNote: vi.fn(),
 }))
 
 vi.mock('../../lib/prisma.js', () => ({ default: mockPrisma }))
@@ -190,6 +193,25 @@ describe('Admin Newsletters API', () => {
       moves.deleteNewsletter.mockResolvedValue(undefined)
       expect((await request(app).delete(api()).set(authHeader())).status).toBe(204)
       expect(moves.deleteNewsletter).toHaveBeenCalledWith('newsletter-1')
+    })
+
+    it("reads, attaches and removes the issue's one-off note through its moves", async () => {
+      const NOTE_ID = '3f1c2a9e-0000-4000-8000-000000000001'
+      moves.issueNote.mockResolvedValue({ note: null, waiting: [], refusal: null })
+      moves.attachNote.mockResolvedValue(sampleNewsletter())
+      moves.detachNote.mockResolvedValue(sampleNewsletter())
+
+      expect((await request(app).get(api('/note')).set(authHeader())).body).toEqual({ note: null, waiting: [], refusal: null })
+      expect((await request(app).put(api('/note')).set(authHeader()).send({ noteId: NOTE_ID })).status).toBe(200)
+      expect(moves.attachNote).toHaveBeenCalledWith('newsletter-1', NOTE_ID)
+      expect((await request(app).delete(api('/note')).set(authHeader())).status).toBe(200)
+      expect(moves.detachNote).toHaveBeenCalledWith('newsletter-1')
+
+      expect((await request(app).put(api('/note')).set(authHeader()).send({ noteId: 'not-a-uuid' })).status).toBe(400)
+      moves.detachNote.mockRejectedValue(new NewsletterRefusedError('note_locked', 'This issue has been published, so its note stays as it is'))
+      const refused = await request(app).delete(api('/note')).set(authHeader())
+      expect(refused.status).toBe(409)
+      expect(refused.body.error).toMatch(/published/)
     })
   })
 

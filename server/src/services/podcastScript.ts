@@ -9,6 +9,7 @@ import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { createLogger } from '../lib/logger.js'
 import { podcastEpisodeAiLine } from '../lib/aiLabelCopy.js'
+import { noteHeading, noteParagraphPlain, type RenderedNote } from '../lib/noteText.js'
 import { buildPodcastPrompt, buildPodcastSelectPrompt, type StoryForPodcast } from '../prompts/index.js'
 import type { PodcastPromptKind } from '../prompts/podcast.js'
 import { podcastDialogueSchemaFor, podcastSelectResultSchema, type PodcastDialogue } from '../schemas/llm.js'
@@ -258,12 +259,27 @@ export function showNotesLinks(edition: PodcastEdition): { text: string; url: st
 }
 
 /**
- * Plain-text show notes: the AI line first (the edited wording when a person changed the stories or
- * the script), the summary, then each story with our analysis and its source, the show notes' links
- * (`showNotesLinks`: more of the show's news, sharing the show, the newsletter), and last the
- * donation ask.
+ * A one-off note's lines in plain-text show notes: "A note from <sign-off>:", then its paragraphs
+ * with a blank line between them, each address as written. Never spoken: nothing voices show notes.
  */
-export function buildShowNotes(summary: string, stories: EpisodeStory[], humanEdited: boolean, kind: PodcastKind, edition: PodcastEdition): string {
+export function showNotesNoteLines(note: RenderedNote): string[] {
+  return [`${noteHeading(note.signedBy)}:`, ...note.paragraphs.flatMap((paragraph, i) => [...(i > 0 ? [''] : []), noteParagraphPlain(paragraph)])]
+}
+
+/**
+ * Plain-text show notes: the AI line first (the edited wording when a person changed the stories or
+ * the script), the summary, the one-off note the episode carries if any, then each story with our
+ * analysis and its source, the show notes' links (`showNotesLinks`: more of the show's news, sharing
+ * the show, the newsletter), and last the donation ask.
+ */
+export function buildShowNotes(
+  summary: string,
+  stories: EpisodeStory[],
+  humanEdited: boolean,
+  kind: PodcastKind,
+  edition: PodcastEdition,
+  note: RenderedNote | null = null,
+): string {
   const items = stories.map(s =>
     [`${s.ref}. ${s.title} (${s.publisher})`, ...(s.slug ? [`   Our AI analysis: ${config.siteUrl}/stories/${s.slug}`] : []), `   Source: ${s.sourceUrl}`].join(
       '\n',
@@ -274,6 +290,7 @@ export function buildShowNotes(summary: string, stories: EpisodeStory[], humanEd
     '',
     summary.trim(),
     '',
+    ...(note ? [...showNotesNoteLines(note), ''] : []),
     'Stories in this episode:',
     ...items,
     '',

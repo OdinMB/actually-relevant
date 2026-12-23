@@ -11,6 +11,7 @@ const mockApi = vi.hoisted(() => ({
   update: vi.fn(),
   storyPool: vi.fn(),
   delete: vi.fn(),
+  note: vi.fn(),
 }))
 vi.mock('../../lib/admin-api', async importOriginal => ({
   ...(await importOriginal<typeof import('../../lib/admin-api')>()),
@@ -34,6 +35,7 @@ beforeEach(() => {
   mockApi.usage.mockResolvedValue({ monthToDateChars: 10800, monthlyCap: 32000, typicalEpisodeChars: 4900, maxEpisodeChars: 6200 })
   mockApi.active.mockResolvedValue([])
   mockApi.storyPool.mockResolvedValue({ stories: [], minStories: 4, maxStories: 5 })
+  mockApi.note.mockResolvedValue({ note: null, waiting: [], refusal: null })
 })
 
 describe('titleEditBlockedReason', () => {

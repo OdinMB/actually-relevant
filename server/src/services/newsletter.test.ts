@@ -7,6 +7,7 @@ const { config } = await import('../config.js')
 const { feedFaviconUrl } = await import('../lib/feedFaviconUrl.js')
 const { editionCopy } = await import('./newsletterEdition.js')
 const NEWSLETTER_TOP_LABEL_TEXT = (await import('../lib/aiLabelCopy.js')).NEWSLETTER_TOP_LABEL.text
+const { renderNote } = await import('../lib/noteText.js')
 
 describe('renderHtml', () => {
   const baseNewsletter = { title: 'Week 1 — Jan 2025', edition: 'full' as const }
@@ -281,6 +282,54 @@ describe('renderHtml', () => {
       expect(askIn(html)!.textContent).not.toMatch(/\bAI\b/)
       expect(html.indexOf(NEWSLETTER_TOP_LABEL_TEXT)).toBeLessThan(html.indexOf('Cities cut smog'))
       expect(html.indexOf('Curated and written with care by AI')).toBeGreaterThan(html.indexOf(config.donation.pitch))
+    })
+  })
+
+  describe("a person's one-off note", () => {
+    const WEB_URL = 'https://actuallyrelevant.news/newsletter/week-45-2026'
+    const content = storyBlock({ issue: 'Climate', title: 'Cities cut smog', publisher: 'BBC', url: 'https://example.com/smog', body: 'A third less.' })
+    const note = renderNote({
+      body: 'Thank you for reading <b>this</b> & "that".\nAll year.\n\nMore at https://example.org/a?x=1&y=2.',
+      signedBy: 'The <editor>',
+    })
+    const noteBox = (html: string) =>
+      [...new JSDOM(html).window.document.querySelectorAll('table')].find(t => t.querySelector('p')?.textContent?.startsWith('A note from'))
+
+    it('sits in a tinted box after the AI label and before the stories, headed by its sign-off', () => {
+      const html = renderHtml({ ...baseNewsletter, content }, WEB_URL, { note })
+      const box = noteBox(html)!
+      expect(box.getAttribute('style')).toContain('background-color: #fdf2f8')
+      expect([...box.querySelectorAll('p')].map(p => p.textContent)).toEqual([
+        'A note from The <editor>',
+        'Thank you for reading <b>this</b> & "that". All year.',
+        'More at https://example.org/a?x=1&y=2.',
+      ])
+      expect(html.indexOf('A note from')).toBeGreaterThan(html.indexOf(NEWSLETTER_TOP_LABEL_TEXT))
+      expect(html.indexOf('A note from')).toBeLessThan(html.indexOf('Cities cut smog'))
+    })
+
+    it('escapes the text and links only the bare https address', () => {
+      const html = renderHtml({ ...baseNewsletter, content }, WEB_URL, { note })
+      expect(html).toContain('Thank you for reading &lt;b&gt;this&lt;/b&gt; &amp; &quot;that&quot;. All year.')
+      expect(html).toContain('A note from The &lt;editor&gt;')
+      const links = [...noteBox(html)!.querySelectorAll('a')]
+      expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([['https://example.org/a?x=1&y=2', 'https://example.org/a?x=1&y=2']])
+    })
+
+    it('carries no AI label or marker of its own, and leaves the top AI label as it was', () => {
+      const html = renderHtml({ ...baseNewsletter, content }, WEB_URL, { note })
+      expect(noteBox(html)!.textContent).not.toMatch(/\bAI\b/)
+      expect(noteBox(html)!.outerHTML).not.toContain('data-ai-generated')
+      const without = renderHtml({ ...baseNewsletter, content }, WEB_URL)
+      const labelLine = (h: string) => h.slice(h.indexOf('<!-- AI label'), h.indexOf('</tr>', h.indexOf('<!-- AI label')))
+      expect(labelLine(html)).toBe(labelLine(without))
+    })
+
+    it('changes nothing else: without its row the email is the one without a note', () => {
+      const html = renderHtml({ ...baseNewsletter, content }, WEB_URL, { note })
+      const withoutRow = html.replace(/\n {10}<!-- A one-off note[\s\S]*?\n {10}<\/tr>/, '')
+      expect(withoutRow).toBe(renderHtml({ ...baseNewsletter, content }, WEB_URL))
+      expect(renderHtml({ ...baseNewsletter, content }, WEB_URL, { note: null })).toBe(renderHtml({ ...baseNewsletter, content }, WEB_URL))
     })
   })
 

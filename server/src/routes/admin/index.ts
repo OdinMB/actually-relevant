@@ -21,6 +21,7 @@ import spendingRouter from './spending.js'
 import storyContextRouter from './storyContext.js'
 import overviewRouter from './overviews.js'
 import glossaryRouter from './glossary.js'
+import oneOffNoteRouter from './oneOffNotes.js'
 
 const router = Router()
 
@@ -34,6 +35,8 @@ router.use('/stories', storyRouter)
 router.use('/stories', storyContextRouter)
 router.use('/jobs', jobRouter)
 router.use('/newsletters', newsletterRouter)
+// A person's one-off notes for the next issue or episode (.context/newsletter-podcast.md, "One-off notes")
+router.use('/notes', oneOffNoteRouter)
 router.use('/subscribers', subscriberRouter)
 router.use('/podcasts', podcastRouter)
 router.use('/users', userRouter)

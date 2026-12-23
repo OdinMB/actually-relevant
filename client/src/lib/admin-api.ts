@@ -57,6 +57,10 @@ import type {
   OverviewStatus,
   AdminGlossary,
   AdminGlossaryMatch,
+  NoteOnPage,
+  OneOffNote,
+  OneOffNoteInput,
+  OneOffNoteList,
 } from '@shared/types'
 import { getAccessToken, setAccessToken, refreshSession, notifySessionExpired } from './session'
 
@@ -376,6 +380,22 @@ export const adminApi = {
     refreshStats: (id: string, sendId: string) => request<NewsletterSend>(`/newsletters/${id}/sends/${sendId}/refresh-stats`, { method: 'POST' }),
     /** An unconfirmed live send did not go out (checked in Plunk): marks it failed, so the issue can be sent. 409 for any other send. */
     markSendFailed: (id: string, sendId: string) => request<NewsletterSend>(`/newsletters/${id}/sends/${sendId}/mark-failed`, { method: 'POST' }),
+    /** The one-off note the issue carries, the waiting ones of its edition, and why it cannot change. */
+    note: (id: string) => request<NoteOnPage>(`/newsletters/${id}/note`),
+    /** Give the draft a waiting note; a built email is rendered again (409 once published or sent, or while it carries one). */
+    attachNote: (id: string, noteId: string) => request<Newsletter>(`/newsletters/${id}/note`, { method: 'PUT', body: JSON.stringify({ noteId }) }),
+    /** The draft's note goes back to waiting; a built email is rendered again (409 once published or sent). */
+    detachNote: (id: string) => request<Newsletter>(`/newsletters/${id}/note`, { method: 'DELETE' }),
+  },
+
+  // One-off notes for the next issue or episode (both admin pages link here)
+  notes: {
+    list: () => request<OneOffNoteList>('/notes'),
+    create: (data: OneOffNoteInput) => request<OneOffNote>('/notes', { method: 'POST', body: JSON.stringify(data) }),
+    /** 409 once an issue or episode took it. */
+    update: (id: string, data: OneOffNoteInput) => request<OneOffNote>(`/notes/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    /** Removes its waiting places; the note goes too unless an issue or episode took one. 409 when nothing waits. */
+    delete: (id: string) => request<{ deleted: boolean }>(`/notes/${id}`, { method: 'DELETE' }),
   },
 
   // Podcasts
@@ -415,6 +435,12 @@ export const adminApi = {
     publish: (id: string) => request<Podcast>(`/podcasts/${id}/publish`, { method: 'POST' }),
     /** Take an episode out of the feed and off /podcast; its files stay on the CDN. */
     unpublish: (id: string) => request<Podcast>(`/podcasts/${id}/unpublish`, { method: 'POST' }),
+    /** The one-off note the episode's show notes carry, the waiting ones of its show, and why it cannot change. */
+    note: (id: string) => request<NoteOnPage>(`/podcasts/${id}/note`),
+    /** Give the episode a waiting note; written show notes are rebuilt (409 once published, in progress, or while it carries one). */
+    attachNote: (id: string, noteId: string) => request<Podcast>(`/podcasts/${id}/note`, { method: 'PUT', body: JSON.stringify({ noteId }) }),
+    /** The episode's note goes back to waiting (409 once published or in progress). */
+    detachNote: (id: string) => request<Podcast>(`/podcasts/${id}/note`, { method: 'DELETE' }),
   },
 
   // Story research (admin only; a run reaches readers only through apply). A backend without it answers 404.

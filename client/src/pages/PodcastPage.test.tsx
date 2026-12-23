@@ -45,6 +45,7 @@ const RESPONSE: PublicPodcastResponse = {
       edition: 'full',
       aiLine: 'AI-generated: Everything in this episode was written and voiced by AI.',
       summary: 'Two stories.',
+      note: null,
       publishedAt: '2026-10-12T07:30:00.000Z',
       durationSec: 372,
       audioUrl: AUDIO_URL,
@@ -123,6 +124,22 @@ describe('PodcastPage', () => {
     await waitFor(() => expect(meta('meta[property="og:image"]')).toBe('/api/section-images/podcast.png'))
     expect(meta('meta[name="twitter:image"]')).toBe('/api/section-images/podcast.png')
     expect(meta('meta[property="og:image:type"]')).toBe('image/png')
+  })
+
+  it("shows an episode's one-off note after its summary, outside the AI-marked fields, with its link", async () => {
+    const note = {
+      signedBy: 'The editors',
+      paragraphs: [[{ text: 'Listen to the end: ' }, { text: 'https://example.org/ask', href: 'https://example.org/ask' }]],
+    }
+    mockApi.podcast.mockResolvedValue({ ...RESPONSE, episodes: [{ ...RESPONSE.episodes[0]!, note }] })
+    const { container } = renderPage()
+    const heading = await screen.findByRole('heading', { level: 4, name: 'A note from The editors' })
+    const block = heading.closest('[data-person-note]') as HTMLElement
+    const summary = screen.getByText('Two stories.')
+    expect(summary.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(block.closest('[data-ai-generated]')).toBeNull()
+    expect(within(block).getByRole('link', { name: 'https://example.org/ask' })).toHaveAttribute('href', 'https://example.org/ask')
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   it('does not repeat the per-episode AI line on the page', async () => {

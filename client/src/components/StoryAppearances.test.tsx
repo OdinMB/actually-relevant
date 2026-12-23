@@ -14,6 +14,7 @@ const EPISODE = {
   edition: 'full' as const,
   aiLine: 'Written and voiced by AI.',
   summary: 'Two hosts talk through the week.',
+  note: null,
   publishedAt: '2026-10-24T05:00:00.000Z',
   durationSec: 372,
   audioUrl: 'https://audio.example/e.mp3',

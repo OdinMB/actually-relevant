@@ -12,6 +12,7 @@ import { config } from '../config.js'
 import { paginate } from '../lib/paginate.js'
 import { isUniqueViolation } from '../utils/errors.js'
 import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
+import { renderNote } from '../lib/noteText.js'
 import { AI_GENERATED_NEWSLETTER_FIELDS, IPTC_TRAINED_ALGORITHMIC_MEDIA } from '../lib/aiProvenance.js'
 import { storyHeadlines, storyMarker, toWebMarkdown } from './newsletterContent.js'
 import { inboxStoriesOf, topHeadlines } from './newsletterInbox.js'
@@ -151,12 +152,22 @@ export async function findPublishedIssueHead(slug: string) {
  * One public issue with its stories, or null unless it is published. The stories are those its
  * content's story headings name (`newsletterContent.ts`) plus its shortlist; a marked story's
  * `headline` is its heading as it stands in the content, an unmarked one's (an issue generated
- * before the marker) its title, which is what that heading was generated from.
+ * before the marker) its title, which is what that heading was generated from. `note` is the one-off
+ * note a person wrote for the issue (not AI-generated, so not in `aiGenerated.fields`), or null.
  */
 export async function getPublishedIssue(slug: string) {
   const issue = await prisma.newsletter.findFirst({
     where: { ...PUBLIC_WHERE, slug },
-    select: { slug: true, title: true, edition: true, content: true, publishedAt: true, createdAt: true, selectedStoryIds: true },
+    select: {
+      slug: true,
+      title: true,
+      edition: true,
+      content: true,
+      publishedAt: true,
+      createdAt: true,
+      selectedStoryIds: true,
+      notePlacement: { select: { note: { select: { body: true, signedBy: true } } } },
+    },
   })
   if (!issue) return null
 
@@ -184,6 +195,7 @@ export async function getPublishedIssue(slug: string) {
     edition: issue.edition,
     publishedAt: (issue.publishedAt ?? issue.createdAt).toISOString(),
     aiLabel: NEWSLETTER_TOP_LABEL,
+    note: issue.notePlacement ? renderNote(issue.notePlacement.note) : null,
     content: toWebMarkdown(issue.content),
     stories: stories.map(story => ({
       // The `## ` heading this story has in the content, to match it there

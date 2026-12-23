@@ -1,7 +1,7 @@
 /**
  * A person's changes to an episode at rest: its stories (at `selected`), its script text and
  * summary (at `scripted`), its title and the "edited by a person" flag (the one change a
- * published episode still allows). Each change is written
+ * published episode still allows), and the one-off note its show notes carry. Each change is written
  * under the episode's lease, so it cannot race a run; it ticks `humanEdited` when the stories or
  * the words changed, and rebuilds the show notes whenever their inputs change. A change to the
  * spoken words discards any audio chunks a failed voicing stored, so a resume voices the new text.
@@ -16,7 +16,9 @@ import { buildShowNotes, episodeSnapshots, loadEpisodePool, type EpisodeStory, t
 import { withEpisodeLease } from './podcastPipeline.js'
 import { PodcastRefusedError, editedAiLineRefusal, wasPublished } from './podcastGuards.js'
 import { invalidateFeedCache } from './podcastFeed.js'
-import { UnprocessableError } from '../utils/errors.js'
+import { noteOnPage, PODCAST_NOTE_TARGET, podcastNote, WAITING_PLACEMENT, waitingPlacementOf, type NoteOnPage } from './oneOffNotes.js'
+import { renderNote, type RenderedNote } from '../lib/noteText.js'
+import { NotFoundError, UnprocessableError } from '../utils/errors.js'
 
 /** A person's change whose content breaks a rule (422, with the errors and warnings): nothing was saved. */
 export class PodcastEditRejectedError extends UnprocessableError {
@@ -140,7 +142,7 @@ export async function saveEpisodeScript(id: string, edit: DialogueTextEdit): Pro
         dialogue: applied.dialogue,
         episodeSummary: applied.dialogue.episodeSummary,
         script,
-        showNotes: buildShowNotes(applied.dialogue.episodeSummary, snapshots, humanEdited, episode.kind, episode.edition),
+        showNotes: buildShowNotes(applied.dialogue.episodeSummary, snapshots, humanEdited, episode.kind, episode.edition, await carriedNote(id)),
         humanEdited,
         ...FAILURE_CLEARED,
       })
@@ -187,7 +189,16 @@ export async function updateEpisodeMeta(id: string, edit: EpisodeMetaEdit): Prom
       }
       const notes =
         flagChanged && episode.showNotes !== ''
-          ? { showNotes: buildShowNotes(episode.episodeSummary, episodeSnapshots(episode), edit.humanEdited!, episode.kind, episode.edition) }
+          ? {
+              showNotes: buildShowNotes(
+                episode.episodeSummary,
+                episodeSnapshots(episode),
+                edit.humanEdited!,
+                episode.kind,
+                episode.edition,
+                await carriedNote(id),
+              ),
+            }
           : {}
       await update({
         ...(edit.title !== undefined ? { title: edit.title } : {}),
@@ -198,4 +209,87 @@ export async function updateEpisodeMeta(id: string, edit: EpisodeMetaEdit): Prom
     'edited',
   )
   if (published) invalidateFeedCache()
+}
+
+// ---------------------------------------------------------------------------
+// One-off notes (.context/podcast.md, "One-off notes")
+// ---------------------------------------------------------------------------
+
+/** The one-off note the episode carries, as its show notes render it, or null. */
+async function carriedNote(id: string): Promise<RenderedNote | null> {
+  const note = await podcastNote(prisma, id)
+  return note && renderNote(note)
+}
+
+/** Why the episode's note cannot change, or null: a legacy or an ever-published episode keeps it as it is. */
+function noteChangeRefusal(episode: Pick<Podcast, 'stage' | 'status' | 'publishedAt'>): string | null {
+  if (episode.stage === 'legacy') return 'a legacy episode cannot carry a note'
+  if (wasPublished(episode)) return 'a published episode keeps its note as it is'
+  return null
+}
+
+/** Rebuild written show notes so they show the note change; an episode without a script has none yet. */
+async function rebuildShowNotes(episode: Podcast, update: (data: { showNotes: string }) => Promise<void>): Promise<void> {
+  if (episode.showNotes === '') return
+  await update({
+    showNotes: buildShowNotes(
+      episode.episodeSummary,
+      episodeSnapshots(episode),
+      episode.humanEdited,
+      episode.kind,
+      episode.edition,
+      await carriedNote(episode.id),
+    ),
+  })
+}
+
+/** The episode's note for its admin page: the one it carries, the waiting ones of its show, and why it cannot change. */
+export async function episodeNote(id: string): Promise<NoteOnPage> {
+  const episode = await prisma.podcast.findUnique({ where: { id }, select: { stage: true, status: true, publishedAt: true, edition: true } })
+  if (!episode) throw new NotFoundError('Podcast not found')
+  return noteOnPage({ podcastId: id }, PODCAST_NOTE_TARGET[episode.edition], noteChangeRefusal(episode))
+}
+
+/**
+ * A person gives the episode a waiting note of its show, under the episode's lease. A standalone
+ * episode takes one only this way. Refused for a legacy or ever-published episode, while it carries a
+ * note, or when the note does not wait for its show. Written show notes are rebuilt.
+ */
+export async function attachEpisodeNote(id: string, noteId: string): Promise<void> {
+  await withEpisodeLease(
+    id,
+    async ({ episode, update }) => {
+      const refusal = noteChangeRefusal(episode)
+      if (refusal) throw new PodcastRefusedError(refusal)
+      if (await podcastNote(prisma, id)) throw new PodcastRefusedError('the episode already carries a note; remove it first')
+      const placement = await waitingPlacementOf(prisma, noteId, PODCAST_NOTE_TARGET[episode.edition])
+      if (
+        !placement ||
+        (await prisma.oneOffNotePlacement.updateMany({ where: { id: placement.id, ...WAITING_PLACEMENT }, data: { podcastId: id } })).count !== 1
+      ) {
+        throw new PodcastRefusedError('that note is not waiting for this show')
+      }
+      await rebuildShowNotes(episode, update)
+    },
+    'edited',
+  )
+}
+
+/**
+ * The episode's note goes back to waiting, for a later episode, under the episode's lease. Refused
+ * for a legacy or ever-published episode; nothing to remove changes nothing. Written show notes are
+ * rebuilt. A weekly episode whose script is written again takes its show's oldest waiting note, which
+ * may be this one.
+ */
+export async function detachEpisodeNote(id: string): Promise<void> {
+  await withEpisodeLease(
+    id,
+    async ({ episode, update }) => {
+      const refusal = noteChangeRefusal(episode)
+      if (refusal) throw new PodcastRefusedError(refusal)
+      const { count } = await prisma.oneOffNotePlacement.updateMany({ where: { podcastId: id }, data: { podcastId: null } })
+      if (count > 0) await rebuildShowNotes(episode, update)
+    },
+    'edited',
+  )
 }

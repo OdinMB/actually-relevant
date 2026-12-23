@@ -343,6 +343,28 @@ const podcastEditionDocSchema = z.enum(['full', 'uplifting']).openapi({
   example: 'full',
 })
 
+const personNoteSchema = z
+  .object({
+    signedBy: z.string().openapi({ description: 'The sign-off: who wrote the note.' }),
+    paragraphs: z
+      .array(
+        z.array(
+          z.object({
+            text: z.string(),
+            href: z.string().url().optional().openapi({ description: 'Present when the run is a web address the note links to; `text` is the address.' }),
+          }),
+        ),
+      )
+      .openapi({ description: "The note's paragraphs, each a list of runs of plain text or links, in order." }),
+  })
+  .openapi({ ref: 'PersonNote' })
+
+/** A note a person wrote, where an issue or episode can carry one; never AI-generated. */
+const personNoteField = (where: string) =>
+  personNoteSchema.nullable().openapi({
+    description: `A one-off note a person wrote for this ${where}, in their own words: not AI-generated, shown apart from the AI-written content. Null when there is none.`,
+  })
+
 const podcastEpisodeSchema = z
   .object({
     id: z.string().uuid().openapi({ description: 'Stable episode id; also the feed item GUID.' }),
@@ -355,6 +377,7 @@ const podcastEpisodeSchema = z
         'Disclosure line that starts the episode description in the feed. Says the episode was written and voiced by AI, and whether a person edited it.',
     }),
     summary: z.string().openapi({ description: aiField('Episode summary written by an AI model (a person may have edited it).') }),
+    note: personNoteField('episode (in its show notes, never spoken)'),
     publishedAt: z.string().datetime(),
     durationSec: z.number().int().nullable(),
     audioUrl: z
@@ -516,6 +539,7 @@ const newsletterIssueSchema = z
       description:
         'The AI label shown at the top of the issue, in the email and on the web: `lead` ("AI", shown as a badge) is the subject of the sentence `text` completes. Join them with a space for plain text.',
     }),
+    note: personNoteField('issue (shown after the AI label, before the stories)'),
     content: z.string().openapi({
       description: aiField(
         'The issue as Markdown: one section per issue area with the AI-selected stories, ' +

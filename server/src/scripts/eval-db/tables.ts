@@ -546,6 +546,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   podcast_audio_chunks: 'podcast audio',
   podcast_tts_usage: 'voice-generation spend',
   podcast_missed_week_alerts: "the owner's podcast alerts",
+  one_off_notes: "a person's notes for issues and episodes, which no eval reads",
+  one_off_note_placements: 'which issue or episode took a note, which no eval reads',
   job_runs: 'the schedule and its leases',
   job_month_spend: 'monthly spend',
   spend_warnings: 'spend warning levels',

@@ -3,7 +3,9 @@ import { samplePodcast } from '../test/helpers.js'
 
 const mockPrisma = vi.hoisted(() => ({
   $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
   podcast: { findUniqueOrThrow: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn(), findMany: vi.fn(), findFirst: vi.fn() },
+  oneOffNotePlacement: { updateMany: vi.fn() },
 }))
 const mockFeed = vi.hoisted(() => ({ invalidateFeedCache: vi.fn() }))
 
@@ -41,9 +43,38 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockPrisma.$executeRaw.mockResolvedValue(1)
   mockPrisma.podcast.updateMany.mockResolvedValue({ count: 1 })
+  mockPrisma.oneOffNotePlacement.updateMany.mockResolvedValue({ count: 0 })
+  mockPrisma.$transaction.mockImplementation((fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma))
 })
 
 describe('publishEpisode', () => {
+  it('uses up the one-off note the episode carries, for good, in the transaction of the publish write', async () => {
+    const tx = {
+      podcast: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      oneOffNotePlacement: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    }
+    mockPrisma.$transaction.mockImplementationOnce((fn: (client: typeof tx) => Promise<unknown>) => fn(tx))
+    mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(ready())
+    await publishEpisode('podcast-1', NOW)
+    expect(tx.podcast.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'published', publishedAt: NOW, unpublishedAt: null } }))
+    expect(tx.oneOffNotePlacement.updateMany).toHaveBeenCalledWith({ where: { podcastId: 'podcast-1', usedAt: null }, data: { usedAt: NOW } })
+    expect(mockPrisma.oneOffNotePlacement.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('uses up no note when the lease was lost before the publish write', async () => {
+    mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(ready())
+    mockPrisma.podcast.updateMany.mockResolvedValueOnce({ count: 0 })
+    await expect(publishEpisode('podcast-1', NOW)).rejects.toThrow()
+    expect(mockPrisma.oneOffNotePlacement.updateMany).not.toHaveBeenCalled()
+    expect(mockFeed.invalidateFeedCache).not.toHaveBeenCalled()
+  })
+
+  it('uses up no note when publishing is refused', async () => {
+    mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(ready({ stage: 'voiced' }))
+    await expect(publishEpisode('podcast-1', NOW)).rejects.toBeInstanceOf(PodcastRefusedError)
+    expect(mockPrisma.oneOffNotePlacement.updateMany).not.toHaveBeenCalled()
+  })
+
   it('refuses an episode that is not ready, and saves nothing', async () => {
     mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(ready({ stage: 'voiced' }))
     await expect(publishEpisode('podcast-1', NOW)).rejects.toBeInstanceOf(PodcastRefusedError)
@@ -225,6 +256,7 @@ describe('getPublishedEpisodes', () => {
         transcriptUrl: null,
         chaptersUrl: 'https://audio.example/e.chapters.json',
         publishedAt,
+        notePlacement: null,
       },
     ])
     expect(await getPublishedEpisodes('full')).toEqual([
@@ -242,9 +274,24 @@ describe('getPublishedEpisodes', () => {
         transcriptUrl: null,
         chaptersUrl: 'https://audio.example/e.chapters.json',
         publishedAt,
+        note: null,
       },
     ])
     expect(mockPrisma.podcast.findMany.mock.calls.at(-1)![0].select).toMatchObject({ chaptersUrl: true })
+  })
+
+  it("gives an episode's one-off note as readers get it", async () => {
+    mockPrisma.podcast.findMany.mockResolvedValueOnce([
+      {
+        ...ready({ publishedAt: NOW, episodeStories: [], episodeSummary: 'S.' }),
+        notePlacement: { note: { body: 'One.\n\nTwo https://example.org', signedBy: 'The editor' } },
+      },
+    ])
+    const [episode] = await getPublishedEpisodes('full')
+    expect(episode!.note).toEqual({
+      signedBy: 'The editor',
+      paragraphs: [[{ text: 'One.' }], [{ text: 'Two ' }, { text: 'https://example.org', href: 'https://example.org' }]],
+    })
   })
 })
 

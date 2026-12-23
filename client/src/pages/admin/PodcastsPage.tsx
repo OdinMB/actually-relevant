@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import type { PodcastEdition } from '@shared/types'
 import { usePodcasts, usePodcastWeekSlot, useStartWeeklyPodcast, useCreateStandalonePodcast, useDeletePodcast } from '../../hooks/usePodcasts'
@@ -105,7 +105,11 @@ export default function PodcastsPage() {
       <PageHeader
         title="Podcasts"
         actions={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* One-off notes for the next issue or episode (.context/newsletter-podcast.md, "One-off notes") */}
+            <Link to="/admin/notes" className="text-sm text-brand-600 hover:text-brand-700 hover:underline">
+              One-off notes
+            </Link>
             <Button variant="secondary" onClick={handleCreateStandalone} loading={createStandalone.isPending}>
               New podcast
             </Button>

@@ -6,6 +6,7 @@ const mockPrisma = vi.hoisted(() => ({
   $executeRaw: vi.fn(),
   podcast: { findUniqueOrThrow: vi.fn(), updateMany: vi.fn() },
   podcastAudioChunk: { deleteMany: vi.fn() },
+  oneOffNotePlacement: { findUnique: vi.fn() },
 }))
 const mockPool = vi.hoisted(() => ({ loadEpisodePool: vi.fn() }))
 const mockFeed = vi.hoisted(() => ({ invalidateFeedCache: vi.fn() }))
@@ -71,6 +72,7 @@ beforeEach(() => {
   mockPrisma.$executeRaw.mockResolvedValue(1)
   mockPrisma.podcast.updateMany.mockResolvedValue({ count: 1 })
   mockPrisma.podcastAudioChunk.deleteMany.mockResolvedValue({ count: 0 })
+  mockPrisma.oneOffNotePlacement.findUnique.mockResolvedValue(null)
   mockPool.loadEpisodePool.mockResolvedValue(POOL)
 })
 
@@ -182,6 +184,15 @@ describe('saveEpisodeScript', () => {
     expect(data.script).toContain('And now, vaccines.')
     expect(data.showNotes.split('\n')[0]).toBe(PODCAST_EPISODE_AI_LINE_EDITED)
     expect(data.showNotes).toContain('A person wrote this summary.')
+  })
+
+  it('keeps the one-off note the episode carries in the rebuilt show notes, out of the script', async () => {
+    mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(scripted())
+    mockPrisma.oneOffNotePlacement.findUnique.mockResolvedValueOnce({ note: { body: 'A word before the stories.', signedBy: 'The editor' } })
+    await saveEpisodeScript('pod-1', asEdit(goodDialogue()))
+    const [data] = writes()
+    expect(data.showNotes).toContain('A note from The editor:\nA word before the stories.')
+    expect(data.script).not.toContain('A word before the stories.')
   })
 
   it('does not tick the flag on a save of identical text', async () => {

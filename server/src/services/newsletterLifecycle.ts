@@ -2,7 +2,9 @@
  * Every move of a newsletter issue: whether and how its state may change (ADR-0048,
  * `.context/newsletter-podcast.md` "Issue lifecycle"). This module is the only code that writes an
  * issue's lifecycle fields (`status`, `published_at`, `content`, `html`, `selected_story_ids`),
- * deletes an issue, or writes `newsletter_sends` rows, held by `test/newsletterWriters.test.ts`.
+ * deletes an issue, writes `newsletter_sends` rows, or links a one-off note to an issue
+ * (`one_off_note_placements.newsletter_id`, which the HTML renders), held by
+ * `test/newsletterWriters.test.ts`.
  * `newsletter.ts` builds what the moves write (shortlist, markdown, HTML), `upliftingIssue.ts` an
  * Actually Uplifting issue's longlist and shortlist, `storyFreshness.ts` the shortlist's swaps for
  * newer coverage, `newsletterInbox.ts` the email's subject and preview text and `newsletterEdition.ts`
@@ -34,6 +36,16 @@ import { loadInboxPreview } from './newsletterInbox.js'
 import { editionAudience, labeledTitle } from './newsletterEdition.js'
 import { pickUpliftingShortlist, upliftingLonglist } from './upliftingIssue.js'
 import { preferNewerCoverage, type ShortlistReplacement } from './storyFreshness.js'
+import { renderNote } from '../lib/noteText.js'
+import {
+  NEWSLETTER_NOTE_TARGET,
+  newsletterNote,
+  noteOnPage,
+  oldestWaitingPlacement,
+  WAITING_PLACEMENT,
+  waitingPlacementOf,
+  type NoteOnPage,
+} from './oneOffNotes.js'
 
 const log = createLogger('newsletter-lifecycle')
 
@@ -44,8 +56,9 @@ type Tx = Prisma.TransactionClient
 /**
  * Which rule refused a move; the weekly publish jobs map them to their notices. `no_audience`: the
  * issue's edition has no audience to send to (`editionAudience`, `newsletterEdition.ts`).
+ * `note_locked`: the issue was published or sent live, so the one-off note it carries (or lacks) stays.
  */
-export type RefusalCode = 'frozen' | 'already_sent' | 'no_current_test' | 'sent_issue' | 'not_unconfirmed' | 'no_audience'
+export type RefusalCode = 'frozen' | 'already_sent' | 'no_current_test' | 'sent_issue' | 'not_unconfirmed' | 'no_audience' | 'note_locked'
 
 /** A move the issue's state does not allow (409, `{ error }`). */
 export class NewsletterRefusedError extends ConflictError {
@@ -160,7 +173,12 @@ export async function selectStories(id: string): Promise<NewsletterSelection> {
   return { ...selected, replacedWithNewer: replaced }
 }
 
-/** generate: the issue's markdown from its shortlist (the template alone, no model call). */
+/**
+ * generate: the issue's markdown from its shortlist (the template alone, no model call). An issue
+ * that carries no one-off note and was never published or sent live takes its edition's oldest
+ * waiting note here; one that carries a note keeps it. Taking a note renders a built email again
+ * from the new content, so the email carries the note and needs a new test before a live send.
+ */
 export async function generateContent(id: string): Promise<Newsletter> {
   const newsletter = await readIssue(id)
   await assertNotFrozen(prisma, newsletter)
@@ -169,13 +187,22 @@ export async function generateContent(id: string): Promise<Newsletter> {
   const content = await buildContent(newsletter)
   return underLock(id, async (tx, current) => {
     await assertNotFrozen(tx, current)
-    return tx.newsletter.update({ where: { id }, data: { content } })
+    const updated = await tx.newsletter.update({ where: { id }, data: { content } })
+    return (await takeWaitingNote(tx, updated)) ? rerenderBuilt(tx, updated) : updated
   })
 }
 
+/** Under the lock: the email from the issue's content, its inbox preview text and its note. */
+async function renderLocked(tx: Tx, issue: Newsletter, webUrl: string): Promise<string> {
+  // From the content under the lock, on the transaction's connection
+  const { preheader } = await loadInboxPreview(issue, tx)
+  const note = await newsletterNote(tx, issue.id)
+  return renderHtml(issue, webUrl, { preheader, editionsOpen: config.newsletter.editionsOpen, note: note ? renderNote(note) : null })
+}
+
 /**
- * html: the email, rendered from the content, with its inbox preview text; assigns the slug its
- * "View in browser" link needs.
+ * html: the email, rendered from the content, with its inbox preview text and the one-off note the
+ * issue carries; assigns the slug its "View in browser" link needs.
  */
 export async function generateHtml(id: string): Promise<string> {
   const newsletter = await readIssue(id)
@@ -186,11 +213,95 @@ export async function generateHtml(id: string): Promise<string> {
   return underLock(id, async (tx, current) => {
     await assertNotFrozen(tx, current)
     if (!current.content) throw new BadRequestError('No content to convert')
-    // From the content under the lock, on the transaction's connection
-    const { preheader } = await loadInboxPreview(current, tx)
-    const html = renderHtml(current, webUrl, { preheader, editionsOpen: config.newsletter.editionsOpen })
+    const html = await renderLocked(tx, current, webUrl)
     await tx.newsletter.update({ where: { id }, data: { html } })
     return html
+  })
+}
+
+// ──── One-off notes ─────────────────────────────────────────────────────
+
+/** Why the issue's note can no longer change, or null: it was published or sent live. */
+async function noteChangeRefusal(db: Tx, newsletter: Newsletter): Promise<string | null> {
+  if (newsletter.publishedAt) return 'This issue has been published, so its note stays as it is'
+  if ((await sendState(db, newsletter.id)).liveSent) return 'This issue was sent to subscribers (or may have been), so its note stays as it is'
+  return null
+}
+
+async function refuseNoteChange(tx: Tx, newsletter: Newsletter): Promise<void> {
+  const refusal = await noteChangeRefusal(tx, newsletter)
+  if (refusal) throw new NewsletterRefusedError('note_locked', refusal)
+}
+
+/** At most this many tries to take a waiting note another issue took first. */
+const TAKE_ATTEMPTS = 3
+
+/**
+ * Under the lock: an issue that may still take a note and carries none takes its edition's oldest
+ * waiting one. True when it took one.
+ */
+async function takeWaitingNote(tx: Tx, newsletter: Newsletter): Promise<boolean> {
+  if (await noteChangeRefusal(tx, newsletter)) return false
+  if (await tx.oneOffNotePlacement.findUnique({ where: { newsletterId: newsletter.id }, select: { id: true } })) return false
+  for (let attempt = 0; attempt < TAKE_ATTEMPTS; attempt++) {
+    const oldest = await oldestWaitingPlacement(tx, NEWSLETTER_NOTE_TARGET[newsletter.edition])
+    if (!oldest) return false
+    const { count } = await tx.oneOffNotePlacement.updateMany({ where: { id: oldest.id, ...WAITING_PLACEMENT }, data: { newsletterId: newsletter.id } })
+    if (count === 1) {
+      log.info({ newsletterId: newsletter.id, placementId: oldest.id }, 'issue took a one-off note')
+      return true
+    }
+  }
+  return false
+}
+
+/** After a note change under the lock: a built email is rendered again, so it shows the change. */
+async function rerenderBuilt(tx: Tx, newsletter: Newsletter): Promise<Newsletter> {
+  if (!newsletter.html || !newsletter.content || !newsletter.slug) return newsletter
+  const html = await renderLocked(tx, newsletter, newsletterIssueUrl(newsletter.slug))
+  return tx.newsletter.update({ where: { id: newsletter.id }, data: { html } })
+}
+
+/** The issue's note for its admin page: the one it carries, the waiting ones it could take, and why it cannot change. */
+export async function issueNote(id: string): Promise<NoteOnPage> {
+  const newsletter = await readIssue(id)
+  return noteOnPage({ newsletterId: id }, NEWSLETTER_NOTE_TARGET[newsletter.edition], await noteChangeRefusal(prisma, newsletter))
+}
+
+/**
+ * attachNote: a person gives the issue a waiting note of its edition by hand. Refused once the issue
+ * was published or sent live, while it carries a note, or when the note does not wait for its
+ * edition. A built email is rendered again, so it needs a new test before a live send.
+ */
+export async function attachNote(id: string, noteId: string): Promise<Newsletter> {
+  return underLock(id, async (tx, newsletter) => {
+    await refuseNoteChange(tx, newsletter)
+    if (await tx.oneOffNotePlacement.findUnique({ where: { newsletterId: id }, select: { id: true } })) {
+      throw new ConflictError('This issue already carries a note: remove it first')
+    }
+    const placement = await waitingPlacementOf(tx, noteId, NEWSLETTER_NOTE_TARGET[newsletter.edition])
+    if (
+      !placement ||
+      (await tx.oneOffNotePlacement.updateMany({ where: { id: placement.id, ...WAITING_PLACEMENT }, data: { newsletterId: id } })).count !== 1
+    ) {
+      throw new ConflictError('That note is not waiting for this edition')
+    }
+    log.info({ newsletterId: id, placementId: placement.id }, 'one-off note attached by hand')
+    return rerenderBuilt(tx, newsletter)
+  })
+}
+
+/**
+ * detachNote: the issue's note goes back to waiting, for a later issue. Refused once the issue was
+ * published or sent live; nothing to remove changes nothing. A built email is rendered again.
+ */
+export async function detachNote(id: string): Promise<Newsletter> {
+  return underLock(id, async (tx, newsletter) => {
+    await refuseNoteChange(tx, newsletter)
+    const { count } = await tx.oneOffNotePlacement.updateMany({ where: { newsletterId: id }, data: { newsletterId: null } })
+    if (count === 0) return newsletter
+    log.info({ newsletterId: id }, 'one-off note removed from the issue')
+    return rerenderBuilt(tx, newsletter)
   })
 }
 
@@ -227,11 +338,13 @@ async function firstLiveSendDate(tx: Tx, newsletterId: string): Promise<Date | n
 /**
  * The publish write, under the issue's lock: `published`, and `publishedAt` the first time, which
  * is the date the issue was first emailed if it was (so an older issue published on the web later
- * keeps its own week), else now. Its slug is assigned before the lock.
+ * keeps its own week), else now. Its slug is assigned before the lock. The one-off note it carries
+ * is used for good from here: unpublishing does not return it.
  */
 async function publishLocked(tx: Tx, newsletter: Newsletter): Promise<Newsletter> {
   if (newsletter.status === 'published') return newsletter
   const publishedAt = newsletter.publishedAt ?? (await firstLiveSendDate(tx, newsletter.id)) ?? new Date()
+  await tx.oneOffNotePlacement.updateMany({ where: { newsletterId: newsletter.id, usedAt: null }, data: { usedAt: new Date() } })
   return tx.newsletter.update({ where: { id: newsletter.id }, data: { status: 'published', publishedAt } })
 }
 

@@ -7,6 +7,7 @@ const mockApi = vi.hoisted(() => ({
   active: vi.fn(),
   publish: vi.fn(),
   unpublish: vi.fn(),
+  note: vi.fn(),
 }))
 vi.mock('../../lib/admin-api', async importOriginal => ({
   ...(await importOriginal<typeof import('../../lib/admin-api')>()),
@@ -23,6 +24,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockApi.usage.mockResolvedValue({ monthToDateChars: 0, monthlyCap: 32000, typicalEpisodeChars: 4900, maxEpisodeChars: 6200 })
   mockApi.active.mockResolvedValue([])
+  mockApi.note.mockResolvedValue({ note: null, waiting: [], refusal: null })
 })
 
 describe('publishOption', () => {

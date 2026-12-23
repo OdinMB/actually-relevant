@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { useNewsletters, useCreateNewsletter, useDeleteNewsletter } from '../../hooks/useNewsletters'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -58,7 +58,18 @@ export default function NewslettersPage() {
         <title>Newsletters — Admin — Actually Relevant</title>
       </Helmet>
 
-      <PageHeader title="Newsletters" actions={<Button onClick={() => setCreateOpen(true)}>New Newsletter</Button>} />
+      <PageHeader
+        title="Newsletters"
+        actions={
+          <>
+            {/* One-off notes for the next issue or episode (.context/newsletter-podcast.md, "One-off notes") */}
+            <Link to="/admin/notes" className="text-sm text-brand-600 hover:text-brand-700 hover:underline">
+              One-off notes
+            </Link>
+            <Button onClick={() => setCreateOpen(true)}>New Newsletter</Button>
+          </>
+        }
+      />
 
       <div className="flex gap-1 mb-4">
         {tabs.map(tab => (

@@ -1229,6 +1229,18 @@ export const config = {
     cacheMaxAge: 300,
   },
   /**
+   * One-off notes (.context/newsletter-podcast.md, "One-off notes"): a person's short note for the
+   * next issue or episode. Code-only, no env overrides.
+   */
+  oneOffNotes: {
+    maxBodyChars: 1000,
+    maxSignedByChars: 60,
+    /** Prefilled in the admin form; the person may change it */
+    defaultSignedBy: 'Odin',
+    /** The admin list shows the newest this many notes */
+    listLimit: 100,
+  },
+  /**
    * Usage counting (.context/public-website.md, "Usage counting"): an anonymous Simple Analytics
    * event per widget load and per outside call of the public API. Off unless
    * SIMPLE_ANALYTICS_EVENTS_ENABLED is `true`; render.yaml turns it on in production.

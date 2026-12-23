@@ -33,6 +33,9 @@ const mockEditing = vi.hoisted(() => ({
   replaceEpisodeStories: vi.fn(),
   saveEpisodeScript: vi.fn(),
   updateEpisodeMeta: vi.fn(),
+  episodeNote: vi.fn(),
+  attachEpisodeNote: vi.fn(),
+  detachEpisodeNote: vi.fn(),
 }))
 const mockBunny = vi.hoisted(() => ({ deleteObject: vi.fn(), putObject: vi.fn(), isBunnyConfigured: vi.fn(), publicUrl: vi.fn() }))
 const mockPublish = vi.hoisted(() => ({ publishEpisode: vi.fn(), unpublishEpisode: vi.fn() }))
@@ -422,6 +425,32 @@ describe('Admin Podcasts API', () => {
       mockPrisma.podcast.findUnique.mockResolvedValue(null)
       const res = await request(app).put('/api/admin/podcasts/unknown').set(authHeader()).send({ title: 'Test' })
       expect(res.status).toBe(404)
+    })
+  })
+
+  describe("the episode's one-off note", () => {
+    const NOTE_ID = '3f1c2a9e-0000-4000-8000-000000000001'
+
+    it('reads it, attaches a waiting one and removes it, answering the episode', async () => {
+      mockEditing.episodeNote.mockResolvedValue({ note: null, waiting: [], refusal: null })
+      expect((await request(app).get('/api/admin/podcasts/podcast-1/note').set(authHeader())).body).toEqual({ note: null, waiting: [], refusal: null })
+
+      const attached = await request(app).put('/api/admin/podcasts/podcast-1/note').set(authHeader()).send({ noteId: NOTE_ID })
+      expect(attached.status).toBe(200)
+      expect(attached.body.title).toBe('Episode #1')
+      expect(mockEditing.attachEpisodeNote).toHaveBeenCalledWith('podcast-1', NOTE_ID)
+
+      expect((await request(app).delete('/api/admin/podcasts/podcast-1/note').set(authHeader())).status).toBe(200)
+      expect(mockEditing.detachEpisodeNote).toHaveBeenCalledWith('podcast-1')
+    })
+
+    it('answers 409 for a refusal, 400 for a bad note id and 404 for an unknown episode', async () => {
+      mockEditing.detachEpisodeNote.mockRejectedValue(new PodcastRefusedError('a published episode keeps its note as it is'))
+      expect((await request(app).delete('/api/admin/podcasts/podcast-1/note').set(authHeader())).status).toBe(409)
+      expect((await request(app).put('/api/admin/podcasts/podcast-1/note').set(authHeader()).send({ noteId: 'x' })).status).toBe(400)
+      mockPrisma.podcast.findUnique.mockResolvedValue(null)
+      expect((await request(app).put('/api/admin/podcasts/unknown/note').set(authHeader()).send({ noteId: NOTE_ID })).status).toBe(404)
+      expect(mockEditing.attachEpisodeNote).not.toHaveBeenCalled()
     })
   })
 

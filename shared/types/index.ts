@@ -672,6 +672,63 @@ export interface Newsletter {
   updatedAt: string
 }
 
+/** Where a one-off note can go: the full or the Actually Uplifting newsletter, the main or the Actually Uplifting podcast */
+export type OneOffNoteTarget = 'newsletter_full' | 'newsletter_uplifting' | 'podcast_full' | 'podcast_uplifting'
+
+/** Where one place of a note stands */
+export interface OneOffNotePlacement {
+  target: OneOffNoteTarget
+  /** waiting: nothing took it yet; taken: a draft issue or episode carries it; used: sent or published, for good */
+  state: 'waiting' | 'taken' | 'used'
+  usedAt: string | null
+  /** The issue or episode that took it; null while waiting, or once a used one's issue was deleted */
+  takenBy: { kind: 'newsletter' | 'podcast'; id: string; title: string } | null
+}
+
+/** A person's one-off note for the next issue or episode (`/api/admin/notes`) */
+export interface OneOffNote {
+  id: string
+  body: string
+  signedBy: string
+  createdAt: string
+  updatedAt: string
+  placements: OneOffNotePlacement[]
+  /** Why it can no longer be edited, or null while every place still waits */
+  editRefusal: string | null
+}
+
+/** `GET /api/admin/notes`: the newest notes, and the form's limits and default sign-off */
+export interface OneOffNoteList {
+  notes: OneOffNote[]
+  limits: { maxBodyChars: number; maxSignedByChars: number }
+  defaultSignedBy: string
+}
+
+/** A note as the admin form sends it */
+export interface OneOffNoteInput {
+  body: string
+  signedBy: string
+  targets: OneOffNoteTarget[]
+}
+
+/** A waiting note, as an issue or episode page offers it */
+export interface WaitingOneOffNote {
+  id: string
+  body: string
+  signedBy: string
+  createdAt: string
+}
+
+/** `GET /api/admin/newsletters/:id/note` and `/api/admin/podcasts/:id/note` */
+export interface NoteOnPage {
+  /** The note it carries, or null */
+  note: (WaitingOneOffNote & { state: OneOffNotePlacement['state'] }) | null
+  /** The waiting notes of its edition or show, oldest first */
+  waiting: WaitingOneOffNote[]
+  /** Why its note cannot change (published, sent, legacy), or null */
+  refusal: string | null
+}
+
 /** `POST /api/admin/newsletters/:id/select`: the issue, and each pick replaced with newer coverage of it (reasons as in `StoryNewerCoverage`). */
 export interface NewsletterSelection extends Newsletter {
   replacedWithNewer: { replacedId: string; replacedTitle: string; newerId: string; newerTitle: string; reason: 'same_event' | 'same_source' }[]
@@ -703,6 +760,18 @@ export interface PublicNewsletterIssueSummary {
   topHeadlines: string[]
 }
 
+/** A run of a one-off note's paragraph: text, or a link whose text is its address */
+export interface PersonNoteSpan {
+  text: string
+  href?: string
+}
+
+/** A one-off note a person wrote for an issue or episode, as readers get it: never AI-generated */
+export interface PersonNote {
+  signedBy: string
+  paragraphs: PersonNoteSpan[][]
+}
+
 /** One published issue's web edition (`GET /api/newsletters/:slug`). */
 export interface PublicNewsletterIssue {
   slug: string
@@ -711,6 +780,8 @@ export interface PublicNewsletterIssue {
   publishedAt: string
   /** The issue's AI label, the same wording as at the top of the email */
   aiLabel: { lead: string; text: string }
+  /** The one-off note a person wrote for the issue, shown after the AI label and outside it; null when none */
+  note: PersonNote | null
   /** The issue's Markdown, without the email template's machine markers */
   content: string
   stories: {
@@ -958,6 +1029,8 @@ export interface PublicPodcastEpisode {
   /** Disclosure line: written and voiced by AI, and whether a person edited it. */
   aiLine: string
   summary: string
+  /** The one-off note a person wrote for the episode's show notes (never spoken); null when none */
+  note: PersonNote | null
   publishedAt: string
   durationSec: number | null
   audioUrl: string

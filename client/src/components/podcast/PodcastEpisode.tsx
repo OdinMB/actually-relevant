@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { PublicPodcastEpisode } from '@shared/types'
 import AiText from '../ai/AiText'
+import PersonNoteBlock from '../PersonNoteBlock'
 import ChevronIcon from '../icons/ChevronIcon'
 import EpisodeStoryList from './EpisodeStoryList'
 import { formatEpisodeDate, formatEpisodeDuration, podcastTranscriptPath } from '../../lib/podcast'
@@ -44,8 +45,8 @@ function EpisodeDetails({ episode }: { episode: PublicPodcastEpisode }) {
 }
 
 /**
- * One published episode on /podcast: "AI" badge and title, date and duration, summary, player,
- * then the secondary details. The per-episode AI line is not repeated here: the page subtitle and
+ * One published episode on /podcast: "AI" badge and title, date and duration, summary, a person's
+ * one-off note when the episode carries one, player, then the secondary details. The per-episode AI line is not repeated here: the page subtitle and
  * the badge before each title disclose it (the feed keeps the line, .context/ai-transparency.md).
  * The title and summary are marked `data-ai-generated` by their API fields, as on the transcript page.
  */
@@ -65,6 +66,8 @@ export default function PodcastEpisode({ episode }: { episode: PublicPodcastEpis
       <AiText as="p" className="mt-2 text-neutral-700" field="summary">
         {episode.summary}
       </AiText>
+      {/* A person's one-off note from the show notes: never AI-generated, never spoken */}
+      {episode.note && <PersonNoteBlock note={episode.note} headingLevel="h4" className="mt-3" />}
       <audio controls preload="none" src={episode.audioUrl} className="mt-4 w-full" aria-label={`Play episode: ${episode.title}`} />
       <EpisodeDetails episode={episode} />
     </article>

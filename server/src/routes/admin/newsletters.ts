@@ -7,6 +7,7 @@ import { validateBody, validateQuery } from '../../middleware/validate.js'
 import { expensiveOpLimiter } from '../../middleware/rateLimit.js'
 import { failsWith } from '../../middleware/routeErrors.js'
 import { createNewsletterSchema, updateNewsletterSchema, newsletterQuerySchema, sendLiveSchema } from '../../schemas/newsletter.js'
+import { attachNoteSchema } from '../../schemas/oneOffNote.js'
 
 // Reads go to newsletter.ts; every write is a move of newsletterLifecycle.ts. Errors: the services
 // throw ServiceErrors ("Newsletter not found" 404, "No stories selected" 400, a refused move
@@ -83,6 +84,20 @@ router.post('/:id/carousel', failsWith('Failed to generate carousel images', new
 
 router.post('/:id/html', failsWith('Failed to generate HTML content', newsletterNotFound), async (req, res) => {
   res.json({ html: await lifecycle.generateHtml(req.params.id!) })
+})
+
+// --- One-off note (.context/newsletter-podcast.md, "One-off notes") ---
+
+router.get('/:id/note', failsWith('Failed to fetch the issue note'), async (req, res) => {
+  res.json(await lifecycle.issueNote(req.params.id!))
+})
+
+router.put('/:id/note', failsWith('Failed to attach the note', newsletterNotFound), validateBody(attachNoteSchema), async (req, res) => {
+  res.json(await lifecycle.attachNote(req.params.id!, req.body.noteId))
+})
+
+router.delete('/:id/note', failsWith('Failed to remove the note', newsletterNotFound), async (req, res) => {
+  res.json(await lifecycle.detachNote(req.params.id!))
 })
 
 // --- Send endpoints ---

@@ -281,10 +281,54 @@ model Newsletter {
   /// Which edition the issue is (ADR-0052): its stories, its audience in Plunk, its subject and slug prefix
   edition   NewsletterEdition @default(full)
   sends     NewsletterSend[]
+  /// The one-off note a person wrote that this issue carries, if any (`newsletterLifecycle.ts` links it)
+  notePlacement OneOffNotePlacement?
   createdAt DateTime         @default(now()) @map("created_at")
   updatedAt DateTime         @updatedAt @map("updated_at")
 
   @@map("newsletters")
+}
+
+/// Where a one-off note goes: the full or the Actually Uplifting newsletter, the main or the Actually Uplifting podcast
+enum OneOffNoteTarget {
+  newsletter_full
+  newsletter_uplifting
+  podcast_full
+  podcast_uplifting
+}
+
+/// A person's one-off note for the next issue or episode of each of its targets (`.context/newsletter-podcast.md`, "One-off notes"): never sent to a model, never rewritten
+model OneOffNote {
+  id         String                @id @default(uuid())
+  /// Plain text; a blank line starts a new paragraph
+  body       String
+  /// The sign-off its heading names: "A note from <signedBy>"
+  signedBy   String                @map("signed_by")
+  placements OneOffNotePlacement[]
+  createdAt  DateTime              @default(now()) @map("created_at")
+  updatedAt  DateTime              @updatedAt @map("updated_at")
+
+  @@map("one_off_notes")
+}
+
+/// One place a note goes: waiting while it links nothing, taken by the issue or episode it links, used for good once that issue or episode is published (a CHECK keeps a newsletter target off episodes and a podcast target off issues)
+model OneOffNotePlacement {
+  id           String           @id @default(uuid())
+  noteId       String           @map("note_id")
+  note         OneOffNote       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  target       OneOffNoteTarget
+  /// The issue that took it; deleting the issue sets it back to null, so the note waits again
+  newsletterId String?          @unique @map("newsletter_id")
+  newsletter   Newsletter?      @relation(fields: [newsletterId], references: [id], onDelete: SetNull)
+  /// The episode that took it; deleting the episode sets it back to null, so the note waits again
+  podcastId    String?          @unique @map("podcast_id")
+  podcast      Podcast?         @relation(fields: [podcastId], references: [id], onDelete: SetNull)
+  /// When the issue or episode that took it was first published; it never waits again
+  usedAt       DateTime?        @map("used_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  @@unique([noteId, target])
+  @@map("one_off_note_placements")
 }
 
 /// The newsletter's two editions (ADR-0052): `full`, every kind of story, and `uplifting`, Actually Uplifting's uplifting stories only
@@ -413,6 +457,8 @@ model Podcast {
 
   audioChunks PodcastAudioChunk[]
   ttsUsage    PodcastTtsUsage[]
+  /// The one-off note a person wrote that this episode's show notes carry, if any (never spoken)
+  notePlacement OneOffNotePlacement?
 
   @@unique([edition, weekKey])
   @@map("podcasts")

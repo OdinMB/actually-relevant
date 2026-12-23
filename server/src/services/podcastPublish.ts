@@ -18,6 +18,7 @@ import { invalidateFeedCache } from './podcastFeed.js'
 import { episodeSnapshots } from './podcastScript.js'
 import { isoWeekKey } from './podcastWeekly.js'
 import type { PublishedEpisode } from './podcastShow.js'
+import { renderNote } from '../lib/noteText.js'
 
 const log = createLogger('podcast-publish')
 
@@ -64,7 +65,8 @@ export function publishBlockedReason(episode: Pick<Podcast, 'status' | PublishFi
 
 /**
  * List the episode in the feed and on /podcast. Taken under the episode's lease, so it cannot race
- * a rewind. Sets `publishedAt` the first time only and clears a previous takedown.
+ * a rewind. Sets `publishedAt` the first time only and clears a previous takedown. The one-off note
+ * the episode carries is used for good from here: unpublishing does not return it.
  */
 export async function publishEpisode(id: string, now: Date = new Date()): Promise<void> {
   await withEpisodeLease(
@@ -72,7 +74,10 @@ export async function publishEpisode(id: string, now: Date = new Date()): Promis
     async ({ episode, update }) => {
       const refusal = publishRefusal(episode)
       if (refusal) throw new PodcastRefusedError(refusal)
-      await update({ status: ContentStatus.published, publishedAt: episode.publishedAt ?? now, unpublishedAt: null })
+      // The note is used up in the same transaction as the publish write: both land or neither does
+      await update({ status: ContentStatus.published, publishedAt: episode.publishedAt ?? now, unpublishedAt: null }, tx =>
+        tx.oneOffNotePlacement.updateMany({ where: { podcastId: id, usedAt: null }, data: { usedAt: now } }),
+      )
     },
     'published',
   )
@@ -126,6 +131,7 @@ const PUBLISHED_SELECT = {
   transcriptUrl: true,
   chaptersUrl: true,
   publishedAt: true,
+  notePlacement: { select: { note: { select: { body: true, signedBy: true } } } },
 } satisfies Prisma.PodcastSelect
 
 type PublishedRow = Prisma.PodcastGetPayload<{ select: typeof PUBLISHED_SELECT }>
@@ -147,6 +153,7 @@ function toPublishedEpisode(row: PublishedRow): PublishedEpisode | null {
     transcriptUrl: row.transcriptUrl,
     chaptersUrl: row.chaptersUrl,
     publishedAt: row.publishedAt,
+    note: row.notePlacement ? renderNote(row.notePlacement.note) : null,
   }
 }
 

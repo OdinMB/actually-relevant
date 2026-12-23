@@ -9,6 +9,7 @@ const mockPrisma = vi.hoisted(() => ({
   $transaction: vi.fn(),
   podcast: { findUniqueOrThrow: vi.fn(), updateMany: vi.fn() },
   podcastAudioChunk: { deleteMany: vi.fn() },
+  oneOffNotePlacement: { findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
 }))
 const mockScript = vi.hoisted(() => ({
   selectEpisodeStories: vi.fn(),
@@ -82,6 +83,10 @@ function setUp() {
   mockScript.writeEpisodeScript.mockResolvedValue({ dialogue, modelId: 'gpt-6-sol' })
   mockAudio.voiceEpisode.mockResolvedValue({ stage: 'voiced', ttsModelId: 'eleven_v4' })
   mockAudio.finishEpisode.mockResolvedValue({ stage: 'ready', audioPath: 'episodes/a.mp3' })
+  // No one-off note carried and none waiting, unless a test says so
+  mockPrisma.oneOffNotePlacement.findUnique.mockResolvedValue(null)
+  mockPrisma.oneOffNotePlacement.findFirst.mockResolvedValue(null)
+  mockPrisma.oneOffNotePlacement.updateMany.mockResolvedValue({ count: 1 })
 }
 
 describe('advanceEpisode', () => {
@@ -273,7 +278,72 @@ describe('advanceEpisode', () => {
     await advanceEpisode('pod-1', { trigger: 'admin' })
     expect(mockScript.selectEpisodeStories.mock.calls[0][1]).toBe('uplifting')
     expect(mockScript.writeEpisodeScript.mock.calls[0].slice(1)).toEqual(['weekly', 'uplifting'])
-    expect(mockScript.buildShowNotes.mock.calls[0].slice(3)).toEqual(['weekly', 'uplifting'])
+    expect(mockScript.buildShowNotes.mock.calls[0].slice(3)).toEqual(['weekly', 'uplifting', null])
+  })
+})
+
+describe('advanceEpisode: one-off notes', () => {
+  beforeEach(setUp)
+
+  const NOTE = { body: 'A word from the desk.\n\nMore at https://example.org.', signedBy: 'The editor' }
+  const RENDERED = {
+    signedBy: 'The editor',
+    paragraphs: [[{ text: 'A word from the desk.' }], [{ text: 'More at ' }, { text: 'https://example.org', href: 'https://example.org' }, { text: '.' }]],
+  }
+
+  it("takes its show's oldest waiting note for a weekly episode's show notes, never its dialogue", async () => {
+    mockPrisma.oneOffNotePlacement.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ note: NOTE })
+    mockPrisma.oneOffNotePlacement.findFirst.mockResolvedValueOnce({ id: 'placement-1' })
+    stagesRead(['selected', 'scripted'], { mode: 'interactive', edition: 'uplifting', weekKey: '2026-W41' })
+    await advanceEpisode('pod-1', { trigger: 'admin' })
+
+    expect(mockPrisma.oneOffNotePlacement.findFirst.mock.calls[0][0].where).toEqual({
+      target: 'podcast_uplifting',
+      newsletterId: null,
+      podcastId: null,
+      usedAt: null,
+    })
+    expect(mockPrisma.oneOffNotePlacement.updateMany).toHaveBeenCalledWith({
+      where: { id: 'placement-1', newsletterId: null, podcastId: null, usedAt: null },
+      data: { podcastId: 'pod-1' },
+    })
+    expect(mockScript.buildShowNotes.mock.calls[0][5]).toEqual(RENDERED)
+    // The model never sees it, and the spoken script does not carry it
+    expect(JSON.stringify(mockScript.writeEpisodeScript.mock.calls)).not.toContain('A word from the desk')
+    expect(writesWith('script')[0].data.script).not.toContain('A word from the desk')
+  })
+
+  it('keeps the note it already carries, taking none', async () => {
+    mockPrisma.oneOffNotePlacement.findUnique.mockResolvedValueOnce({ note: NOTE })
+    stagesRead(['selected', 'scripted'], { mode: 'interactive', weekKey: '2026-W41' })
+    await advanceEpisode('pod-1', { trigger: 'admin' })
+    expect(mockPrisma.oneOffNotePlacement.findFirst).not.toHaveBeenCalled()
+    expect(mockPrisma.oneOffNotePlacement.updateMany).not.toHaveBeenCalled()
+    expect(mockScript.buildShowNotes.mock.calls[0][5]).toEqual(RENDERED)
+  })
+
+  it('takes the next waiting note when another episode took the oldest first', async () => {
+    mockPrisma.oneOffNotePlacement.findUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ note: NOTE })
+    mockPrisma.oneOffNotePlacement.findFirst.mockResolvedValueOnce({ id: 'placement-1' }).mockResolvedValueOnce({ id: 'placement-2' })
+    mockPrisma.oneOffNotePlacement.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 })
+    stagesRead(['selected', 'scripted'], { mode: 'interactive', weekKey: '2026-W41' })
+    await advanceEpisode('pod-1', { trigger: 'admin' })
+    expect(mockPrisma.oneOffNotePlacement.updateMany.mock.calls.map(c => c[0].where.id)).toEqual(['placement-1', 'placement-2'])
+    expect(mockScript.buildShowNotes.mock.calls[0][5]).toEqual(RENDERED)
+  })
+
+  it('takes no note for a standalone episode', async () => {
+    stagesRead(['selected', 'scripted'], { kind: 'standalone', mode: 'interactive' })
+    await advanceEpisode('pod-1', { trigger: 'admin' })
+    expect(mockPrisma.oneOffNotePlacement.findFirst).not.toHaveBeenCalled()
+    expect(mockScript.buildShowNotes.mock.calls[0][5]).toBeNull()
+  })
+
+  it('writes show notes without a note when none waits', async () => {
+    stagesRead(['selected', 'scripted'], { mode: 'interactive', weekKey: '2026-W41' })
+    await advanceEpisode('pod-1', { trigger: 'admin' })
+    expect(mockPrisma.oneOffNotePlacement.updateMany).not.toHaveBeenCalled()
+    expect(mockScript.buildShowNotes.mock.calls[0][5]).toBeNull()
   })
 })
 

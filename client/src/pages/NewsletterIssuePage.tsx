@@ -14,6 +14,7 @@ import { PodcastCrossLink } from '../components/CrossLinks'
 import { NewsletterIssueSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
 import NewsletterEditionTag from '../components/NewsletterEditionTag'
+import PersonNoteBlock from '../components/PersonNoteBlock'
 import { loadStateOf } from '../lib/loadState'
 import { useNewsletterIssue } from '../hooks/useNewsletterArchive'
 import { usePublicIssues } from '../hooks/usePublicIssues'
@@ -263,7 +264,7 @@ function NotFound() {
  * One published issue's web edition (`/newsletter/:slug`), dressed like the email: a white card
  * on a tinted page (edge to edge on phones) with the logo, claim and four-color strip, the title
  * and date, the issue's AI label (the same wording as at the top of the email) before any AI
- * text, then the stored issue text; the card's footer asks the reader to pass the issue on, then
+ * text, a person's one-off note when the issue carries one, then the stored issue text; the card's footer asks the reader to pass the issue on, then
  * leads back to all issues, to the signup and to the podcast. Loads client-side like a story page;
  * not prerendered, listed in the server sitemap.
  */
@@ -302,6 +303,13 @@ export default function NewsletterIssuePage() {
               <AiBadge accessibleName={issue.aiLabel.lead} className="align-middle" /> {issue.aiLabel.text}
             </p>
           </div>
+
+          {/* A person's one-off note, as in the email: after the AI label, outside the AI-generated content */}
+          {issue.note && (
+            <div className="px-5 pt-6 sm:px-10">
+              <PersonNoteBlock note={issue.note} headingLevel="h2" />
+            </div>
+          )}
 
           <AiText as="div" className="px-5 pt-2 pb-10 sm:px-10" field="content">
             <Markdown components={issueComponents(issue.stories, categories)}>{issue.content}</Markdown>
