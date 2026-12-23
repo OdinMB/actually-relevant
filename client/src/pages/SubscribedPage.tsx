@@ -4,7 +4,12 @@ import { Helmet } from 'react-helmet-async'
 import { BRAND } from '../config'
 import { publicApi } from '../lib/api'
 import { isPrerendering } from '../lib/renderComplete'
+import { SEO } from '../lib/seo'
+import { TEXT_LINK } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
+
+/** The signup page's address as a reader would say or type it ("actuallyrelevant.news/newsletter"). */
+const NEWSLETTER_PAGE_ADDRESS = `${SEO.siteUrl.replace(/^https?:\/\//, '')}/newsletter`
 
 /** Under a link that can no longer confirm: the site's signup dialog, which sends a new link, and the way home. */
 function NewLinkActions() {
@@ -186,6 +191,14 @@ export default function SubscribedPage() {
         >
           Explore today's stories
         </Link>
+        {/* The fixed signup page, never this page's own address: it carries the reader's address and token */}
+        <p className="mt-8 text-sm text-neutral-600 max-w-md mx-auto">
+          Know someone who&apos;d like it too? They can sign up at{' '}
+          <Link to="/newsletter" className={TEXT_LINK}>
+            {NEWSLETTER_PAGE_ADDRESS}
+          </Link>
+          .
+        </p>
       </div>
     </>
   )

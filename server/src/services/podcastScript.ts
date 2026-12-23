@@ -244,9 +244,24 @@ export async function writeEpisodeScript(stories: SelectedStory[], kind: Podcast
 }
 
 /**
+ * The show notes' lines between the stories and the donation ask, each shown with its address: the
+ * show's pointer to more of its news (Actually Uplifting's), the ask to pass the show on (its own
+ * page) and the weekly newsletter for listeners who prefer to read. The same for every listener.
+ */
+export function showNotesLinks(edition: PodcastEdition): { text: string; url: string }[] {
+  const { moreLink, pagePath } = podcastEditionInfo(edition)
+  return [
+    ...(moreLink ? [moreLink] : []),
+    { text: "Know someone who'd like this? Share the show", url: `${config.siteUrl}${pagePath}` },
+    { text: 'Prefer to read? Get the weekly newsletter', url: `${config.siteUrl}/newsletter` },
+  ]
+}
+
+/**
  * Plain-text show notes: the AI line first (the edited wording when a person changed the stories or
- * the script), the summary, then each story with our analysis and its source, the show's pointer to
- * more of its news (Actually Uplifting's), and last the donation ask.
+ * the script), the summary, then each story with our analysis and its source, the show notes' links
+ * (`showNotesLinks`: more of the show's news, sharing the show, the newsletter), and last the
+ * donation ask.
  */
 export function buildShowNotes(summary: string, stories: EpisodeStory[], humanEdited: boolean, kind: PodcastKind, edition: PodcastEdition): string {
   const items = stories.map(s =>
@@ -254,7 +269,6 @@ export function buildShowNotes(summary: string, stories: EpisodeStory[], humanEd
       '\n',
     ),
   )
-  const { moreLink } = podcastEditionInfo(edition)
   return [
     podcastEpisodeAiLine(humanEdited, kind),
     '',
@@ -263,7 +277,7 @@ export function buildShowNotes(summary: string, stories: EpisodeStory[], humanEd
     'Stories in this episode:',
     ...items,
     '',
-    ...(moreLink ? [`${moreLink.text}: ${moreLink.url}`] : []),
+    ...showNotesLinks(edition).map(l => `${l.text}: ${l.url}`),
     `${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`,
   ].join('\n')
 }

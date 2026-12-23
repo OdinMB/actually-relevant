@@ -274,11 +274,27 @@ describe('buildShowNotes', () => {
     expect(buildShowNotes('The summary.', stories, true, 'weekly', 'full').split('\n')[0]).toBe(PODCAST_EPISODE_AI_LINE_EDITED)
   })
 
-  it("points an Actually Uplifting episode's listeners to more uplifting news, just before the donation ask", () => {
-    const { moreLink } = podcastEditionInfo('uplifting')
+  it('asks listeners to share the show and offers the newsletter, after the stories and before the donation ask', () => {
+    const lines = buildShowNotes('The summary.', stories, false, 'weekly', 'full').split('\n')
+    expect(lines.slice(-3)).toEqual([
+      `Know someone who'd like this? Share the show: ${config.siteUrl}/podcast`,
+      `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
+      `${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`,
+    ])
+    expect(lines.indexOf('   Source: https://news.example/2')).toBeLessThan(lines.length - 3)
+    expect(lines[0]).toBe(PODCAST_EPISODE_AI_LINE)
+  })
+
+  it("points an Actually Uplifting episode's listeners to more uplifting news, then to its own show page to share", () => {
+    const { moreLink, pagePath } = podcastEditionInfo('uplifting')
     const lines = buildShowNotes('The summary.', stories, false, 'weekly', 'uplifting').split('\n')
-    expect(lines.at(-2)).toContain(moreLink!.url)
-    expect(lines.at(-1)).toContain('https://ko-fi.com/odinmb')
+    expect(lines.slice(-4)).toEqual([
+      `${moreLink!.text}: ${moreLink!.url}`,
+      `Know someone who'd like this? Share the show: ${config.siteUrl}${pagePath}`,
+      `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
+      `${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`,
+    ])
+    expect(pagePath).not.toBe('/podcast')
     expect(buildShowNotes('The summary.', stories, false, 'weekly', 'full')).not.toContain(moreLink!.url)
   })
 

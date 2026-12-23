@@ -90,6 +90,27 @@ describe('buildPodcastFeedXml', () => {
     expect((edited['content:encoded'] as string).startsWith(`<p>${PODCAST_EPISODE_AI_LINE_EDITED.replace(/'/g, '&apos;')}</p>`)).toBe(true)
   })
 
+  it('asks listeners, in both descriptions, to share the show and read the newsletter, after the stories and before the donation ask', async () => {
+    const [item] = (await parser.parseString(buildPodcastFeedXml([episode()], 'full', NOW))).items
+    const html = item['content:encoded'] as string
+    const share = `<p>Know someone who&apos;d like this? Share the show: <a href="${config.siteUrl}/podcast">${config.siteUrl}/podcast</a></p>`
+    const read = `<p>Prefer to read? Get the weekly newsletter: <a href="${config.siteUrl}/newsletter">${config.siteUrl}/newsletter</a></p>`
+    expect(html.startsWith(`<p>${PODCAST_EPISODE_AI_LINE.replace(/'/g, '&apos;')}</p>`)).toBe(true)
+    expect(html.indexOf(share)).toBeGreaterThan(html.indexOf('</ol>'))
+    expect(html.indexOf(read)).toBeGreaterThan(html.indexOf(share))
+    // The donation ask stays the last paragraph
+    expect(html.slice(html.lastIndexOf('<p>'))).toContain(`<a href="${config.links.kofi}">`)
+    expect(html.lastIndexOf('<p>')).toBeGreaterThan(html.indexOf(read))
+
+    const plain = item.content!.split('\n')
+    expect(plain[0]).toBe(PODCAST_EPISODE_AI_LINE)
+    expect(plain.slice(-3, -1)).toEqual([
+      `Know someone who'd like this? Share the show: ${config.siteUrl}/podcast`,
+      `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
+    ])
+    expect(plain.at(-1)).toContain(config.links.kofi)
+  })
+
   it('escapes titles and URLs, and links our analysis only for stories with a page', async () => {
     const xml = buildPodcastFeedXml([episode()], 'full', NOW)
     const [item] = (await parser.parseString(xml)).items
@@ -225,13 +246,24 @@ describe("the Actually Uplifting show's feed", () => {
     expect(channel).toContain('<podcast:txt purpose="ai-content">true</podcast:txt>')
   })
 
-  it("ends each episode's description with the pointer to more uplifting news, before the donation ask", async () => {
+  it("puts the pointer to more uplifting news in each episode's description after the stories, before the donation ask", async () => {
     const xml = buildPodcastFeedXml([episode({ edition: 'uplifting' })], 'uplifting', NOW)
     const [item] = (await parser.parseString(xml)).items
     const html = item['content:encoded'] as string
     expect(html.indexOf(UPLIFTING.moreLink!.url)).toBeGreaterThan(html.indexOf('</ol>'))
     expect(html.indexOf(UPLIFTING.moreLink!.url)).toBeLessThan(html.indexOf(config.links.kofi))
     expect(item.content).toContain(UPLIFTING.moreLink!.url)
+  })
+
+  it('asks listeners to share its own show page, after the pointer to more uplifting news', async () => {
+    const xml = buildPodcastFeedXml([episode({ edition: 'uplifting' })], 'uplifting', NOW)
+    const [item] = (await parser.parseString(xml)).items
+    const html = item['content:encoded'] as string
+    const ownPage = `${config.siteUrl}${UPLIFTING.pagePath}`
+    expect(html).toContain(`Share the show: <a href="${ownPage}">${ownPage}</a>`)
+    expect(html).not.toContain(`<a href="${config.siteUrl}/podcast">`)
+    expect(html.indexOf(ownPage)).toBeGreaterThan(html.indexOf(UPLIFTING.moreLink!.url))
+    expect(item.content).toContain(`Share the show: ${ownPage}`)
   })
 
   it("never changes the main show's document", () => {

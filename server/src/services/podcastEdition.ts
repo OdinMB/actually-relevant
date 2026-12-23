@@ -37,7 +37,7 @@ export interface PodcastEditionInfo {
   noticeName: string
   /** In front of the week key in the episode's storage paths ('' for the main show). */
   objectPrefix: string
-  /** The show-notes line before the donation ask, pointing to more of the show's kind of news; none for the main show. */
+  /** The show notes' first line after the stories, pointing to more of the show's kind of news; none for the main show. */
   moreLink: { text: string; url: string } | null
 }
 

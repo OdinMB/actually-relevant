@@ -10,7 +10,7 @@ import { escapeXml } from '../lib/xml.js'
 import { AI_GENERATED_PODCAST_DETAIL_FIELDS, AI_GENERATED_PODCAST_FIELDS, IPTC_TRAINED_ALGORITHMIC_MEDIA } from '../lib/aiProvenance.js'
 import { podcastEpisodeAiLine } from '../lib/aiLabelCopy.js'
 import { podcastEditionInfo } from './podcastEdition.js'
-import { buildShowNotes, type EpisodeStory } from './podcastScript.js'
+import { buildShowNotes, showNotesLinks, type EpisodeStory } from './podcastScript.js'
 import { publicTranscript } from './podcastTranscript.js'
 
 /** A published episode as the feed and the public JSON read it. */
@@ -79,25 +79,28 @@ export function podcastShowInfo(edition: PodcastEdition): PodcastShowInfo {
   }
 }
 
-/** The episode's plain-text description: the AI line, the summary, then each story with our analysis and its source. */
+/**
+ * The episode's plain-text description (the show notes): the AI line, the summary, each story with our
+ * analysis and its source, the show notes' links (more of the show's news, sharing the show, the
+ * newsletter), then the donation ask.
+ */
 export function episodeDescriptionText(episode: PublishedEpisode): string {
   return buildShowNotes(episode.summary, episode.stories, episode.humanEdited, episode.kind, episode.edition)
 }
 
-/** The same description as HTML (feed `content:encoded`), every value escaped. */
+/** The same description as HTML (feed `content:encoded`), every value escaped and each link showing its address. */
 export function episodeDescriptionHtml(episode: PublishedEpisode): string {
   const link = (href: string, text: string) => `<a href="${escapeXml(href)}">${escapeXml(text)}</a>`
   const items = episode.stories.map(s => {
     const analysis = s.slug ? ` ${link(`${config.siteUrl}/stories/${s.slug}`, 'Our AI analysis')} ·` : ''
     return `<li>${escapeXml(s.title)} (${escapeXml(s.publisher)}).${analysis} ${link(s.sourceUrl, 'Source')}</li>`
   })
-  const { moreLink } = podcastEditionInfo(episode.edition)
   return [
     `<p>${escapeXml(podcastEpisodeAiLine(episode.humanEdited, episode.kind))}</p>`,
     `<p>${escapeXml(episode.summary.trim())}</p>`,
     '<p>Stories in this episode:</p>',
     `<ol>${items.join('')}</ol>`,
-    ...(moreLink ? [`<p>${escapeXml(moreLink.text)}: ${link(moreLink.url, moreLink.url)}</p>`] : []),
+    ...showNotesLinks(episode.edition).map(l => `<p>${escapeXml(l.text)}: ${link(l.url, l.url)}</p>`),
     `<p>${escapeXml(config.donation.pitch)} ${link(config.links.kofi, config.donation.cta)}</p>`,
   ].join('')
 }

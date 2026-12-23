@@ -252,7 +252,39 @@ describe('renderHtml', () => {
     expect(html.indexOf('AI-curated: Fish')).toBeLessThan(html.indexOf('View in browser'))
   })
 
-  it('renders a full issue while the editions are closed exactly as before the editions', () => {
+  describe('the ask to pass the issue on', () => {
+    const WEB_URL = 'https://actuallyrelevant.news/newsletter/week-45-2026'
+    const SENTENCE = "Know someone who'd like this? Send them this issue on the web. They can sign up there too."
+    const content = storyBlock({ issue: 'Climate', title: 'Cities cut smog', publisher: 'BBC', url: 'https://example.com/smog', body: 'A third less.' })
+    const askIn = (html: string) => [...new JSDOM(html).window.document.querySelectorAll('p')].find(p => p.textContent === SENTENCE)
+
+    it.each([
+      ['a full', 'full'],
+      ['an Actually Uplifting', 'uplifting'],
+    ] as const)('sits after the stories and before the donation ask, in %s issue', (_name, edition) => {
+      const html = renderHtml({ ...baseNewsletter, content, edition }, WEB_URL, { editionsOpen: true })
+      const ask = askIn(html)
+      expect(ask).toBeDefined()
+      expect(html.indexOf("Know someone who'd like this?")).toBeGreaterThan(html.indexOf('A third less.'))
+      expect(html.indexOf("Know someone who'd like this?")).toBeLessThan(html.indexOf(config.donation.pitch))
+    })
+
+    it('links only the web edition it is given, the same in every copy: no query string and no Plunk variable', () => {
+      // Open editions put a per-recipient Plunk variable into the footer; the ask never carries one
+      const links = [...askIn(renderHtml({ ...baseNewsletter, content }, WEB_URL, { editionsOpen: true }))!.querySelectorAll('a')]
+      expect(links.map(a => [a.textContent, a.getAttribute('href')])).toEqual([['this issue on the web', WEB_URL]])
+      expect(links[0]!.getAttribute('href')).not.toMatch(/[?#]|\{\{/)
+    })
+
+    it('says nothing about AI, and leaves the top AI label and the bottom AI line in their places', () => {
+      const html = renderHtml({ ...baseNewsletter, content }, WEB_URL)
+      expect(askIn(html)!.textContent).not.toMatch(/\bAI\b/)
+      expect(html.indexOf(NEWSLETTER_TOP_LABEL_TEXT)).toBeLessThan(html.indexOf('Cities cut smog'))
+      expect(html.indexOf('Curated and written with care by AI')).toBeGreaterThan(html.indexOf(config.donation.pitch))
+    })
+  })
+
+  it('renders a full issue while the editions are closed byte for byte as its snapshot', () => {
     const content = storyBlock({
       issue: 'Climate',
       issueSlug: 'planet-climate',
@@ -262,8 +294,9 @@ describe('renderHtml', () => {
       body: 'A third less.',
       relevanceUrl: 'https://actuallyrelevant.news/stories/smog',
     })
-    // The snapshot was written by the template before the editions existed: a deploy with the
-    // editions closed must not change a byte of the full issue
+    // The snapshot was written by the template before the editions existed, so a deploy with the
+    // editions closed changed no byte of the full issue. It has changed on purpose once since: the
+    // row asking readers to pass the issue on.
     expect(
       renderHtml({ title: 'Week 45, 2026', content, edition: 'full' }, 'https://actuallyrelevant.news/newsletter/week-45-2026', {
         preheader: 'AI-curated: Two · Three',

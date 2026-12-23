@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
 import type { PublicPodcastResponse } from '@shared/types'
 import { APPLE_PODCASTS_URL } from '../../config'
+import { useCopyWithStatus } from '../../hooks/useCopyWithStatus'
 
 type ListenLink = PublicPodcastResponse['show']['listenLinks'][number]
 
@@ -14,16 +14,7 @@ const FALLBACK_LINKS: ListenLink[] = [{ name: 'Apple Podcasts', url: APPLE_PODCA
 const BUTTON_CLASS =
   'inline-flex h-[50px] items-center rounded-lg border border-brand-700 px-5 font-medium text-brand-700 transition-colors hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2'
 
-const COPIED_VISIBLE_MS = 4000
-
-/** How long the status stays empty before a result shows: long enough for screen readers to register the change. */
-const REANNOUNCE_DELAY_MS = 100
-
-const COPY_STATUS_TEXT = {
-  idle: '',
-  copied: 'Copied',
-  failed: 'Could not copy. Please select the address below.',
-} as const
+const COPY_FEED = { copied: 'Copied', failed: 'Could not copy. Please select the address below.', copiedVisibleMs: 4000 }
 
 function isApplePodcasts(url: string): boolean {
   try {
@@ -64,42 +55,17 @@ function ListenLinkItem({ link }: { link: ListenLink }) {
 
 /**
  * Copies the feed address. The status region is always in the page, so screen readers announce
- * "Copied" (or the fallback) when its text changes. Each press empties it first and shows the
- * result a moment later, so a second "Copied" in a row is a change and is announced too.
+ * "Copied" (or the fallback) when its text changes, a second "Copied" in a row too (useCopyWithStatus).
  */
 function CopyFeedButton({ feedUrl }: { feedUrl: string }) {
-  const [status, setStatus] = useState<keyof typeof COPY_STATUS_TEXT>('idle')
-  const timer = useRef<ReturnType<typeof setTimeout>>()
-
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  function show(result: 'copied' | 'failed') {
-    clearTimeout(timer.current)
-    setStatus('idle')
-    timer.current = setTimeout(() => {
-      setStatus(result)
-      if (result === 'copied') timer.current = setTimeout(() => setStatus('idle'), COPIED_VISIBLE_MS)
-    }, REANNOUNCE_DELAY_MS)
-  }
-
-  async function copy() {
-    clearTimeout(timer.current)
-    try {
-      // Throws where the browser has no Clipboard API (an insecure context, an old browser)
-      await navigator.clipboard.writeText(feedUrl)
-      show('copied')
-    } catch {
-      show('failed')
-    }
-  }
-
+  const { message, copy } = useCopyWithStatus(COPY_FEED)
   return (
     <>
-      <button type="button" className={BUTTON_CLASS} onClick={() => void copy()}>
+      <button type="button" className={BUTTON_CLASS} onClick={() => void copy(feedUrl)}>
         Copy RSS feed
       </button>
       <span role="status" className="text-sm text-neutral-600">
-        {COPY_STATUS_TEXT[status]}
+        {message}
       </span>
     </>
   )

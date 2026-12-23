@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
 import { AI_DISCLOSURE_COPY } from './ai/aiDisclosureCopy'
 import { ROW_ICON_TARGET } from '../lib/control-classes'
+import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
 
 interface ShareButtonsProps {
   url: string
@@ -10,24 +10,15 @@ interface ShareButtonsProps {
 
 const btnClass = `${ROW_ICON_TARGET} rounded text-neutral-500 hover:text-brand-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500`
 
-const COPIED_VISIBLE_MS = 2000
+const COPY_LINK = { copied: 'Copied!', failed: 'Could not copy. Please copy the address from your browser.', copiedVisibleMs: 2000 }
 
-/** How long the status stays empty before a result shows: long enough for screen readers to register the change. */
-const REANNOUNCE_DELAY_MS = 100
-
-const COPY_STATUS = {
-  idle: { text: '', className: '' },
-  copied: { text: 'Copied!', className: 'text-green-700' },
-  failed: { text: 'Could not copy. Please copy the address from your browser.', className: 'text-neutral-600' },
-} as const
+const COPY_STATUS_CLASS = { idle: '', copied: 'text-green-700', failed: 'text-neutral-600' } as const
 
 export default function ShareButtons({ url, title, description }: ShareButtonsProps) {
-  const [copyStatus, setCopyStatus] = useState<keyof typeof COPY_STATUS>('idle')
-  const timer = useRef<ReturnType<typeof setTimeout>>()
+  // The status region below is always in the page, so the result is announced (useCopyWithStatus)
+  const { status: copyStatus, message: copyMessage, copy } = useCopyWithStatus(COPY_LINK)
   // The prefill becomes the visitor's own post text, so it says that the blurb is AI-written
   const shareText = `${description} ${AI_DISCLOSURE_COPY.shareSuffix}`
-
-  useEffect(() => () => clearTimeout(timer.current), [])
 
   // Try native Web Share API on supported devices
   async function handleNativeShare() {
@@ -35,30 +26,6 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
       await navigator.share({ title, text: shareText, url })
     } catch {
       // User cancelled or API not available — ignore
-    }
-  }
-
-  /**
-   * The status region is always in the page, so screen readers announce the result when its text
-   * changes. Each press empties it first, so a second "Copied!" in a row is a change too.
-   */
-  function showCopyResult(result: 'copied' | 'failed') {
-    clearTimeout(timer.current)
-    setCopyStatus('idle')
-    timer.current = setTimeout(() => {
-      setCopyStatus(result)
-      if (result === 'copied') timer.current = setTimeout(() => setCopyStatus('idle'), COPIED_VISIBLE_MS)
-    }, REANNOUNCE_DELAY_MS)
-  }
-
-  async function handleCopy() {
-    clearTimeout(timer.current)
-    try {
-      // Throws where the browser has no Clipboard API (an insecure context, an old browser)
-      await navigator.clipboard.writeText(url)
-      showCopyResult('copied')
-    } catch {
-      showCopyResult('failed')
     }
   }
 
@@ -116,7 +83,7 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
       </a>
 
       {/* Copy link */}
-      <button onClick={() => void handleCopy()} className={btnClass} aria-label="Copy link">
+      <button onClick={() => void copy(url)} className={btnClass} aria-label="Copy link">
         {copyStatus === 'copied' ? (
           <svg className="w-3.5 h-3.5 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -131,8 +98,8 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
           </svg>
         )}
       </button>
-      <span className={`text-xs ${COPY_STATUS[copyStatus].className}`} role="status">
-        {COPY_STATUS[copyStatus].text}
+      <span className={`text-xs ${COPY_STATUS_CLASS[copyStatus]}`} role="status">
+        {copyMessage}
       </span>
     </>
   )

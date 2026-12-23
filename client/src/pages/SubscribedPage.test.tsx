@@ -75,6 +75,22 @@ describe('SubscribedPage', () => {
     expect(await screen.findByRole('heading', { name: /welcome to the newsletter/i })).toHaveFocus()
   })
 
+  it("tells a new subscriber where a friend can sign up: /newsletter, never this page's own address", async () => {
+    mockConfirm.mockResolvedValue({ success: true })
+    const user = userEvent.setup()
+
+    renderAt(CONFIRM_LINK)
+    expect(screen.queryByText(/know someone/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /confirm my subscription/i }))
+
+    const link = await screen.findByRole('link', { name: 'actuallyrelevant.news/newsletter' })
+    expect(link).toHaveAttribute('href', '/newsletter')
+    expect(link.closest('p')).toHaveTextContent(/^Know someone who'd like it too\? They can sign up at actuallyrelevant\.news\/newsletter\.$/)
+    // The address bar still holds the token and the address: nothing on the page carries or copies them
+    for (const each of screen.getAllByRole('link')) expect(each.getAttribute('href')).not.toMatch(/subscribed|token|email|abc|%40|@/)
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
   it('moves no focus when the page loads', () => {
     renderAt('/subscribed')
 

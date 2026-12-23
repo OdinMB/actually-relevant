@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`renderHtml > renders a full issue while the editions are closed exactly as before the editions 1`] = `
+exports[`renderHtml > renders a full issue while the editions are closed byte for byte as its snapshot 1`] = `
 "<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -75,6 +75,13 @@ exports[`renderHtml > renders a full issue while the editions are closed exactly
       </td>
     </tr>
               </table>
+            </td>
+          </tr>
+
+          <!-- Pass it on: the web edition, the same plain address in every copy (no Plunk variable, no query string) -->
+          <tr>
+            <td style="padding: 12px 32px 28px; text-align: center;">
+              <p style="margin: 0; font-size: 14px; color: #525252; line-height: 1.5;">Know someone who'd like this? Send them <a href="https://actuallyrelevant.news/newsletter/week-45-2026" style="color: #2563eb; text-decoration: underline;">this issue on the web</a>. They can sign up there too.</p>
             </td>
           </tr>
 

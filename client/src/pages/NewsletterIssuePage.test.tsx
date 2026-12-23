@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { inPrerenderer } from '../test/prerenderer'
 import { announcedText } from '../test/stories'
 import { axe } from 'vitest-axe'
@@ -63,11 +63,11 @@ const ISSUE: PublicNewsletterIssue = {
   aiGenerated: { fields: ['content', 'stories'], digitalSourceType: 'x' },
 }
 
-function renderPage(slug = 'week-42-2026') {
+function renderPage(slug = 'week-42-2026', address = `/newsletter/${slug}`) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <HelmetProvider>
-      <MemoryRouter initialEntries={[`/newsletter/${slug}`]}>
+      <MemoryRouter initialEntries={[address]}>
         <QueryClientProvider client={client}>
           <Routes>
             <Route path="/newsletter/:slug" element={<NewsletterIssuePage />} />
@@ -216,6 +216,67 @@ describe('NewsletterIssuePage', () => {
     expect(podcast.getAttribute('href')).toBe('/podcast')
     expect(lastText.compareDocumentPosition(podcast) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(podcast.closest('[data-ai-generated]')).toBeNull()
+  })
+
+  describe('the ask to pass the issue on', () => {
+    const ISSUE_URL = 'https://actuallyrelevant.news/newsletter/week-42-2026'
+
+    function stubClipboard(writeText: (text: string) => Promise<void>) {
+      const fn = vi.fn(writeText)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: fn }, configurable: true })
+      return fn
+    }
+
+    /** The footer's status region, always on the page so a result is announced. */
+    const copyStatus = (copy: HTMLElement) => within(copy.closest('footer')!).getByRole('status')
+
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'clipboard')
+    })
+
+    it('comes first in the card footer, outside the AI-written text, with no AI wording', async () => {
+      renderPage()
+      const copy = await screen.findByRole('button', { name: 'Copy link' })
+      const line = copy.closest('p')!
+      expect(line.textContent).toBe("Know someone who'd like this issue? Copy link and send it to them.")
+      expect(line.textContent).not.toMatch(/\bAI\b/)
+      expect(line.closest('[data-ai-generated]')).toBeNull()
+      expect(line.closest('footer')?.firstElementChild).toContainElement(line)
+      const allIssues = screen.getByRole('link', { name: '← All issues' })
+      expect(line.compareDocumentPosition(allIssues) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(copyStatus(copy).textContent).toBe('')
+    })
+
+    it("copies the issue's canonical address, never the browser's, and announces it", async () => {
+      const writeText = stubClipboard(() => Promise.resolve())
+      renderPage('week-42-2026', '/newsletter/week-42-2026?ref=friend#stories')
+      const copy = await screen.findByRole('button', { name: 'Copy link' })
+
+      fireEvent.click(copy)
+      await waitFor(() => expect(copyStatus(copy).textContent).toBe('Copied'))
+      expect(writeText).toHaveBeenCalledWith(ISSUE_URL)
+      await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(ISSUE_URL))
+    })
+
+    it('announces "Copied" again on a second press', async () => {
+      stubClipboard(() => Promise.resolve())
+      renderPage()
+      const copy = await screen.findByRole('button', { name: 'Copy link' })
+      fireEvent.click(copy)
+      await waitFor(() => expect(copyStatus(copy).textContent).toBe('Copied'))
+
+      fireEvent.click(copy)
+      await waitFor(() => expect(copyStatus(copy).textContent).toBe(''))
+      await waitFor(() => expect(copyStatus(copy).textContent).toBe('Copied'))
+    })
+
+    it('says how to copy the address by hand when the browser does not copy', async () => {
+      stubClipboard(() => Promise.reject(new Error('NotAllowedError')))
+      renderPage()
+      const copy = await screen.findByRole('button', { name: 'Copy link' })
+      fireEvent.click(copy)
+      await waitFor(() => expect(copyStatus(copy).textContent).toBe('Could not copy. Please copy the address from your browser.'))
+    })
   })
 
   it('shows the not-found state for an unpublished issue', async () => {

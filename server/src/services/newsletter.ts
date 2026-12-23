@@ -258,11 +258,12 @@ export async function generateCarouselForNewsletter(newsletterId: string): Promi
  * - Story blocks: h2 heading, publisher + "Read original article" link row,
  *   body text (relevanceSummary or blockquote with quote + attribution)
  *
- * `webUrl` is the web edition's address, for "View in browser"; it opens once the issue is published.
+ * `webUrl` is the web edition's address, for "View in browser" and for the row after the stories that
+ * asks the reader to pass the issue on; it opens once the issue is published.
  * `preheader` is the inbox preview text (`newsletterInbox.ts`), hidden at the top of the body; none
  * when empty. The issue's edition gives the masthead line under the logo (Actually Uplifting only)
  * and, while `editionsOpen`, the footer link to the other edition (`newsletterEdition.ts`); a full
- * issue rendered while the editions are closed is exactly the email from before the editions.
+ * issue rendered while the editions are closed carries nothing of the editions.
  */
 export function renderHtml(
   newsletter: { title: string; content: string; edition: NewsletterEdition },
@@ -525,6 +526,13 @@ ${introSection}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 ${htmlBlocks.join('\n')}
               </table>
+            </td>
+          </tr>
+
+          <!-- Pass it on: the web edition, the same plain address in every copy (no Plunk variable, no query string) -->
+          <tr>
+            <td style="padding: 12px 32px 28px; text-align: center;">
+              <p style="margin: 0; font-size: 14px; color: #525252; line-height: 1.5;">Know someone who'd like this? Send them <a href="${escapeHtml(webUrl)}" style="color: #2563eb; text-decoration: underline;">this issue on the web</a>. They can sign up there too.</p>
             </td>
           </tr>
 

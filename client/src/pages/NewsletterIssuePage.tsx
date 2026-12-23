@@ -20,8 +20,9 @@ import { usePublicIssues } from '../hooks/usePublicIssues'
 import { NEWSLETTER_FEED_URL, sectionOgImage, type PublicIssue } from '../lib/api'
 import { getCategoryColor } from '../lib/category-colors'
 import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../lib/newsletter-issue'
-import { FOCUS_RING } from '../lib/control-classes'
+import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
+import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
 import { BRAND } from '../config'
 
 const LINK_CLASS = `text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
@@ -164,6 +165,11 @@ function Masthead() {
   )
 }
 
+/** The issue's canonical address, the one its head names: never the browser's, which may carry a query string. */
+function issueUrl(slug: string): string {
+  return `${SEO.siteUrl}/newsletter/${slug}`
+}
+
 /**
  * The issue's head tags. The backend writes the same for crawlers that run no JavaScript
  * (server/src/services/pagePreviews.ts); change both together. Except: the backend's card title is
@@ -172,7 +178,7 @@ function Masthead() {
  * keeps the page's title, which carries no AI text, and the plain newsletter image.
  */
 function IssueHead({ issue }: { issue: PublicNewsletterIssue }) {
-  const url = `${SEO.siteUrl}/newsletter/${issue.slug}`
+  const url = issueUrl(issue.slug)
   // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
   const title = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - Actually Relevant Newsletter`
   const description = `${issue.title} of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.`
@@ -215,6 +221,31 @@ function GetByEmail() {
   )
 }
 
+const COPY_ISSUE_LINK = { copied: 'Copied', failed: 'Could not copy. Please copy the address from your browser.', copiedVisibleMs: 2000 }
+
+/**
+ * The first line of the card's footer: an ask to pass the issue on, with a button inside the sentence
+ * that copies the issue's canonical address, and a status region beside it that is always on the page,
+ * so the result is announced. The same address for every reader, with nothing added to it.
+ */
+function PassItOn({ url }: { url: string }) {
+  const { message, copy } = useCopyWithStatus(COPY_ISSUE_LINK)
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <p className="text-neutral-600">
+        Know someone who&apos;d like this issue?{' '}
+        <button type="button" onClick={() => void copy(url)} className={`inline-flex min-h-6 items-center ${TEXT_LINK}`}>
+          Copy link
+        </button>{' '}
+        and send it to them.
+      </p>
+      <span role="status" className="font-medium text-neutral-800">
+        {message}
+      </span>
+    </div>
+  )
+}
+
 function NotFound() {
   return (
     <div className="page-section text-center">
@@ -232,8 +263,9 @@ function NotFound() {
  * One published issue's web edition (`/newsletter/:slug`), dressed like the email: a white card
  * on a tinted page (edge to edge on phones) with the logo, claim and four-color strip, the title
  * and date, the issue's AI label (the same wording as at the top of the email) before any AI
- * text, then the stored issue text. Loads client-side like a story page; not prerendered, listed
- * in the server sitemap.
+ * text, then the stored issue text; the card's footer asks the reader to pass the issue on, then
+ * leads back to all issues, to the signup and to the podcast. Loads client-side like a story page;
+ * not prerendered, listed in the server sitemap.
  */
 export default function NewsletterIssuePage() {
   const { slug = '' } = useParams<{ slug: string }>()
@@ -276,7 +308,8 @@ export default function NewsletterIssuePage() {
           </AiText>
 
           <footer className="border-t border-neutral-200 bg-neutral-50 px-5 py-6 sm:px-10">
-            <div className="flex flex-wrap justify-between gap-4">
+            <PassItOn url={issueUrl(issue.slug)} />
+            <div className="mt-4 flex flex-wrap justify-between gap-4">
               <BackToArchive />
               <GetByEmail />
             </div>
