@@ -30,7 +30,8 @@ export FEEDBACK_IP_HASH_SECRET="${FEEDBACK_IP_HASH_SECRET:-$(random_hex)}"
 # ("Run Locally with Synthetic Data") does: a credential added to env.example belongs on both, and
 # server/src/demo.test.ts fails until it is. OpenAI refuses this key, so anything that needs a model
 # fails or falls back, and nothing posts, sends or signs anyone up.
-export OPENAI_API_KEY=sk-none DIFFBOT_TOKEN=none PIPFEED_API_KEY=none \
+export OPENAI_API_KEY=sk-none OPENAI_BASE_URL=https://api.openai.com/v1 OPENAI_API_BASE=https://api.openai.com/v1 \
+  OPENAI_EMBEDDINGS_BASE_URL=https://api.openai.com/v1 OPENAI_EMBEDDINGS_API_KEY=sk-none DIFFBOT_TOKEN=none PIPFEED_API_KEY=none \
   PLUNK_SECRET_KEY=none PLUNK_PUBLIC_KEY=none PLUNK_FROM_EMAIL=none@example.org PLUNK_TEST_SEGMENT_ID=none SUBSCRIPTIONS_ENABLED=false \
   BLUESKY_AUTO_POST_ENABLED=false BLUESKY_SERVICE_URL=http://localhost:9 BLUESKY_HANDLE=none.invalid BLUESKY_APP_PASSWORD=none \
   MASTODON_AUTO_POST_ENABLED=false MASTODON_URL=http://localhost:9 MASTODON_TOKEN=none \

@@ -21,6 +21,12 @@ const SAFE_TO_INHERIT: Record<string, string> = {
   ...reasons('secrets that guard this server, sent nowhere', ['JWT_SECRET', 'PUBLIC_API_KEY', 'FORM_TOKEN_SECRET', 'FEEDBACK_IP_HASH_SECRET']),
   ...reasons('each run names its own local database', ['DATABASE_URL']),
   ...reasons('local behavior and tuning', ['AUTH_COOKIE_SAMESITE', 'TRUST_PROXY', 'SKIP_DB_PREPARE', 'SCHEDULER_ENABLED', 'LOG_LEVEL']),
+  ...reasons('model names, sent only to the OpenAI address above with its placeholder key', [
+    'OPENAI_MODEL_SMALL',
+    'OPENAI_MODEL_MEDIUM',
+    'OPENAI_MODEL_LARGE',
+    'EMBEDDING_MODEL',
+  ]),
   ...reasons('tuning of steps that need a credential above', ['STORY_CONTEXT_PLACEMENT', 'EXTRACTION_API']),
   ...reasons('Plunk details useless without PLUNK_SECRET_KEY, which is a placeholder', [
     'PLUNK_FROM_NAME',

@@ -52,6 +52,8 @@ docker exec actually-relevant-db psql -U ardev -d actually_relevant_dev -c "CREA
 DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_synthetic npm run db:prepare --prefix server
 SYNTHETIC_DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_synthetic SITE_URL=http://localhost:5173 npm run db:seed:synthetic --prefix server
 DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_synthetic NODE_ENV=development OPENAI_API_KEY=sk-none \
+  OPENAI_BASE_URL=https://api.openai.com/v1 OPENAI_API_BASE=https://api.openai.com/v1 \
+  OPENAI_EMBEDDINGS_BASE_URL=https://api.openai.com/v1 OPENAI_EMBEDDINGS_API_KEY=sk-none \
   DIFFBOT_TOKEN=none PIPFEED_API_KEY=none \
   PLUNK_SECRET_KEY=none PLUNK_PUBLIC_KEY=none PLUNK_FROM_EMAIL=none@example.org PLUNK_TEST_SEGMENT_ID=none SUBSCRIPTIONS_ENABLED=false \
   BLUESKY_AUTO_POST_ENABLED=false BLUESKY_SERVICE_URL=http://localhost:9 BLUESKY_HANDLE=none.invalid BLUESKY_APP_PASSWORD=none \
@@ -65,6 +67,7 @@ DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_syn
 
 **Keep the placeholders on the server line.** The server also loads `server/.env`, so without them its Plunk, Bluesky, Mastodon, ElevenLabs, Bunny, Tavily, extraction and webhook credentials would be live, and a send, post or publish clicked in the admin of this made-up database could email real subscribers or post to the real accounts. A value set in the shell wins over `server/.env`. The placeholders are non-empty on purpose: on Windows an empty variable can be dropped on its way to the server, and the real value from `server/.env` would then load. Each one disarms its service:
 
+- the OpenAI addresses name OpenAI's own API (the default), so a `server/.env` that points the engine at another OpenAI-compatible server, or embeddings at their own with their own key, does not reach it;
 - the switches read `false`, so auto-posting and signups are off;
 - the Bluesky, Mastodon, webhook and ntfy URLs point at `localhost:9`, where nothing listens, so those calls fail on the machine (no admin notice reaches the owner's phone);
 - `TURNSTILE_SECRET_KEY=none` keeps the real Cloudflare secret from loading (signups are off anyway), and usage events to Simple Analytics stay off;
