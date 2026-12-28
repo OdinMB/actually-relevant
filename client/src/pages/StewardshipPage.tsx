@@ -77,7 +77,7 @@ const RECEIVE_CARDS: { icon: ReactNode; title: string; description: string; bord
       </svg>
     ),
     title: 'Full Documentation',
-    description: '30+ subsystem docs, 40+ decision records, 140+ plans, deployment guide, and PM repo.',
+    description: '35+ subsystem docs, 80+ decision records, 150+ plans, deployment guide, and PM repo.',
     border: 'border-l-amber-400',
   },
   {
@@ -91,7 +91,7 @@ const RECEIVE_CARDS: { icon: ReactNode; title: string; description: string; bord
       </svg>
     ),
     title: 'Low Cost',
-    description: 'About $39/month all in: hosting, AI, podcast voicing, and the domain. No weekly upkeep needed to run it as is.',
+    description: 'About $50\u201380/month all in: hosting, AI, research, podcast voicing, and the domain. No weekly upkeep needed to run it as is.',
     border: 'border-l-indigo-400',
   },
 ]
@@ -120,7 +120,7 @@ const TECH_STACK = [
   { layer: 'Database', tech: 'PostgreSQL + pgvector (Prisma ORM)' },
   { layer: 'AI', tech: 'LangChain + OpenAI (structured output with Zod)' },
   { layer: 'Scheduling', tech: 'node-cron (in-process, DB-configured)' },
-  { layer: 'Deployment', tech: 'Render.com (easily portable)' },
+  { layer: 'Deployment', tech: 'Render.com (blueprint in render.yaml)' },
 ]
 
 const COSTS = [
@@ -131,6 +131,9 @@ const COSTS = [
   { item: 'Domain', monthly: '~$2' },
   { item: 'Podcast audio storage (Bunny)', monthly: 'cents' },
   { item: 'Newsletter sending (Plunk) and Cloudflare', monthly: 'free' },
+  { item: 'Story research (since mid-November, capped at $30)', monthly: '~$6\u201330' },
+  { item: 'Ongoing-story timelines', monthly: '~$4\u20138' },
+  { item: 'Glossary', monthly: 'under $1' },
 ]
 
 type LeadItem = { lead: string; text: string }
@@ -144,7 +147,7 @@ const WHAT_MOVES: LeadItem[] = [
   { lead: 'The domain.', text: 'actuallyrelevant.news, with its email.' },
   {
     lead: 'The services it runs on.',
-    text: "Hosting (Render), newsletter email (Plunk), AI (OpenAI), the podcast's voices and audio (ElevenLabs and Bunny), a bot check on the forms (Cloudflare), page analytics (Simple Analytics), and a service that turns some sources' pages into feeds. The Bluesky and Mastodon accounts are handed over, and the podcast listings follow the feed, so followers and listings stay as they are. For hosting, AI, voices, and the bot check, you open your own accounts, and the site moves onto them.",
+    text: "Hosting (Render), newsletter email (Plunk), AI (OpenAI), the podcast's voices and audio (ElevenLabs and Bunny), web search for research (Tavily), a bot check on the forms (Cloudflare), page analytics (Simple Analytics), and a service that turns some sources' pages into feeds. The Bluesky and Mastodon accounts are handed over, and the podcast listings follow the feed, so followers and listings stay as they are. For hosting, AI, web search, voices, and the bot check, you open your own accounts, and the site moves onto them.",
   },
   {
     lead: 'The database.',
@@ -184,6 +187,25 @@ const OCCASIONAL_UPKEEP: LeadItem[] = [
   },
 ]
 
+const WAYS_IN: LeadItem[] = [
+  {
+    lead: 'Take it over.',
+    text: "The whole running service moves to you, as a gift. I'd ask that it stays free to read, its code stays open, and its AI output stays labeled. A lawyer will check the exact terms before anything is signed.",
+  },
+  {
+    lead: 'Run it together first.',
+    text: 'Take on one part, such as the sources, the newsletter, the podcast, or a new edition, alongside me, and more of it over time.',
+  },
+  {
+    lead: 'Run your own copy.',
+    text: 'The code is open, so a newsroom or nonprofit can run its own curation site with its own sources and criteria. Tell me if you do: I can help.',
+  },
+  {
+    lead: 'Point me to someone.',
+    text: 'If you know a person or organization this would suit, an introduction helps as much as anything else.',
+  },
+]
+
 function LeadList({ items }: { items: LeadItem[] }) {
   return (
     <ul className="list-disc pl-6 space-y-1.5">
@@ -217,8 +239,8 @@ export default function StewardshipPage() {
       <div className="page-section">
         <h1 className="page-title">Looking for a Long-Term Home</h1>
         <p className="page-intro text-left max-w-none mx-0 mt-2 mb-6">
-          Actually Relevant works. It curates global news daily, runs on a clean codebase, and costs about $39 a month to operate. But it's a side project run
-          by one person, and it deserves more than that.
+          Actually Relevant works. It curates global news daily, runs on a clean codebase, and costs about $50 to $80 a month to operate. But it's a side
+          project run by one person, and it deserves more than that.
         </p>
 
         <div className="prose max-w-none">
@@ -288,7 +310,7 @@ export default function StewardshipPage() {
             className="w-full flex items-center justify-between px-5 py-3 text-left bg-neutral-50 hover:bg-neutral-100 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
             aria-expanded={costsOpen}
           >
-            <span className="text-sm font-bold text-neutral-700">Operating costs: ~$39/month</span>
+            <span className="text-sm font-bold text-neutral-700">Operating costs: ~$50{'\u2013'}80/month</span>
             <ChevronIcon open={costsOpen} className="w-5 h-5 text-neutral-400 shrink-0" />
           </button>
           {costsOpen && (
@@ -313,7 +335,7 @@ export default function StewardshipPage() {
                   ))}
                   <tr className="font-bold">
                     <td className="py-2 px-3 text-neutral-800 align-top">Total</td>
-                    <td className="py-2 px-3 text-neutral-800 align-top">~$39</td>
+                    <td className="py-2 px-3 text-neutral-800 align-top">~$50{'\u2013'}80</td>
                   </tr>
                 </tbody>
               </table>
@@ -387,7 +409,7 @@ export default function StewardshipPage() {
 
         <div className="prose max-w-none mt-8">
           <h2 className="section-heading">Who We're Looking For</h2>
-          <p>The ideal steward is an organization that:</p>
+          <p>The ideal steward is an organization or a person who:</p>
           <ul className="list-disc pl-6 space-y-1.5">
             {STEWARD_QUALITIES.map((quality, i) => (
               <li key={i}>{quality}</li>
@@ -395,8 +417,11 @@ export default function StewardshipPage() {
           </ul>
           <p className="mt-4">
             Journalism schools, digital media nonprofits, public interest technology labs, and organizations in the Effective Altruism community are all good
-            fits.
+            fits. So is a journalist, developer, or researcher who wants to run a news product of their own.
           </p>
+
+          <h3 className="mt-8 mb-2 font-bold text-neutral-800">Ways to get involved</h3>
+          <LeadList items={WAYS_IN} />
         </div>
 
         {/* Divider line */}

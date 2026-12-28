@@ -182,6 +182,16 @@ describe('StewardshipPage', () => {
     expect(within(section).getByText(/actuallyrelevant\.news\/podcast\.xml/)).toBeInTheDocument()
     expect(within(section).queryAllByRole('link')).toHaveLength(0)
   })
+
+  it('invites people as well as organizations, with ways in short of a full takeover', () => {
+    renderPage(<StewardshipPage />)
+    expect(screen.getByText(/an organization or a person who/i)).toBeInTheDocument()
+    const heading = screen.getByRole('heading', { level: 3, name: 'Ways to get involved' })
+    const section = heading.closest('div')!
+    for (const lead of ['Take it over.', 'Run it together first.', 'Run your own copy.', 'Point me to someone.']) {
+      expect(within(section).getByText(lead)).toBeInTheDocument()
+    }
+  })
 })
 
 describe('ThankYouPage', () => {
