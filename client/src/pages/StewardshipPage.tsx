@@ -77,7 +77,7 @@ const RECEIVE_CARDS: { icon: ReactNode; title: string; description: string; bord
       </svg>
     ),
     title: 'Full Documentation',
-    description: '30+ subsystem docs, 40+ decision records, 140+ plans, deployment guide, and PM repo.',
+    description: '35+ subsystem docs, 80+ decision records, 150+ plans, deployment guide, and PM repo.',
     border: 'border-l-amber-400',
   },
   {
@@ -181,6 +181,25 @@ const OCCASIONAL_UPKEEP: LeadItem[] = [
   {
     lead: 'The database grows.',
     text: 'When it neared its 1 GB of storage in November 2026, a setting in the hosting dashboard raised that to 5 GB. A monthly cleanup deletes old stories that were turned down or never fully analyzed.',
+  },
+]
+
+const WAYS_IN: LeadItem[] = [
+  {
+    lead: 'Take it over.',
+    text: "The whole running service moves to you, as a gift. I'd ask that it stays free to read, its code stays open, and its AI output stays labeled. A lawyer will check the exact terms before anything is signed.",
+  },
+  {
+    lead: 'Run it together first.',
+    text: 'Take on one part, such as the sources, the newsletter, the podcast, or a new edition, alongside me, and more of it over time.',
+  },
+  {
+    lead: 'Run your own copy.',
+    text: 'The code is open, so a newsroom or nonprofit can run its own curation site with its own sources and criteria. Tell me if you do: I can help.',
+  },
+  {
+    lead: 'Point me to someone.',
+    text: 'If you know a person or organization this would suit, an introduction helps as much as anything else.',
   },
 ]
 
@@ -387,7 +406,7 @@ export default function StewardshipPage() {
 
         <div className="prose max-w-none mt-8">
           <h2 className="section-heading">Who We're Looking For</h2>
-          <p>The ideal steward is an organization that:</p>
+          <p>The ideal steward is an organization or a person who:</p>
           <ul className="list-disc pl-6 space-y-1.5">
             {STEWARD_QUALITIES.map((quality, i) => (
               <li key={i}>{quality}</li>
@@ -395,8 +414,11 @@ export default function StewardshipPage() {
           </ul>
           <p className="mt-4">
             Journalism schools, digital media nonprofits, public interest technology labs, and organizations in the Effective Altruism community are all good
-            fits.
+            fits. So is a journalist, developer, or researcher who wants to run a news product of their own.
           </p>
+
+          <h3 className="mt-8 mb-2 font-bold text-neutral-800">Ways to get involved</h3>
+          <LeadList items={WAYS_IN} />
         </div>
 
         {/* Divider line */}
