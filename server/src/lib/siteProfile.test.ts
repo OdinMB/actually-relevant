@@ -61,7 +61,8 @@ describe('site profile', () => {
 
   it('takes a BCP 47 language tag in its canonical form, and refuses anything else', () => {
     for (const language of ['es', 'es-CL', 'pt-BR', 'de']) expect(parseSiteProfile({ ...raw(), language }).language).toBe(language)
-    for (const language of ['Spanish', 'ES', 'pt-br', 'es_CL', '']) expect(() => parseSiteProfile({ ...raw(), language })).toThrow(/language/)
+    for (const language of ['Spanish', 'ES', 'pt-br', 'es_CL', '', 'spanish', 'english', 'deutsch', 'und', 'root', 'xq'])
+      expect(() => parseSiteProfile({ ...raw(), language })).toThrow(/language/)
   })
 
   it('refuses a GitHub link that is missing, since the AGPL asks for the source', () => {

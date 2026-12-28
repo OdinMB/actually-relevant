@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isEnglish, languageName, localeFor } from './siteLanguage.js'
+import { isEnglish, languageName, localeFor, primaryLanguage } from './siteLanguage.js'
 
 describe('the site language', () => {
   it('counts every English tag as English, and nothing else', () => {
@@ -11,6 +11,12 @@ describe('the site language', () => {
     expect(localeFor('en')).toBe('en-US')
     expect(localeFor('en-GB')).toBe('en-GB')
     expect(localeFor('es-CL')).toBe('es-CL')
+  })
+
+  it('takes the primary language subtag, the ISO 639 code Mastodon asks for', () => {
+    expect(primaryLanguage('en')).toBe('en')
+    expect(primaryLanguage('es-CL')).toBe('es')
+    expect(primaryLanguage('zh-Hant-TW')).toBe('zh')
   })
 
   it("names a language in English, the prompts' own language", () => {

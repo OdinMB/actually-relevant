@@ -3,7 +3,7 @@ import type { mastodon } from 'masto'
 import { config } from '../config.js'
 import { createLogger } from './logger.js'
 import { withRetry } from './retry.js'
-import { SITE_LANGUAGE } from './siteLanguage.js'
+import { primaryLanguage, SITE_LANGUAGE } from './siteLanguage.js'
 
 const log = createLogger('mastodon')
 
@@ -51,8 +51,8 @@ export interface CreateStatusResult {
  * @param options - Visibility, language, idempotency key
  */
 export async function createStatus(text: string, options: CreateStatusOptions = {}): Promise<CreateStatusResult> {
-  // The post is written in the site's language (prompts/outputLanguage.ts)
-  const { visibility = config.mastodon.visibility, language = SITE_LANGUAGE } = options
+  // The post is written in the site's language (prompts/outputLanguage.ts); Mastodon takes only its ISO 639 code
+  const { visibility = config.mastodon.visibility, language = primaryLanguage(SITE_LANGUAGE) } = options
 
   return withRetry(
     async () => {

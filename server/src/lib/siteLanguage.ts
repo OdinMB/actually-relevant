@@ -5,8 +5,11 @@
  */
 import { siteProfile } from './siteProfile.js'
 
+/** The primary language subtag ("es" for "es-CL"): the ISO 639 code a Mastodon post's language takes. */
+export const primaryLanguage = (tag: string): string => tag.split('-')[0] ?? tag
+
 /** Any English tag ("en", "en-GB"): the prompts are written in English, so they stay as they are. */
-export const isEnglish = (tag: string): boolean => tag.split('-')[0]?.toLowerCase() === 'en'
+export const isEnglish = (tag: string): boolean => primaryLanguage(tag).toLowerCase() === 'en'
 
 /** The locale to format in: "en-US" for "en", what this site formatted in before the profile had a language. */
 export const localeFor = (tag: string): string => (tag === 'en' ? 'en-US' : tag)

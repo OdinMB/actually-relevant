@@ -26,13 +26,20 @@ const baseUrl = z
   .refine(url => !url.endsWith('/'), 'must not end in a slash: paths are appended to it')
 const link = z.string().url()
 const listenLink = z.object({ name: text, url: link }).strict()
-/** A BCP 47 tag as `Intl` writes it ("es", "pt-BR"): the prompts, `<html lang>` and the feeds take it as given. */
+const knownLanguages = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
+/**
+ * A BCP 47 tag as `Intl` writes it ("es", "pt-BR"): the prompts, `<html lang>` and the feeds take it
+ * as given. Its primary subtag is a 2- or 3-letter language `Intl` can name, so a well-formed word
+ * ("spanish", "root") or the undetermined "und" is refused.
+ */
 const languageTag = z.string().refine(tag => {
   try {
-    return Intl.getCanonicalLocales(tag)[0] === tag
+    if (Intl.getCanonicalLocales(tag)[0] !== tag) return false
   } catch {
     return false
   }
+  const primary = tag.split('-')[0] ?? ''
+  return /^[a-z]{2,3}$/.test(primary) && primary !== 'und' && knownLanguages.of(primary) !== undefined
 }, 'language must be a BCP 47 language tag in its canonical form, such as "es", "es-CL" or "pt-BR"')
 const person = z.object({ name: text, postalAddress: z.array(text).min(1) }).strict()
 
