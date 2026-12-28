@@ -1,9 +1,9 @@
 import type { NewsletterEdition } from '@shared/types'
-import { BRAND } from '../config'
+import { BRAND, SITE_NAME } from '../config'
 
 /** The two editions as the signup form names them (spec, "Newsletter"). */
 const OPTIONS: { value: NewsletterEdition; name: string; what: string }[] = [
-  { value: 'full', name: 'Actually Relevant', what: 'the full picture' },
+  { value: 'full', name: SITE_NAME, what: 'the full picture' },
   { value: 'uplifting', name: BRAND.upliftingEdition, what: 'only uplifting news' },
 ]
 

@@ -26,7 +26,7 @@ export function PodcastCrossLink({ className = '' }: { className?: string }) {
       <p className={`text-sm text-neutral-600 ${className}`}>
         Prefer to listen?{' '}
         <Link to={PODCAST_SHOWS.uplifting.path} className={TEXT_LINK}>
-          Try the Actually Uplifting podcast
+          Try the {PODCAST_SHOWS.uplifting.name} podcast
         </Link>
         , a five-minute briefing on the week&apos;s uplifting news.
       </p>
@@ -50,7 +50,7 @@ export function PodcastShowCrossLink({ edition, className = '' }: { edition: Pod
       <p className={`text-sm text-neutral-600 ${className}`}>
         For the full picture,{' '}
         <Link to={PODCAST_SHOWS.full.path} className={TEXT_LINK}>
-          listen to Actually Relevant
+          listen to {PODCAST_SHOWS.full.name}
         </Link>
         , the week&apos;s most relevant news in five minutes.
       </p>
@@ -60,7 +60,7 @@ export function PodcastShowCrossLink({ edition, className = '' }: { edition: Pod
     <p className={`text-sm text-neutral-600 ${className}`}>
       Only the good news?{' '}
       <Link to={PODCAST_SHOWS.uplifting.path} className={TEXT_LINK}>
-        Listen to Actually Uplifting
+        Listen to {PODCAST_SHOWS.uplifting.name}
       </Link>
       , the week&apos;s uplifting stories in five minutes.
     </p>

@@ -1,5 +1,6 @@
 import { FEED_CHANGESET, FEED_REGIONS } from '@shared/constants'
 import { issueTree, type IssueNode } from '../../lib/issues'
+import { SITE_PROFILE } from '../../siteProfile'
 
 /**
  * The instructions an AI agent gets for researching and writing a feed changeset, copied from the
@@ -9,8 +10,8 @@ import { issueTree, type IssueNode } from '../../lib/issues'
  * and "Source policy").
  */
 
-/** The crawler's user agent (`server/src/services/extractor.ts`), which the agent fetches pages with. */
-export const CRAWLER_USER_AGENT = 'ActuallyRelevant/1.0 (news curation bot; +https://actuallyrelevant.news)'
+/** The crawler's user agent (`server/src/lib/crawlerIdentity.ts`), which the agent fetches pages with. */
+export const CRAWLER_USER_AGENT = `${SITE_PROFILE.crawler.productToken}/1.0 (news curation bot; +${SITE_PROFILE.crawler.infoUrl})`
 
 /** Issues as `- slug: Name`, each parent followed by its children, indented. */
 function issueLines(issues: IssueNode[]): string[] {

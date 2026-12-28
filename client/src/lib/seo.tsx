@@ -1,12 +1,13 @@
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { BRAND, SITE_URL } from '../config'
+import { BRAND, SITE_NAME, SITE_URL } from '../config'
+import { SITE_PROFILE } from '../siteProfile'
 
 // Shared SEO constants
 export const SEO = {
-  siteName: 'Actually Relevant',
+  siteName: SITE_NAME,
   siteUrl: SITE_URL,
-  defaultTitle: 'Actually Relevant - News That Matters to Humanity',
+  defaultTitle: `${SITE_NAME} - ${SITE_PROFILE.titleTagline}`,
   defaultDescription: `${BRAND.claim} ${BRAND.claimSupport}`,
   ogImage: `${SITE_URL}/images/og-image.png`,
   ogImageWidth: '1200',

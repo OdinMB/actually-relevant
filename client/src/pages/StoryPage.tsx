@@ -140,12 +140,12 @@ export default function StoryPage() {
           {displayTitle} - {SEO.siteName}
         </title>
         <meta name="description" content={description.slice(0, 160)} />
-        <meta name="author" content="RelevanceAI by Actually Relevant" />
+        <meta name="author" content={`RelevanceAI by ${SEO.siteName}`} />
         <meta property="og:title" content={displayTitle} />
         <meta property="og:description" content={description.slice(0, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={`${SEO.siteUrl}/stories/${story.slug}`} />
-        <meta property="article:author" content="RelevanceAI by Actually Relevant" />
+        <meta property="article:author" content={`RelevanceAI by ${SEO.siteName}`} />
         {story.datePublished && <meta property="article:published_time" content={story.datePublished} />}
         {modified && <meta property="article:modified_time" content={modified} />}
         {/* The story's own preview image; the server injects the same tags for crawlers (.context/seo.md) */}

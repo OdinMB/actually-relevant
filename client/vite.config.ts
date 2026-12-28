@@ -5,6 +5,8 @@ import prerender from '@prerenderer/rollup-plugin'
 import { routePaths } from './src/routes'
 import { BRAND } from './src/config'
 import { PRERENDER_FLAG } from './src/lib/prerenderFlag'
+import { fillSiteHtml } from './src/lib/siteHtml'
+import { SITE_PROFILE } from './src/siteProfile'
 import path from 'path'
 
 // Plugin to inject preconnect for cross-origin API and brand copy
@@ -12,6 +14,8 @@ function htmlTransformPlugin(): Plugin {
   return {
     name: 'html-transform',
     transformIndexHtml(html) {
+      // The site profile's name, title, address and Mastodon byline (shared/site-profile.json)
+      html = fillSiteHtml(html, SITE_PROFILE)
       // Inject brand description (meta description and og:description)
       html = html.replaceAll('__BRAND_DESCRIPTION__', `${BRAND.claim} ${BRAND.claimSupport}`)
 

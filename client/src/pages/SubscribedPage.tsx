@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
-import { BRAND } from '../config'
+import { BRAND, SITE_NAME } from '../config'
 import { publicApi } from '../lib/api'
 import { isPrerendering } from '../lib/renderComplete'
 import { SEO } from '../lib/seo'
@@ -79,7 +79,7 @@ export default function SubscribedPage() {
     return (
       <>
         <Helmet>
-          <title>Link Expired - Actually Relevant</title>
+          <title>{`Link Expired - ${SITE_NAME}`}</title>
           <meta name="description" content="Your confirmation link has expired." />
           {robots}
         </Helmet>
@@ -96,7 +96,7 @@ export default function SubscribedPage() {
     return (
       <>
         <Helmet>
-          <title>Invalid Link - Actually Relevant</title>
+          <title>{`Invalid Link - ${SITE_NAME}`}</title>
           <meta name="description" content="Invalid confirmation link." />
           {robots}
         </Helmet>
@@ -121,15 +121,15 @@ export default function SubscribedPage() {
     return (
       <>
         <Helmet>
-          <title>Confirm Your Subscription - Actually Relevant</title>
-          <meta name="description" content="Confirm your Actually Relevant newsletter subscription." />
+          <title>{`Confirm Your Subscription - ${SITE_NAME}`}</title>
+          <meta name="description" content={`Confirm your ${SITE_NAME} newsletter subscription.`} />
           {robots}
         </Helmet>
         <div className="page-section text-center py-16">
           <h1 className="text-2xl md:text-3xl font-bold text-neutral-900 mb-4">Confirm your subscription</h1>
           {token && email ? (
             <>
-              <p className="text-neutral-600 mb-8 max-w-md mx-auto">You're one click away from the Actually Relevant weekly newsletter.</p>
+              <p className="text-neutral-600 mb-8 max-w-md mx-auto">You're one click away from the {SITE_NAME} weekly newsletter.</p>
               <button
                 onClick={handleConfirm}
                 disabled={confirmState === 'confirming'}
@@ -164,8 +164,8 @@ export default function SubscribedPage() {
   return (
     <>
       <Helmet>
-        <title>Welcome to the Newsletter - Actually Relevant</title>
-        <meta name="description" content="You're subscribed to the Actually Relevant weekly newsletter." />
+        <title>{`Welcome to the Newsletter - ${SITE_NAME}`}</title>
+        <meta name="description" content={`You're subscribed to the ${SITE_NAME} weekly newsletter.`} />
         {robots}
       </Helmet>
       <div className="page-section text-center py-16">

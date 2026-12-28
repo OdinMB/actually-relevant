@@ -5,13 +5,15 @@ import { render, waitFor, cleanup } from '@testing-library/react'
 import { Helmet, HelmetProvider } from 'react-helmet-async'
 import { DefaultSeo, SEO } from './seo'
 import { MASTODON_PROFILE_URL } from '../config'
+import { SITE_PROFILE } from '../siteProfile'
+import { fillSiteHtml } from './siteHtml'
 
 const PAGE_DESCRIPTION = 'A page-specific description.'
 const STORY_AUTHOR = 'RelevanceAI by Actually Relevant'
 
-/** Load the real index.html <head>, so its fallback tags are what Helmet has to replace. */
+/** Load the real index.html <head>, as the build fills it, so its fallback tags are what Helmet has to replace. */
 function seedTemplateHead() {
-  const html = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
+  const html = fillSiteHtml(readFileSync(resolve(__dirname, '../../index.html'), 'utf8'), SITE_PROFILE)
   const head = new DOMParser().parseFromString(html, 'text/html').head
   head.querySelectorAll('script, link').forEach(el => el.remove())
   document.head.innerHTML = head.innerHTML
@@ -87,7 +89,7 @@ describe('DefaultSeo with the index.html fallback tags', () => {
     await waitFor(() => {
       expect(contents('meta[name="description"]')).toEqual([PAGE_DESCRIPTION])
     })
-    const profile = new URL(MASTODON_PROFILE_URL)
+    const profile = new URL(MASTODON_PROFILE_URL ?? '')
     const handle = `${profile.pathname.slice(1)}@${profile.host}`
     expect(handle).toBe('@actuallyrelevant@mastodon.social')
     expect(contents('meta[name="fediverse:creator"]')).toEqual([handle])

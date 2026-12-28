@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import type { NewsletterEdition } from '@shared/types'
-import { BRAND } from '../config'
+import { BRAND, SITE_NAME } from '../config'
 import { ApiError, publicApi } from '../lib/api'
 import { isPrerendering } from '../lib/renderComplete'
 import { useSubscribe } from '../components/SubscribeProvider'
@@ -16,13 +16,13 @@ const EDITIONS: Record<NewsletterEdition, { heading: string; button: string; off
   uplifting: {
     heading: `Get ${BRAND.upliftingEdition} instead?`,
     button: `Switch to ${BRAND.upliftingEdition}`,
-    offer: `${BRAND.upliftingEdition} is the weekly newsletter with only the uplifting stories from Actually Relevant.`,
+    offer: `${BRAND.upliftingEdition} is the weekly newsletter with only the uplifting stories from ${SITE_NAME}.`,
     done: `You'll get ${BRAND.upliftingEdition} from the next issue.`,
   },
   full: {
     heading: 'Get the full picture instead?',
     button: 'Switch to the full picture',
-    offer: "The full Actually Relevant newsletter covers the week's news that matters to humanity, uplifting or not.",
+    offer: `The full ${SITE_NAME} newsletter covers the week's news that matters to humanity, uplifting or not.`,
     done: "You'll get the full picture from the next issue.",
   },
 }
@@ -92,8 +92,8 @@ export default function NewsletterEditionPage() {
 
   const head = (
     <Helmet>
-      <title>Switch Newsletter Edition - Actually Relevant</title>
-      <meta name="description" content="Switch between the Actually Relevant and Actually Uplifting editions of the weekly newsletter." />
+      <title>{`Switch Newsletter Edition - ${SITE_NAME}`}</title>
+      <meta name="description" content={`Switch between the ${SITE_NAME} and ${BRAND.upliftingEdition} editions of the weekly newsletter.`} />
       {/* Never indexed: the link carries a reader's contact id */}
       <meta name="robots" content="noindex" />
     </Helmet>

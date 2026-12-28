@@ -116,7 +116,7 @@ export default function SearchPage() {
         <title>
           {q ? `Search: ${q}` : 'Search'} - {SEO.siteName}
         </title>
-        <meta name="description" content={q ? `Search results for "${q}" on Actually Relevant` : 'Search stories on Actually Relevant'} />
+        <meta name="description" content={q ? `Search results for "${q}" on ${SEO.siteName}` : `Search stories on ${SEO.siteName}`} />
         <meta property="og:title" content={q ? `Search: ${q} - ${SEO.siteName}` : `Search - ${SEO.siteName}`} />
         <meta property="og:type" content="website" />
         {CommonOgTags({})}

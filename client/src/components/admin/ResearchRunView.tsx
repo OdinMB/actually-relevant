@@ -13,6 +13,7 @@ import type {
   ResearchVerdict,
 } from '@shared/types'
 import { formatDateWithTime } from '../../lib/constants'
+import { SITE_NAME } from '../../config'
 import { isHttpsUrl, isHttpUrl } from '../../lib/urls'
 import { Badge } from '../ui/Badge'
 
@@ -23,7 +24,7 @@ import { Badge } from '../ui/Badge'
  * only from https, without a referrer.
  */
 
-const OUR_OUTLET = 'Actually Relevant'
+const OUR_OUTLET = SITE_NAME
 
 const usd = (v: number) => `$${v.toFixed(3)}`
 const count = (n: number) => n.toLocaleString('en-US')

@@ -34,7 +34,7 @@ const RESPONSE: PublicPodcastResponse = {
     feedUrl: 'https://actuallyrelevant.news/podcast.xml',
     artworkUrl: 'https://audio.actuallyrelevant.news/show/artwork-2026-10.jpg',
     listenLinks: [
-      { name: 'Apple Podcasts', url: APPLE_PODCASTS_URL },
+      { name: 'Apple Podcasts', url: APPLE_PODCASTS_URL ?? '' },
       { name: 'Pocket Casts', url: POCKET_CASTS_URL },
     ],
   },

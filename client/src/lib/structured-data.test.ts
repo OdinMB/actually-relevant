@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import indexHtml from '../../index.html?raw'
+import rawIndexHtml from '../../index.html?raw'
+import { SITE_PROFILE } from '../siteProfile'
+import { fillSiteHtml } from './siteHtml'
+
+/** index.html as the build fills it from the site profile. */
+const indexHtml = fillSiteHtml(rawIndexHtml, SITE_PROFILE)
 import { buildArticleSchema, buildPodcastEpisodeSchema, toJsonLd } from './structured-data'
 import { makeStory } from '../test/stories'
 

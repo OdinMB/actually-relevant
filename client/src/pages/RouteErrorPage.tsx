@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Helmet } from 'react-helmet-async'
 import type { ClientOnErrorFunction } from 'react-router-dom'
+import { SITE_NAME } from '../config'
 
 /**
  * The router's `onError` (main.tsx): logs each error a route throws, during render or loading,
@@ -27,13 +28,13 @@ export default function RouteErrorPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-8">
       <Helmet>
-        <title>Something Went Wrong - Actually Relevant</title>
+        <title>{`Something Went Wrong - ${SITE_NAME}`}</title>
         <meta name="robots" content="noindex" />
       </Helmet>
       <div className="max-w-2xl text-center">
         <picture>
           <source srcSet="/images/optimized/logo-text-horizontal-small-h.webp" type="image/webp" />
-          <img src="/images/logo-text-horizontal.png" alt="Actually Relevant" className="mx-auto mb-10 h-14 md:h-16 aspect-[5/2]" />
+          <img src="/images/logo-text-horizontal.png" alt={SITE_NAME} className="mx-auto mb-10 h-14 md:h-16 aspect-[5/2]" />
         </picture>
         <h1 ref={headingRef} tabIndex={-1} className="page-title focus:outline-none">
           Something went wrong

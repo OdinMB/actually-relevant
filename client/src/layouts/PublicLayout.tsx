@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { API_BASE } from '../lib/api'
+import { SITE_NAME } from '../config'
 import { FOCUS_RING } from '../lib/control-classes'
 import SubscribeProvider from '../components/SubscribeProvider'
 import FeedbackProvider from '../components/FeedbackProvider'
@@ -36,7 +37,7 @@ function PublicLayoutInner() {
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet>
-        <link rel="alternate" type="application/rss+xml" title="Actually Relevant RSS Feed" href={`${API_BASE}/feed`} />
+        <link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} RSS Feed`} href={`${API_BASE}/feed`} />
       </Helmet>
 
       {/* Skip to content */}

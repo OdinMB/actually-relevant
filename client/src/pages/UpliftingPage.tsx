@@ -5,8 +5,8 @@ import { UPLIFTING_PATH, useUpliftingEdition } from '../contexts/PositivityConte
 import { HomeStories } from './HomePage'
 
 const META = {
-  title: `${BRAND.upliftingEdition} - Only Uplifting News from Actually Relevant`,
-  description: `${BRAND.upliftingEdition}: only the stories AI tagged uplifting from Actually Relevant’s daily selection of news that matters to humanity. New ones as they arrive.`,
+  title: `${BRAND.upliftingEdition} - Only Uplifting News from ${SEO.siteName}`,
+  description: `${BRAND.upliftingEdition}: only the stories AI tagged uplifting from ${SEO.siteName}’s daily selection of news that matters to humanity. New ones as they arrive.`,
   url: `${SEO.siteUrl}${UPLIFTING_PATH}`,
 }
 

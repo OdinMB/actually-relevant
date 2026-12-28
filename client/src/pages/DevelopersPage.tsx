@@ -7,9 +7,8 @@ import { API_BASE, OPENAPI_SPEC_URL } from '../lib/api'
 import { SEO, CommonOgTags } from '../lib/seo'
 
 const META = {
-  title: 'API Documentation - Actually Relevant',
-  description:
-    'Public API documentation for Actually Relevant. Access published stories, issues, and RSS feeds programmatically, with endpoints and example requests.',
+  title: `API Documentation - ${SEO.siteName}`,
+  description: `Public API documentation for ${SEO.siteName}. Access published stories, issues, and RSS feeds programmatically, with endpoints and example requests.`,
   url: `${SEO.siteUrl}/developers`,
 }
 
@@ -65,7 +64,7 @@ export default function DevelopersPage() {
       </Helmet>
       <div className="border-b border-neutral-200 bg-white px-4 py-3 flex items-center gap-3">
         <Link to="/" className="text-sm text-brand-700 hover:text-brand-800 focus-visible:ring-2 focus-visible:ring-brand-500 rounded px-1">
-          &larr; Actually Relevant
+          &larr; {SEO.siteName}
         </Link>
         <span className="text-neutral-300">|</span>
         <span className="text-sm font-medium text-neutral-700">API Documentation</span>
@@ -73,7 +72,7 @@ export default function DevelopersPage() {
         <span className="text-xs text-amber-600 font-medium">Not a stable API &mdash; use at your own risk</span>
       </div>
       <section className="border-b border-neutral-200 bg-white px-4 py-5">
-        <h1 className="text-2xl font-bold text-neutral-900">Actually Relevant API</h1>
+        <h1 className="text-2xl font-bold text-neutral-900">{`${SEO.siteName} API`}</h1>
         <p className="mt-2 max-w-3xl text-neutral-600">
           Read published stories, issues, and RSS feeds over a free public HTTP API. No API key or signup is needed. The reference below lists every endpoint
           with its parameters and example requests.

@@ -8,7 +8,9 @@ function HeartIcon({ className }: { className?: string }) {
   )
 }
 
+/** The homepage's donation ask; nothing when the site profile names no donation page. */
 export default function SupportBanner() {
+  if (!KOFI_URL) return null
   return (
     <div className="py-8 md:py-10 text-center max-w-2xl mx-auto">
       <div className="flex items-center justify-center gap-4 mb-5">

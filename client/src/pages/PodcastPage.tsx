@@ -22,21 +22,21 @@ export const PODCAST_FEED_URL = `${SEO.siteUrl}${PODCAST_SHOWS.full.feedPath}`
 const SHOW_PAGES: Record<PodcastEdition, { heading: string; title: string; description: string; url: string; feedUrl: string; feedTitle: string }> = {
   full: {
     heading: 'Podcast',
-    title: 'Podcast - Actually Relevant',
+    title: `Podcast - ${SEO.siteName}`,
     description:
       'A weekly five-minute briefing on the news that matters most to humanity, written and voiced by AI. Listen here or subscribe to the RSS feed in your podcast app.',
     url: `${SEO.siteUrl}${PODCAST_SHOWS.full.path}`,
     feedUrl: PODCAST_FEED_URL,
-    feedTitle: 'Actually Relevant podcast',
+    feedTitle: `${PODCAST_SHOWS.full.name} podcast`,
   },
   uplifting: {
-    heading: 'Actually Uplifting',
-    title: 'Actually Uplifting podcast - Actually Relevant',
+    heading: PODCAST_SHOWS.uplifting.name,
+    title: `${PODCAST_SHOWS.uplifting.name} podcast - ${SEO.siteName}`,
     description:
       "A weekly five-minute briefing on the week's uplifting news that matters to humanity, written and voiced by AI. Listen here or subscribe to the RSS feed in your podcast app.",
     url: `${SEO.siteUrl}${PODCAST_SHOWS.uplifting.path}`,
     feedUrl: `${SEO.siteUrl}${PODCAST_SHOWS.uplifting.feedPath}`,
-    feedTitle: 'Actually Uplifting podcast',
+    feedTitle: `${PODCAST_SHOWS.uplifting.name} podcast`,
   },
 }
 

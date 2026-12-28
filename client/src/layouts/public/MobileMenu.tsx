@@ -99,11 +99,13 @@ export default function MobileMenu({ open, onClose, savedCount, ongoing = false 
                 Saved Stories ({savedCount})
               </Link>
             )}
-            <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" className={MENU_ACTION_LINK}>
-              <HeartIcon className="w-3.5 h-3.5 shrink-0" />
-              Support Us
-              <span className="sr-only">(opens in new tab)</span>
-            </a>
+            {KOFI_URL && (
+              <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" className={MENU_ACTION_LINK}>
+                <HeartIcon className="w-3.5 h-3.5 shrink-0" />
+                Support Us
+                <span className="sr-only">(opens in new tab)</span>
+              </a>
+            )}
           </div>
         </nav>
       </div>

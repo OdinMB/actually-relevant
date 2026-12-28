@@ -24,15 +24,16 @@ import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
 import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
-import { BRAND } from '../config'
+import { BRAND, SITE_NAME } from '../config'
+import { TOPIC_SLUGS } from '../siteProfile'
 
 const LINK_CLASS = `text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
 
 /** A link inside the issue's text is underlined: its color alone barely stands out from the text around it. */
 const INLINE_LINK_CLASS = `${LINK_CLASS} underline underline-offset-2`
 
-/** The email's four-color strip under the logo: the four categories' colors, in home page order. */
-const STRIP_CATEGORIES = ['human-development', 'planet-climate', 'existential-threats', 'science-technology']
+/** The email's color strip under the logo: the topics' colors, in home page order. */
+const STRIP_CATEGORIES = TOPIC_SLUGS
 
 type IssueStory = PublicNewsletterIssue['stories'][number]
 
@@ -181,15 +182,15 @@ function issueUrl(slug: string): string {
 function IssueHead({ issue }: { issue: PublicNewsletterIssue }) {
   const url = issueUrl(issue.slug)
   // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
-  const title = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - Actually Relevant Newsletter`
-  const description = `${issue.title} of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.`
+  const title = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - ${SITE_NAME} Newsletter`
+  const description = `${issue.title} of the ${SITE_NAME} weekly newsletter: the stories that matter to humanity this week, to read on the web.`
   return (
     <>
       <Helmet>
         <title>{title}</title>
         <meta name="description" content={description.slice(0, 160)} />
         <link rel="canonical" href={url} />
-        <link rel="alternate" type="application/rss+xml" title="Actually Relevant newsletter" href={NEWSLETTER_FEED_URL} />
+        <link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} newsletter`} href={NEWSLETTER_FEED_URL} />
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description.slice(0, 200)} />
         <meta property="og:type" content="article" />

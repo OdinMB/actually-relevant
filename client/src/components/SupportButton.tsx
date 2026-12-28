@@ -12,7 +12,9 @@ interface SupportButtonProps {
   className?: string
 }
 
+/** The donate button; nothing when the site profile names no donation page. */
 export default function SupportButton({ className = '' }: SupportButtonProps) {
+  if (!KOFI_URL) return null
   return (
     <div className={`text-center ${className}`}>
       <a

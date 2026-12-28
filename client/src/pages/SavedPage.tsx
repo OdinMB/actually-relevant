@@ -10,8 +10,8 @@ import LoadFailure from '../components/LoadFailure'
 import type { PublicStoryDetail } from '@shared/types'
 
 const META = {
-  title: 'Saved Stories - Actually Relevant',
-  description: 'Your saved stories on Actually Relevant.',
+  title: `Saved Stories - ${SEO.siteName}`,
+  description: `Your saved stories on ${SEO.siteName}.`,
   url: `${SEO.siteUrl}/saved`,
 }
 

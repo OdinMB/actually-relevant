@@ -8,6 +8,7 @@ import LoadFailure from '../components/LoadFailure'
 import { loadStateOf } from '../lib/loadState'
 import { SEO, CommonOgTags } from '../lib/seo'
 import type { PublicIssue } from '../lib/api'
+import { TOPIC_SLUGS } from '../siteProfile'
 
 function IssueAccordion({ issue }: { issue: PublicIssue }) {
   const colors = getCategoryColor(issue.slug)
@@ -116,7 +117,7 @@ function IssueAccordion({ issue }: { issue: PublicIssue }) {
   )
 }
 
-const ISSUE_ORDER = ['human-development', 'planet-climate', 'existential-threats', 'science-technology']
+const ISSUE_ORDER = TOPIC_SLUGS
 
 export default function IssuesPage() {
   const issuesQuery = usePublicIssues()

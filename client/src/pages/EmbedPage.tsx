@@ -5,7 +5,7 @@ import { publicApi } from '../lib/api'
 import { formatRelativeTime } from '../lib/constants'
 import AiLabel from '../components/ai/AiLabel'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
-import { SITE_URL } from '../config'
+import { SITE_NAME, SITE_URL } from '../config'
 import { UPLIFTING_MIX, parseMixParam } from '../contexts/PositivityContext'
 import { mixHomepageStories } from '../lib/mix-stories'
 
@@ -67,7 +67,7 @@ export default function EmbedPage() {
 
   return (
     <main ref={containerRef} className={`font-sans text-sm leading-relaxed ${isDark ? 'bg-neutral-900 text-neutral-200' : 'bg-white text-neutral-700'}`}>
-      <h1 className="sr-only">Actually Relevant Stories</h1>
+      <h1 className="sr-only">{`${SITE_NAME} Stories`}</h1>
       {/* AI label at the top of the embed, which shows AI headlines on other people's sites (AI Act Art. 50(4)) */}
       <p className={`px-4 py-2 border-b text-[12px] ${isDark ? 'border-neutral-700 text-neutral-300' : 'border-neutral-200 text-neutral-600'}`}>
         <AiLabel text={AI_DISCLOSURE_COPY.embedHeader} />
@@ -117,7 +117,7 @@ export default function EmbedPage() {
           className={`inline-flex items-center gap-1.5 text-[11px] ${isDark ? 'text-neutral-500 hover:text-neutral-300' : 'text-neutral-500 hover:text-neutral-700'}`}
         >
           <img src={`${SITE_URL}/images/logo-no-text-square.png`} alt="" className="w-5 h-5 rounded-sm" aria-hidden="true" />
-          Powered by Actually Relevant
+          Powered by {SITE_NAME}
         </a>
       </div>
     </main>

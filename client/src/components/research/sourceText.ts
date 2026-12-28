@@ -1,4 +1,5 @@
 import type { PublicOverviewLink, ResearchedSource } from '@shared/types'
+import { SITE_NAME } from '../../config'
 
 /**
  * How a researched story's sources read (`.context/public-website.md`, "Researched stories"): the
@@ -12,7 +13,7 @@ import type { PublicOverviewLink, ResearchedSource } from '@shared/types'
 export type ListedSource = ResearchedSource & { via?: PublicOverviewLink | null }
 
 /** What our own earlier stories are called in the sources list and the citation cards. */
-export const EARLIER_LABEL = 'Earlier on Actually Relevant'
+export const EARLIER_LABEL = `Earlier on ${SITE_NAME}`
 
 /** The name a source goes by in citations and the header's icon tooltips: the outlet, or `EARLIER_LABEL` for our earlier stories. */
 export const outletName = (source: Pick<ResearchedSource, 'origin' | 'outlet'>) => (source.origin === 'earlier' ? EARLIER_LABEL : source.outlet)

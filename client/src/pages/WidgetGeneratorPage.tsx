@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { SEO, CommonOgTags } from '../lib/seo'
-import { SITE_URL } from '../config'
+import { SITE_NAME, SITE_URL } from '../config'
+import { SITE_PROFILE } from '../siteProfile'
 import { FIELD_FOCUS, FOCUS_RING } from '../lib/control-classes'
 import { MoodDial } from '../components/PositivitySlider'
 import { mixName, usePositivity } from '../contexts/PositivityContext'
@@ -10,13 +11,7 @@ import { mixName, usePositivity } from '../contexts/PositivityContext'
 /** The summary option: the brand ring from the keyboard, clear of the box by a white gap. */
 const CHECKBOX = `w-4 h-4 rounded border-neutral-300 text-brand-600 ${FOCUS_RING} focus-visible:ring-offset-2`
 
-const ISSUES = [
-  { label: 'All issues', value: '' },
-  { label: 'Human Development', value: 'human-development' },
-  { label: 'Planet & Climate', value: 'planet-climate' },
-  { label: 'Existential Threats', value: 'existential-threats' },
-  { label: 'Science & Technology', value: 'science-technology' },
-]
+const ISSUES = [{ label: 'All issues', value: '' }, ...SITE_PROFILE.topics.map(topic => ({ label: topic.name, value: topic.slug }))]
 
 const WIDGET_URL = `${SITE_URL}/widget.js`
 const EMBED_URL = `${SITE_URL}/embed`
@@ -51,7 +46,7 @@ export default function WidgetGeneratorPage() {
   if (showSummary) iframeParams.set('summary', 'true')
   iframeParams.set('mix', mixName(mix))
   const qs = iframeParams.toString()
-  const iframeCode = `<iframe src="${EMBED_URL}${qs ? '?' + qs : ''}" width="100%" height="${showSummary ? 600 : 400}" frameborder="0" title="Actually Relevant stories"></iframe>`
+  const iframeCode = `<iframe src="${EMBED_URL}${qs ? '?' + qs : ''}" width="100%" height="${showSummary ? 600 : 400}" frameborder="0" title="${SITE_NAME} stories"></iframe>`
 
   function copyToClipboard(text: string, type: 'script' | 'iframe') {
     navigator.clipboard.writeText(text).then(() => {
@@ -63,12 +58,12 @@ export default function WidgetGeneratorPage() {
   return (
     <>
       <Helmet>
-        <title>For Your Website - Actually Relevant</title>
+        <title>{`For Your Website - ${SITE_NAME}`}</title>
         <meta
           name="description"
           content="Add AI-curated relevant news to your website with embeddable widgets. Easy to set up, customizable, and always up to date."
         />
-        <meta property="og:title" content="For Your Website - Actually Relevant" />
+        <meta property="og:title" content={`For Your Website - ${SITE_NAME}`} />
         <meta
           property="og:description"
           content="Add AI-curated relevant news to your website with embeddable widgets. Easy to set up, customizable, and always up to date."

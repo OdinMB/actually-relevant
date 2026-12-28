@@ -172,26 +172,28 @@ export default function NoAdsNoTrackingPage() {
           </p>
         </div>
 
-        {/* How We Stay Free — SupportBanner style */}
-        <div className="mt-12 pt-8 border-t border-neutral-200 text-center">
-          <div className="flex items-center justify-center gap-4 mb-5">
-            <span className="flex-1 border-t border-neutral-200" aria-hidden="true" />
-            <HeartIcon className="w-5 h-5 text-brand-300" />
-            <span className="flex-1 border-t border-neutral-200" aria-hidden="true" />
+        {/* How We Stay Free — SupportBanner style; none without a donation page in the site profile */}
+        {KOFI_URL && (
+          <div className="mt-12 pt-8 border-t border-neutral-200 text-center">
+            <div className="flex items-center justify-center gap-4 mb-5">
+              <span className="flex-1 border-t border-neutral-200" aria-hidden="true" />
+              <HeartIcon className="w-5 h-5 text-brand-300" />
+              <span className="flex-1 border-t border-neutral-200" aria-hidden="true" />
+            </div>
+            <h2 className="text-2xl font-bold mb-3">How We Stay Free</h2>
+            <p className="text-lg text-neutral-600 leading-relaxed mb-4 max-w-xl mx-auto">Free. Independent. No ads.</p>
+            <a
+              href={KOFI_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
+            >
+              <HeartIcon className="w-4 h-4" />
+              Chip in $5
+              <span className="sr-only">(opens in new tab)</span>
+            </a>
           </div>
-          <h2 className="text-2xl font-bold mb-3">How We Stay Free</h2>
-          <p className="text-lg text-neutral-600 leading-relaxed mb-4 max-w-xl mx-auto">Free. Independent. No ads.</p>
-          <a
-            href={KOFI_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
-          >
-            <HeartIcon className="w-4 h-4" />
-            Chip in $5
-            <span className="sr-only">(opens in new tab)</span>
-          </a>
-        </div>
+        )}
 
         <LandingCta
           heading="Read the news without being the product."

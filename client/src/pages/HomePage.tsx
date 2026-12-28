@@ -28,6 +28,7 @@ import NewsletterBanner, { NewsletterButton } from '../components/NewsletterBann
 import { isUpliftingPath, usePositivity, withMix } from '../contexts/PositivityContext'
 import { mixHomepageSections, pickHero } from '../lib/mix-stories'
 import { TEXT_LINK } from '../lib/control-classes'
+import { TOPIC_SLUGS } from '../siteProfile'
 
 // ---------------------------------------------------------------------------
 // Hero
@@ -288,7 +289,8 @@ function MixHasNoStories() {
 // Home page
 // ---------------------------------------------------------------------------
 
-const ISSUE_ORDER = ['human-development', 'planet-climate', 'existential-threats', 'science-technology']
+/** The homepage's sections: the site profile's topics, in its order. */
+const ISSUE_ORDER = TOPIC_SLUGS
 
 const LAYOUTS: LayoutVariant[] = ['A', 'B', 'C']
 

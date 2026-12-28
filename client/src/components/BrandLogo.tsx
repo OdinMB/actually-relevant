@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BRAND } from '../config'
+import { BRAND, SITE_NAME } from '../config'
 import { FOCUS_RING } from '../lib/control-classes'
 import { useUpliftingEdition } from '../contexts/PositivityContext'
 import HeaderAiLine from './ai/HeaderAiLine'
@@ -48,7 +48,7 @@ export default function BrandLogo({ onClick }: { onClick?: () => void }) {
         ) : (
           <picture className={lifted}>
             <source srcSet="/images/optimized/logo-text-horizontal-small-h.webp" type="image/webp" />
-            <img src="/images/logo-text-horizontal.png" alt="Actually Relevant" className={LOGO_BOX} />
+            <img src="/images/logo-text-horizontal.png" alt={SITE_NAME} className={LOGO_BOX} />
           </picture>
         )}
         {/* md+: leading-4 like the AI line, so both halves' line boxes are 16px and centering

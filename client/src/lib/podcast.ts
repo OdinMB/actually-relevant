@@ -1,5 +1,6 @@
 /** How a published podcast episode and its show are addressed and its facts are written on the public site. */
 import type { PodcastEdition } from '@shared/types'
+import { SITE_PROFILE } from '../siteProfile'
 
 /** The episode's transcript page. The id is the feed GUID and never changes once published. */
 export function podcastTranscriptPath(id: string): string {
@@ -11,8 +12,8 @@ export function podcastTranscriptPath(id: string): string {
  * .context/seo.md): Actually Relevant at /podcast, Actually Uplifting at /podcast/uplifting.
  */
 export const PODCAST_SHOWS: Record<PodcastEdition, { name: string; path: string; feedPath: string }> = {
-  full: { name: 'Actually Relevant', path: '/podcast', feedPath: '/podcast.xml' },
-  uplifting: { name: 'Actually Uplifting', path: '/podcast/uplifting', feedPath: '/podcast-uplifting.xml' },
+  full: { name: SITE_PROFILE.name, path: '/podcast', feedPath: '/podcast.xml' },
+  uplifting: { name: SITE_PROFILE.upliftingEditionName, path: '/podcast/uplifting', feedPath: '/podcast-uplifting.xml' },
 }
 
 /** The show page's Subscribe section, by its heading's id; the page scrolls to it on arrival. */

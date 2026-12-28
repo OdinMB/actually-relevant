@@ -9,12 +9,12 @@ export default function PrivacyPage() {
         <title>Privacy Policy - {SEO.siteName}</title>
         <meta
           name="description"
-          content="Actually Relevant respects your privacy. We set no cookies and use no tracking pixels or invasive analytics. Learn what minimal data we collect."
+          content={`${SEO.siteName} respects your privacy. We set no cookies and use no tracking pixels or invasive analytics. Learn what minimal data we collect.`}
         />
         <meta property="og:title" content={`Privacy Policy - ${SEO.siteName}`} />
         <meta
           property="og:description"
-          content="Actually Relevant respects your privacy. We set no cookies and use no tracking pixels or invasive analytics."
+          content={`${SEO.siteName} respects your privacy. We set no cookies and use no tracking pixels or invasive analytics.`}
         />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={`${SEO.siteUrl}/privacy`} />
@@ -76,8 +76,8 @@ export default function PrivacyPage() {
             If you choose to subscribe to our newsletter, we collect your <strong>email address</strong> (provided voluntarily by you).
           </p>
           <p className="mt-3">
-            It is used solely to send you updates about Actually Relevant and to prevent abuse of the newsletter service. We never sell it or share it for
-            anyone else's purposes. Our newsletter provider,{' '}
+            It is used solely to send you updates about {SEO.siteName} and to prevent abuse of the newsletter service. We never sell it or share it for anyone
+            else's purposes. Our newsletter provider,{' '}
             <a href="https://www.useplunk.com/" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
               Plunk
             </a>

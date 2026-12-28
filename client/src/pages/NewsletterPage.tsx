@@ -31,9 +31,8 @@ import NewsletterEditionTag from '../components/NewsletterEditionTag'
 import { BRAND } from '../config'
 
 const META = {
-  title: 'Newsletter - Actually Relevant',
-  description:
-    'Subscribe to the Actually Relevant weekly newsletter, or read past issues on the web. The stories that matter to humanity, curated by AI and delivered to your inbox every week.',
+  title: `Newsletter - ${SEO.siteName}`,
+  description: `Subscribe to the ${SEO.siteName} weekly newsletter, or read past issues on the web. The stories that matter to humanity, curated by AI and delivered to your inbox every week.`,
   url: `${SEO.siteUrl}/newsletter`,
 }
 
@@ -197,7 +196,7 @@ export default function NewsletterPage() {
         <title>{META.title}</title>
         <meta name="description" content={META.description} />
         <link rel="canonical" href={META.url} />
-        <link rel="alternate" type="application/rss+xml" title="Actually Relevant newsletter" href={NEWSLETTER_FEED_URL} />
+        <link rel="alternate" type="application/rss+xml" title={`${SEO.siteName} newsletter`} href={NEWSLETTER_FEED_URL} />
         <meta property="og:title" content={META.title} />
         <meta property="og:description" content={META.description} />
         <meta property="og:type" content="website" />

@@ -19,6 +19,7 @@ import type {
 } from '@shared/types'
 import type { ServedHomepageOngoing, ServedOverviewListItem } from './ongoing-served'
 import { fetchWithResponseTimeout } from './responseTimeout'
+import { SITE_PROFILE } from '../siteProfile'
 
 export const API_BASE = (import.meta.env.VITE_API_URL || '') + '/api'
 
@@ -33,7 +34,7 @@ export const OPENAPI_SPEC_URL = `${API_BASE}/docs/openapi.json`
  * The server's story-page route injects the same URL for crawlers (server/src/lib/storyPreviewUrls.ts).
  */
 export function storyOgImageUrl(slug: string | null | undefined): string {
-  return slug ? `${API_BASE}/stories/${encodeURIComponent(slug)}/og.png` : 'https://actuallyrelevant.news/images/og-image.png'
+  return slug ? `${API_BASE}/stories/${encodeURIComponent(slug)}/og.png` : `${SITE_PROFILE.siteUrl}/images/og-image.png`
 }
 
 /** A link-preview image as `CommonOgTags` (lib/seo.tsx) takes it. */

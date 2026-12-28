@@ -7,6 +7,8 @@
  * container and layer content on top with `relative z-10`.
  */
 
+import { topicColorName, type TopicColorName } from '../siteProfile'
+
 interface PatternProps {
   className?: string
   /** SVG fill opacity (0–1). Default 0.18 */
@@ -127,17 +129,19 @@ export function ScienceTechnologyPattern({ className = '', opacity = 0.18 }: Pat
 // Lookup helper
 // ---------------------------------------------------------------------------
 
-const PATTERN_MAP: Record<string, React.ComponentType<PatternProps>> = {
-  'human-development': HumanDevelopmentPattern,
-  'planet-climate': PlanetClimatePattern,
-  'existential-threats': ExistentialThreatsPattern,
-  'science-technology': ScienceTechnologyPattern,
+/** Each topic color's pattern, drawn in that color (the patterns are named after this site's topics). */
+const PATTERN_MAP: Record<TopicColorName, React.ComponentType<PatternProps>> = {
+  amber: HumanDevelopmentPattern,
+  teal: PlanetClimatePattern,
+  red: ExistentialThreatsPattern,
+  indigo: ScienceTechnologyPattern,
 }
 
 /**
- * Returns the SVG pattern component for a given issue slug.
+ * Returns the SVG pattern component for a given issue slug: its topic color's, from the site profile.
  * Returns undefined for unknown slugs (callers should handle missing patterns).
  */
 export function getCategoryPattern(issueSlug: string): React.ComponentType<PatternProps> | undefined {
-  return PATTERN_MAP[issueSlug]
+  const color = topicColorName(issueSlug)
+  return color ? PATTERN_MAP[color] : undefined
 }

@@ -1,4 +1,5 @@
 import { FOCUS_RING } from '../../lib/control-classes'
+import { SITE_PROFILE } from '../../siteProfile'
 
 /**
  * The credit Simple Analytics asks free-plan sites to show (https://www.simpleanalytics.com/badges,
@@ -7,7 +8,7 @@ import { FOCUS_RING } from '../../lib/control-classes'
  * warning. The logo is their artwork, inlined so the footer makes no request to another server; it
  * may be resized but not redrawn. The caption is ours to word.
  */
-export const SIMPLE_ANALYTICS_CREDIT_URL = 'https://www.simpleanalytics.com/?utm_source=actuallyrelevant.news&utm_content=badge'
+export const SIMPLE_ANALYTICS_CREDIT_URL = `https://www.simpleanalytics.com/?utm_source=${new URL(SITE_PROFILE.siteUrl).host}&utm_content=badge`
 
 /** Their wordmark's bars and lettering, from the badge page's text-link snippet. */
 const BARS_PATH = 'M54 538h154v462H54zm369-276h154v738H423zM792 0h154v1000H792z'

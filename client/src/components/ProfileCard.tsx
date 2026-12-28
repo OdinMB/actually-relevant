@@ -1,8 +1,16 @@
+import { SITE_PROFILE } from '../siteProfile'
+
 interface ProfileCardProps {
   className?: string
 }
 
+/**
+ * The founder's card (name, photo, links): this project's own, shown only while the site profile's
+ * `operator.founderProfile` is true. A fork sets it to false, which takes the card off the legal
+ * notice and the About page, or replaces this component with its own.
+ */
 export default function ProfileCard({ className = '' }: ProfileCardProps) {
+  if (!SITE_PROFILE.operator.founderProfile) return null
   return (
     <aside
       aria-label="About the author"

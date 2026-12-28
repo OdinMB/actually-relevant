@@ -1,7 +1,10 @@
+import { SITE_NAME } from '../../config'
+
 /**
  * Visible AI disclosure copy (EU AI Act Art. 50(4)/(5)), as approved by the owner on
  * 2026-09-25 (label copy review, items ACR-1 to ACR-4, ACR-8, ACR-13). Change wording
  * here, not at the call sites, and update .context/ai-transparency.md in the same change.
+ * The site's name comes from the site profile (.context/site-profile.md); the wording around it does not.
  */
 export const AI_DISCLOSURE_COPY = {
   /** Visible main element of every label; the EU icons use "AI" too. */
@@ -82,9 +85,9 @@ export const AI_DISCLOSURE_COPY = {
     tail: '.',
   },
   /** Header of the /embed iframe (widget.js carries the same line). */
-  embedHeader: 'AI-generated headlines from Actually Relevant',
+  embedHeader: `AI-generated headlines from ${SITE_NAME}`,
   /** Appended to the AI blurb that the share buttons prefill. */
-  shareSuffix: '(AI summary via Actually Relevant)',
+  shareSuffix: `(AI summary via ${SITE_NAME})`,
   /**
    * Subtitle under the /podcast and transcript page headings. The "AI" badge stands inline between
    * lead and tail and is the subtitle's only "AI" (owner's request 2026-10-25; replaced the

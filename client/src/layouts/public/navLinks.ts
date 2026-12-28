@@ -1,25 +1,7 @@
-export const ISSUE_LINKS = [
-  {
-    label: 'Human Development',
-    slug: 'human-development',
-    href: '/issues/human-development',
-  },
-  {
-    label: 'Planet & Climate',
-    slug: 'planet-climate',
-    href: '/issues/planet-climate',
-  },
-  {
-    label: 'Existential Threats',
-    slug: 'existential-threats',
-    href: '/issues/existential-threats',
-  },
-  {
-    label: 'Science & Technology',
-    slug: 'science-technology',
-    href: '/issues/science-technology',
-  },
-]
+import { SITE_PROFILE } from '../../siteProfile'
+
+/** The menu's topics: the site profile's, in its order. */
+export const ISSUE_LINKS = SITE_PROFILE.topics.map(topic => ({ label: topic.name, slug: topic.slug, href: `/issues/${topic.slug}` }))
 
 export const FOOTER_NAV = [
   { label: 'About', href: '/about' },

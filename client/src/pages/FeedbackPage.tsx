@@ -5,8 +5,8 @@ import StructuredData from '../components/StructuredData'
 import FeedbackForm from '../components/FeedbackForm'
 
 const META = {
-  title: 'Feedback - Actually Relevant',
-  description: 'Share your feedback, report bugs, or suggest improvements for Actually Relevant.',
+  title: `Feedback - ${SEO.siteName}`,
+  description: `Share your feedback, report bugs, or suggest improvements for ${SEO.siteName}.`,
   url: `${SEO.siteUrl}/feedback`,
 }
 

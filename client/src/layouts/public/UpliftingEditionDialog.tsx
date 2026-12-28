@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import ModalDialog from '../../components/ModalDialog'
-import { BRAND } from '../../config'
+import { BRAND, SITE_NAME } from '../../config'
 import { FOCUS_RING } from '../../lib/control-classes'
 import SeeAllNewsLink from './SeeAllNewsLink'
 
@@ -27,8 +27,8 @@ function AboutEdition({ onClose }: { onClose: () => void }) {
         {BRAND.upliftingEdition}
       </h2>
       <p className="text-neutral-600 leading-relaxed">
-        Only the uplifting stories from Actually Relevant&rsquo;s daily selection of news that matters to humanity. AI tags each story&rsquo;s tone; Actually
-        Uplifting shows the ones tagged uplifting.
+        Only the uplifting stories from {SITE_NAME}&rsquo;s daily selection of news that matters to humanity. AI tags each story&rsquo;s tone;{' '}
+        {BRAND.upliftingEdition} shows the ones tagged uplifting.
       </p>
       <p className="mt-3 text-neutral-600 leading-relaxed">Fewer stories make the cut, so this edition changes more slowly.</p>
       <div className="mt-6">

@@ -1,10 +1,13 @@
+import { getCategoryColor } from '../../lib/category-colors'
+import { TOPIC_SLUGS } from '../../siteProfile'
+
+/** A thin strip in the topics' colors, in the site profile's order. */
 export function CategoryColorStrip({ className }: { className?: string }) {
   return (
     <div className={`flex h-1 ${className ?? ''}`} aria-hidden="true">
-      <div className="flex-1 bg-amber-400" />
-      <div className="flex-1 bg-teal-400" />
-      <div className="flex-1 bg-red-400" />
-      <div className="flex-1 bg-indigo-400" />
+      {TOPIC_SLUGS.map(slug => (
+        <div key={slug} className={`flex-1 ${getCategoryColor(slug).dotBg}`} />
+      ))}
     </div>
   )
 }

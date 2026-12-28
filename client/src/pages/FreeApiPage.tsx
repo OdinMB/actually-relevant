@@ -10,7 +10,7 @@ import { API_BASE } from '../lib/api'
 import { useSources } from '../hooks/useSources'
 
 const META = {
-  title: 'Free Curated News API \u2014 No Key Required | Actually Relevant',
+  title: `Free Curated News API \u2014 No Key Required | ${SEO.siteName}`,
   description:
     'A free API serving AI-curated global news. No API key, no ads in the data. Get pre-selected stories on human development, climate, security, and science.',
   url: `${SEO.siteUrl}/free-api`,
@@ -24,13 +24,13 @@ const pageSchema = {
   url: META.url,
   mainEntity: {
     '@type': 'WebAPI',
-    name: 'Actually Relevant News API',
+    name: `${SEO.siteName} News API`,
     description: 'Free, curated global news API covering human development, climate, existential threats, and science. No authentication required.',
     url: `${SEO.siteUrl}/developers`,
     documentation: `${SEO.siteUrl}/developers`,
     provider: {
       '@type': 'Organization',
-      name: 'Actually Relevant',
+      name: SEO.siteName,
       url: SEO.siteUrl,
     },
   },

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BRAND } from '../../config'
+import { BRAND, SITE_NAME } from '../../config'
 import { useUpliftingEdition } from '../../contexts/PositivityContext'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
 import SeeAllNewsLink from './SeeAllNewsLink'
@@ -22,7 +22,7 @@ function EditionRow() {
   return (
     <div className="bg-brand-50 border-b border-brand-100">
       <p className="max-w-6xl mx-auto px-3 sm:px-4 py-2 text-center text-[13px] leading-5 sm:text-sm">
-        <strong className="text-brand-700">Only positive news from Actually Relevant.</strong>
+        <strong className="text-brand-700">{`Only positive news from ${SITE_NAME}.`}</strong>
         <button type="button" onClick={() => setAboutOpen(true)} aria-label={`About ${BRAND.upliftingEdition}`} className={INFO_BUTTON}>
           <InfoIcon className="w-4 h-4" />
         </button>

@@ -8,7 +8,7 @@ type ListenLink = PublicPodcastResponse['show']['listenLinks'][number]
  * Shown until the show data arrives, and if it cannot be loaded: the static page (prerendered,
  * no data yet) still has its Apple Podcasts badge.
  */
-const FALLBACK_LINKS: ListenLink[] = [{ name: 'Apple Podcasts', url: APPLE_PODCASTS_URL }]
+const FALLBACK_LINKS: ListenLink[] = APPLE_PODCASTS_URL ? [{ name: 'Apple Podcasts', url: APPLE_PODCASTS_URL }] : []
 
 /** As tall as the Apple badge, so the row reads as one set of options. */
 const BUTTON_CLASS =
