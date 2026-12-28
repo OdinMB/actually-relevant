@@ -1,10 +1,11 @@
 {
-  "$comment": "Who this site is: the one file a fork edits to run its own curation site from this code. The client (client/src/siteProfile.ts, at build time) and the server (server/src/lib/siteProfile.ts, at startup, where a bad value stops the boot) both read it. What each field drives, what a fork still edits by hand and the test that keeps this site's output unchanged: .context/site-profile.md. Optional links are null to leave them out.",
+  "$comment": "Who this site is: the one file a fork edits to run its own curation site from this code. The client (client/src/siteProfile.ts, at build time) and the server (server/src/lib/siteProfile.ts, at startup, where a bad value stops the boot) both read it. What each field drives, what a fork still edits by hand and the test that keeps this site's output unchanged: .context/site-profile.md. Optional links are null to leave them out. language is the BCP 47 tag readers get (\"es\", \"pt-BR\"; \"en\" when left out): what the models write in, <html lang>, the feeds and the dates; the interface's own text stays English (.context/site-profile.md, \"Language\").",
   "name": "Actually Relevant",
   "titleTagline": "News That Matters to Humanity",
   "claim": "News that matters to humanity.",
   "claimSupport": "Curated with care by AI.",
   "upliftingEditionName": "Actually Uplifting",
+  "language": "en",
   "siteUrl": "https://actuallyrelevant.news",
   "apiUrl": "https://api.actuallyrelevant.news",
   "operator": {

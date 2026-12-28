@@ -10,7 +10,7 @@ const fork = JSON.parse(readFileSync(resolve(__dirname, '../../../shared/fixture
 describe('fillSiteHtml', () => {
   it("fills every site placeholder in index.html from this site's profile", () => {
     const html = fillSiteHtml(indexHtml, SITE_PROFILE)
-    expect(html).not.toMatch(/__(SITE_NAME|DEFAULT_TITLE|SITE_URL|FEDIVERSE_CREATOR)__/)
+    expect(html).not.toMatch(/__(SITE_NAME|SITE_LANGUAGE|DEFAULT_TITLE|SITE_URL|FEDIVERSE_CREATOR)__/)
     expect(html).toContain(`<meta data-rh="true" property="og:url" content="${SITE_PROFILE.siteUrl}/" />`)
   })
 
@@ -30,6 +30,12 @@ describe('fillSiteHtml', () => {
         '<meta data-rh="true" name="twitter:image" content="https://actuallyrelevant.news/images/og-image.png" />',
       ]),
     )
+  })
+
+  it("declares the profile's language on <html>, English when it names none, as index.html did before", () => {
+    expect(fillSiteHtml(indexHtml, SITE_PROFILE)).toMatch(/^<!doctype html>\n<html lang="en">\n/i)
+    expect(fillSiteHtml(indexHtml, fork)).toContain('<html lang="en">')
+    expect(fillSiteHtml(indexHtml, { ...fork, language: 'es-CL' })).toContain('<html lang="es-CL">')
   })
 
   it('escapes profile values for HTML', () => {

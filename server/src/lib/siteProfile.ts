@@ -26,6 +26,14 @@ const baseUrl = z
   .refine(url => !url.endsWith('/'), 'must not end in a slash: paths are appended to it')
 const link = z.string().url()
 const listenLink = z.object({ name: text, url: link }).strict()
+/** A BCP 47 tag as `Intl` writes it ("es", "pt-BR"): the prompts, `<html lang>` and the feeds take it as given. */
+const languageTag = z.string().refine(tag => {
+  try {
+    return Intl.getCanonicalLocales(tag)[0] === tag
+  } catch {
+    return false
+  }
+}, 'language must be a BCP 47 language tag in its canonical form, such as "es", "es-CL" or "pt-BR"')
 const person = z.object({ name: text, postalAddress: z.array(text).min(1) }).strict()
 
 const siteProfileSchema = commented({
@@ -34,6 +42,8 @@ const siteProfileSchema = commented({
   claim: text,
   claimSupport: text,
   upliftingEditionName: text,
+  /** The language readers get (`.context/site-profile.md`, "Language"); English when left out. */
+  language: languageTag.default('en'),
   siteUrl: baseUrl,
   apiUrl: baseUrl,
   operator: commented({

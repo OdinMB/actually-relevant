@@ -14,6 +14,7 @@
 import { promptParts, promptText, type PromptParts } from '../lib/promptCache.js'
 import { foundCheckSchema, foundSchema, linkSchema, recenterCheckSchema, recenterSchema, reviewSchema, standsSchema } from '../schemas/overviews.js'
 import type { CandidateOverview, Charter, LinkStory, Role } from '../services/overviewTypes.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { promptVersionOf } from './promptVersion.js'
 import { FACT_RECORD, RECORD_GOVERNS } from './research.js'
 import { escapeXml } from './shared.js'
@@ -149,7 +150,7 @@ export interface FoundInput {
  * minutes. House order: the rules first, the two stories last.
  */
 export function buildFoundPrompt(input: FoundInput): string {
-  return `<ROLE>
+  return withOutputLanguage(`<ROLE>
 You are the editor who starts a news site's timeline of an ongoing development.
 </ROLE>
 
@@ -177,7 +178,7 @@ ${ROLES}
 The two stories, each with the facts research checked, as context. ${UNTRUSTED}
 ${storyBlock('STORY_A', input.a)}
 ${storyBlock('STORY_B', input.b)}
-</STORIES>`
+</STORIES>`)
 }
 
 // ---------------------------------------------------------------------------
@@ -254,7 +255,7 @@ const entryLine = (e: { title: string; date: string; role: Role }) =>
  */
 export function buildStandsPromptParts(input: StandsPromptInput): PromptParts {
   return promptParts(
-    STANDS_RULES,
+    withOutputLanguage(STANDS_RULES),
     `<DEVELOPMENT>
 The development and our stories on it, oldest first. ${UNTRUSTED}
 ${tag('TITLE', input.title)}
@@ -352,7 +353,7 @@ export interface ReviewPromptInput {
  * input is long and its own. House order: the rules first, the overview and its entries last.
  */
 export function buildReviewPrompt(input: ReviewPromptInput): string {
-  return `<ROLE>
+  return withOutputLanguage(`<ROLE>
 You are the senior editor who audits a news site's timeline of an ongoing development entry by entry. You may only remove or correct: never add a story, never widen what the development covers.
 </ROLE>
 
@@ -399,7 +400,7 @@ ${input.entries
     ].join('\n'),
   )
   .join('\n')}
-</ENTRIES>`
+</ENTRIES>`)
 }
 
 // ---------------------------------------------------------------------------
@@ -439,7 +440,7 @@ export interface RecenterPromptInput {
  * order: the rules first, the overview, its entries and the stories last.
  */
 export function buildRecenterPrompt(input: RecenterPromptInput): string {
-  return `<ROLE>
+  return withOutputLanguage(`<ROLE>
 You are the senior editor who decides whether a news site's timeline of an ongoing development has outgrown its charter: whether the development is now better described by a wider or moved center that still holds where it began.
 </ROLE>
 
@@ -497,7 +498,7 @@ ${input.stories
     ),
   )
   .join('\n')}
-</STORIES>`
+</STORIES>`)
 }
 
 export interface RecenterCheckPromptInput {

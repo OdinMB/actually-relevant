@@ -139,11 +139,11 @@ export function formatDateWithTime(dateStr: string | null, timeZone = 'UTC'): st
   return date.toLocaleDateString('en-US', opts)
 }
 
-/** Full date with time and year. For edit views. */
-export function formatDate(dateStr: string | null, timeZone = 'UTC'): string {
+/** Full date with time and year. For edit views; a public page passes the site's locale. */
+export function formatDate(dateStr: string | null, timeZone = 'UTC', locale = 'en-US'): string {
   if (!dateStr) return '—'
   const date = new Date(dateStr)
-  return date.toLocaleDateString('en-US', {
+  return date.toLocaleDateString(locale, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',

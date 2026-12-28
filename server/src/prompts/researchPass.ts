@@ -12,6 +12,7 @@
 import { promptParts, promptText, type PromptParts } from '../lib/promptCache.js'
 import { repairSchema } from '../schemas/research.js'
 import { judgeSchema, noteSchema } from '../schemas/researchPass.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { promptVersionOf } from './promptVersion.js'
 import { CITATIONS, FACTS_INTRO, factsBlock, LATEST_STATE, OWN_WORDS, repairItem, tag, UNTRUSTED, WRITING_GUIDELINES, type RepairInput } from './research.js'
 import { escapeXml } from './shared.js'
@@ -128,7 +129,7 @@ A fact in <CITED_FACTS> is contradicted when a fact in <NEW_FACTS> states the op
  */
 export function buildUpdateRewritePromptParts(input: RepairInput): PromptParts {
   return promptParts(
-    UPDATE_RULES,
+    withOutputLanguage(UPDATE_RULES),
     `<FACTS>
 ${FACTS_INTRO}
 ${factsBlock(input.sources, input.earlier)}

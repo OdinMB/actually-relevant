@@ -17,6 +17,7 @@ import { createLogger } from '../lib/logger.js'
 import { getLLMByTier, rateLimitDelay } from './llm.js'
 import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
 import { escapeHtml } from '../lib/xml.js'
+import { SITE_LANGUAGE } from '../lib/siteLanguage.js'
 import { colorStripCells, socialLinksParagraph, supportSection } from './newsletterSiteParts.js'
 import { noteHeading, noteParagraphHtml, type RenderedNote } from '../lib/noteText.js'
 import { feedFaviconUrl } from '../lib/feedFaviconUrl.js'
@@ -480,7 +481,7 @@ export function renderHtml(
     : ''
 
   const html = `<!DOCTYPE html>
-<html lang="en">
+<html lang="${SITE_LANGUAGE}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -10,6 +10,7 @@ import type { PodcastEdition } from '@prisma/client'
 import { config } from '../config.js'
 import { TTLCache, cached } from '../lib/cache.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
+import { SITE_LANGUAGE } from '../lib/siteLanguage.js'
 import { prepareRepresentation, type Representation } from '../lib/httpRepresentation.js'
 import { escapeXml } from '../lib/xml.js'
 import { episodeDescriptionHtml, episodeDescriptionText, podcastShowInfo, type PodcastCategory, type PublishedEpisode } from './podcastShow.js'
@@ -53,7 +54,9 @@ function itemXml(episode: PublishedEpisode, artworkUrl: string): string {
     el('itunes:episodeType', 'full'),
     el('itunes:explicit', 'false'),
     `<itunes:image href="${escapeXml(artworkUrl)}"/>`,
-    ...(episode.transcriptUrl ? [`<podcast:transcript url="${escapeXml(episode.transcriptUrl)}" type="text/vtt" language="en"/>`] : []),
+    ...(episode.transcriptUrl
+      ? [`<podcast:transcript url="${escapeXml(episode.transcriptUrl)}" type="text/vtt" language="${escapeXml(SITE_LANGUAGE)}"/>`]
+      : []),
     // Episodes made before chapters existed have none; apps then fall back to their own.
     ...(episode.chaptersUrl ? [`<podcast:chapters url="${escapeXml(episode.chaptersUrl)}" type="application/json+chapters"/>`] : []),
     AI_CONTENT_TXT,
@@ -72,7 +75,7 @@ export function buildPodcastFeedXml(episodes: PublishedEpisode[], edition: Podca
     `<atom:link href="${escapeXml(show.feedUrl)}" rel="self" type="application/rss+xml"/>`,
     el('description', show.description),
     el('itunes:summary', show.description),
-    el('language', 'en'),
+    el('language', SITE_LANGUAGE),
     el('copyright', `© ${now.getUTCFullYear()} ${show.author}`),
     el('lastBuildDate', now.toUTCString()),
     el('itunes:author', show.author),

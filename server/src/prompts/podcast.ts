@@ -1,4 +1,5 @@
 import { config } from '../config.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { escapeXml } from './shared.js'
 
 /** The site's name, from the site profile: the show's name and whose analysis the stories carry. */
@@ -164,5 +165,5 @@ Per story segment: about ${n(perStory)} characters, about ${turnsPerStory} turns
 Accepted range: ${n(budget.min)} to ${n(budget.max)} characters
 </REQUEST>`
 
-  return prompt
+  return withOutputLanguage(prompt)
 }

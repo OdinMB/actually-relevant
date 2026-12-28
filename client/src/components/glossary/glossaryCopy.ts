@@ -1,11 +1,12 @@
 import { SEO } from '../../lib/seo'
+import { SITE_LOCALE } from '../../siteProfile'
 
 /*
  * The glossary's own words and addresses (`.context/glossary.md`, "Public"). The AI label is in
  * `aiDisclosureCopy.ts` (`glossaryLabel`), not here.
  */
 
-const MONTH_YEAR = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+const MONTH_YEAR = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 /** "Checked Dec 2026": when the entry was written and checked against its sources. */
 export function checkedLine(checkedAt: string): string {

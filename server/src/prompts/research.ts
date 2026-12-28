@@ -8,6 +8,7 @@
 import { config } from '../config.js'
 import { promptParts, promptText, type PromptParts } from '../lib/promptCache.js'
 import { AS_OF_RULE, CREDIT_RULE, FIELDS_FROM_FACT, FIGURE_SCOPE_RULE, publishedWithWeekday, STATEMENT_LIMITS } from './factRules.js'
+import { READER_LANGUAGE_NAME, withOutputLanguage } from './outputLanguage.js'
 import { buildGuidelinesXml, EMOTION_TAGS_PROMPT_BLOCK, escapeXml } from './shared.js'
 import type { AssessPromptInput } from '../services/promptInputs.js'
 import { factsOfItems, publishedDay, type PoolFact, type QuoteCheck } from '../services/researchChecks.js'
@@ -500,7 +501,7 @@ ${WRITING_GUIDELINES}`
 export function buildWritePromptParts(input: WriteInput): PromptParts {
   const a = input.article
   return promptParts(
-    WRITE_RULES,
+    withOutputLanguage(WRITE_RULES),
     `${buildGuidelinesXml(a.guidelines)}
 
 <ARTICLE>
@@ -560,7 +561,7 @@ export const repairItem = (t: RepairTarget) =>
  */
 export function buildRepairPromptParts(input: RepairInput): PromptParts {
   return promptParts(
-    REPAIR_RULES,
+    withOutputLanguage(REPAIR_RULES),
     `<FACTS>
 ${FACTS_INTRO}
 ${factsBlock(input.sources, input.earlier)}
@@ -623,7 +624,7 @@ export interface DeriveInput {
  * House order (`.context/prompting.md`): the rules first, the story last.
  */
 export function buildDerivePrompt(input: DeriveInput): string {
-  return `<ROLE>
+  return withOutputLanguage(`<ROLE>
 You are a news writer who writes the headline, summary and blurb of a finished story.
 </ROLE>
 
@@ -646,7 +647,7 @@ The story's label and paragraphs, written from news articles. ${UNTRUSTED}
 ${tag('LABEL', input.titleLabel)}
 ${input.paragraphs.map(p => tag('PARAGRAPH', p)).join('\n')}
 </STORY>
-`
+`)
 }
 
 export interface LeadInput {
@@ -666,7 +667,7 @@ export interface LeadInput {
  * House order (`.context/prompting.md`): the rules first, the facts and the story last.
  */
 export function buildLeadPrompt(input: LeadInput): string {
-  return `<ROLE>
+  return withOutputLanguage(`<ROLE>
 You are a news writer who writes the opening paragraph of a finished story.
 </ROLE>
 
@@ -693,7 +694,7 @@ The story's label and the paragraphs that follow the opening one, written from n
 ${tag('LABEL', input.titleLabel)}
 ${input.paragraphs.map(p => tag('PARAGRAPH', p)).join('\n')}
 </STORY>
-`
+`)
 }
 
 // ---------------------------------------------------------------------------
@@ -842,6 +843,6 @@ export const ARTICLE_COPYING_RULES = `${COPYING_RULES}- Figures and what they co
   Not copying, a count with its scope: 'Just 12 of the 90 districts surveyed had both trained and paid their flood wardens.' against the SENTENCE 'However, only 12 of the 90 districts said their wardens were both trained and paid.'
 `
 
-const FACT_CHECK_TAIL = `- The key quote is the one item meant to carry a source's own words: it is never copying and never key. It is supported when a QUOTE or SENTENCE of its QUOTED_SOURCE in <SOURCE_WORDING> says it, in the same words or translated into English, with the same meaning, and its ATTRIBUTION names the speaker that source gives the words to. Context added in square brackets ('[the ministry]'), an ellipsis for words left out, and differences of quote marks, punctuation or case are faithful; a word added or changed outside brackets, a changed meaning or another speaker is not.
+const FACT_CHECK_TAIL = `- The key quote is the one item meant to carry a source's own words: it is never copying and never key. It is supported when a QUOTE or SENTENCE of its QUOTED_SOURCE in <SOURCE_WORDING> says it, in the same words or translated into ${READER_LANGUAGE_NAME}, with the same meaning, and its ATTRIBUTION names the speaker that source gives the words to. Context added in square brackets ('[the ministry]'), an ellipsis for words left out, and differences of quote marks, punctuation or case are faithful; a word added or changed outside brackets, a changed meaning or another speaker is not.
 - QUOTE_NOT_FOUND is a hint, not a finding: a translated quote is never found word for word.
 </RULES>`

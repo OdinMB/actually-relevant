@@ -27,6 +27,8 @@ export interface SiteProfile {
   claim: string
   claimSupport: string
   upliftingEditionName: string
+  /** The BCP 47 tag readers get; English when left out (`.context/site-profile.md`, "Language"). The server validates it. */
+  language?: string
   siteUrl: string
   apiUrl: string
   operator: Person & { email: string; editoriallyResponsible: Person; founderProfile: boolean }
@@ -37,6 +39,17 @@ export interface SiteProfile {
 }
 
 export const SITE_PROFILE: SiteProfile = profileJson as SiteProfile
+
+/** The site's language tag: `<html lang>`, the JSON-LD's `inLanguage`. */
+export const SITE_LANGUAGE = SITE_PROFILE.language ?? 'en'
+
+/** The locale to format a reader's dates in: "en-US" for English left at "en", what the site formatted in before it had a language. */
+export function localeFor(language: string | undefined): string {
+  return !language || language === 'en' ? 'en-US' : language
+}
+
+/** The locale reader-facing dates are formatted in. The admin's own dates and counts stay en-US. */
+export const SITE_LOCALE = localeFor(SITE_PROFILE.language)
 
 /** The top-level topics' slugs, in the order the homepage, the menu and the topic lists show them. */
 export const TOPIC_SLUGS = SITE_PROFILE.topics.map(topic => topic.slug)

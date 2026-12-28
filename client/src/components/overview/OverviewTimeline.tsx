@@ -4,13 +4,14 @@ import type { PublicOverviewEntry } from '@shared/types'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
 import { markdownToPlainText } from '../../lib/plainText'
 import { getHeadline } from '../../lib/title-label'
+import { SITE_LOCALE } from '../../siteProfile'
 import AiText from '../ai/AiText'
 import StoryTitleLabel from '../StoryTitleLabel'
 import { OverviewHeading } from './OverviewStands'
 import { roleLine } from './overviewCopy'
 import { offersFilter, timelineMonths, type TimelineFilter, type TimelineMonth } from './timelineMonths'
 
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const SHORT_DAY = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const shortDay = (iso: string) => SHORT_DAY.format(new Date(iso))
 
 /** A filter button: pressed while its view shows. */

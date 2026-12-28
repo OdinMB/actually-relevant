@@ -13,6 +13,7 @@ import AiText from './ai/AiText'
 import { OngoingFoot } from './overview/OngoingLink'
 import { CardSources } from './research/CardSources'
 import { FOCUS_RING } from '../lib/control-classes'
+import { SITE_LOCALE } from '../siteProfile'
 
 interface StoryCardProps {
   story: PublicStory
@@ -22,7 +23,7 @@ interface StoryCardProps {
   inGroup?: boolean
 }
 
-const RESULT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const RESULT_DAY = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 
 /** A result's day beside it: "Nov 14", and the year under it when it is not this year's. */
 function ResultDay({ iso }: { iso: string | null }) {

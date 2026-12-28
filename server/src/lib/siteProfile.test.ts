@@ -53,6 +53,17 @@ describe('site profile', () => {
     expect(() => parseSiteProfile({ ...raw(), topics: [] })).toThrow()
   })
 
+  it('reads English when the profile names no language', () => {
+    const json = raw()
+    delete json.language
+    expect(parseSiteProfile(json).language).toBe('en')
+  })
+
+  it('takes a BCP 47 language tag in its canonical form, and refuses anything else', () => {
+    for (const language of ['es', 'es-CL', 'pt-BR', 'de']) expect(parseSiteProfile({ ...raw(), language }).language).toBe(language)
+    for (const language of ['Spanish', 'ES', 'pt-br', 'es_CL', '']) expect(() => parseSiteProfile({ ...raw(), language })).toThrow(/language/)
+  })
+
   it('refuses a GitHub link that is missing, since the AGPL asks for the source', () => {
     const json = raw()
     json.social = { githubRepo: null, bluesky: null, mastodon: null, applePodcasts: null }

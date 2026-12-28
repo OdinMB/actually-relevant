@@ -1,5 +1,6 @@
 import type { PublicStoryUpdate } from '@shared/types'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
+import { SITE_LOCALE } from '../../siteProfile'
 import AiText from '../ai/AiText'
 import type { SourcesById } from './Citation'
 import { CitedSentences } from './CitedText'
@@ -38,7 +39,7 @@ const LONG_DATE: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric', y
 /** An Update's day, `YYYY-MM-DD`, as readers read it. */
 export function updateDay(date: string, options: Intl.DateTimeFormatOptions = LONG_DATE): string {
   const day = new Date(`${date}T00:00:00Z`)
-  return Number.isNaN(day.getTime()) ? date : day.toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
+  return Number.isNaN(day.getTime()) ? date : day.toLocaleDateString(SITE_LOCALE, { ...options, timeZone: 'UTC' })
 }
 
 /** Where a section sat on the page, in readers' words: "paragraph 2", "Why This Matters, point 1". */

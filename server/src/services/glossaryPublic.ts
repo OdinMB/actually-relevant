@@ -13,6 +13,7 @@ import { glossaryAiMarker, type AiGeneratedGlossaryMarker } from '../lib/aiProve
 import { cached, TTLCache } from '../lib/cache.js'
 import prisma from '../lib/prisma.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
+import { SITE_LANGUAGE } from '../lib/siteLanguage.js'
 import type { StoredSource } from './glossaryEntry.js'
 import { timelineFor } from './glossaryKeys.js'
 import { glossaryOn } from './glossarySwitch.js'
@@ -145,7 +146,7 @@ export async function publicGlossaryList(): Promise<PublicGlossaryList> {
     on: true,
     entries: rows
       .map(r => ({ slug: r.slug!, headword: r.headword, stories: counts.get(r.id) ?? 0 }))
-      .sort((a, b) => a.headword.localeCompare(b.headword, 'en', { sensitivity: 'base' })),
+      .sort((a, b) => a.headword.localeCompare(b.headword, SITE_LANGUAGE, { sensitivity: 'base' })),
   }
 }
 
