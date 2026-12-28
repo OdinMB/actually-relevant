@@ -88,7 +88,6 @@ These stay outside the profile, because generating them would change this site's
 - **Analytics**: the Simple Analytics script in `index.html` is tied to this domain's account (a build with `SIMPLE_ANALYTICS_SCRIPT=off` leaves it out, as the demo does); the footer's Simple Analytics credit and the privacy page's paragraphs on it go with it.
 - **Admin copy**: admin tab titles, job labels and some notice and job-note texts still say "Actually Relevant"/"Actually Uplifting"; only the fork's own editors see them. (The admin's feed prompts for an AI model read the profile.)
 - **Marketing copy that paraphrases this site's topics**: the free API page's meta description and API description. Its feed list, domain count, topic names and example slugs read the profile.
-- **The synthetic data set** (`server/src/scripts/synthetic-data/dataset.ts`) uses this site's topics, so the demo under a fork's profile shows a homepage without sections.
 - **Env and services**: a fork's own `.env` (Plunk, OpenAI, Bunny, Bluesky and Mastodon tokens, `SITE_URL` etc.); `env.example` lists them.
 - **`.github/FUNDING.yml`**, the README, `.context/` and the ADR log.
 - **A site in another language**: the interface's text, the AI labels, the fixed copy and the podcast voices ("Language", "What stays English").
