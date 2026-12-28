@@ -215,6 +215,20 @@ describe('NewsletterIssuePage', () => {
     expect(screen.getByRole('link', { name: '← All issues' })).toHaveAttribute('href', '/newsletter')
   })
 
+  it("ends with the podcast offer and the podcast's listings, after the issue's text", async () => {
+    mockApi.podcast.mockResolvedValue({
+      show: { listenLinks: [{ name: 'Spotify', url: 'https://open.spotify.com/show/x' }] },
+      episodes: [],
+      upliftingShowOpen: false,
+    })
+    renderPage()
+    const spotify = await screen.findByRole('link', { name: 'Listen on Spotify (opens in new tab)' })
+    const offer = screen.getByRole('link', { name: 'Try the weekly podcast' })
+    expect(screen.getByText('A quote.', { exact: false }).compareDocumentPosition(offer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(offer.compareDocumentPosition(spotify) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(spotify.closest('[data-ai-generated]')).toBeNull()
+  })
+
   describe('the signup under the label', () => {
     const topSignup = () => screen.getByRole('region', { name: 'Get this in your inbox every week' })
 

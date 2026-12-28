@@ -1,5 +1,14 @@
 /** How a published podcast episode and its show are addressed and its facts are written on the public site. */
-import type { PodcastEdition } from '@shared/types'
+import type { PodcastEdition, PublicPodcastResponse } from '@shared/types'
+import { APPLE_PODCASTS_URL } from '../config'
+
+export type ListenLink = PublicPodcastResponse['show']['listenLinks'][number]
+
+/**
+ * The main show's listings shown until its data arrives, and if it cannot be loaded: its Apple
+ * Podcasts listing, which is static.
+ */
+export const MAIN_SHOW_FALLBACK_LINKS: ListenLink[] = [{ name: 'Apple Podcasts', url: APPLE_PODCASTS_URL }]
 
 /** The episode's transcript page. The id is the feed GUID and never changes once published. */
 export function podcastTranscriptPath(id: string): string {

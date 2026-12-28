@@ -94,6 +94,47 @@ describe('PodcastCrossLink and the Actually Uplifting podcast', () => {
   })
 })
 
+describe('the listen-on links', () => {
+  const LINKS = [
+    { name: 'Apple Podcasts', url: 'https://podcasts.apple.com/us/podcast/x/id1' },
+    { name: 'Spotify', url: 'https://open.spotify.com/show/x' },
+    { name: 'Pocket Casts', url: 'https://pca.st/x' },
+  ]
+  const listenLinks = () => screen.queryAllByRole('link', { name: /^Listen on / })
+
+  beforeEach(() => {
+    mockApi.podcast.mockResolvedValue({ show: { listenLinks: LINKS }, episodes: [], upliftingShowOpen: false })
+  })
+
+  it.each([
+    ['under the podcast offer, when asked for', <PodcastCrossLink withListenLinks />],
+    ["under the story page's two buttons", <StoryProductButtons />],
+  ])('lists every listing the show has, in its order, each opening in a new tab: %s', async (_, element) => {
+    withProviders(element)
+    await vi.waitFor(() => expect(listenLinks()).toHaveLength(3))
+    expect(listenLinks().map(link => link.getAttribute('href'))).toEqual(LINKS.map(link => link.url))
+    for (const [i, link] of listenLinks().entries()) {
+      expect(link).toHaveAccessibleName(`Listen on ${LINKS[i]!.name} (opens in new tab)`)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(focusRingProblems(link)).toEqual([])
+    }
+  })
+
+  it('shows the Apple Podcasts listing until the show data arrives, and keeps it if that fails', async () => {
+    mockApi.podcast.mockRejectedValue(new Error('offline'))
+    withProviders(<PodcastCrossLink withListenLinks />)
+    expect(listenLinks().map(link => link.textContent)).toEqual(['Listen on Apple Podcasts (opens in new tab)'])
+    await vi.waitFor(() => expect(mockApi.podcast).toHaveBeenCalled())
+    expect(listenLinks()).toHaveLength(1)
+  })
+
+  it('is not on the podcast offer unless asked for', () => {
+    withProviders(<PodcastCrossLink />)
+    expect(listenLinks()).toEqual([])
+  })
+})
+
 describe('PodcastShowCrossLink', () => {
   it.each([
     ['full', 'Listen to Actually Uplifting', '/podcast/uplifting'],

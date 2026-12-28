@@ -342,7 +342,7 @@ export default function NewsletterIssuePage() {
               <BackToArchive />
               <GetByEmail edition={issue.edition} />
             </div>
-            <PodcastCrossLink className="mt-4" />
+            <PodcastCrossLink className="mt-4" withListenLinks />
           </footer>
         </article>
       </div>

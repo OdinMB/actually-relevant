@@ -6,6 +6,7 @@ import { usePodcastEpisodes } from '../hooks/usePodcastEpisodes'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { PODCAST_SHOWS, PODCAST_SUBSCRIBE_PATH } from '../lib/podcast'
 import { NewsletterIcon, PodcastIcon } from '../layouts/public/icons'
+import PodcastListenLinks from './podcast/PodcastListenLinks'
 
 /*
  * The newsletter and the podcast are the site's two weekly products. The pages of each end with a
@@ -16,30 +17,40 @@ import { NewsletterIcon, PodcastIcon } from '../layouts/public/icons'
 /**
  * On /newsletter and each issue page: the podcast. Inside the Actually Uplifting edition (the dial at
  * its far end) it offers the Actually Uplifting podcast instead, once that show is public; whether it
- * is, is asked only inside the edition.
+ * is, is asked only inside the edition. `withListenLinks` (issue pages) adds the offered show's
+ * listings under the line.
  */
-export function PodcastCrossLink({ className = '' }: { className?: string }) {
+export function PodcastCrossLink({ className = '', withListenLinks = false }: { className?: string; withListenLinks?: boolean }) {
   const insideEdition = useUpliftingEdition()
   const { data } = usePodcastEpisodes('full', { enabled: insideEdition })
-  if (insideEdition && data?.upliftingShowOpen) {
-    return (
-      <p className={`text-sm text-neutral-600 ${className}`}>
-        Prefer to listen?{' '}
-        <Link to={PODCAST_SHOWS.uplifting.path} className={TEXT_LINK}>
-          Try the Actually Uplifting podcast
-        </Link>
-        , a five-minute briefing on the week&apos;s uplifting news.
-      </p>
-    )
-  }
-  return (
-    <p className={`text-sm text-neutral-600 ${className}`}>
+  const show: PodcastEdition = insideEdition && data?.upliftingShowOpen ? 'uplifting' : 'full'
+  const line = (
+    <p className={`text-sm text-neutral-600 ${withListenLinks ? '' : className}`}>
       Prefer to listen?{' '}
-      <Link to="/podcast" className={TEXT_LINK}>
-        Try the weekly podcast
-      </Link>
-      , a five-minute briefing on the news that matters most.
+      {show === 'uplifting' ? (
+        <>
+          <Link to={PODCAST_SHOWS.uplifting.path} className={TEXT_LINK}>
+            Try the Actually Uplifting podcast
+          </Link>
+          , a five-minute briefing on the week&apos;s uplifting news.
+        </>
+      ) : (
+        <>
+          <Link to="/podcast" className={TEXT_LINK}>
+            Try the weekly podcast
+          </Link>
+          , a five-minute briefing on the news that matters most.
+        </>
+      )}
     </p>
+  )
+  if (!withListenLinks) return line
+  // The show the line offers, in the reader's podcast app at one tap
+  return (
+    <div className={className}>
+      {line}
+      <PodcastListenLinks edition={show} className="mt-2" />
+    </div>
   )
 }
 
@@ -91,7 +102,8 @@ const STORY_PRODUCT_BUTTON = `inline-flex items-center justify-center gap-2 min-
 /**
  * The last thing on each story page: a brand-tinted band, "Get stories like this every week", with
  * the two weekly products side by side, centered. "Newsletter" opens the subscribe dialog, which
- * returns focus to it on close; "Podcast" leads to the podcast page's Subscribe section.
+ * returns focus to it on close; "Podcast" leads to the podcast page's Subscribe section. Under them,
+ * "Prefer to listen?" and the podcast's listings, each opening in a new tab.
  */
 export function StoryProductButtons({ className = '' }: { className?: string }) {
   const { openSubscribe } = useSubscribe()
@@ -110,6 +122,9 @@ export function StoryProductButtons({ className = '' }: { className?: string }) 
           Podcast
         </Link>
       </div>
+      {/* The podcast's listings, for a reader who would rather follow it in their app than open the podcast page */}
+      <p className="mt-5 text-sm text-neutral-700">Prefer to listen? Follow the podcast:</p>
+      <PodcastListenLinks className="mt-2 justify-center" />
     </section>
   )
 }
