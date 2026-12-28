@@ -122,6 +122,8 @@ Also check:
 - the AI labels stay on: every story the AI wrote is marked as AI-generated, for readers and in machine-readable form, which the EU AI Act requires ([`.context/ai-transparency.md`](../.context/ai-transparency.md));
 - the newsletter sender address and the podcast feed are yours, if you switch those on.
 
+**A site in another language.** Set the profile's `language` to your language's tag (`"es"`, `"es-CL"`, `"pt-BR"`). The stories, summaries, research, social posts and podcast script then come out in that language, and the pages, feeds and dates declare and format it. The interface text, the AI labels, the emails' and feeds' fixed copy and the podcast voices stay English until you translate them; [`.context/site-profile.md`](../.context/site-profile.md), "What stays English", lists them. Read a week of output before you trust it: the prompts were tuned in English.
+
 ## The license: AGPL
 
 The engine is licensed under the [GNU Affero General Public License v3](../LICENSE). You may use, change and run it, including commercially. The obligation that matters for a website: if you change the code and run it for others over a network, you must offer those users the source code of your version. The simplest way is a public fork with your changes and a link to it on your site, for instance in the footer or on the about page. Your kit, your database and your configuration are not code and need not be published. Organizations that want to take over actuallyrelevant.news itself can get other terms ([Stewardship](https://actuallyrelevant.news/stewardship)).

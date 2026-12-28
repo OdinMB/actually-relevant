@@ -11,6 +11,7 @@ The engine that has run actuallyrelevant.news since early 2026, made ready for o
 - Starter kits: topics, rating guidelines and checked feeds for climate solutions, AI policy, animal advocacy, biosecurity and global health, seeded with `npm run db:seed:kit --prefix server -- <kit>` (`kits/`, `.context/starter-kits.md`).
 - A demo with made-up content and no API keys: `docker compose -f docker-compose.demo.yml up --build`, `npm run demo`, or a GitHub Codespace (`.devcontainer/demo/`).
 - Any OpenAI-compatible model server (OpenRouter, Azure, Ollama, vLLM and others) through `OPENAI_BASE_URL` and the embeddings settings (`.context/llm-analysis.md`, "Using another provider").
+- Stories in another language: set `language` in the site profile ("es", "es-CL") and every text the models write for readers comes out in it, with the page, feeds and structured data declaring it and dates formatted for it (`.context/site-profile.md`, "Language").
 - The guide: `docs/run-your-own.md`.
 
 **What the engine does**
@@ -21,6 +22,6 @@ The engine that has run actuallyrelevant.news since early 2026, made ready for o
 - Visible AI labels and machine-readable AI markers (EU AI Act, Art. 50); a spending overview with warning levels and a monthly research cap.
 
 **Known limits**
-- The interface text is English; publishing in another language needs prompt and string changes.
+- The interface text, AI labels, fixed email and feed copy, Update notes and podcast voices stay English; a site in another language translates those by hand (`.context/site-profile.md`, "What stays English"). Prompts were tuned in English, so check output in another language with the eval harness before trusting it.
 - Prompts were tuned on OpenAI's GPT models; other models work but rate differently. The eval harness (`.context/model-eval.md`) measures the difference.
 - Deployment is documented for Render; Docker Compose covers the demo, not production.
