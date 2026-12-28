@@ -12,7 +12,7 @@ import {
   publishedFact,
   supportFound,
   unjudgedLabels,
-  withoutInlineIds,
+  withoutWriterNotes,
   type CitationProblem,
   type PoolFact,
 } from './researchChecks.js'
@@ -439,14 +439,47 @@ describe('dropFailing', () => {
   })
 })
 
-describe('withoutInlineIds', () => {
+describe('withoutWriterNotes', () => {
   it('removes bracketed and parenthesised fact ids from every text, and keeps the factIds lists', () => {
     const d = draft([['Pakistan added 22 GW. [S0F1] It grew [S1F7, E1F2] fast (S2F3).', ['S0F1']]], [['Why [S0F1; S1F1]', []]])
-    expect(withoutInlineIds(d)).toEqual(draft([['Pakistan added 22 GW. It grew fast.', ['S0F1']]], [['Why', []]]))
+    expect(withoutWriterNotes(d)).toEqual(draft([['Pakistan added 22 GW. It grew fast.', ['S0F1']]], [['Why', []]]))
   })
 
-  it('leaves other brackets alone', () => {
-    expect(withoutInlineIds('A rise (about 5%) [sic]')).toBe('A rise (about 5%) [sic]')
+  // The notes published on 2026-12-24 and before, word for word
+  it.each([
+    ['The decision could be unlawful. [Actually no IDs in prose—remove]', 'The decision could be unlawful.'],
+    ['Sites under 0.2 hectares were already exempt. [No inline ids]', 'Sites under 0.2 hectares were already exempt.'],
+    ['The deal is not yet ratified. [No citations in reader text.]', 'The deal is not yet ratified.'],
+    [
+      'Trade could reach $500 billion by 2030. [But bracket? no fact IDs in text, no Markdown; should avoid artifacts]',
+      'Trade could reach $500 billion by 2030.',
+    ],
+    ['Comments favored the protections. [factIds omitted] Officials disagreed.', 'Comments favored the protections. Officials disagreed.'],
+  ])('removes a note the writer left itself: %s', (text, clean) => {
+    const answer = withoutWriterNotes({ story: [{ text, factIds: ['S0F1'] }], caveats: [{ text, factIds: [] }], summary: text, title: text })
+    expect(answer).toEqual({ story: [{ text: clean, factIds: ['S0F1'] }], caveats: [{ text: clean, factIds: [] }], summary: clean, title: clean })
+  })
+
+  it('removes notes from a repaired item and a written title label too', () => {
+    const answer = withoutWriterNotes({ items: [{ label: 'Story paragraph 2', text: 'It grew. [No inline ids]', factIds: [] }], titleLabel: 'Trade [label]' })
+    expect(answer).toEqual({ items: [{ label: 'Story paragraph 2', text: 'It grew.', factIds: [] }], titleLabel: 'Trade' })
+  })
+
+  it("keeps the quoting outlet's own brackets in the key quote and every field that is not prose, and takes only fact ids out of them", () => {
+    const answer = withoutWriterNotes({
+      quote: '[The] administration was absent [S0F1] [again].',
+      quoteAttribution: 'Jane Doe [UNEP]',
+      relevanceCalculation: ['- **[Scale]:** 7'],
+    })
+    expect(answer).toEqual({
+      quote: '[The] administration was absent [again].',
+      quoteAttribution: 'Jane Doe [UNEP]',
+      relevanceCalculation: ['- **[Scale]:** 7'],
+    })
+  })
+
+  it('leaves parentheses and text without brackets as they are', () => {
+    expect(withoutWriterNotes('A rise (about 5%) in  two  places ')).toBe('A rise (about 5%) in  two  places ')
   })
 })
 
