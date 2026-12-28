@@ -1,0 +1,26 @@
+# Changelog
+
+Releases of the engine for people running their own site. The live site at actuallyrelevant.news deploys from every commit on `main`; a release marks a version that is documented and tested for forks. Releases are tagged by the owner.
+
+## v0.1.0 — first release for forks
+
+The engine that has run actuallyrelevant.news since early 2026, made ready for other sites.
+
+**Run your own**
+- One file for who the site is: name, operator, crawler identity, support and social links, podcast identity and homepage topics in `shared/site-profile.json` (`.context/site-profile.md`). Leak tests fail if a fork's build still carries this site's identity.
+- Starter kits: topics, rating guidelines and checked feeds for climate solutions, AI policy, animal advocacy, biosecurity and global health, seeded with `npm run db:seed:kit --prefix server -- <kit>` (`kits/`, `.context/starter-kits.md`).
+- A demo with made-up content and no API keys: `docker compose -f docker-compose.demo.yml up --build`, `npm run demo`, or a GitHub Codespace (`.devcontainer/demo/`).
+- Any OpenAI-compatible model server (OpenRouter, Azure, Ollama, vLLM and others) through `OPENAI_BASE_URL` and the embeddings settings (`.context/llm-analysis.md`, "Using another provider").
+- The guide: `docs/run-your-own.md`.
+
+**What the engine does**
+- Crawls RSS feeds with a publisher opt-out check (robots.txt, Content-Signal, TDMRep).
+- Rates every story in two stages against written criteria per topic, merges duplicates with pgvector embeddings, selects and publishes on a schedule.
+- Optional research against further sources, with citations per paragraph and a fact check.
+- Website with topic pages, search, archive, ongoing-story timelines and a glossary; weekly newsletter; weekly two-voice podcast; RSS; keyless public API with an OpenAPI description; widgets; Bluesky and Mastodon posts.
+- Visible AI labels and machine-readable AI markers (EU AI Act, Art. 50); a spending overview with warning levels and a monthly research cap.
+
+**Known limits**
+- The interface text is English; publishing in another language needs prompt and string changes.
+- Prompts were tuned on OpenAI's GPT models; other models work but rate differently. The eval harness (`.context/model-eval.md`) measures the difference.
+- Deployment is documented for Render; Docker Compose covers the demo, not production.

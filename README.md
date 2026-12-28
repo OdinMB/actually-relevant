@@ -25,6 +25,8 @@ How it was built: by one person with extensive AI coding assistance. Every chang
 
 ## Run Your Own
 
+[![Open the demo in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/OdinMB/actually-relevant?devcontainer_path=.devcontainer%2Fdemo%2Fdevcontainer.json)
+
 The engine works on any subject. Try it in five minutes with made-up content and no API keys (`docker compose -f docker-compose.demo.yml up --build`, or a GitHub Codespace with the "Actually Relevant demo" dev container), then seed a starter kit of topics, rating guidelines and verified sources: [climate solutions](kits/climate-solutions/), [AI policy](kits/ai-policy/), [animal advocacy](kits/animal-advocacy/), [biosecurity](kits/biosecurity/) or [global health](kits/global-health/). The guide for newsrooms and nonprofits, from demo to deployment, costs and the license: [docs/run-your-own.md](docs/run-your-own.md).
 
 ## Tech Stack
