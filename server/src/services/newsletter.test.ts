@@ -62,7 +62,8 @@ describe('renderHtml', () => {
 
       expect(html).toContain('href="https://staging.example"')
       expect(html).toContain('src="https://staging.example/images/logo-email.jpg"')
-      expect(html).toMatch(/src="https:\/\/staging\.example\/images\/social\/[a-z]+\.png"/)
+      // The footer's social icons, when the profile names a social profile
+      if (config.links.blueskyProfile || config.links.mastodonProfile) expect(html).toMatch(/src="https:\/\/staging\.example\/images\/social\/[a-z]+\.png"/)
       expect(html).not.toMatch(new RegExp(`(href|src)="${original.replace(/\./g, '\\.')}`))
     } finally {
       config.siteUrl = original

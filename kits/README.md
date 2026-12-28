@@ -99,4 +99,4 @@ A feed changeset, the format of the admin's "Import changes" button (`.context/f
 
 ## The homepage
 
-The homepage and menu show the site's main topics, which the site profile names ([`.context/site-profile.md`](../.context/site-profile.md)). After seeding a kit, set those to the kit's top-level slugs, or the homepage will look for this site's topics; the topic pages in `shared/routes.json` and `render.yaml`, and the homepage illustrations, follow them (the guide's "Before you go public" lists every hand edit).
+The homepage and menu show the site's main topics, which the site profile names ([`.context/site-profile.md`](../.context/site-profile.md)). After seeding a kit, set those to the kit's top-level slugs, or the homepage will look for this site's topics: `npm run site:init --prefix server -- --kit <kit> …` writes them into the profile with the rest of the new site's identity, and the topic pages in `shared/routes.json` and `render.yaml` with them (the guide's "Before you go public"). The homepage illustrations stay by hand.

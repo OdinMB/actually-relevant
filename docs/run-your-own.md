@@ -5,7 +5,7 @@ This engine runs [actuallyrelevant.news](https://actuallyrelevant.news): it read
 What you get, and what you decide:
 
 - **The subject is data, not code.** The topics, the rating guidelines and the sources live in the database. A starter kit puts all three in place in one command.
-- **The identity is mostly configuration.** The site's name, addresses, operator, links and homepage topics come from one site profile; logos and a few pages are edited by hand (see "Before you go public").
+- **The identity is mostly configuration.** The site's name, addresses, operator, links and homepage topics come from one site profile, which one command writes from your kit, together with the files the tests hold to it; logos and a few pages are edited by hand (see "Before you go public").
 - **You pay for hosting and AI calls,** roughly $26 a month for the core site (see "What it costs").
 
 ## 1. Try it in five minutes
@@ -71,7 +71,7 @@ npm run db:seed:kit --prefix server -- --dir ../my-kit               # a kit fol
 
 It creates the topics, the feeds and the job rows a new database lacks, and deletes nothing; a second run writes the kit's topic texts again and leaves existing feeds alone. The jobs it creates are switched off except the research step and the owner's weekly push digest, which do nothing until `TAVILY_API_KEY` and `NTFY_TOPIC` are set; the database's migrations have already switched on a few housekeeping jobs and the four chains, which skip their switched-off steps (README, [Fresh Install](../README.md#fresh-install)). Nothing is crawled until you switch the crawl on. It refuses a database that already has stories unless you add `--force`, since it would overwrite the guidelines an editor may have tuned; `--dry-run` shows the plan there too. Details: [`kits/README.md`](../kits/README.md#seeding).
 
-Set the site profile's `topics` to the kit's top-level slugs now (see "Before you go public"): the homepage and menu show only the profile's topics, so until then they look for this site's and show no sections.
+Run `site:init` with the same kit now (see "Before you go public"): the homepage and menu show only the site profile's topics, so until it sets them to the kit's they look for this site's and show no sections.
 
 Then, in the admin: on the Feeds page click "Fetch All Favicons", and on the Jobs page switch the jobs on in pipeline order, checking each stage's output before turning on the next (README, [Fresh Install](../README.md#fresh-install), steps 4 and 5).
 
@@ -100,17 +100,27 @@ Fewer sources cost less. A higher `minPreRating` sends fewer stories to the full
 
 ## Before you go public
 
-The demo and a fresh deployment still carry this site's identity. Most of it is one file, the site profile (`shared/site-profile.json`): the name and tagline, the site and API addresses, the operator named in the legal notice and privacy page, the crawler's name, the support and social links, the podcast's identity and the main topics. The homepage and menu show the topics the profile names, so set them to your kit's top-level slugs (each kit's README lists them). [`.context/site-profile.md`](../.context/site-profile.md) describes every field. Set `operator.founderProfile` to `false`, and give each podcast show its own permanent `feedGuid`, a UUIDv5 of its feed address without the scheme in the Podcasting 2.0 namespace:
+The demo and a fresh deployment still carry this site's identity. One command gives your clone yours: it writes the site profile (`shared/site-profile.json`) from your kit and a few flags, and rewrites the files the tests hold to the profile.
 
 ```bash
-node -e "const c=require('crypto');const ns=Buffer.from('ead4c236bf5858c6a2c6a6b28d128cb6','hex');for(const n of process.argv.slice(1)){const h=c.createHash('sha1').update(Buffer.concat([ns,Buffer.from(n)])).digest();h[6]=h[6]&15|80;h[8]=h[8]&63|128;const x=h.toString('hex',0,16);console.log(n,[x.slice(0,8),x.slice(8,12),x.slice(12,16),x.slice(16,20),x.slice(20)].join('-'))}" yoursite.example/podcast.xml yoursite.example/podcast-uplifting.xml
+npm run site:init --prefix server -- --kit climate-solutions --name "Climate Desk" \
+  --site-url https://climatedesk.example --api-url https://api.climatedesk.example \
+  --github-repo https://github.com/example/climate-desk \
+  --operator-name "Climate Desk e.V." --operator-email hello@climatedesk.example \
+  --operator-address "Example Street 1" --operator-address "10115 Berlin" --dry-run
 ```
 
-The rest is edited by hand, and tests fail until several of these agree with the profile ([`.context/site-profile.md`](../.context/site-profile.md), "What a fork still edits by hand", is the full list):
+`--dry-run` prints what it would change and writes nothing; run it again without `--dry-run` to write. `--kit-dir <folder>` takes your own kit instead of one of `kits/`. What it writes:
 
-- `shared/routes.json`: the topic pages (`/issues/<slug>`);
-- `render.yaml`: service names, domains, the rewrites for the topic pages and every rewrite that points at the API's address;
-- `client/public/robots.txt`, `site.webmanifest` (`name` and `short_name`) and `widget.js` (its addresses, header, "Powered by" line and default `data-title`);
+- **The site profile:** the name, the site and API addresses, the kit's top-level topics as the homepage's and menu's (the four colors in turn), a crawler name made from the site's name (`ClimateDesk`; `--crawler-token` sets another), the operator named in the legal notice and privacy page, no founder card, no support or social link but your source repository (the AGPL asks you to offer it), and each podcast show's permanent feed GUID, made from your address as Podcasting 2.0 asks. `--language es` sets the language readers get, `--tagline` and `--claim` the title's tagline and the claim. [`.context/site-profile.md`](../.context/site-profile.md) describes every field.
+- **The files the tests compare with the profile:** the topic pages in `shared/routes.json`; in `render.yaml`, both service names, the custom domains, every rewrite and comment that names the API's address, and the topic pages' rewrites; `client/public/robots.txt` (the sitemap line), `site.webmanifest` (`name` and `short_name`) and `widget.js` (its addresses, header, "Powered by" line and default `data-title`).
+
+Nothing else: no database, no service, no other file. It checks the profile as the server will, and it works out every file before it writes one, so a file it cannot edit (one you have reshaped by hand) leaves all six as they were and is named. It prints each value it chose itself (the tagline and claim unless you gave them, the uplifting edition's name, the podcast's audio address) and each `TODO` placeholder it wrote for an operator field you gave no flag for: the legal notice shows them, so fill them in the profile before you go public. Run it once, before you edit the profile by hand: a second run edits the other five files as they are, but writes the whole profile again from its flags, so a support or social link you added since goes back to none (`git diff` shows what changed).
+
+It refuses to run in a clone whose `origin` is this site's repository while the profile is still this site's, so that it never overwrites actuallyrelevant.news by accident: fork the repository on GitHub and clone your fork, or point `origin` at your own repository (`git remote set-url origin <your repository>`), which your tests need anyway (below). `--force` runs it regardless.
+
+It ends with what stays by hand ([`.context/site-profile.md`](../.context/site-profile.md), "What a fork still edits by hand", is the full list):
+
 - logos, favicons, app icons and the homepage's topic illustrations (`client/public/illustrations/<slug>.png`; a topic without one shows none), and `og-image.png` (rerun `npm run images:og --prefix client` after changing the profile);
 - the pages in this site's founder's own voice (about, stewardship, methodology, compare, news fatigue, no ads, thank you): rewrite or remove them. The header and footer link to them, so removing one also means its route in `client/src/App.tsx`, its line in `shared/routes.json`, its rewrite in `render.yaml` and its links in `client/src/layouts/public/SiteFooter.tsx`;
 - the newsletter banner's "Don't miss what's actually relevant." (`client/src/components/NewsletterBanner.tsx`), which plays on this site's name;
@@ -118,7 +128,7 @@ The rest is edited by hand, and tests fail until several of these agree with the
 
 **Your fork's tests.** The tests read their expectations from the site profile, so they pass under yours with nothing to rewrite. The few that pin this site's exact output (the prompts' wording and two byte-for-byte snapshots) run only under this site's own profile and skip under yours, as do the checks of something your profile leaves out (a support link, an Apple Podcasts link, a fourth topic). What the tests still need from you:
 
-- the hand edits above that tests check: the topic pages in `shared/routes.json`, the rewrites and addresses in `render.yaml` (the blueprint tests compare it with the profile, because it is what Render deploys), and the three files in `client/public/`;
+- the files `site:init` writes, which tests compare with the profile: the topic pages in `shared/routes.json`, the rewrites and addresses in `render.yaml` (the blueprint tests compare it with the profile, because it is what Render deploys), and the three files in `client/public/`; when you later change the profile's name, addresses or topics by hand, edit these to match;
 - at least three topics, as every starter kit has: the homepage tests lay out sections from the profile's own;
 - your own GitHub repository as the clone's `origin` and as CI's repository: one guard test (`upstreamProfile.test.ts` in both packages) fails when this site's repository runs under another profile, so that this site's pins never stop running here by accident;
 - the leak tests (`siteProfile.fork.test.ts` in both packages), which keep this site's name out of your output: keep them.

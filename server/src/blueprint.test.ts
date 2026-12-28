@@ -11,7 +11,19 @@ import { readFileSync, readdirSync } from 'fs'
 import { join, resolve, relative, sep } from 'path'
 import { fileURLToPath } from 'url'
 import { parseTrustProxyHops } from './config.js'
-import { PAGE_PREVIEW_MOUNT, PREVIEWED_SECTIONS } from './lib/linkPreviewPaths.js'
+import {
+  missingPageRules,
+  previewRuleProblems,
+  readBlueprint,
+  rewriteHosts,
+  scalar,
+  servicesOf,
+  shadowedRules,
+  sourceMatches,
+  stalePageRules,
+  type Route,
+  type Service,
+} from './test/renderBlueprint.js'
 
 const SERVER_SRC = fileURLToPath(new URL('.', import.meta.url))
 const REPO_ROOT = resolve(SERVER_SRC, '..', '..')
@@ -201,132 +213,12 @@ const clientSourceFiles = filesUnder(CLIENT_SRC, p => /\.(ts|tsx)$/.test(p) && !
 const clientReads = namesMatching(/import\.meta\.env\.(VITE_[A-Z0-9_]+)/g, clientSourceFiles)
 
 // ---------------------------------------------------------------------------
-// The strict render.yaml reader
+// The strict render.yaml reader: test/renderBlueprint.ts (the site:init test runs the same checks)
 // ---------------------------------------------------------------------------
-
-interface EnvVar {
-  key: string
-  value?: string
-  sync?: string
-  generateValue?: string
-}
-
-interface Route {
-  type: string
-  source?: string
-  destination?: string
-}
-
-interface Service {
-  fields: Record<string, string>
-  /** Plain scalar lists under a four-space field, such as `domains:`. */
-  lists: Record<string, string[]>
-  envVars: EnvVar[]
-  /** The static site's redirect and rewrite rules, in file order: Render applies the first that matches. */
-  routes: Route[]
-}
-
-/** Strip surrounding quotes, or an inline comment from an unquoted scalar. */
-function scalar(raw: string): string {
-  const text = raw.trim()
-  const quoted = /^(["'])(.*?)\1/.exec(text)
-  if (quoted) return quoted[2]
-  return text.replace(/\s+#.*$/, '').trim()
-}
-
-const isBlankOrComment = (line: string) => line.trim() === '' || line.trim().startsWith('#')
-const indentOf = (line: string) => line.length - line.trimStart().length
-
-/**
- * A line-by-line reader for the two services. A `  - type:` line starts a service; its
- * four-space fields are recorded; inside `envVars:` each entry is `- key:` with `value:`,
- * `sync:` or `generateValue:`, and inside `routes:` each entry is `- type:` with `source:`
- * and `destination:`. Any other line in those two blocks throws, so a shape this reader
- * cannot read fails loudly instead of being skipped.
- */
-function readBlueprint(text: string): Service[] {
-  const services: Service[] = []
-  let current: Service | undefined
-  let block: 'envVars' | 'routes' | undefined
-  let entry: EnvVar | undefined
-  let route: Route | undefined
-  let list: string[] | undefined
-
-  for (const [index, line] of text.split(/\r?\n/).entries()) {
-    if (isBlankOrComment(line)) continue
-    const fail = (why: string) => new Error(`render.yaml line ${index + 1}: ${why}: ${line}`)
-
-    if (block && indentOf(line) <= 4) {
-      block = undefined
-      entry = undefined
-      route = undefined
-    }
-
-    if (block === 'envVars') {
-      const key = /^ {6}- key:\s*(.+)$/.exec(line)
-      if (key) {
-        entry = { key: scalar(key[1]) }
-        current!.envVars.push(entry)
-        continue
-      }
-      const field = /^ {8}(value|sync|generateValue):\s*(.*)$/.exec(line)
-      if (!field || !entry) throw fail('unexpected line in envVars')
-      entry[field[1] as 'value' | 'sync' | 'generateValue'] = scalar(field[2])
-      continue
-    }
-
-    if (block === 'routes') {
-      const type = /^ {6}- type:\s*(.+)$/.exec(line)
-      if (type) {
-        route = { type: scalar(type[1]) }
-        current!.routes.push(route)
-        continue
-      }
-      const field = /^ {8}(source|destination):\s*(.*)$/.exec(line)
-      if (!field || !route) throw fail('unexpected line in routes')
-      route[field[1] as 'source' | 'destination'] = scalar(field[2])
-      continue
-    }
-
-    const start = /^ {2}- type:\s*(.+)$/.exec(line)
-    if (start) {
-      current = { fields: { type: scalar(start[1]) }, lists: {}, envVars: [], routes: [] }
-      services.push(current)
-      list = undefined
-      continue
-    }
-    const item = /^ {6}- ([^\s:#]+)\s*$/.exec(line)
-    if (item && list) {
-      list.push(item[1])
-      continue
-    }
-    const field = /^ {4}([A-Za-z]+):\s*(.*)$/.exec(line)
-    if (!field || !current) continue
-    list = undefined
-    if (field[1] !== 'envVars' && field[1] !== 'routes') {
-      current.fields[field[1]] = scalar(field[2])
-      if (field[2].trim() === '') list = current.lists[field[1]] = []
-      continue
-    }
-    if (field[2].trim() !== '') throw fail(`${field[1]} must be a block list`)
-    block = field[1]
-  }
-  return services
-}
-
-/** Whether a Render rule's source matches a path: `*` matches the rest of the path, `:name` one segment. */
-function sourceMatches(source: string, path: string): boolean {
-  const pattern = source
-    .split(/(\*|:[A-Za-z]+)/)
-    .map(part => (part === '*' ? '.*' : /^:[A-Za-z]+$/.test(part) ? '[^/]+' : part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')))
-    .join('')
-  return new RegExp(`^${pattern}$`).test(path)
-}
 
 const blueprintText = readRepoFile('render.yaml')
 const services = readBlueprint(blueprintText)
-const backend = services.find(s => s.fields.runtime === 'node')
-const staticSite = services.find(s => s.fields.runtime === 'static')
+const { backend, staticSite } = servicesOf(blueprintText)
 
 const keysOf = (service: Service | undefined) => (service?.envVars ?? []).map(v => v.key)
 const entryOf = (service: Service | undefined, key: string) => service?.envVars.find(v => v.key === key)
@@ -400,9 +292,9 @@ describe('render.yaml', () => {
 
   it('lists the custom domains, so that a sync cannot drop one (ADR-0038)', () => {
     // The rewrites proxy to the backend by its custom domain, so the backend must list it.
-    const rewriteHosts = [...blueprintText.matchAll(/destination: https:\/\/([^/\s]+)\//g)].map(m => m[1])
-    expect(rewriteHosts.length).toBeGreaterThan(0)
-    for (const host of rewriteHosts) expect(backend?.lists.domains ?? []).toContain(host)
+    const hosts = rewriteHosts(blueprintText)
+    expect(hosts.length).toBeGreaterThan(0)
+    for (const host of hosts) expect(backend?.lists.domains ?? []).toContain(host)
     expect(staticSite?.lists.domains ?? []).not.toEqual([])
   })
 
@@ -422,16 +314,7 @@ describe('render.yaml', () => {
   it('sends every section the backend previews to it, below the prerendered pages of that section', () => {
     // Addition: a section without its rewrite would preview as the homepage again (.context/seo.md,
     // "Link previews"); one above a prerendered page under it would serve that page through the backend.
-    const rules = staticSite?.routes ?? []
-    const api = `https://${backend?.lists.domains?.[0]}`
-    for (const section of PREVIEWED_SECTIONS) {
-      const at = rules.findIndex(r => r.source === `/${section}/*`)
-      const destination = section === 'stories' ? `${api}/api/story-page/*` : `${api}${PAGE_PREVIEW_MOUNT}/${section}/*`
-      expect(rules[at], section).toEqual({ type: 'rewrite', source: `/${section}/*`, destination })
-      expect(at, section).toBeLessThan(rules.findIndex(r => r.source === '/*'))
-      const pagesBelow = rules.slice(at + 1).filter(r => r.source === `/${section}` || r.source?.startsWith(`/${section}/`))
-      expect(pagesBelow, section).toEqual([])
-    }
+    expect(previewRuleProblems(staticSite?.routes ?? [], `https://${backend?.lists.domains?.[0]}`)).toEqual([])
   })
 
   it('names every variable the code reads, or leaves it out deliberately', () => {
@@ -516,8 +399,6 @@ describe('render.yaml: each prerendered page at its no-slash address', () => {
   // homepage. So each page has its own rewrite above the catch-all, kept to shared/routes.json here.
   const rules = staticSite?.routes ?? []
   const catchAll = rules.findIndex(r => r.source === '/*')
-  const pageRule = (path: string): Route => ({ type: 'rewrite', source: path, destination: `${path}/index.html` })
-  const sameRule = (a: Route | undefined, b: Route) => a?.type === b.type && a.source === b.source && a.destination === b.destination
   const asYaml = (r: Route) => `      - type: ${r.type}\n        source: ${r.source}\n        destination: ${r.destination}`
 
   it('reads the static site rules, the SPA catch-all last', () => {
@@ -528,13 +409,7 @@ describe('render.yaml: each prerendered page at its no-slash address', () => {
   })
 
   it('rewrites every prerendered page but the root to its own index.html, above the catch-all', () => {
-    const missing = prerenderedPaths
-      .filter(path => path !== '/')
-      .map(pageRule)
-      .filter(expected => {
-        const at = rules.findIndex(r => r.source === expected.source)
-        return at === -1 || at > catchAll || !sameRule(rules[at], expected)
-      })
+    const missing = missingPageRules(rules, prerenderedPaths)
     expect(missing, `render.yaml needs these static-site routes above the catch-all:\n${missing.map(asYaml).join('\n')}`).toEqual([])
     // Render allows no rule on the root, and serves dist/index.html there as a file.
     expect(rules.map(r => r.source)).not.toContain('/')
@@ -543,17 +418,13 @@ describe('render.yaml: each prerendered page at its no-slash address', () => {
   it('rewrites to a page index.html only for a page the client prerenders', () => {
     // A rule left behind after its page was removed would point that address at a file the build no
     // longer writes, instead of letting the SPA answer.
-    const stale = rules
-      .filter(r => r.destination !== '/index.html' && r.destination?.startsWith('/') && r.destination.endsWith('/index.html'))
-      .filter(r => !prerenderedPaths.includes(r.source ?? '') || !sameRule(r, pageRule(r.source ?? '')))
-    expect(stale).toEqual([])
+    expect(stalePageRules(rules, prerenderedPaths)).toEqual([])
   })
 
   it('puts no rule below one that already matches its source, so none is unreachable', () => {
     // Render applies the first rule that matches: a page rule must not hide the sitemap, podcast
     // feed or story-page proxies, and nothing may sit below the catch-all.
-    const shadowed = rules.filter((rule, i) => rules.slice(0, i).some(above => sourceMatches(above.source ?? '', rule.source ?? '')))
-    expect(shadowed).toEqual([])
+    expect(shadowedRules(rules)).toEqual([])
   })
 })
 
