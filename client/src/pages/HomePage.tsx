@@ -25,8 +25,8 @@ import { SEO, CommonOgTags } from '../lib/seo'
 import { buildWebSiteSchema, buildOrganizationSchema, toJsonLd } from '../lib/structured-data'
 import SupportBanner from '../components/SupportBanner'
 import NewsletterBanner, { NewsletterButton } from '../components/NewsletterBanner'
-import { isUpliftingPath, usePositivity, useUpliftingEdition, withMix } from '../contexts/PositivityContext'
-import { BRAND, NEWSLETTER_PITCH } from '../config'
+import { isUpliftingPath, usePositivity, withMix } from '../contexts/PositivityContext'
+import { NEWSLETTER_PITCH, NEWSLETTER_TERMS } from '../config'
 import { mixHomepageSections, pickHero } from '../lib/mix-stories'
 import { TEXT_LINK } from '../lib/control-classes'
 
@@ -251,18 +251,18 @@ function QuoteDivider({ stories, variantIndex }: { stories: PublicStory[]; varia
 
 /**
  * "Get the newsletter" under the hero, opening the signup dialog: one button, centered, and one line
- * under it saying what the newsletter is (inside the Actually Uplifting edition, that edition), in
- * the place of the first section's top margin (`flushTop`), so the page keeps its spacing. No issue
- * link (owner, 2026-12-09).
+ * under it saying what the newsletter is, in the place of the first section's top margin
+ * (`flushTop`), so the page keeps its spacing. No issue link (owner, 2026-12-09). The line names no
+ * edition, inside Actually Uplifting too: whether a signup can choose one is in a form token's
+ * answer, and the home page asks for none (the dialog's form does, once opened). Its height holds
+ * the line on two lines on a phone (measured: 120px there, 112px from `md` on one line).
  */
 function NewsletterSlot() {
-  const inEdition = useUpliftingEdition()
-  const pitch = inEdition ? `${BRAND.upliftingEdition}: one email a week with the uplifting stories` : NEWSLETTER_PITCH
   return (
-    <div data-testid="newsletter-slot" className="flex min-h-24 flex-col items-center justify-center gap-2 px-4 pb-6 pt-2 text-center md:min-h-28">
+    <div data-testid="newsletter-slot" className="flex min-h-[7.5rem] flex-col items-center justify-center gap-2 px-4 pb-6 pt-2 text-center md:min-h-28">
       <NewsletterButton describedBy="newsletter-slot-pitch" />
       <p id="newsletter-slot-pitch" className="text-sm text-neutral-600">
-        {pitch}. Free, no ads.
+        {NEWSLETTER_PITCH}. {NEWSLETTER_TERMS}.
       </p>
     </div>
   )

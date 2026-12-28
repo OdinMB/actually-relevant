@@ -9,10 +9,12 @@ export const BRAND = {
 // What a subscriber gets, shown at every newsletter signup. Keep it true: one issue a week (the
 // generate_newsletter and publish_newsletter jobs, .context/newsletter-podcast.md), and Plunk puts an
 // unsubscribe link in every email. No weekday: Saturday 04:30 UTC is still Friday in the Americas.
-export const NEWSLETTER_PROMISE = 'Free, no ads, once a week. Unsubscribe anytime.'
+export const NEWSLETTER_TERMS = 'Free, no ads'
+export const NEWSLETTER_PROMISE = `${NEWSLETTER_TERMS}, once a week. Unsubscribe anytime.`
 
 // What the newsletter is, said where the site asks for the signup: the heading of the signup inside
-// a story, and the line under the home page's button. No count and no weekday, for the reasons above.
+// a story, and with NEWSLETTER_TERMS the line under the home page's button. No count and no weekday,
+// for the reasons above.
 export const NEWSLETTER_PITCH = 'One email a week with the stories that mattered most'
 
 // The same ask on a page that follows one topic across stories (an ongoing story, a glossary entry).
