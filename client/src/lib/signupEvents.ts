@@ -21,6 +21,7 @@ export const SIGNUP_SOURCES = [
   'subscribed_page',
   'podcast',
   'landing',
+  'year_review',
   'other',
 ] as const
 

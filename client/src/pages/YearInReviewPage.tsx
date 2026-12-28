@@ -192,7 +192,7 @@ export default function YearInReviewPage() {
             Get what matters in {year + 1}, once a week
           </h2>
           <div className="max-w-md">
-            <SubscribeForm hideHeading idPrefix="year-review" />
+            <SubscribeForm hideHeading idPrefix="year-review" source="year_review" />
           </div>
           <PodcastCrossLink className="mt-6" />
           <PassItOn url={head.url} subject="this year in review" className="mt-3" />
