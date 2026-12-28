@@ -354,11 +354,36 @@ export function dropFailing<D extends DraftParts>(draft: D, problems: CitationPr
 /** A bracketed or parenthesised list of fact ids a writer left in its text: " [S1F7, S0F1]". */
 const INLINE_IDS = /\s*[[(](?:\s*[SE]\d+F\d+\s*[,;]?)+[\])]/g
 
-/** Every string of a draft without inline fact ids, which belong in `factIds` alone. */
-export function withoutInlineIds<T>(value: T): T {
-  if (typeof value === 'string') return value.replace(INLINE_IDS, '') as T
-  if (Array.isArray(value)) return value.map(v => withoutInlineIds(v)) as T
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutInlineIds(v)])) as T
+/**
+ * Any square-bracketed span: in the written prose it is a note the writer left itself, such as
+ * "[No inline IDs]" or "[Actually no IDs in prose—remove]" (published 2026-12, before this rule).
+ * That prose allows no quotation marks, so no editorial insertion in a quote can stand there.
+ */
+const BRACKETED = /\s*\[[^[\]]*\]/g
+
+/**
+ * The written prose readers see: a paragraph's, a bullet's or a repaired item's `text`, the title,
+ * its label, the summary and the blurb. The key quote is not among them: its square brackets are the
+ * quoting outlet's own insertions ("[The] administration").
+ */
+const PROSE_FIELDS = new Set(['text', 'title', 'titleLabel', 'summary', 'marketingBlurb'])
+
+function cleanText(text: string, prose: boolean): string {
+  const withoutIds = text.replace(INLINE_IDS, '')
+  if (!prose) return withoutIds
+  const cleaned = withoutIds.replace(BRACKETED, '')
+  return cleaned === withoutIds ? cleaned : cleaned.replace(/ {2,}/g, ' ').trim()
+}
+
+/**
+ * A model's answer without what the writer meant for itself rather than readers: inline fact ids in
+ * every string, which belong in `factIds` alone, and square-bracketed notes in the written prose
+ * (`PROSE_FIELDS`). Parentheses stay: they are ordinary prose.
+ */
+export function withoutWriterNotes<T>(value: T, prose = false): T {
+  if (typeof value === 'string') return cleanText(value, prose) as T
+  if (Array.isArray(value)) return value.map(v => withoutWriterNotes(v, prose)) as T
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withoutWriterNotes(v, PROSE_FIELDS.has(k))])) as T
   return value
 }
 
