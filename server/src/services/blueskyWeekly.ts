@@ -2,14 +2,15 @@
  * The weekly Bluesky posts of newly published newsletter issues (both editions) and podcast episodes
  * (.context/bluesky.md, "Weekly posts"), run by the `bluesky_weekly_post` job: what is due, and posting
  * each once. An item is claimed with a `bluesky_weekly_posts` row before its post goes out, so a second
- * run, or a run in another process, never posts it again; a failed post stays failed, as a story post
- * does, and a person decides about it. Bluesky only: mastodon.social's rule 1008 says accounts may not
+ * run, or a run in another process, never posts it again, and the post itself is never retried once it
+ * may have reached Bluesky (`createPostAtMostOnce`); a failed post stays failed, as a story post
+ * does, and a person decides about it. Bluesky only, and only while `BLUESKY_AUTO_POST_ENABLED` is on: mastodon.social's rule 1008 says accounts may not
  * solely post AI-generated content.
  */
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { createLogger } from '../lib/logger.js'
-import { createPost, isBlueskyConfigured, type LinkCardMeta } from '../lib/bluesky.js'
+import { createPostAtMostOnce, isBlueskyConfigured, type CreatePostResult, type LinkCardMeta } from '../lib/bluesky.js'
 import { isUniqueViolation } from '../utils/errors.js'
 import { newsletterIssueUrl } from './newsletterArchive.js'
 import { inboxStoriesOf, topHeadlines } from './newsletterInbox.js'
@@ -99,23 +100,24 @@ export async function dueWeeklyItems(now: Date = new Date()): Promise<WeeklyItem
   return items.filter(item => !posted.has(`${item.kind}:${item.itemId}`))
 }
 
-/** Claim, post, record. 'claimed elsewhere' when another run holds the item; a failed post is recorded and thrown. */
-async function postItem(item: WeeklyItem): Promise<'posted' | 'claimed elsewhere'> {
+type PostOutcome = { kind: 'posted' } | { kind: 'posted, unrecorded'; note: string } | { kind: 'claimed elsewhere' }
+
+/**
+ * Claim, post, record. 'claimed elsewhere' when another run holds the item; a failed post is recorded
+ * and thrown. A post that went out but whose record could not be written is never marked failed: its
+ * `draft` row keeps it from being posted again, and its URI and CID go to the error log.
+ */
+async function postItem(item: WeeklyItem): Promise<PostOutcome> {
   let rowId: string
   try {
     rowId = (await prisma.blueskyWeeklyPost.create({ data: { kind: item.kind, itemId: item.itemId, status: 'draft', postText: item.text } })).id
   } catch (err) {
-    if (isUniqueViolation(err)) return 'claimed elsewhere'
+    if (isUniqueViolation(err)) return { kind: 'claimed elsewhere' }
     throw err
   }
+  let result: CreatePostResult
   try {
-    const result = await createPost(item.text, item.linkCard)
-    await prisma.blueskyWeeklyPost.update({
-      where: { id: rowId },
-      data: { status: 'published', postUri: result.uri, postCid: result.cid, publishedAt: new Date() },
-    })
-    log.info({ kind: item.kind, item: item.label, uri: result.uri }, 'weekly post published to Bluesky')
-    return 'posted'
+    result = await createPostAtMostOnce(item.text, item.linkCard)
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Unknown error'
     await prisma.blueskyWeeklyPost
@@ -123,29 +125,66 @@ async function postItem(item: WeeklyItem): Promise<'posted' | 'claimed elsewhere
       .catch(dbErr => log.error({ err: dbErr, rowId }, 'could not record the failed weekly post'))
     throw err
   }
+  try {
+    await prisma.blueskyWeeklyPost.update({
+      where: { id: rowId },
+      data: { status: 'published', postUri: result.uri, postCid: result.cid, publishedAt: new Date() },
+    })
+  } catch (dbErr) {
+    log.error(
+      { err: dbErr, rowId, kind: item.kind, item: item.label, uri: result.uri, cid: result.cid },
+      'weekly post went out to Bluesky, but its record could not be written',
+    )
+    return { kind: 'posted, unrecorded', note: `${item.kind} ${item.label}: ${result.uri} (cid ${result.cid})` }
+  }
+  log.info({ kind: item.kind, item: item.label, uri: result.uri }, 'weekly post published to Bluesky')
+  return { kind: 'posted' }
+}
+
+export interface WeeklyPostOutcome {
+  /** Posts that went out, recorded or not. */
+  posted: number
+  /** Each failed post as "<kind> <item>: <error>". */
+  failed: string[]
+  /** Each post that went out without its record as "<kind> <item>: <uri> (cid <cid>)". */
+  unrecorded: string[]
+  /** Why nothing was read or posted, when a switch or a missing connection held the run back. */
+  skipped: string | null
+}
+
+/** Why no weekly post may go out now, or null: the credentials, and the kill switch the story posts share. */
+function heldBack(): string | null {
+  if (!isBlueskyConfigured()) return 'Bluesky is not connected'
+  if (!config.bluesky.autoPost.enabled) return 'BLUESKY_AUTO_POST_ENABLED is off'
+  return null
 }
 
 /**
- * Post every due item, one after another with the channel's delay between posts. Nothing happens
- * while Bluesky is not connected. Returns how many went out and each failure as "<kind> <item>: <error>".
+ * Post every due item, one after another with the channel's delay between posts. Nothing is read or
+ * posted while Bluesky is not connected or `BLUESKY_AUTO_POST_ENABLED` is off.
  */
-export async function postWeeklyItems(now: Date = new Date()): Promise<{ posted: number; failed: string[] }> {
-  if (!isBlueskyConfigured()) {
-    log.info('Bluesky is not connected, so no weekly posts')
-    return { posted: 0, failed: [] }
+export async function postWeeklyItems(now: Date = new Date()): Promise<WeeklyPostOutcome> {
+  const skipped = heldBack()
+  if (skipped) {
+    log.info({ reason: skipped }, 'no weekly Bluesky posts')
+    return { posted: 0, failed: [], unrecorded: [], skipped }
   }
   const items = await dueWeeklyItems(now)
   let posted = 0
   const failed: string[] = []
+  const unrecorded: string[] = []
   for (const item of items) {
     if (posted + failed.length > 0 && config.bluesky.postDelayMs > 0) await new Promise(resolve => setTimeout(resolve, config.bluesky.postDelayMs))
     try {
-      if ((await postItem(item)) === 'posted') posted++
+      const outcome = await postItem(item)
+      if (outcome.kind === 'claimed elsewhere') continue
+      posted++
+      if (outcome.kind === 'posted, unrecorded') unrecorded.push(outcome.note)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error'
       log.error({ err, kind: item.kind, item: item.label }, 'weekly post to Bluesky failed')
       failed.push(`${item.kind} ${item.label}: ${message}`)
     }
   }
-  return { posted, failed }
+  return { posted, failed, unrecorded, skipped: null }
 }

@@ -15,7 +15,8 @@ const AgentCtor = vi.hoisted(() => vi.fn())
 
 vi.mock('../config.js', () => ({ config: mockConfig }))
 vi.mock('./logger.js', () => ({ createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) }))
-vi.mock('./retry.js', () => ({ withRetry: (fn: () => Promise<unknown>) => fn() }))
+const mockWithRetry = vi.hoisted(() => vi.fn((fn: () => Promise<unknown>, _options?: { retryOn?: (err: unknown) => boolean }) => fn()))
+vi.mock('./retry.js', async importOriginal => ({ ...(await importOriginal<typeof import('./retry.js')>()), withRetry: mockWithRetry }))
 vi.mock('@atproto/api', async importOriginal => {
   const actual = await importOriginal<typeof import('@atproto/api')>()
   return {
@@ -162,6 +163,25 @@ describe('createPost', () => {
 
     // Only the detected URL is a facet: no zero-length or stray publisher link
     expect(agent.post.mock.calls[0][0].facets).toHaveLength(1)
+  })
+
+  it('retries a post made at most once only when it certainly never reached Bluesky', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+
+    expect(await bsky.createPostAtMostOnce('Weekly', linkCard)).toEqual({ uri: 'at://did:plc:x/app.bsky.feed.post/1', cid: 'cid1' })
+
+    const retryOn = mockWithRetry.mock.calls.at(-1)?.[1]?.retryOn
+    expect(retryOn).toBeDefined()
+    const withFields = (fields: object) => Object.assign(new Error('failed'), fields)
+    // Might have come after Bluesky accepted the post: never again
+    expect(retryOn?.(new Error('Request timeout'))).toBe(false)
+    expect(retryOn?.(withFields({ status: 500 }))).toBe(false)
+    expect(retryOn?.(withFields({ code: 'ECONNRESET' }))).toBe(false)
+    // Refused before anything was made
+    expect(retryOn?.(withFields({ status: 429 }))).toBe(true)
+    expect(retryOn?.(withFields({ code: 'ECONNREFUSED' }))).toBe(true)
+    expect(retryOn?.(withFields({ cause: { code: 'ENOTFOUND' } }))).toBe(true)
   })
 
   it('marks a reply English too', async () => {

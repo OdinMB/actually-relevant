@@ -1171,10 +1171,12 @@ export const config = {
     /**
      * The weekly posts of newsletter issues and podcast episodes (`bluesky_weekly_post`, .context/bluesky.md,
      * "Weekly posts"): an item published longer ago than this is never posted, so switching the job on
-     * does not post the archive.
+     * does not post the archive. Two days longer than the weekly interval, so an item published just
+     * before a run that was late, cut off or skipped is still caught by the next; the claim rows keep
+     * the overlap from posting anything twice.
      */
     weeklyPost: {
-      lookbackDays: 7,
+      lookbackDays: 9,
     },
   },
   mastodon: {

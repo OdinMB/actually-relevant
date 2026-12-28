@@ -8,7 +8,7 @@ const mockPrisma = vi.hoisted(() => ({
 }))
 vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 
-const mockBluesky = vi.hoisted(() => ({ createPost: vi.fn(), isBlueskyConfigured: vi.fn(() => true) }))
+const mockBluesky = vi.hoisted(() => ({ createPost: vi.fn(), createPostAtMostOnce: vi.fn(), isBlueskyConfigured: vi.fn(() => true) }))
 vi.mock('../lib/bluesky.js', () => mockBluesky)
 vi.mock('../lib/logger.js', () => ({ createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }))
 
@@ -27,6 +27,7 @@ const episode = { id: 'p1', title: 'Rivers come back', edition: 'full', episodeS
 beforeEach(() => {
   vi.clearAllMocks()
   config.bluesky.postDelayMs = 0
+  config.bluesky.autoPost.enabled = true
   mockPrisma.newsletter.findMany.mockResolvedValue([issue])
   mockPrisma.podcast.findMany.mockResolvedValue([episode])
   mockPrisma.story.findMany.mockResolvedValue([
@@ -36,7 +37,7 @@ beforeEach(() => {
   mockPrisma.blueskyWeeklyPost.findMany.mockResolvedValue([])
   mockPrisma.blueskyWeeklyPost.create.mockImplementation(async ({ data }: { data: object }) => ({ id: 'row', ...data }))
   mockPrisma.blueskyWeeklyPost.update.mockResolvedValue({})
-  mockBluesky.createPost.mockResolvedValue({ uri: 'at://x/post/1', cid: 'cid' })
+  mockBluesky.createPostAtMostOnce.mockResolvedValue({ uri: 'at://x/post/1', cid: 'cid' })
 })
 
 describe('dueWeeklyItems', () => {
@@ -67,37 +68,52 @@ describe('dueWeeklyItems', () => {
 })
 
 describe('postWeeklyItems', () => {
-  it('claims each item before posting, then records the post', async () => {
+  it('claims each item before posting, posts it at most once, then records the post', async () => {
     const result = await postWeeklyItems(NOW)
 
-    expect(result).toEqual({ posted: 2, failed: [] })
+    expect(result).toEqual({ posted: 2, failed: [], unrecorded: [], skipped: null })
     expect(mockPrisma.blueskyWeeklyPost.create).toHaveBeenCalledWith({ data: expect.objectContaining({ kind: 'newsletter', itemId: 'n1', status: 'draft' }) })
-    expect(mockBluesky.createPost).toHaveBeenCalledTimes(2)
-    // No publisher link: the post is ours alone
-    expect(mockBluesky.createPost.mock.calls[0]).toHaveLength(2)
+    // Never the retrying createPost: a timeout after an accepted post would post it twice
+    expect(mockBluesky.createPost).not.toHaveBeenCalled()
+    expect(mockBluesky.createPostAtMostOnce).toHaveBeenCalledTimes(2)
     expect(mockPrisma.blueskyWeeklyPost.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'published', postUri: 'at://x/post/1', postCid: 'cid' }) }),
     )
-    expect(mockPrisma.blueskyWeeklyPost.create.mock.invocationCallOrder[0]).toBeLessThan(mockBluesky.createPost.mock.invocationCallOrder[0] ?? 0)
+    expect(mockPrisma.blueskyWeeklyPost.create.mock.invocationCallOrder[0]).toBeLessThan(mockBluesky.createPostAtMostOnce.mock.invocationCallOrder[0] ?? 0)
   })
 
   it('posts nothing for an item another run claimed first', async () => {
     mockPrisma.blueskyWeeklyPost.create.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }))
     const result = await postWeeklyItems(NOW)
     expect(result.posted).toBe(1)
-    expect(mockBluesky.createPost).toHaveBeenCalledTimes(1)
+    expect(mockBluesky.createPostAtMostOnce).toHaveBeenCalledTimes(1)
   })
 
   it('marks a failed post failed, keeps it from being tried again, and goes on with the next item', async () => {
-    mockBluesky.createPost.mockRejectedValueOnce(new Error('rate limited'))
+    mockBluesky.createPostAtMostOnce.mockRejectedValueOnce(new Error('rate limited'))
     const result = await postWeeklyItems(NOW)
-    expect(result).toEqual({ posted: 1, failed: ['newsletter week-52-2026: rate limited'] })
+    expect(result).toEqual({ posted: 1, failed: ['newsletter week-52-2026: rate limited'], unrecorded: [], skipped: null })
     expect(mockPrisma.blueskyWeeklyPost.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'failed', error: 'rate limited' } }))
+  })
+
+  it('counts a post whose record could not be written as posted but unrecorded, never as failed', async () => {
+    mockPrisma.blueskyWeeklyPost.update.mockRejectedValueOnce(new Error('connection lost'))
+    const result = await postWeeklyItems(NOW)
+
+    expect(result).toEqual({ posted: 2, failed: [], unrecorded: ['newsletter week-52-2026: at://x/post/1 (cid cid)'], skipped: null })
+    expect(mockPrisma.blueskyWeeklyPost.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'failed' }) }))
   })
 
   it('reads and posts nothing while Bluesky is not connected', async () => {
     mockBluesky.isBlueskyConfigured.mockReturnValueOnce(false)
-    expect(await postWeeklyItems(NOW)).toEqual({ posted: 0, failed: [] })
+    expect(await postWeeklyItems(NOW)).toEqual({ posted: 0, failed: [], unrecorded: [], skipped: 'Bluesky is not connected' })
     expect(mockPrisma.newsletter.findMany).not.toHaveBeenCalled()
+  })
+
+  it('reads and posts nothing while BLUESKY_AUTO_POST_ENABLED is off, the kill switch it shares with the story posts', async () => {
+    config.bluesky.autoPost.enabled = false
+    expect(await postWeeklyItems(NOW)).toEqual({ posted: 0, failed: [], unrecorded: [], skipped: 'BLUESKY_AUTO_POST_ENABLED is off' })
+    expect(mockPrisma.newsletter.findMany).not.toHaveBeenCalled()
+    expect(mockBluesky.createPostAtMostOnce).not.toHaveBeenCalled()
   })
 })
