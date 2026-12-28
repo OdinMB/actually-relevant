@@ -6,7 +6,7 @@
  *   rewrites send here (`lib/linkPreviewPaths.ts`).
  * - `previewPageHandler()`, which the story pages' own route (`/api/story-page`) shares.
  *
- * Each answer is the client's index.html with the page's tags in the head; for a path with no such
+ * Each answer is the client's app shell with the page's tags in the head; for a path with no such
  * page, a page that is not found or any failure, the shell unchanged with 200, so the SPA shows its
  * own page. Mounted before the shared rate limiter: behind the rewrites, every visitor may arrive
  * from the static site's proxy address, and a shared bucket would answer them 429.

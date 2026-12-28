@@ -1207,8 +1207,13 @@ export const config = {
    * section images (`/api/section-images`) use the image settings too.
    */
   storyPreview: {
-    /** The built client's index.html on the static site; the link-preview pages inject meta tags into it. */
-    shellUrl: `${siteUrl}/index.html`,
+    /**
+     * The built client's app shell on the static site, its index.html as built before the homepage is
+     * prerendered into it (an empty app root, no homepage head; client/vite.config.ts writes it); the
+     * link-preview pages inject their head tags into it. Until a client build has written it, the static
+     * site's catch-all answers this address with the prerendered homepage, which still works as a shell.
+     */
+    shellUrl: `${siteUrl}/index-shell.html`,
     /** How long the fetched shell is reused before it is revalidated (short: it names the build's hashed assets). */
     shellCacheSeconds: parseWholeNumber(process.env.STORY_PAGE_SHELL_CACHE_SECONDS, 60, 'STORY_PAGE_SHELL_CACHE_SECONDS', 0),
     shellFetchTimeoutMs: 5000,

@@ -1,4 +1,6 @@
+import { readFileSync } from 'fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { config } from '../config.js'
 import { clearPublicCaches } from '../lib/publicCaches.js'
 import { _resetLinkPreviewCaches, renderPreviewPage, type LinkPreview } from './linkPreview.js'
 
@@ -24,6 +26,16 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('the shell', () => {
+  it('is the file the client build writes as its unprerendered app shell, never the prerendered homepage', () => {
+    // The prerenderer writes the entry as built, before the homepage is rendered into it, as index<fallback>.html
+    const viteConfig = readFileSync(new URL('../../../client/vite.config.ts', import.meta.url), 'utf8')
+    const suffix = /\bfallback:\s*'([^']+)'/.exec(viteConfig)?.[1]
+    expect(suffix, 'client/vite.config.ts no longer writes the unprerendered shell (the prerender plugin\'s "fallback")').toBeDefined()
+    expect(new URL(config.storyPreview.shellUrl).pathname).toBe(`/index${suffix}.html`)
+  })
 })
 
 describe('renderPreviewPage', () => {

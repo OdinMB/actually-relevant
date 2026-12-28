@@ -60,6 +60,10 @@ export default defineConfig({
     react(),
     prerender({
       routes: routePaths,
+      // Also write the entry as built, before the homepage is rendered into it, as dist/index-shell.html: an
+      // empty app root and no homepage head. The backend serves it, with each page's own head tags, for the
+      // pages it proxies (stories, issues, transcripts, …; server config `storyPreview.shellUrl`).
+      fallback: '-shell',
       renderer: '@prerenderer/renderer-puppeteer',
       rendererOptions: {
         maxConcurrentRoutes: 1,

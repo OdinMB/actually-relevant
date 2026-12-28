@@ -1,9 +1,10 @@
 /**
  * Link previews for the site's pages that are not prerendered (.context/seo.md, "Link previews").
  * A crawler that runs no JavaScript would see only index.html's homepage tags there, so the static
- * site's rewrites send these pages to the backend, which answers with the built client's index.html
- * (the "shell", fetched from the static site and cached briefly) carrying the page's own title,
- * description, canonical, og:* and twitter:* tags in its head.
+ * site's rewrites send these pages to the backend, which answers with the built client's app shell
+ * (its index.html before any page is prerendered into it: an empty app root and no homepage head;
+ * fetched from the static site and cached briefly) carrying the page's own title, description,
+ * canonical, og:* and twitter:* tags in its head.
  *
  * This module is what every such page shares: the shell, the tags and the failure rule. What each
  * page's tags say is in `pagePreviews.ts` (and `storyPreview.ts` for stories). Anything that goes
@@ -103,7 +104,7 @@ async function fetchShell(previous: Shell | null): Promise<Shell> {
 }
 
 /**
- * The client's built index.html, fetched from the static site and reused for
+ * The client's app shell (`config.storyPreview.shellUrl`), fetched from the static site and reused for
  * `shellCacheSeconds`, then revalidated. If a fetch fails, the last good copy is served;
  * null only when the shell has never been fetched.
  */
@@ -186,9 +187,10 @@ function joinShell(parts: ShellParts, tags: string): string {
 // --- Pages ---
 
 // Each page's head tags (about 2 KB), or null for no such page; never the page itself. A whole page is
-// a copy of the shell, which carries the prerendered homepage (about 340 KB on the heap each): 200 of
+// a copy of the shell: while that was the prerendered homepage (about 340 KB on the heap each), 200 of
 // them, kept full by crawlers walking story pages, held some 66 MB and tipped the 04:00 crawl past the
-// heap cap on 2026-12-16 (.context/seo.md, "Link previews").
+// heap cap on 2026-12-16 (.context/seo.md, "Link previews"). The shell is the small unprerendered one
+// now, but the static site still answers with the homepage until a client build has written it.
 const pageCache = new BoundedCache<string | null>(config.storyPreview.pageCacheEntries, config.storyPreview.pageCacheSeconds * 1000)
 registerPublicCache('link-preview-pages', pageCache)
 
