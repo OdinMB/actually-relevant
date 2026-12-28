@@ -230,7 +230,7 @@ describe('NewsletterIssuePage', () => {
   })
 
   describe('the signup under the label', () => {
-    const topSignup = () => screen.getByRole('region', { name: 'Get this in your inbox every week' })
+    const topSignup = () => document.querySelector<HTMLElement>('section[aria-labelledby="issue-signup-heading"]')!
 
     it('sits after the AI label and before the issue text, outside the AI-written content', async () => {
       renderPage()
@@ -264,6 +264,34 @@ describe('NewsletterIssuePage', () => {
       answer({ token: 'form-token', editionChoice: true })
       await within(topSignup()).findByRole('group', { name: 'Which edition?' })
       expect(topSignup().querySelector('[data-edition-placeholder]')).toBeNull()
+    })
+
+    it("keeps the edition row's place when the editions are closed, so its height never depends on the answer", async () => {
+      mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token', editionChoice: false })
+      renderPage()
+      await screen.findByRole('heading', { level: 1 })
+      await waitFor(() => expect(within(topSignup()).getByRole('button', { name: 'Subscribe' })).toBeEnabled())
+      expect(topSignup().querySelector('[data-edition-placeholder]')).not.toBeNull()
+    })
+
+    it('leaves itself out while signups are paused', async () => {
+      mockApi.getSubscribeToken.mockRejectedValue(new ApiError(503, 'Newsletter signups are paused.', 'SIGNUPS_PAUSED'))
+      renderPage()
+      await screen.findByRole('heading', { level: 1 })
+      await waitFor(() => expect(topSignup()).toBeNull())
+    })
+
+    it.each([
+      ['a full issue, editions closed', 'full', false, 'Get this in your inbox every week'],
+      ['an Actually Uplifting issue, editions open', 'uplifting', true, 'Get this in your inbox every week'],
+      ['an Actually Uplifting issue, editions closed', 'uplifting', false, 'Get the newsletter in your inbox every week'],
+    ] as const)("promises the issue's own edition only where a signup gets it: %s", async (_, edition, editionChoice, heading) => {
+      mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, edition })
+      mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token', editionChoice })
+      renderPage()
+      await screen.findByRole('heading', { level: 1 })
+      await waitFor(() => expect(within(topSignup()).getByRole('button', { name: 'Subscribe' })).toBeEnabled())
+      expect(screen.getByRole('region', { name: heading })).toBe(topSignup())
     })
   })
 

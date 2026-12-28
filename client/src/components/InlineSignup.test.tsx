@@ -1,41 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import InlineSignup from './InlineSignup'
+import { ApiError } from '../lib/api'
+import { stubIntersectionObserver } from '../test/intersectionObserver'
 
 const mockApi = vi.hoisted(() => ({ getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
 }))
-
-/** A stand-in IntersectionObserver whose callback the test calls, as the browser would on scrolling. */
-function stubIntersectionObserver() {
-  const observers: { callback: IntersectionObserverCallback; options?: IntersectionObserverInit; disconnected: boolean }[] = []
-  class FakeObserver {
-    private entry: (typeof observers)[number]
-    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
-      this.entry = { callback, options, disconnected: false }
-      observers.push(this.entry)
-    }
-    observe() {}
-    unobserve() {}
-    disconnect() {
-      this.entry.disconnected = true
-    }
-    takeRecords() {
-      return []
-    }
-  }
-  vi.stubGlobal('IntersectionObserver', FakeObserver)
-  const scrollNear = (isIntersecting: boolean) =>
-    act(() => {
-      for (const observer of observers) {
-        observer.callback([{ isIntersecting } as IntersectionObserverEntry], observer as unknown as IntersectionObserver)
-      }
-    })
-  return { observers, scrollNear }
-}
 
 function renderBlock() {
   return render(
@@ -81,6 +56,30 @@ describe('InlineSignup', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled())
     expect(mockApi.getSubscribeToken).toHaveBeenCalledTimes(1)
     expect(observers[0]?.disconnected).toBe(true)
+  })
+
+  it('leaves itself out while signups are paused', async () => {
+    mockApi.getSubscribeToken.mockRejectedValue(new ApiError(503, 'Newsletter signups are paused.', 'SIGNUPS_PAUSED'))
+    const { container } = renderBlock()
+    await waitFor(() => expect(container).toBeEmptyDOMElement())
+  })
+
+  it("keeps the form's height whatever the token answers, the edition choice's place kept when it isn't offered", async () => {
+    mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token' })
+    const { container } = renderBlock()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled())
+    expect(container.querySelector('[data-edition-placeholder]')).not.toBeNull()
+  })
+
+  it('announces "Check your email" as a heading under its own', async () => {
+    mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
+    const user = userEvent.setup()
+    renderBlock()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled())
+    await user.type(screen.getByRole('textbox', { name: 'Email address' }), 'hello@example.com')
+    await user.click(screen.getByRole('button', { name: 'Subscribe' }))
+    const region = screen.getByRole('region', { name: 'One email a week' })
+    expect(await within(region).findByRole('heading', { level: 3, name: 'Check your email' })).toBeInTheDocument()
   })
 
   it('mounts the form at once where the browser has no IntersectionObserver', async () => {

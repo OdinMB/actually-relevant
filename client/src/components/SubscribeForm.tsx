@@ -35,7 +35,23 @@ interface SubscribeFormProps {
    * under them by name alone, its place kept while the form loads so the page under it never moves.
    */
   compact?: boolean
+  /**
+   * Keep the edition choice's place whenever it isn't offered, so the form's height never depends
+   * on the token's answer: a form inside a page's content. The compact form always keeps it.
+   */
+  reserveEditionRow?: boolean
+  /** The level of the paused and "Check your email" headings: h3 under a box's own h2. */
+  statusHeadingLevel?: 'h2' | 'h3'
+  /**
+   * Told what the first token's answer offers, each time that changes, so a box around the form can
+   * leave itself out while signups are paused or word itself for the editions. A signup refused as
+   * paused is not reported: the reader who pressed Subscribe sees the notice in place.
+   */
+  onOffer?: (offer: SignupOffer) => void
 }
+
+/** What the first token's answer says the form offers. */
+export type SignupOffer = 'checking' | 'paused' | 'unavailable' | 'one-edition' | 'editions'
 
 /**
  * Whether the API takes signups: it answers the token request with SIGNUPS_PAUSED when not.
@@ -77,16 +93,18 @@ function submitLabel(status: SubmitStatus, availability: Availability): string {
  * Where the form's parts sit. Full: one column, the button across it. Compact: a grid with the
  * button beside the email field (wide enough for "Subscribing...", so the field never changes width)
  * and the edition choice and any message across both columns under them; the edition choice still
- * comes before the button in the order a keyboard reaches them.
+ * comes before the button in the order a keyboard reaches them. `editionRow`: the height the edition
+ * choice takes (measured in the browser: 92px full, 48px compact), kept when it isn't offered.
  */
 const LAYOUTS = {
-  full: { form: 'space-y-4', email: '', input: 'px-4', edition: '', message: '', button: 'w-full' },
+  full: { form: 'space-y-4', email: '', input: 'px-4', edition: '', editionRow: 'h-[5.75rem]', message: '', button: 'w-full' },
   compact: {
     form: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-3',
     email: 'col-start-1 row-start-1',
     // A little less inset, so the placeholder shows whole beside the button on a phone
     input: 'px-3',
     edition: 'col-span-2 row-start-2',
+    editionRow: 'h-12',
     message: 'col-span-2',
     button: 'col-start-2 row-start-1 w-32',
   },
@@ -127,6 +145,9 @@ export default function SubscribeForm({
   onPastIssuesClick,
   edition: pageEdition,
   compact = false,
+  reserveEditionRow = false,
+  statusHeadingLevel: StatusHeading = 'h2',
+  onOffer,
 }: SubscribeFormProps) {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<SubmitStatus>('idle')
@@ -151,7 +172,12 @@ export default function SubscribeForm({
   const signupToken = useFormToken(signupTokenFetcher(setEditionChoice), { isFinal: isSignupsPaused })
   // The signup itself can be refused as paused too.
   const [pausedAtSubmit, setPausedAtSubmit] = useState(false)
-  const availability = pausedAtSubmit ? 'paused' : availabilityOf(signupToken)
+  const firstAnswer = availabilityOf(signupToken)
+  const availability = pausedAtSubmit ? 'paused' : firstAnswer
+  const offer: SignupOffer = firstAnswer === 'open' ? (editionChoice ? 'editions' : 'one-edition') : firstAnswer
+  useEffect(() => {
+    onOffer?.(offer)
+  }, [offer, onOffer])
   const unavailableReason: UnavailableReason = signupToken.status === 'failed' && isRateLimited(signupToken.error) ? 'rate-limited' : 'unreachable'
   // Turnstile loads only on submit, so visitors who never sign up never contact Cloudflare.
   const [turnstileFailed, setTurnstileFailed] = useState(false)
@@ -239,9 +265,9 @@ export default function SubscribeForm({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 id={`${idPrefix}-title`} className="text-xl font-bold text-neutral-900 mb-2">
+        <StatusHeading id={`${idPrefix}-title`} className="text-xl font-bold text-neutral-900 mb-2">
           Signups are paused
-        </h2>
+        </StatusHeading>
         <p className="text-neutral-600 text-sm mb-6">
           New newsletter registrations are temporarily disabled. We expect to have them back up again soon — thanks for your patience.
         </p>
@@ -265,9 +291,9 @@ export default function SubscribeForm({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 ref={successHeadingRef} tabIndex={-1} className="text-xl font-bold text-neutral-900 mb-2 focus:outline-none">
+        <StatusHeading ref={successHeadingRef} tabIndex={-1} className="text-xl font-bold text-neutral-900 mb-2 focus:outline-none">
           Check your email
-        </h2>
+        </StatusHeading>
         {/* The server answers alike when it sends nothing (an address already subscribed, or one sent a
             link recently), so these words must hold then too (.context/subscription.md, "Client Behavior"). */}
         <p className="text-neutral-600 text-sm mb-3">
@@ -324,9 +350,12 @@ export default function SubscribeForm({
           />
         </div>
 
-        {editionChoice && <NewsletterEditionChoice idPrefix={idPrefix} value={edition} onChange={setEdition} compact={compact} className={layout.edition} />}
-        {/* The compact form sits above the page's content: until the token says whether the choice is offered, keep its place */}
-        {compact && availability === 'checking' && <div data-edition-placeholder className={`${layout.edition} h-12`} aria-hidden="true" />}
+        {editionChoice ? (
+          <NewsletterEditionChoice idPrefix={idPrefix} value={edition} onChange={setEdition} compact={compact} className={layout.edition} />
+        ) : (
+          // Inside a page's content, the text under the form never moves for the token's answer
+          (compact || reserveEditionRow) && <div data-edition-placeholder className={`${layout.edition} ${layout.editionRow}`} aria-hidden="true" />
+        )}
 
         {/* Honeypot — hidden from humans */}
         <div aria-hidden="true" className="absolute -left-[9999px] -top-[9999px]">

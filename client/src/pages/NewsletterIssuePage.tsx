@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import Markdown, { type Components } from 'react-markdown'
@@ -23,7 +23,7 @@ import { getCategoryColor } from '../lib/category-colors'
 import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../lib/newsletter-issue'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
-import SubscribeForm from '../components/SubscribeForm'
+import SubscribeForm, { type SignupOffer } from '../components/SubscribeForm'
 import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
 import { BRAND } from '../config'
 
@@ -229,15 +229,21 @@ function GetByEmail({ edition }: { edition: NewsletterEdition }) {
 /**
  * Under the title and the AI label, before the issue's text: a short signup for readers who came to
  * this issue first (forwarded, from the archive or the feed), with the issue's own edition
- * preselected. Mounted at once, since it sits on the first screen.
+ * preselected. Mounted at once, since it sits on the first screen; one height whatever the token
+ * answers (the skeleton keeps its place), and left out while signups are paused. An Actually
+ * Uplifting issue promises "this" only while a signup can choose that edition; otherwise a signup
+ * gets the full newsletter, and the heading says only "the newsletter".
  */
 function IssueSignup({ edition }: { edition: NewsletterEdition }) {
+  const [offer, setOffer] = useState<SignupOffer>('checking')
+  if (offer === 'paused') return null
+  const heading = edition === 'full' || offer === 'editions' ? 'Get this in your inbox every week' : 'Get the newsletter in your inbox every week'
   return (
     <section aria-labelledby="issue-signup-heading" className="mx-auto mt-6 max-w-md rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-left">
       <h2 id="issue-signup-heading" className="mb-3 text-sm font-semibold text-neutral-900">
-        Get this in your inbox every week
+        {heading}
       </h2>
-      <SubscribeForm compact hideHeading idPrefix="issue-signup" edition={edition} />
+      <SubscribeForm compact hideHeading idPrefix="issue-signup" edition={edition} statusHeadingLevel="h3" onOffer={setOffer} />
     </section>
   )
 }

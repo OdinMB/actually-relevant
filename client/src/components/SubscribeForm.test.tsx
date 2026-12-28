@@ -522,6 +522,83 @@ describe('SubscribeForm', () => {
     })
   })
 
+  describe("inside a page's content", () => {
+    const reserved = (container: HTMLElement) => container.querySelector('[data-edition-placeholder]')
+
+    it.each([
+      ['the full form asked to', { reserveEditionRow: true }],
+      ['the compact form', { compact: true }],
+    ])("keeps the edition choice's place whenever it isn't offered: %s", async (_, props) => {
+      let deliver!: (value: { token: string; editionChoice?: boolean }) => void
+      mockGetToken.mockReturnValue(new Promise(resolve => (deliver = resolve)))
+      const { container, unmount } = render(<SubscribeForm idPrefix="test" {...props} />)
+      expect(reserved(container)).not.toBeNull()
+
+      await act(async () => deliver({ token: 'test-token' }))
+      expect(screen.getByRole('button', { name: /^subscribe$/i })).toBeEnabled()
+      expect(reserved(container)).not.toBeNull()
+      unmount()
+
+      mockGetToken.mockResolvedValue({ token: 'test-token', editionChoice: true })
+      const offered = render(<SubscribeForm idPrefix="test" {...props} />)
+      expect(await screen.findByRole('group', { name: 'Which edition?' })).toBeInTheDocument()
+      expect(reserved(offered.container)).toBeNull()
+    })
+
+    it("keeps no place in the dialog's and /newsletter's form", async () => {
+      const { container } = render(<SubscribeForm idPrefix="test" />)
+      expect(reserved(container)).toBeNull()
+      await waitFor(() => expect(screen.getByRole('button', { name: /subscribe/i })).toBeEnabled())
+      expect(reserved(container)).toBeNull()
+    })
+
+    it.each([
+      ['one edition', { token: 'test-token' }, 'one-edition'],
+      ['the editions', { token: 'test-token', editionChoice: true }, 'editions'],
+    ] as const)('reports what the token offers: %s', async (_, answer, offer) => {
+      mockGetToken.mockResolvedValue(answer)
+      const onOffer = vi.fn()
+      render(<SubscribeForm idPrefix="test" onOffer={onOffer} />)
+      expect(onOffer).toHaveBeenLastCalledWith('checking')
+      await waitFor(() => expect(onOffer).toHaveBeenLastCalledWith(offer))
+    })
+
+    it('reports paused when the token is refused as paused, but not when only the signup is', async () => {
+      mockGetToken.mockRejectedValue(pausedError())
+      const onOffer = vi.fn()
+      const { unmount } = render(<SubscribeForm idPrefix="test" onOffer={onOffer} />)
+      await waitFor(() => expect(onOffer).toHaveBeenLastCalledWith('paused'))
+      unmount()
+
+      mockGetToken.mockResolvedValue({ token: 'test-token' })
+      mockSubscribe.mockRejectedValue(pausedError())
+      const user = userEvent.setup()
+      const atSubmit = vi.fn()
+      render(<SubscribeForm idPrefix="test" onOffer={atSubmit} />)
+      await waitFor(() => expect(screen.getByRole('button', { name: /subscribe/i })).toBeEnabled())
+      await user.type(screen.getByPlaceholderText('you@example.com'), 'hello@example.com')
+      await user.click(screen.getByRole('button', { name: /subscribe/i }))
+      await waitFor(() => expect(screen.getByText(/signups are paused/i)).toBeInTheDocument())
+      expect(atSubmit).not.toHaveBeenCalledWith('paused')
+    })
+
+    it('words its notices as level-3 headings under the box’s own heading when asked', async () => {
+      mockGetToken.mockRejectedValue(pausedError())
+      const { unmount } = render(<SubscribeForm idPrefix="test" hideHeading statusHeadingLevel="h3" />)
+      expect(await screen.findByRole('heading', { level: 3, name: /signups are paused/i })).toBeInTheDocument()
+      unmount()
+
+      mockGetToken.mockResolvedValue({ token: 'test-token' })
+      mockSubscribe.mockResolvedValue({ success: true, message: 'ok' })
+      const user = userEvent.setup()
+      render(<SubscribeForm idPrefix="test" hideHeading statusHeadingLevel="h3" />)
+      await waitFor(() => expect(screen.getByRole('button', { name: /subscribe/i })).toBeEnabled())
+      await user.type(screen.getByPlaceholderText('you@example.com'), 'hello@example.com')
+      await user.click(screen.getByRole('button', { name: /subscribe/i }))
+      expect(await screen.findByRole('heading', { level: 3, name: 'Check your email' })).toHaveFocus()
+    })
+  })
+
   describe('when the form stays open a long time', () => {
     // The server drops a token older than 30 minutes or younger than 1.5 s and still answers
     // success, so no email would come (config.subscribe.formTokenMaxAgeMs, minFormFillMs).
