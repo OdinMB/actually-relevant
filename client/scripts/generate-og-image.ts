@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { BRAND } from '../src/config'
+import { SITE_PROFILE } from '../src/siteProfile'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const publicDir = path.join(__dirname, '..', 'public')
@@ -62,7 +63,7 @@ async function generateOgImage() {
       </style>
       <text x="${WIDTH / 2}" y="${taglineY}" text-anchor="middle" class="tagline">${claim}</text>
       <text x="${WIDTH / 2}" y="${subtitleY}" text-anchor="middle" class="subtitle">${claimSupport}</text>
-      <text x="${WIDTH / 2}" y="${urlY}" text-anchor="middle" class="url">actuallyrelevant.news</text>
+      <text x="${WIDTH / 2}" y="${urlY}" text-anchor="middle" class="url">${new URL(SITE_PROFILE.siteUrl).host}</text>
     </svg>
   `
 

@@ -19,7 +19,7 @@ The crawler enforces the machine-readable half of the source policy (`feed-manag
 
 **A reserved item** (`CrawlNotes.skipForOptOut()` in `crawler.ts`) is counted in `skipped`, logged at info, never fetched, stored or counted as a failure or as attempted, and looked at again on every crawl while it stays in the feed. The feed's error names the first reason and the count (see "Crawl Flow").
 
-**Crawler identity.** Every crawler request (article pages, RSS feeds, favicons, robots.txt, tdmrep.json) sends the one user agent `CRAWLER_USER_AGENT` from `server/src/lib/crawlerIdentity.ts`, `ActuallyRelevant/1.0 (news curation bot; +https://actuallyrelevant.news)`, whose product token `CRAWLER_PRODUCT_TOKEN` is what robots.txt groups are matched against.
+**Crawler identity.** Every crawler request (article pages, RSS feeds, favicons, robots.txt, tdmrep.json) sends the one user agent `CRAWLER_USER_AGENT` from `server/src/lib/crawlerIdentity.ts`, `<productToken>/1.0 (news curation bot; +<infoUrl>)` from the site profile's `crawler` block (`.context/site-profile.md`), here `ActuallyRelevant/1.0 (news curation bot; +https://actuallyrelevant.news)`. Its product token `CRAWLER_PRODUCT_TOKEN` is what robots.txt groups are matched against, so a fork that keeps this token is matched by rules publishers wrote for this site. The admin's feed-changeset instructions show the same string (`client/src/components/admin/feedChangesetInstructions.ts`).
 
 ## Extraction Chain
 

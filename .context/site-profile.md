@@ -1,0 +1,74 @@
+# Site Profile
+
+Who the site is, in one checked-in file: `shared/site-profile.json`. Name, claim, addresses, operator, crawler identity, support link, social links, podcast identity and topics live there and nowhere else in code, so a newsroom that forks the engine edits this file (plus the hand edits below) and gets its own site. With this repository's profile the site, emails, feeds, API and every LLM prompt are byte for byte what they were before the profile existed.
+
+## What the profile holds
+
+| Key | What reads it |
+|-----|---------------|
+| `name`, `titleTagline`, `claim`, `claimSupport` | Page titles and meta, `index.html`'s head, the footer, newsletter and confirmation emails, RSS and OpenAPI titles, link previews, the carousel PDF, push notices, every prompt that names the site (`research.ts`, `podcast*.ts`, `bluesky.ts`, `mastodon.ts`, `uplifting-select.ts`) and research's "our outlet" |
+| `upliftingEditionName` | The second edition everywhere (newsletter edition copy and slug prefix, podcast show, notices, OpenAPI) |
+| `siteUrl`, `apiUrl` | Defaults of `SITE_URL`/`CLIENT_URL` and `API_URL` (the env vars still win on the server); `config.siteDomain` is `siteUrl`'s host, never the env var's |
+| `operator` | Imprint and privacy contact (`ImprintPage`, `ObfuscatedAddress`, `ObfuscatedEmail`); `founderProfile: false` hides `ProfileCard` (this site's founder card with photo and links) |
+| `crawler.productToken`, `crawler.infoUrl` | The crawler's user agent and the robots.txt token it is matched by (`.context/content-extraction.md`, "Crawler identity"); the Simple Analytics server events' user agent |
+| `support` (or `null`) | Ko-fi button, banner, menu and footer links, the newsletter's donation block, the podcast's `podcast:funding` tag and show-note line, `/no-ads-no-tracking`'s "How We Stay Free". `null` leaves every one of them out |
+| `social.githubRepo` (required: AGPL source offer), `bluesky`, `mastodon`, `applePodcasts` (each may be `null`) | Footer, newsletter footer, `fediverse:creator`, listen options. A `null` link is left out wherever it shows |
+| `podcast` | Show titles, author, owner email, audio host, artwork, categories, feed GUIDs and listen links of both shows (`config.podcast`). **Never change a `feedGuid` once a feed is published**; a fork makes its own (UUIDv5, as the file's `$comment` says) |
+| `topics` | Slug, name and color (`amber`, `teal`, `red` or `indigo`) of each top-level topic, in display order: menu, homepage and `/issues` order, color strips (site and newsletter), category colors and patterns, prompts' issue order, the widget generator |
+
+The server validates the file at startup (`server/src/lib/siteProfile.ts`, zod, strict objects: a misspelled key, a trailing slash on a URL, an unknown color, a duplicate slug or no topics stops the server). The client imports it at build time (`client/src/siteProfile.ts`), so a change needs a new build. Server code reads it as `config.site`; client code through `config.ts` (`BRAND`, `SITE_NAME`, `SITE_URL`, the links) and `lib/seo.tsx`.
+
+`index.html` carries placeholders that `fillSiteHtml()` (`client/src/lib/siteHtml.ts`) fills at build time (`.context/seo.md`).
+
+## The identical-output guarantee
+
+With the default profile nothing a reader, subscriber, listener, crawler or model sees changes. Held by:
+
+- `server/src/prompts/siteProfile.test.ts`: snapshots of every prompt that reads the name, recorded on the code before the profile existed. A changed snapshot means a prompt changed; never update it to make a profile change pass.
+- The existing snapshots and exact-string tests: the newsletter HTML, `promptInputs`, the public API contract (`api:snapshot`), the AI label tests.
+- `client/src/lib/siteHtml.test.ts`: the filled `index.html`.
+- When the profile code was introduced (2026-12-28), the client was built before and after: all 234 prerendered pages and public files identical (HTML compared with asset hashes normalized) but `version.json`, which carries the build time; CSS byte-identical. Only JS chunks differ, as they now read the profile.
+
+## The leak tests
+
+A fork's worst residue is this site's brand left in places nobody looks. Two tests render with a fork's profile (`shared/fixtures/fork-site-profile.json`, "Civic Signal": no support link, no Bluesky, other topics) and fail on any "Actually Relevant", "Actually Uplifting", `odinmb`, Ko-fi, the operator's name or address:
+
+- `server/src/siteProfile.fork.test.ts`: user agents, config identity, confirmation email, newsletter HTML (both editions), edition copy, podcast feeds and show notes, RSS, OpenAPI, AI label copy, every prompt.
+- `client/src/siteProfile.fork.test.tsx`: shared copy and identity, topics and colors, the filled `index.html`, the footer, the imprint.
+
+A new place that names the site should read the profile and be added to one of these.
+
+## What a fork still edits by hand
+
+These stay outside the profile, because generating them would change this site's built output or they are content, not identity:
+
+- **`shared/routes.json`**: the `/issues/<slug>` pages (its order is the sitemap's, which differs from display order). `server/src/lib/siteProfile.test.ts` fails until they match the profile's topics.
+- **`render.yaml`**: service names, domains and the rewrites (topic pages, feeds, story previews); `server/src/blueprint.test.ts` fails until each prerendered page in `shared/routes.json` has its rewrite and each rewrite host is a listed domain.
+- **`client/public/`**, copied verbatim by Vite: `robots.txt` (sitemap line), `site.webmanifest` (name), `widget.js` (API and site address, header, "Powered by"). `client/src/siteProfile.test.ts` fails until they agree with the profile.
+- **Images and fonts**: logos (`client/public/images/logo-*`, the uplifting wordmark in `BrandLogo.tsx`), favicons and app icons, `og-image.png` (rerun `npm run images:og --prefix client`, which reads the profile's domain and claim), the Nexa font.
+- **Pages in this site's founder's own voice**: `/about`, `/stewardship`, `/compare`, `/news-fatigue`, `/no-ads-no-tracking` (body text), `/methodology`, `/thank-you`, and the `ProfileCard` photo and links (or `founderProfile: false`). Rewrite or remove them.
+- **Topic content**: the issues themselves are database rows (`server/prisma/seedDatabase.ts` seeds this site's; its texts are content) and `client/src/data/issues-content.ts`; their slugs must match the profile's.
+- **Analytics**: the Simple Analytics script in `index.html` is tied to this domain's account.
+- **Admin copy**: admin tab titles, job labels and some notice and job-note texts still say "Actually Relevant"/"Actually Uplifting"; only the fork's own editors see them.
+- **Env and services**: a fork's own `.env` (Plunk, OpenAI, Bunny, Bluesky and Mastodon tokens, `SITE_URL` etc.); `env.example` lists them.
+- **`.github/FUNDING.yml`**, the README, `.context/` and the ADR log.
+
+## Modifying
+
+- **Naming the site somewhere new:** read `config.site.name` (server) or `SITE_NAME`/`SEO.siteName` (client), never a literal. In a Helmet `<title>`, pass one template string.
+- **A new topic color:** add its palette in `client/src/lib/category-colors.ts` (full Tailwind class strings), its pattern in `category-patterns.tsx`, its hex in `server/src/lib/topicColors.ts` and its name to `TOPIC_COLOR_NAMES` (server) and `TopicColorName` (client). This changes the built CSS.
+- **A new optional link:** make it `null`-able in both schemas and leave the element out when it is `null`; add the fork case to the leak tests.
+
+## Key Files
+
+| File | Purpose |
+|------|---------|
+| `shared/site-profile.json` | The profile |
+| `shared/fixtures/fork-site-profile.json` | A fork's profile for the leak tests |
+| `server/src/lib/siteProfile.ts` | Schema, loader, `siteDomain()` |
+| `server/src/config.ts` | `config.site`, `siteDomain`, URL and podcast defaults |
+| `server/src/services/newsletterSiteParts.ts` | Newsletter color strip, support block, social links |
+| `client/src/siteProfile.ts` | Client import, `TOPIC_SLUGS`, `topicColorName()` |
+| `client/src/lib/siteHtml.ts` | `index.html` placeholders |
+| `server/src/prompts/siteProfile.test.ts` | Prompt pins |
+| `server/src/siteProfile.fork.test.ts`, `client/src/siteProfile.fork.test.tsx` | Leak tests |

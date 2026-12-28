@@ -10,9 +10,10 @@ import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { sitemapRoutes as routes, type RouteConfig } from '../src/routes.js'
 import { generateSitemapXml } from '../src/lib/sitemap.js'
+import { SITE_PROFILE } from '../src/siteProfile.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const BASE_URL = 'https://actuallyrelevant.news'
+const BASE_URL = SITE_PROFILE.siteUrl
 const API_URL = process.env.VITE_API_URL || 'http://localhost:3001'
 
 interface PaginatedResponse {

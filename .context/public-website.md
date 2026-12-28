@@ -289,7 +289,7 @@ The server takes an optional `storyId` and answers 400 "That story does not exis
 
 Issue-specific evaluation criteria, sources, and "make a difference" links are in `client/src/data/issues-content.ts`. This data is static and doesn't come from the API. To update, edit the file directly.
 
-Current issue slugs: `existential-threats`, `planet-climate`, `human-development`, `science-technology`
+The top-level topics, their names, order and colors come from the site profile's `topics` (`shared/site-profile.json`, `.context/site-profile.md`): the menu and footer's issue links (`ISSUE_LINKS`, `navLinks.ts`), the homepage and `/issues` order (`TOPIC_SLUGS`), the color strips, `getCategoryColor`/`getCategoryPattern` (palettes keyed by the profile's color name), the widget generator's issue list, and on the server the homepage, the prompts' issue order, the newsletter's color strip and the carousel and preview colors. Current slugs, in display order: `human-development`, `planet-climate`, `existential-threats`, `science-technology`. The issues themselves are database rows; the profile's slugs must match them.
 
 ## Design
 
