@@ -29,7 +29,7 @@ The operator's name, postal address and email are a person's home address on thi
 
 With the default profile nothing a reader, subscriber, listener, crawler or model sees changes. Held by:
 
-- `server/src/prompts/siteProfile.test.ts`: snapshots of every prompt that reads the name, recorded on the code before the profile existed. A changed snapshot means a prompt changed; never update it to make a profile change pass.
+- `server/src/prompts/siteProfile.test.ts`: snapshots of every prompt that reads the name, recorded on the code before the profile existed. A changed snapshot means a prompt changed; never update it to make a profile change pass. It and the other exact pins run only under this site's profile ("A fork's own test suite").
 - The existing snapshots and exact-string tests: the newsletter HTML, `promptInputs`, the public API contract (`api:snapshot`), the AI label tests.
 - `client/src/lib/siteHtml.test.ts`: the filled `index.html`, its head lines pinned as they were before the profile, `<html lang="en">` included.
 - `server/src/prompts/outputLanguage.test.ts`: no output-language block in any prompt with an English profile ("Language").
@@ -47,7 +47,15 @@ A new place that names the site should read the profile and be added to one of t
 
 ## A fork's own test suite
 
-The pins that hold this site's output identical fail under any other profile: measured on 2026-12-28 with a fork's profile and topics, 75 server and 127 client tests failed, nearly all on this site's name, addresses, topic names or colors (the prompt snapshots, page titles, feed titles, sitemap addresses). CI runs them and its `deploy` job waits for CI, so a fork updates those expectations once in its own repository (vitest's `-u` rewrites the snapshots) and keeps the leak tests, which pass under any profile. Here, never update a pin to make a profile change pass. `docs/run-your-own.md` tells the adopter.
+A fork's suite passes under its own profile with no test rewritten (measured on 2026-12-28 with the fork fixture, its topics and the hand edits below: every unit, DB and coverage run green). Before, 75 server and 127 client tests failed there on this site's name, addresses, topics or colors. Three kinds of test:
+
+- **Derived from the profile**, nearly all of them: a test reads the expected name, address, edition name, show title, crawler token or topic from `config.site`/`siteProfile` (server) or `SITE_NAME`/`SITE_URL`/`BRAND`/`SITE_PROFILE` (client), and fixtures take their topics from the profile's list (`exampleTopic(i)`, its first, second, last). Under this profile each expects exactly what it expected before.
+- **Pins of this site's output**, upstream only: `describe.runIf(isUpstreamProfile())`/`it.runIf(...)` on the prompt snapshots (`prompts/siteProfile.test.ts`, the social, uplifting-shortlist and podcast cases of `promptInputs.test.ts`), the newsletter's byte-for-byte snapshot and `siteHtml.test.ts`'s head lines. `isUpstreamProfile()` (`src/test/upstreamProfile.ts` in each package) is true when the profile's name and `siteUrl` are this site's (`UPSTREAM_IDENTITY`). Here they run, so a changed snapshot still means a prompt changed: never update one to make a profile change pass.
+- **Conditional on a field**: a check of something the profile may leave out runs only when it is there (the Ko-fi funding tag and the donation ask when `support` is set, the Apple badge when `applePodcasts` is, the homepage banner layout with four topics or more).
+
+The guard: `upstreamProfile.test.ts` in each package fails when the repository is this site's (`GITHUB_REPOSITORY` is `OdinMB/actually-relevant`, or without it the clone's `origin` is) while `isUpstreamProfile()` is false, so a profile edit here cannot switch the pins off unnoticed. A fork's CI and clone name its own repository; with neither (a tarball, no remote) the guard passes.
+
+A fork still needs at least three topics (the homepage and edition tests lay sections out from them) and the hand edits the tests check: `shared/routes.json`, `render.yaml` and the three `client/public/` files. The blueprint tests (`server/src/blueprint.test.ts`) keep comparing `render.yaml` with the profile's topics and addresses under any profile, because `render.yaml` is what Render deploys. The leak tests run under every profile. `docs/run-your-own.md` tells the adopter.
 
 ## Language
 
