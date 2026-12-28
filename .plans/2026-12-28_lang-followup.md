@@ -4,7 +4,6 @@ From the language work merged into `claude/project-thread-n5tsjs` on 2026-12-28 
 
 ## Open
 
-- Bluesky posts carry no `langs` field; set it from the site language.
 - Fixed English copy readers see in model-adjacent places: the research pass's fixed Update line, article version day labels, page-preview month labels.
 - Checks tuned on English: the copying check's capitals rule, number hints, the glossary's plural `-s` matching, eval scorers.
 - ElevenLabs `language_code: 'en'` and the podcast's spoken-length aim: make them follow the site language once a fork needs a non-English podcast.

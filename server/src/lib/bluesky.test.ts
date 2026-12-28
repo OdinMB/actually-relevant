@@ -133,6 +133,26 @@ describe('createPost', () => {
     expect(agent.post).toHaveBeenCalledTimes(2)
     expect(agent.post.mock.calls[0][0].embed.external).not.toHaveProperty('thumb')
   })
+
+  it("posts and replies without a language tag on this site, whose language is 'en'", async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+
+    await bsky.createPost('One Pub', linkCard, 'Pub', 'https://pub.example')
+    await bsky.createReply('A reply', { uri: 'at://p', cid: 'c' })
+
+    expect(agent.post.mock.calls[0][0]).not.toHaveProperty('langs')
+    expect(agent.post.mock.calls[1][0]).not.toHaveProperty('langs')
+  })
+})
+
+describe('postLangs', () => {
+  it("tags a post with the site's language unless it is plain 'en'", async () => {
+    const { postLangs } = await load()
+    expect(postLangs('en')).toEqual({})
+    expect(postLangs('es-CL')).toEqual({ langs: ['es-CL'] })
+    expect(postLangs('en-GB')).toEqual({ langs: ['en-GB'] })
+  })
 })
 
 describe('getPostMetrics', () => {
