@@ -234,6 +234,10 @@ export const NOTES: Readonly<Record<string, () => string>> = {
     `A week with fewer than ${config.podcast.minStories} uplifting stories gets no episode, only a notice. It can be enabled only once the show is switched on.`,
   publish_uplifting_podcast: () =>
     "Publishes this week's ready Actually Uplifting episode the way Publish Podcast does for the main show. It can be enabled only once the show is switched on.",
+  bluesky_weekly_post: () =>
+    `Posts each newsletter issue (both editions) and podcast episode published in the last ${count(config.bluesky.weeklyPost.lookbackDays, 'day')} to Bluesky, once, with its top headlines or its title, the AI label and a link to its page. ` +
+    'It writes no new text with AI and posts nothing to Mastodon. Older items are never posted, so switching it on does not post the archive. ' +
+    'A post that fails is not tried again. It can be enabled only once the Bluesky account is connected, and posts nothing while automatic Bluesky posting is switched off on the server.',
   poll_plunk_activity: () =>
     `Reads the spam complaints and permanent bounces of the last ${count(config.plunk.activityLookbackDays, 'day')} from Plunk and records each new one as a notice. ` +
     'It reads the whole window every run, so a missed run loses nothing. It does nothing while the Plunk key is not set.',

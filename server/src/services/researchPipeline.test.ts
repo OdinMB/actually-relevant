@@ -253,6 +253,33 @@ describe('researchStory', () => {
     expect(r.verdict).toEqual({ kind: 'keep' })
   })
 
+  it('never keeps a note the writer or a repair left itself in square brackets, in what it checks or what it keeps', async () => {
+    const noted = (): Draft => ({
+      ...twoParagraphs(),
+      story: [
+        { text: 'Pakistan added 22 GW of rooftop solar in two years. [No inline ids]', factIds: ['S0F1'] },
+        { text: 'The boom cut grid demand, Dawn reports. [Actually no IDs in prose—remove]', factIds: ['S1F2'] },
+      ],
+      summary: `${goodDraft().summary} [factIds omitted]`,
+    })
+    const checks: string[] = []
+    const { deps: d } = deps({
+      responders: baseResponders({
+        write: noted,
+        'fact-check': p => {
+          checks.push(p)
+          return checks.length === 1 ? judging('Story paragraph 2', { supported: false, problem: 'overstates' })(p) : allSupported(p)
+        },
+        rewrite: () => repair({ 'Story paragraph 2': { text: 'Grid demand fell as homes went solar. [No citations in reader text.]', factIds: ['S1F2'] } }),
+      }),
+    })
+    const r = await researchStory(story(), d)
+    expect(r.verdict).toEqual({ kind: 'keep' })
+    expect(r.draft?.story.map(p => p.text)).toEqual(['Pakistan added 22 GW of rooftop solar in two years.', 'Grid demand fell as homes went solar.'])
+    expect(r.draft?.summary).toBe(goodDraft().summary)
+    for (const p of checks) expect(p).not.toMatch(/\[(No|Actually|factIds)/)
+  })
+
   it("judges the article with the article's own copying rules", async () => {
     const checks: string[] = []
     const { deps: d } = deps({

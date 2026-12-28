@@ -244,6 +244,8 @@ export const config = {
    */
   links: {
     kofi: siteProfile.support?.url ?? '',
+    // This site's profile names the Bluesky account by its DID, which never changes, so the link survives a
+    // handle change (.context/bluesky.md, "Domain handle")
     blueskyProfile: siteProfile.social.bluesky ?? '',
     mastodonProfile: siteProfile.social.mastodon ?? '',
   },
@@ -1210,6 +1212,16 @@ export const config = {
     },
     postDelayMs: parseWholeNumber(process.env.BLUESKY_POST_DELAY_MS, 2000, 'BLUESKY_POST_DELAY_MS', 0),
     postModelTier: 'medium' as const,
+    /**
+     * The weekly posts of newsletter issues and podcast episodes (`bluesky_weekly_post`, .context/bluesky.md,
+     * "Weekly posts"): an item published longer ago than this is never posted, so switching the job on
+     * does not post the archive. Two days longer than the weekly interval, so an item published just
+     * before a run that was late, cut off or skipped is still caught by the next; the claim rows keep
+     * the overlap from posting anything twice.
+     */
+    weeklyPost: {
+      lookbackDays: 9,
+    },
   },
   mastodon: {
     instanceUrl: process.env.MASTODON_URL || '',
@@ -1249,8 +1261,13 @@ export const config = {
    * section images (`/api/section-images`) use the image settings too.
    */
   storyPreview: {
-    /** The built client's index.html on the static site; the link-preview pages inject meta tags into it. */
-    shellUrl: `${siteUrl}/index.html`,
+    /**
+     * The built client's app shell on the static site, its index.html as built before the homepage is
+     * prerendered into it (an empty app root, no homepage head; client/vite.config.ts writes it); the
+     * link-preview pages inject their head tags into it. Until a client build has written it, the static
+     * site's catch-all answers this address with the prerendered homepage, which still works as a shell.
+     */
+    shellUrl: `${siteUrl}/index-shell.html`,
     /** How long the fetched shell is reused before it is revalidated (short: it names the build's hashed assets). */
     shellCacheSeconds: parseWholeNumber(process.env.STORY_PAGE_SHELL_CACHE_SECONDS, 60, 'STORY_PAGE_SHELL_CACHE_SECONDS', 0),
     shellFetchTimeoutMs: 5000,
@@ -1265,6 +1282,23 @@ export const config = {
     imageCacheTtlSeconds: 6 * 60 * 60,
     /** In-memory cache of section images (about 75-100 KB each): the newsletter, the podcast and every topic, about a dozen today. */
     sectionImageCacheEntries: 30,
+  },
+  /**
+   * IndexNow (.context/seo.md, "IndexNow"): newly public story, issue and episode pages are submitted
+   * to Bing, Yandex and the other IndexNow engines as they are published. On by default only in
+   * production (NODE_ENV), so local and test runs never submit; INDEXNOW_ENABLED=false switches it off.
+   * The key is public by design: the engines fetch it from `client/public/<key>.txt`, which must
+   * hold the same value (indexNow.test.ts).
+   */
+  indexNow: {
+    enabled:
+      parseOneOf(process.env.INDEXNOW_ENABLED, process.env.NODE_ENV === 'production' ? 'true' : 'false', ['true', 'false'] as const, 'INDEXNOW_ENABLED') ===
+      'true',
+    endpoint: 'https://api.indexnow.org/indexnow',
+    key: 'c8f0d8e07dedf5f7d7fc91cd890e9bbf',
+    /** The protocol's limit per request. */
+    maxUrlsPerRequest: 10_000,
+    timeoutMs: 10_000,
   },
   /** Public newsletter archive (the issue list on `/newsletter`, `.context/newsletter-podcast.md`). */
   newsletterArchive: {

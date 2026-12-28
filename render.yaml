@@ -284,6 +284,9 @@ services:
         source: /thank-you
         destination: /thank-you/index.html
       - type: rewrite
+        source: /year/2026
+        destination: /year/2026/index.html
+      - type: rewrite
         source: /saved
         destination: /saved/index.html
       - type: rewrite

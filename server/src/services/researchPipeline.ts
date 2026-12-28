@@ -55,7 +55,7 @@ import {
   publishedFact,
   supportFound,
   unjudgedLabels,
-  withoutInlineIds,
+  withoutWriterNotes,
   type CitationProblem,
   type FallbackCategory,
   type GateVerdict,
@@ -677,7 +677,7 @@ async function deriveFields<D extends ArticleText>(draft: D, ctx: CheckContext, 
   const res = await ctx.call('derive', deriveSchema, buildDerivePrompt({ titleLabel: draft.titleLabel, paragraphs: rest.draft.story.map(p => p.text) }))
   if (res.outcome === 'skipped') return draft
   r.rewritten = true
-  const derived = withDerived(draft, withoutInlineIds(required(res, 'derive')), labels)
+  const derived = withDerived(draft, withoutWriterNotes(required(res, 'derive')), labels)
   return derived.rewritten.length > 0 && (await recheck(derived.draft, derived.rewritten, ctx, r)) ? derived.draft : draft
 }
 
@@ -705,7 +705,7 @@ async function rewriteLead<D extends ArticleText>(draft: D, ctx: CheckContext, r
   const res = await ctx.call('derive', leadSchema, prompt)
   if (res.outcome === 'skipped' || res.parsed === null) return draft
   r.rewritten = true
-  const answer = withoutInlineIds(res.parsed)
+  const answer = withoutWriterNotes(res.parsed)
   const text = answer.text.trim()
   const factIds = answer.factIds.filter(id => facts.some(f => f.id === id))
   if (text === '' || factIds.length === 0) return draft
@@ -735,7 +735,7 @@ export async function repairDraft<D extends ArticleText>(
     if (res.outcome === 'skipped') return current
     // Asked for once the call ran, whatever its answer: empty, unchanged or unparseable
     r.rewritten = true
-    const repaired = withRepairs(current, withoutInlineIds(required(res, 'rewrite')), targets)
+    const repaired = withRepairs(current, withoutWriterNotes(required(res, 'rewrite')), targets)
     if (repaired.rewritten.length === 0) break
     if (!(await recheck(repaired.draft, repaired.rewritten, ctx, r))) return current
     current = repaired.draft
@@ -751,7 +751,7 @@ export async function repairDraft<D extends ArticleText>(
  */
 async function writeChecked(input: WriteInput, facts: ReadonlyMap<string, PoolFact>, call: Call, r: StoryResearch): Promise<Draft> {
   const ctx: CheckContext = { facts, sources: r.sources, call }
-  const draft = withoutInlineIds(required(await call('write', writeSchema, buildWritePromptParts(input)), 'write'))
+  const draft = withoutWriterNotes(required(await call('write', writeSchema, buildWritePromptParts(input)), 'write'))
   r.draft = draft
   const first = await checkDraft(draft, ctx)
   if (first === 'skipped') throw new Stop('budget')

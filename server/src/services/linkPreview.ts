@@ -1,9 +1,10 @@
 /**
  * Link previews for the site's pages that are not prerendered (.context/seo.md, "Link previews").
  * A crawler that runs no JavaScript would see only index.html's homepage tags there, so the static
- * site's rewrites send these pages to the backend, which answers with the built client's index.html
- * (the "shell", fetched from the static site and cached briefly) carrying the page's own title,
- * description, canonical, og:* and twitter:* tags in its head.
+ * site's rewrites send these pages to the backend, which answers with the built client's app shell
+ * (its index.html before any page is prerendered into it: an empty app root and no homepage head;
+ * fetched from the static site and cached briefly) carrying the page's own title, description,
+ * canonical, og:* and twitter:* tags in its head.
  *
  * This module is what every such page shares: the shell, the tags and the failure rule. What each
  * page's tags say is in `pagePreviews.ts` (and `storyPreview.ts` for stories). Anything that goes
@@ -15,6 +16,7 @@ import { withRetry } from '../lib/retry.js'
 import { BoundedCache } from '../lib/boundedCache.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { escapeHtml } from '../lib/xml.js'
+import { cutAtWord } from '../lib/plainText.js'
 
 const log = createLogger('link-preview')
 
@@ -34,11 +36,10 @@ export interface LinkPreview {
   documentTitle: string
   /** og:title and twitter:title. */
   title: string
-  /** Plain text. Cut to 160 characters for `description`, to 200 for og:description and twitter:description. */
+  /** Plain text. Cut at a word to 160 characters for `description`, to 200 for og:description and twitter:description. */
   description: string
-  /** The page's address on the site: og:url, and the canonical link where the page sets one. */
+  /** The page's address on the site: og:url and the canonical link, as every page's head names itself. */
   url: string
-  canonical: boolean
   type: 'article' | 'website'
   image: PreviewImage
   /** article:author. Only story pages carry one. */
@@ -100,11 +101,27 @@ async function fetchShell(previous: Shell | null): Promise<Shell> {
   if (!res.ok) throw new ShellFetchError(res)
   const html = await res.text()
   if (!/<\/head>/i.test(html) || !/<div id="root"/.test(html)) throw new Error('shell is not the client index.html')
+  const problems = shellProblems(html)
+  // Once per shell, not on each revalidation: until a client build has written the file, the static site answers with the homepage
+  if (problems.length > 0 && previous?.html !== html) {
+    log.warn(
+      { url: config.storyPreview.shellUrl, problems },
+      'the fetched shell is not the empty app shell: link-preview pages carry its content until their script runs',
+    )
+  }
   return { html, parts: splitShell(html), etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified'), fetchedAt: Date.now() }
 }
 
+/** What makes a fetched shell more than the build's empty app shell (ADR-0091); served anyway, since it still boots the app. */
+function shellProblems(html: string): string[] {
+  return [
+    ...(/<div id="root"[^>]*>\s*<\/div>/.test(html) ? [] : ['its #root is not empty']),
+    ...(html.includes('api/homepage') ? ['it preloads /api/homepage'] : []),
+  ]
+}
+
 /**
- * The client's built index.html, fetched from the static site and reused for
+ * The client's app shell (`config.storyPreview.shellUrl`), fetched from the static site and reused for
  * `shellCacheSeconds`, then revalidated. If a fetch fails, the last good copy is served;
  * null only when the shell has never been fetched.
  */
@@ -137,12 +154,12 @@ export function buildHeadTags(preview: LinkPreview): string {
   const meta = (attr: 'name' | 'property', key: string, content: string) => `<meta data-rh="true" ${attr}="${key}" content="${escapeHtml(content)}" />`
   const tags = [
     `<title>${escapeHtml(preview.documentTitle)}</title>`,
-    meta('name', 'description', preview.description.slice(0, 160)),
-    ...(preview.canonical ? [`<link data-rh="true" rel="canonical" href="${escapeHtml(preview.url)}" />`] : []),
+    meta('name', 'description', cutAtWord(preview.description, 160)),
+    `<link data-rh="true" rel="canonical" href="${escapeHtml(preview.url)}" />`,
     meta('property', 'og:type', preview.type),
     meta('property', 'og:site_name', SITE_NAME),
     meta('property', 'og:title', preview.title),
-    meta('property', 'og:description', preview.description.slice(0, 200)),
+    meta('property', 'og:description', cutAtWord(preview.description, 200)),
     meta('property', 'og:url', preview.url),
     meta('property', 'og:image', image.url),
     ...(image.type ? [meta('property', 'og:image:type', image.type)] : []),
@@ -152,7 +169,7 @@ export function buildHeadTags(preview: LinkPreview): string {
     ...(preview.publishedTime ? [meta('property', 'article:published_time', preview.publishedTime)] : []),
     meta('name', 'twitter:card', 'summary_large_image'),
     meta('name', 'twitter:title', preview.title),
-    meta('name', 'twitter:description', preview.description.slice(0, 200)),
+    meta('name', 'twitter:description', cutAtWord(preview.description, 200)),
     meta('name', 'twitter:image', image.url),
   ]
   return tags.join('\n    ')
@@ -187,9 +204,10 @@ function joinShell(parts: ShellParts, tags: string): string {
 // --- Pages ---
 
 // Each page's head tags (about 2 KB), or null for no such page; never the page itself. A whole page is
-// a copy of the shell, which carries the prerendered homepage (about 340 KB on the heap each): 200 of
+// a copy of the shell: while that was the prerendered homepage (about 340 KB on the heap each), 200 of
 // them, kept full by crawlers walking story pages, held some 66 MB and tipped the 04:00 crawl past the
-// heap cap on 2026-12-16 (.context/seo.md, "Link previews").
+// heap cap on 2026-12-16 (.context/seo.md, "Link previews"). The shell is the small unprerendered one
+// now, but the static site still answers with the homepage until a client build has written it.
 const pageCache = new BoundedCache<string | null>(config.storyPreview.pageCacheEntries, config.storyPreview.pageCacheSeconds * 1000)
 registerPublicCache('link-preview-pages', pageCache)
 

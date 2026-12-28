@@ -2,6 +2,7 @@ import { useSubscribe } from './SubscribeProvider'
 import { BRAND, NEWSLETTER_PROMISE } from '../config'
 import { useUpliftingEdition } from '../contexts/PositivityContext'
 import { FOCUS_RING } from '../lib/control-classes'
+import type { SignupSource } from '../lib/signupEvents'
 
 function MailIcon({ className }: { className?: string }) {
   return (
@@ -22,13 +23,14 @@ function MailIcon({ className }: { className?: string }) {
 }
 
 /** The dark "Get the newsletter" button with the mail icon, opening the signup dialog: the home page's under the hero and the banner's. */
-export function NewsletterButton() {
+export function NewsletterButton({ source = 'home_button', describedBy }: { source?: SignupSource; describedBy?: string }) {
   const { openSubscribe } = useSubscribe()
 
   return (
     <button
       type="button"
-      onClick={() => openSubscribe()}
+      onClick={() => openSubscribe({ source })}
+      aria-describedby={describedBy}
       className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors ${FOCUS_RING} focus-visible:ring-offset-2`}
     >
       <MailIcon className="w-4 h-4" />
@@ -50,7 +52,7 @@ export default function NewsletterBanner() {
       <p className="text-lg text-neutral-600 leading-relaxed mb-4">
         {inEdition ? `${BRAND.upliftingEdition}, once a week.` : <>Don&rsquo;t miss what&rsquo;s actually relevant.</>}
       </p>
-      <NewsletterButton />
+      <NewsletterButton source="home_banner" />
       <p className="mt-3 text-sm text-neutral-600">{NEWSLETTER_PROMISE}</p>
     </div>
   )

@@ -881,6 +881,13 @@ export function buildFixtures(now, apiOrigin, product) {
   const newsletterPicks = (/** @type {number} */ week) =>
     ISSUE_SPECS.flatMap(spec => stories.filter(story => storyTopLevel(story) === spec.slug).slice(week, week + 2))
 
+  /**
+   * The issue's headlines as the API ranks them (topHeadlines, server/src/services/newsletterInbox.ts):
+   * most relevant first, ties in the issue's order.
+   */
+  const rankedHeadlines = (/** @type {number} */ week) =>
+    [...newsletterPicks(week)].sort((a, b) => (b.relevance ?? -1) - (a.relevance ?? -1)).map(story => String(story.title))
+
   /** @type {PublicNewsletterIssue[]} */
   const newsletters = [0, 1, 2].map(week => {
     // Laid out as buildContent() in server/src/services/newsletter.ts writes them (after
@@ -901,17 +908,21 @@ export function buildFixtures(now, apiOrigin, product) {
       return `# ${spec.name}\n\n${own.map(storyBlock).join('\n\n')}`
     }).filter(Boolean)
     const number = 3 - week
+    // Shaped like a real issue title ("Week 42, 2026")
+    const title = `Fixture week ${number}, 2026`
     return {
       slug: `fixture-issue-${number}`,
-      // Shaped like a real issue title ("Week 42, 2026")
-      title: `Fixture week ${number}, 2026`,
+      title,
       // Only the full edition: Actually Uplifting's issues go out once its segments are set
       edition: /** @type {const} */ ('full'),
       publishedAt: hoursAgo(30 + week * 24 * 7),
+      // leadLine() in server/src/services/newsletterInbox.ts: a title that is not "Week N, YYYY" leads
+      // whole; every fixture story has a page, and its headline fits
+      leadLine: `${title}: ${rankedHeadlines(week)[0]}`,
       aiLabel: { lead: copy.NEWSLETTER_TOP_LABEL.lead, text: copy.NEWSLETTER_TOP_LABEL.text },
       content: `${sections.join('\n\n---\n\n')}\n`,
       stories: picked.map(newsletterStory),
-      aiGenerated: { fields: ['content', 'stories'], digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA },
+      aiGenerated: { fields: ['content', 'stories', 'leadLine'], digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA },
     }
   })
 
@@ -922,12 +933,7 @@ export function buildFixtures(now, apiOrigin, product) {
     edition: issue.edition,
     publishedAt: issue.publishedAt,
     storyCount: issue.stories.length,
-    // Ranked as the API ranks them (topHeadlines, server/src/services/newsletterInbox.ts): most
-    // relevant first, ties in the issue's order
-    topHeadlines: [...newsletterPicks(week)]
-      .sort((a, b) => (b.relevance ?? -1) - (a.relevance ?? -1))
-      .slice(0, 3)
-      .map(story => String(story.title)),
+    topHeadlines: rankedHeadlines(week).slice(0, 3),
   }))
 
   const episodeStory = (/** @type {FixtureStory} */ story) => ({

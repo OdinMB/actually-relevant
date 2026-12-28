@@ -8,6 +8,9 @@ import { PRERENDER_FLAG } from './src/lib/prerenderFlag'
 import { escapeHtml, fillSiteHtml, withoutAnalyticsScript } from './src/lib/siteHtml'
 import { siteProfilePlugin } from './src/lib/siteProfileModule'
 import { SITE_PROFILE } from './src/siteProfile'
+import { prerenderWarning } from './src/lib/prerenderChecks'
+import { finishPrerenderedPage } from './src/lib/prerenderOutput'
+import { buildOutputCheck } from './src/lib/buildOutputCheck'
 import path from 'path'
 
 // Plugin to inject preconnect for cross-origin API and brand copy
@@ -68,6 +71,11 @@ export default defineConfig({
     react(),
     prerender({
       routes: routePaths,
+      // Also write the entry as built, before the homepage is rendered into it, as dist/index-shell.html: an
+      // empty app root and no homepage head. The backend serves it, with each page's own head tags, for the
+      // pages it proxies (stories, issues, transcripts, …; server config `storyPreview.shellUrl`). A rename
+      // fails vite.config.test.ts and server/src/services/linkPreview.test.ts until both follow.
+      fallback: '-shell',
       renderer: '@prerenderer/renderer-puppeteer',
       rendererOptions: {
         maxConcurrentRoutes: 1,
@@ -80,20 +88,18 @@ export default defineConfig({
         },
       },
       postProcess(renderedRoute) {
-        if (!renderedRoute.html.startsWith('<!DOCTYPE')) {
-          renderedRoute.html = '<!DOCTYPE html>' + renderedRoute.html
-        }
-
-        // Preload homepage API data to avoid JS→API chain
         const apiUrl = process.env.VITE_API_URL
-        if (renderedRoute.route === '/' && apiUrl) {
-          const preloadTag = `<link rel="preload" href="${apiUrl}/api/homepage" as="fetch" crossorigin />`
-          renderedRoute.html = renderedRoute.html.replace('</head>', preloadTag + '\n</head>')
-        }
+        renderedRoute.html = finishPrerenderedPage(renderedRoute.route, renderedRoute.html, apiUrl)
+
+        // Only a build against the API is meant to bake stories (a CI build bakes skeletons)
+        const warning = apiUrl ? prerenderWarning(renderedRoute.route, renderedRoute.html) : null
+        if (warning) console.warn(`\n[prerender] warning: ${warning}\n`)
 
         return renderedRoute
       },
     }),
+    // Once the files are written: the app shell is there with an empty root, the homepage's file names no canonical
+    buildOutputCheck(process.env.VITE_API_URL),
   ],
   server: {
     proxy: {

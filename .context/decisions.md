@@ -41,7 +41,7 @@ its file, `.context/decisions/NNNN-<short-slug>.md`; and add its line at the bot
 - [ADR-0037 · Hash feedback IP addresses with HMAC-SHA256 under a dedicated secret, and refuse feedback without it](decisions/0037-feedback-ip-hmac.md)
 - [ADR-0038 · Declare custom domains, plan and subdomain policy in render.yaml exactly as Render exports them](decisions/0038-mirror-render-service-settings.md)
 - [ADR-0039 · Delete unkept stories after a year, counting them into an append-only summary table in the same statement](decisions/0039-monthly-story-retention.md) — superseded by ADR-0042
-- [ADR-0040 · Serve story pages through the backend, which injects each story's preview tags into the client's own index.html](decisions/0040-story-pages-through-backend.md)
+- [ADR-0040 · Serve story pages through the backend, which injects each story's preview tags into the client's own index.html](decisions/0040-story-pages-through-backend.md) — amended 2026-12-28 by ADR-0091: the backend injects into the build's app shell, `index-shell.html`, not the prerendered homepage
 - [ADR-0041 · Make a newsletter issue public on the website exactly while its admin status is published](decisions/0041-newsletter-published-means-public.md)
 - [ADR-0042 · Delete unkept stories after 6 months, and repair the clusters the deletion touches](decisions/0042-six-month-story-retention.md)
 - [ADR-0043 · Re-rank related stories with a small model on the public request path, cached 72 hours in memory and over HTTP, one call per slug at a time](decisions/0043-related-stories-rerank-on-request-path.md)
@@ -92,3 +92,4 @@ its file, `.context/decisions/NNNN-<short-slug>.md`; and add its line at the bot
 - [ADR-0088 · The glossary is fully automatic, and its job's enabled flag is its one switch for writing and for readers](decisions/0088-automatic-glossary.md)
 - [ADR-0089 · Push owner notices through ntfy.sh, configured per kind in the admin](decisions/0089-ntfy-push-per-kind.md) — amended 2026-12-09 by ADR-0090: a push says only its kind's catalog template, levels by priority with every kind on, the cap exempts priority 3 and above, routine kinds in one weekly digest, good news as early pings and milestones, the Supporter account with an unreserved topic
 - [ADR-0090 · Owner push says only catalog templates, levels by priority, routine kinds in one weekly digest, good news as early pings and milestones](decisions/0090-ntfy-push-templates-bundle-good-news.md) — accepted 2026-12-09 by the owner, who chose a weekly digest over the skill's daily bundle
+- [ADR-0091 · Link-preview pages are served in the build's app shell, index-shell.html, not the prerendered homepage](decisions/0091-app-shell-not-homepage-prerender.md) — amends ADR-0040; an AI decision, not yet reviewed by a person

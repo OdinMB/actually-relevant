@@ -13,7 +13,7 @@ import { registerPublicCache } from '../lib/publicCaches.js'
 import { SITE_LANGUAGE } from '../lib/siteLanguage.js'
 import { prepareRepresentation, type Representation } from '../lib/httpRepresentation.js'
 import { escapeXml } from '../lib/xml.js'
-import { episodeDescriptionHtml, episodeDescriptionText, podcastShowInfo, type PodcastCategory, type PublishedEpisode } from './podcastShow.js'
+import { episodeDescriptionHtml, episodeDescriptionText, episodePageUrl, podcastShowInfo, type PodcastCategory, type PublishedEpisode } from './podcastShow.js'
 
 const NAMESPACES = [
   'xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"',
@@ -46,7 +46,7 @@ function itemXml(episode: PublishedEpisode, artworkUrl: string): string {
     el('description', episodeDescriptionText(episode)),
     el('content:encoded', episodeDescriptionHtml(episode)),
     // The episode's own page (Apple asks for one per episode), not the show page the channel links.
-    el('link', `${config.siteUrl}/podcast/${encodeURIComponent(episode.id)}/transcript`),
+    el('link', episodePageUrl(episode.id)),
     `<guid isPermaLink="false">${escapeXml(episode.id)}</guid>`,
     el('pubDate', episode.publishedAt.toUTCString()),
     `<enclosure url="${escapeXml(episode.audioUrl)}" length="${episode.audioBytes}" type="audio/mpeg"/>`,

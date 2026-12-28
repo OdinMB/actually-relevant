@@ -39,7 +39,7 @@
     }
   },
   "topics": [
-    { "slug": "housing", "name": "Housing", "color": "teal" },
+    { "slug": "housing", "name": "Housing", "color": "teal", "hashtags": ["Housing"] },
     { "slug": "local-politics", "name": "Local Politics", "color": "red" },
     { "slug": "schools", "name": "Schools", "color": "amber" }
   ]

@@ -6,6 +6,7 @@ import { sectionOgImage } from '../lib/api'
 import { getCategoryColor } from '../lib/category-colors'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { loadStateOf } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { buildBreadcrumbSchema, buildOverviewSchema } from '../lib/structured-data'
 import { usePublicOverview } from '../hooks/usePublicOverviews'
 import StructuredData from '../components/StructuredData'
@@ -14,6 +15,8 @@ import AiBadge from '../components/ai/AiBadge'
 import AiText from '../components/ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { useFeedback } from '../components/FeedbackProvider'
+import InlineSignup from '../components/InlineSignup'
+import { FOLLOW_PITCH } from '../config'
 import { SourcesList } from '../components/research/SourcesList'
 import { OverviewStands } from '../components/overview/OverviewStands'
 import { OverviewTimeline } from '../components/overview/OverviewTimeline'
@@ -34,11 +37,11 @@ function OverviewHead({ overview }: { overview: PublicOverview }) {
     <>
       <Helmet>
         <title>{title}</title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <link rel="alternate" type="application/rss+xml" title={`${overview.title}: RSS feed`} href={ongoingFeedUrl(overview.slug)} />
         <meta property="og:title" content={title} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={url} />
         {CommonOgTags(sectionOgImage('ongoing'))}
@@ -86,8 +89,8 @@ function OverviewLabel() {
  * An ongoing story's page, `/ongoing/:slug` (`.context/public-website.md`, "Ongoing stories"): the
  * header (where it stands in time, the area, the AI title, the count and last change, the AI
  * label), "Where this stands" and "What's being done" while the API serves them (never while their
- * gate is closed), the timeline with its stories' summaries, the sources the stands cite, and
- * "Report an error". Not prerendered; a 404 while overviews are
+ * gate is closed), the timeline with its stories' summaries, the sources the stands cite,
+ * "Report an error", and the newsletter signup. Not prerendered; a 404 while overviews are
  * switched off, or for one that is not public, shows "not found" with its `noindex`.
  */
 export default function OverviewPage() {
@@ -161,6 +164,8 @@ export default function OverviewPage() {
             Report an error
           </button>
         </p>
+
+        <InlineSignup heading={FOLLOW_PITCH} idPrefix="ongoing-signup" source="ongoing_inline" className="mt-10" />
 
         <div className="mt-10 border-t border-neutral-200 pt-6">
           <Link to="/ongoing" className={BACK_LINK}>

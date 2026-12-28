@@ -81,7 +81,15 @@ const siteProfileSchema = commented({
     }),
   }),
   topics: z
-    .array(commented({ slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an issue slug'), name: text, color: z.enum(TOPIC_COLOR_NAMES) }))
+    .array(
+      commented({
+        slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'an issue slug'),
+        name: text,
+        color: z.enum(TOPIC_COLOR_NAMES),
+        // The hashtags, without the `#`, a story's Bluesky post on this topic carries (services/socialHashtags.ts); none when left out
+        hashtags: z.array(z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/, 'a hashtag without its #: a letter, then letters and digits')).optional(),
+      }),
+    )
     .min(1)
     .refine(topics => new Set(topics.map(t => t.slug)).size === topics.length, 'a topic slug is listed twice'),
 })

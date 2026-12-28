@@ -112,13 +112,15 @@ describe('PodcastTranscriptPage', () => {
     expect(metaContent('meta[property="og:image:type"]')).toBe('image/png')
   })
 
-  it('cuts the labeled description, not the summary alone, to the description limits', async () => {
+  it('cuts the labeled description, not the summary alone, to the description limits at a word', async () => {
     const summary = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
     mockApi.podcastEpisode.mockResolvedValue({ ...EPISODE, summary })
     renderPage()
     const description = `AI: ${summary}`
-    await waitFor(() => expect(metaContent('meta[name="description"]')).toBe(description.slice(0, 160)))
-    expect(metaContent('meta[property="og:description"]')).toBe(description.slice(0, 200))
+    // The whole words that fit before the limit's last character, then the ellipsis
+    const atWord = (max: number) => `${description.slice(0, description.lastIndexOf(' ', max - 1))}…`
+    await waitFor(() => expect(metaContent('meta[name="description"]')).toBe(atWord(160)))
+    expect(metaContent('meta[property="og:description"]')).toBe(atWord(200))
   })
 
   it('marks the title, behind its "AI" badge, and the transcript as AI-written, by their API fields', async () => {
@@ -180,6 +182,7 @@ describe('PodcastTranscriptPage', () => {
 
     fireEvent.click(subscribe)
     expect(openSubscribe).toHaveBeenCalledTimes(1)
+    expect(openSubscribe).toHaveBeenCalledWith({ source: 'podcast' })
   })
 
   it('says the episode was not found when it is not published', async () => {

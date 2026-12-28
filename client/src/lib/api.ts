@@ -46,10 +46,11 @@ export interface OgImage {
 /**
  * The card image of every newsletter issue, podcast transcript page or ongoing story, and of
  * `/newsletter`, `/podcast` and `/ongoing` (1200x630 PNG, the logo and the section's name, the
- * podcast's and the ongoing story's with the website's "AI" badge, served by the API). The server's
- * link-preview pages name the same (server/src/services/sectionPreview.ts).
+ * podcast's and the ongoing story's with the website's "AI" badge, served by the API).
+ * `newsletter-issue` is the newsletter's with the badge, for an issue titled by its lead story's AI
+ * headline. The server's link-preview pages name the same (server/src/services/sectionPreview.ts).
  */
-export function sectionOgImage(section: 'newsletter' | 'podcast' | 'ongoing' | 'glossary'): OgImage {
+export function sectionOgImage(section: 'newsletter' | 'newsletter-issue' | 'podcast' | 'ongoing' | 'glossary'): OgImage {
   return { image: `${API_BASE}/section-images/${section}.png`, imageType: 'image/png' }
 }
 
@@ -134,6 +135,18 @@ export interface PublicIssue {
   parent?: { id: string; name: string; slug: string } | null
 }
 
+/** `GET /api/stories`'s query (`publicStoryQuerySchema` on the server); the date bounds are ISO date-times with a zone. */
+export interface StoryListParams {
+  page?: number
+  pageSize?: number
+  issueSlug?: string
+  search?: string
+  emotionTags?: string
+  publishedSince?: string
+  publishedBefore?: string
+  minRelevance?: number
+}
+
 export interface HomepageData {
   issues: PublicIssue[]
   storiesByIssue: Record<string, { uplifting: PublicStory[]; calm: PublicStory[]; negative: PublicStory[] }>
@@ -145,8 +158,7 @@ export const publicApi = {
   homepage: () => request<HomepageData>('/homepage'),
 
   stories: {
-    list: (params?: { page?: number; pageSize?: number; issueSlug?: string; search?: string; emotionTags?: string }) =>
-      request<PaginatedResponse<PublicStory>>(`/stories${toQueryString((params || {}) as Record<string, unknown>)}`),
+    list: (params?: StoryListParams) => request<PaginatedResponse<PublicStory>>(`/stories${toQueryString((params || {}) as Record<string, unknown>)}`),
     get: (slug: string) => request<PublicStoryDetail>(`/stories/${slug}`),
     related: (slug: string, limit = 4) => request<PublicStory[]>(`/stories/${slug}/related?limit=${limit}`),
     cluster: (slug: string) => request<{ sources: { feedTitle: string; sourceUrl: string }[] }>(`/stories/${slug}/cluster`),

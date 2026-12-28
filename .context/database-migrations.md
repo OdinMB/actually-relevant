@@ -60,7 +60,7 @@ DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_syn
   BLUESKY_AUTO_POST_ENABLED=false BLUESKY_SERVICE_URL=http://localhost:9 BLUESKY_HANDLE=none.invalid BLUESKY_APP_PASSWORD=none \
   MASTODON_AUTO_POST_ENABLED=false MASTODON_URL=http://localhost:9 MASTODON_TOKEN=none \
   ELEVENLABS_API_KEY=none BUNNY_STORAGE_ZONE=none BUNNY_STORAGE_PASSWORD=none TAVILY_API_KEY=none WEBHOOK_URL=http://localhost:9 \
-  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none SIMPLE_ANALYTICS_EVENTS_ENABLED=false TURNSTILE_SECRET_KEY=none \
+  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none SIMPLE_ANALYTICS_EVENTS_ENABLED=false INDEXNOW_ENABLED=false TURNSTILE_SECRET_KEY=none \
   npm run dev --prefix server
 ```
 

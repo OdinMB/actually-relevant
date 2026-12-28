@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest'
 import rawIndexHtml from '../../index.html?raw'
 import { SITE_PROFILE } from '../siteProfile'
 import { fillSiteHtml } from './siteHtml'
+import { buildArticleSchema, buildOrganizationSchema, buildPodcastEpisodeSchema, inLanguage, toJsonLd } from './structured-data'
+import { storyOgImageUrl } from './api'
+import { BLUESKY_PROFILE_URL, GITHUB_REPO_URL, MASTODON_PROFILE_URL } from '../config'
+import { makeStory } from '../test/stories'
 
 /** index.html as the build fills it from the site profile. */
 const indexHtml = fillSiteHtml(rawIndexHtml, SITE_PROFILE)
 const SITE = SITE_PROFILE.siteUrl
-import { buildArticleSchema, buildPodcastEpisodeSchema, inLanguage, toJsonLd } from './structured-data'
-import { makeStory } from '../test/stories'
 
 describe('inLanguage', () => {
   it("names a language other than this site's English, and adds nothing for it, as the schemas had before the profile had a language", () => {
@@ -17,7 +19,17 @@ describe('inLanguage', () => {
   })
 })
 
+describe('buildOrganizationSchema', () => {
+  it("names the project's Bluesky, Mastodon and GitHub profiles as the same organization, leaving out a link the profile has none of", () => {
+    expect(buildOrganizationSchema().sameAs).toEqual([BLUESKY_PROFILE_URL, MASTODON_PROFILE_URL, GITHUB_REPO_URL].filter(url => url !== null))
+  })
+})
+
 describe('buildArticleSchema', () => {
+  it("uses the story's own preview image, the one its og:image names", () => {
+    expect(buildArticleSchema(makeStory({ slug: 'rivers-come-back' })).image).toBe(storyOgImageUrl('rivers-come-back'))
+  })
+
   it('points machines to the page that explains the AI process, and keeps the Organization author', () => {
     const schema = buildArticleSchema(makeStory())
     expect(schema.publishingPrinciples).toBe(`${SITE}/methodology`)

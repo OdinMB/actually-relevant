@@ -354,6 +354,7 @@ describe('PodcastPage', () => {
 
     fireEvent.click(subscribe)
     expect(openSubscribe).toHaveBeenCalledTimes(1)
+    expect(openSubscribe).toHaveBeenCalledWith({ source: 'podcast' })
   })
 
   describe('arriving through a link to the Subscribe section', () => {

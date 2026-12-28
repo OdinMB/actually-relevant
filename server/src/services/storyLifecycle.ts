@@ -27,6 +27,7 @@ import { saveEmbeddingTx } from '../lib/vectors.js'
 import { BadRequestError, NotFoundError } from '../utils/errors.js'
 import { ensureEmbeddings } from './embedding.js'
 import { forgetRelatedStories } from './relatedStories.js'
+import { announcePublishedStories } from './indexNow.js'
 import { generateUniqueSlugs, withSlugLock } from './storySlugs.js'
 
 const log = createLogger('story-lifecycle')
@@ -257,6 +258,8 @@ export async function transition(ids: string[], move: Move, actor: Actor, fence?
   const result = move.to === published ? await publishIds(unique, from, actor) : await moveIds(unique, move, from, actor, fence?.where ?? {})
 
   if (actor === 'editor' && move.to !== published) forgetRelatedStories(result.moved)
+  // Search engines hear of the new pages at once; never awaited, never fails the publish
+  if (move.to === published) void announcePublishedStories(result.moved)
   log.info(
     {
       move: describeMove(move),

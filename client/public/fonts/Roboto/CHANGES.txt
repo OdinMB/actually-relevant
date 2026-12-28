@@ -1,0 +1,5 @@
+Roboto-Regular.woff2 and Roboto-Bold.woff2 are Roboto-Regular.ttf and Roboto-Bold.ttf
+in WOFF2 packaging, made on 2026-12-28 with fontTools (`fonttools ttLib.woff2 compress`,
+Brotli), with no subsetting and no change to any glyph or metric: decompressed, every
+table but `head` (where WOFF2 sets one flag) has the TTF's checksum. The TTF files are
+unchanged. Licence: LICENSE.txt (Apache License 2.0).

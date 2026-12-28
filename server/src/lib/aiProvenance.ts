@@ -165,7 +165,7 @@ export const AI_GENERATED_PODCAST_DETAIL_FIELDS = [...AI_GENERATED_PODCAST_FIELD
 /**
  * Fields of a public newsletter issue (`GET /api/newsletters/:slug`) with AI-generated content: the
  * issue text (AI-selected stories, headlines and summaries; an AI intro in issues generated before
- * 2026-10-26) and its stories' AI headlines
- * and labels. openapi.test.ts checks each is described as AI-generated.
+ * 2026-10-26), its stories' AI headlines and labels, and its lead line (the title with the lead
+ * story's AI headline). openapi.test.ts checks each is described as AI-generated.
  */
-export const AI_GENERATED_NEWSLETTER_FIELDS = ['content', 'stories'] as const
+export const AI_GENERATED_NEWSLETTER_FIELDS = ['content', 'stories', 'leadLine'] as const

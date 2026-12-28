@@ -23,6 +23,7 @@ import { passSwitchRefusal, REPLACED_JOBS, RESEARCH_PASS_JOB } from '../services
 import { LINK_OVERVIEWS_JOB, overviewSwitchRefusal } from '../services/overviewQueue.js'
 import { PUBLISH_NEWSLETTER_JOB, PUBLISH_UPLIFTING_NEWSLETTER_JOB, newsletterSendProblem, upliftingEditionProblem } from './publishNewsletter.js'
 import { config } from '../config.js'
+import { isBlueskyConfigured } from '../lib/bluesky.js'
 
 /** Actually Uplifting's podcast jobs run only for an open show with a complete podcast configuration. */
 const upliftingPodcastProblem = () => upliftingShowProblem() ?? podcastConfigProblem()
@@ -45,6 +46,9 @@ export const ENABLE_CHECKS: Readonly<Record<string, () => string | null>> = {
   [RESEARCH_PASS_JOB]: () => passSwitchRefusal(),
   // Until its own evals meet their bars (the owner opens the gate); it needs no setting and waits for no other job
   [LINK_OVERVIEWS_JOB]: () => overviewSwitchRefusal(),
+  // Every run would post nothing without the account
+  bluesky_weekly_post: () =>
+    isBlueskyConfigured() ? null : 'the weekly posts need the Bluesky account: set BLUESKY_HANDLE and BLUESKY_APP_PASSWORD (.context/bluesky.md)',
 }
 
 /** Why the job may not be enabled now, or null when nothing stands in the way. */

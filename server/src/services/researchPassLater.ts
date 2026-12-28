@@ -23,7 +23,7 @@ import {
   evidenceFor,
   judgedProblems,
   numberHints,
-  withoutInlineIds,
+  withoutWriterNotes,
   type CitationProblem,
   type DraftItem,
   type PoolFact as CitableFact,
@@ -235,7 +235,7 @@ export async function updateArticle(input: UpdateInput, deps: UpdateDeps): Promi
       return done('technical')
     }
     state.rewritten = true
-    const merged = withRepairs(article, withoutInlineIds(res.parsed), targets)
+    const merged = withRepairs(article, withoutWriterNotes(res.parsed), targets)
     let current = article
     if (merged.rewritten.length > 0) {
       if (!(await recheck(merged.draft, merged.rewritten, ctx, state))) return done('budget')

@@ -14,6 +14,8 @@ export interface SiteTopic {
   slug: string
   name: string
   color: TopicColorName
+  /** The hashtags of the topic's Bluesky posts; only the server reads them. */
+  hashtags?: string[]
 }
 
 interface Person {

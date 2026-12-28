@@ -122,6 +122,7 @@ describe('interrupted runs', () => {
         'generate_podcast',
         'publish_podcast',
         'social_auto_post',
+        'bluesky_weekly_post',
         'send_queued_confirmations',
         'poll_plunk_activity',
         'cleanup_old_stories',

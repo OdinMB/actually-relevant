@@ -1,5 +1,6 @@
 import type { PublicOverview, PublicOverviewEntry, PublicPodcastEpisode, PublicStory, PublicStoryUpdate } from '@shared/types'
-import type { PublicIssue } from './api'
+import { storyOgImageUrl, type PublicIssue } from './api'
+import { BLUESKY_PROFILE_URL, GITHUB_REPO_URL, MASTODON_PROFILE_URL } from '../config'
 import { markdownToPlainText } from './plainText'
 import { podcastTranscriptPath, PODCAST_SHOWS } from './podcast'
 import { SEO } from './seo'
@@ -66,7 +67,8 @@ export function buildArticleSchema(story: PublicStory, updates?: readonly Pick<P
     // The page that explains that AI writes and selects the story text
     publishingPrinciples: `${SEO.siteUrl}/methodology`,
     mainEntityOfPage: `${SEO.siteUrl}/stories/${story.slug}`,
-    image: SEO.ogImage,
+    // The story's own preview image, the page's og:image
+    image: storyOgImageUrl(story.slug),
     articleSection: issueName,
   }
 }
@@ -94,7 +96,8 @@ export function buildOrganizationSchema() {
     name: SEO.siteName,
     url: SEO.siteUrl,
     logo: LOGO_URL,
-    sameAs: [],
+    // The project's own profiles, so search engines tie them to the site; a link the profile leaves out is left out
+    sameAs: [BLUESKY_PROFILE_URL, MASTODON_PROFILE_URL, GITHUB_REPO_URL].filter((url): url is string => url !== null),
   }
 }
 
@@ -172,6 +175,40 @@ export function buildOverviewSchema(
         position: i + 1,
         name: entry.title,
         url: `${SEO.siteUrl}/stories/${encodeURIComponent(entry.slug)}`,
+      })),
+    },
+  }
+}
+
+/**
+ * The year in review (`/year/<year>`): a collection of the year's highest-rated stories, each once, in
+ * the order the page shows them. Stories without a page (no slug) are left out.
+ */
+export function buildYearReviewSchema(
+  review: { year: number; name: string; description: string },
+  stories: Pick<PublicStory, 'slug' | 'title' | 'sourceTitle'>[],
+) {
+  const listed = stories.filter((story): story is typeof story & { slug: string } => !!story.slug)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    ...SITE_IN_LANGUAGE,
+    name: review.name,
+    description: review.description.slice(0, 200),
+    url: `${SEO.siteUrl}/year/${review.year}`,
+    temporalCoverage: String(review.year),
+    isPartOf: { '@type': 'WebSite', name: SEO.siteName, url: SEO.siteUrl },
+    publisher,
+    // The page that explains that AI rates and selects the stories and writes their text
+    publishingPrinciples: `${SEO.siteUrl}/methodology`,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: listed.length,
+      itemListElement: listed.map((story, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: story.title || story.sourceTitle,
+        url: `${SEO.siteUrl}/stories/${encodeURIComponent(story.slug)}`,
       })),
     },
   }

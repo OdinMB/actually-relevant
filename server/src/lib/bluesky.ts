@@ -1,17 +1,18 @@
 import { AppBskyEmbedExternal, AppBskyFeedDefs, AtpAgent, RichText, type AppBskyFeedGetAuthorFeed, type BlobRef } from '@atproto/api'
 import { config } from '../config.js'
 import { createLogger } from './logger.js'
-import { withRetry } from './retry.js'
+import { isConnectionNotEstablished, withRetry } from './retry.js'
 import { SITE_LANGUAGE } from './siteLanguage.js'
 
 const log = createLogger('bluesky')
 
 /**
  * A post's `langs`: the site's language (`.context/site-profile.md`, "Language"), since the posts are
- * written in it. Left out for plain "en", so this site's posts stay as they were.
+ * written in it ("en" on this site). Every post and reply carries it: Bluesky's language feeds and
+ * filters read `langs`, not the text.
  */
-export function postLangs(tag: string): { langs?: string[] } {
-  return tag === 'en' ? {} : { langs: [tag] }
+export function postLangs(tag: string): { langs: string[] } {
+  return { langs: [tag] }
 }
 
 let agent: AtpAgent | null = null
@@ -48,27 +49,39 @@ function resetSession(): void {
   sessionActive = false
 }
 
+/** Run `fn` with the session, logging in again and running it once more on a 401, which Bluesky answers before doing anything. */
+async function withSession<T>(fn: (agent: AtpAgent) => Promise<T>): Promise<T> {
+  const a = await getAgent()
+  try {
+    return await fn(a)
+  } catch (err: unknown) {
+    const e = err as { status?: unknown; response?: { status?: unknown } } | null
+    const status = e?.status ?? e?.response?.status
+    if (status === 401) {
+      log.warn('Bluesky session expired, re-authenticating')
+      resetSession()
+      const refreshed = await getAgent()
+      return await fn(refreshed)
+    }
+    throw err
+  }
+}
+
+const RETRY = { retries: 2, baseDelayMs: 2000 }
+
 /** Retry wrapper that re-authenticates on 401. */
 async function withSessionRetry<T>(fn: (agent: AtpAgent) => Promise<T>): Promise<T> {
-  return withRetry(
-    async () => {
-      const a = await getAgent()
-      try {
-        return await fn(a)
-      } catch (err: unknown) {
-        const e = err as { status?: unknown; response?: { status?: unknown } } | null
-        const status = e?.status ?? e?.response?.status
-        if (status === 401) {
-          log.warn('Bluesky session expired, re-authenticating')
-          resetSession()
-          const refreshed = await getAgent()
-          return await fn(refreshed)
-        }
-        throw err
-      }
-    },
-    { retries: 2, baseDelayMs: 2000 },
-  )
+  return withRetry(() => withSession(fn), RETRY)
+}
+
+/**
+ * True when a failed post certainly made nothing: Bluesky refused it as rate-limited (429), or no
+ * connection was made, on the error or the fetch failure it wraps. A timeout, a reset or a 5xx may
+ * come after Bluesky accepted the post.
+ */
+function postCertainlyNotMade(err: unknown): boolean {
+  if ((err as { status?: unknown } | null)?.status === 429) return true
+  return isConnectionNotEstablished(err) || isConnectionNotEstablished((err as { cause?: unknown } | null)?.cause)
 }
 
 // ---------------------------------------------------------------------------
@@ -87,98 +100,122 @@ export interface CreatePostResult {
   cid: string
 }
 
+/** A closing line of hashtags only ("\n#Climate #Science"), which the publisher's name is never looked for in. */
+const CLOSING_HASHTAG_LINE = /\n#[^\s#]+(?: #[^\s#]+)*\s*$/u
+
 /**
- * Create a Bluesky post with rich text and an external link card embed.
+ * Where the publisher's name to link starts: its last mention above a closing hashtag line, which is
+ * the metadata line's "found on <name>" in a story post, never a hashtag spelling the same word
+ * (a feed named "Science" beside "#Science"). -1 when it is not there.
+ */
+function publisherNameStart(text: string, name: string): number {
+  return text.replace(CLOSING_HASHTAG_LINE, '').lastIndexOf(name)
+}
+
+/**
+ * Create a Bluesky post with rich text and an external link card embed. Retried on any transient
+ * error, so it can post twice when a timeout follows an accepted post: a caller that must post at
+ * most once uses `createPostAtMostOnce`.
  *
  * @param fullText - Complete post text (title + blurb + footer, pre-assembled)
  * @param linkCard - External embed (Actually Relevant story page)
  * @param publisherName - Publisher display name to link in the footer
  * @param publisherUrl - Original article URL for the publisher link
  */
-export async function createPost(fullText: string, linkCard: LinkCardMeta, publisherName: string, publisherUrl: string): Promise<CreatePostResult> {
-  return withSessionRetry(async a => {
-    // Parse rich text to detect facets
-    const rt = new RichText({ text: fullText })
-    await rt.detectFacets(a)
+export async function createPost(fullText: string, linkCard: LinkCardMeta, publisherName?: string, publisherUrl?: string): Promise<CreatePostResult> {
+  return withSessionRetry(a => postWithCard(a, fullText, linkCard, publisherName, publisherUrl))
+}
 
-    // Add publisher name link facet (last occurrence in text)
-    const pubStart = fullText.lastIndexOf(publisherName)
-    if (pubStart >= 0) {
-      const encoder = new TextEncoder()
-      const byteStart = encoder.encode(fullText.substring(0, pubStart)).length
-      const byteEnd = byteStart + encoder.encode(publisherName).length
-      const existingFacet = rt.facets?.find(f => f.index.byteStart === byteStart && f.index.byteEnd === byteEnd)
-      if (!existingFacet) {
-        if (!rt.facets) {
-          rt.facets = []
-        }
-        rt.facets.push({
-          index: { byteStart, byteEnd },
-          features: [{ $type: 'app.bsky.richtext.facet#link', uri: publisherUrl }],
-        })
+/**
+ * Create a post with a link card and no publisher link (a weekly post), tried again only when the
+ * failure shows it certainly made nothing (`postCertainlyNotMade`), so it never goes out twice.
+ */
+export async function createPostAtMostOnce(fullText: string, linkCard: LinkCardMeta): Promise<CreatePostResult> {
+  return withRetry(() => withSession(a => postWithCard(a, fullText, linkCard)), { ...RETRY, retryOn: postCertainlyNotMade })
+}
+
+async function postWithCard(a: AtpAgent, fullText: string, linkCard: LinkCardMeta, publisherName?: string, publisherUrl?: string): Promise<CreatePostResult> {
+  // Parse rich text to detect facets
+  const rt = new RichText({ text: fullText })
+  await rt.detectFacets(a)
+
+  // Add publisher name link facet
+  const pubStart = publisherName && publisherUrl ? publisherNameStart(fullText, publisherName) : -1
+  if (publisherName && publisherUrl && pubStart >= 0) {
+    const encoder = new TextEncoder()
+    const byteStart = encoder.encode(fullText.substring(0, pubStart)).length
+    const byteEnd = byteStart + encoder.encode(publisherName).length
+    const existingFacet = rt.facets?.find(f => f.index.byteStart === byteStart && f.index.byteEnd === byteEnd)
+    if (!existingFacet) {
+      if (!rt.facets) {
+        rt.facets = []
       }
+      rt.facets.push({
+        index: { byteStart, byteEnd },
+        features: [{ $type: 'app.bsky.richtext.facet#link', uri: publisherUrl }],
+      })
     }
+  }
 
-    // Build external embed (link card)
-    let thumb: BlobRef | undefined
-    if (linkCard.thumbUrl) {
-      try {
-        const MAX_OG_IMAGE_BYTES = 1_000_000 // Bluesky max blob size
-        const imgResponse = await fetch(linkCard.thumbUrl, { signal: AbortSignal.timeout(10_000) })
-        if (imgResponse.ok) {
-          // Read body in chunks to avoid buffering huge responses
-          const reader = imgResponse.body?.getReader()
-          if (reader) {
-            const chunks: Uint8Array[] = []
-            let totalBytes = 0
-            let oversized = false
-            while (true) {
-              const { done, value } = await reader.read()
-              if (done) break
-              totalBytes += value.byteLength
-              if (totalBytes > MAX_OG_IMAGE_BYTES) {
-                await reader.cancel()
-                oversized = true
-                break
-              }
-              chunks.push(value)
+  // Build external embed (link card)
+  let thumb: BlobRef | undefined
+  if (linkCard.thumbUrl) {
+    try {
+      const MAX_OG_IMAGE_BYTES = 1_000_000 // Bluesky max blob size
+      const imgResponse = await fetch(linkCard.thumbUrl, { signal: AbortSignal.timeout(10_000) })
+      if (imgResponse.ok) {
+        // Read body in chunks to avoid buffering huge responses
+        const reader = imgResponse.body?.getReader()
+        if (reader) {
+          const chunks: Uint8Array[] = []
+          let totalBytes = 0
+          let oversized = false
+          while (true) {
+            const { done, value } = await reader.read()
+            if (done) break
+            totalBytes += value.byteLength
+            if (totalBytes > MAX_OG_IMAGE_BYTES) {
+              await reader.cancel()
+              oversized = true
+              break
             }
-            if (oversized) {
-              log.warn({ url: linkCard.thumbUrl }, 'og:image too large, skipping thumbnail')
-            } else if (totalBytes > 0) {
-              const buffer = Buffer.concat(chunks)
-              const contentType = imgResponse.headers.get('content-type') || 'image/jpeg'
-              const uploadResult = await a.uploadBlob(buffer, { encoding: contentType })
-              thumb = uploadResult.data.blob
-            }
+            chunks.push(value)
+          }
+          if (oversized) {
+            log.warn({ url: linkCard.thumbUrl }, 'og:image too large, skipping thumbnail')
+          } else if (totalBytes > 0) {
+            const buffer = Buffer.concat(chunks)
+            const contentType = imgResponse.headers.get('content-type') || 'image/jpeg'
+            const uploadResult = await a.uploadBlob(buffer, { encoding: contentType })
+            thumb = uploadResult.data.blob
           }
         }
-      } catch (err) {
-        log.warn({ err, url: linkCard.thumbUrl }, 'failed to fetch og:image for link card')
       }
+    } catch (err) {
+      log.warn({ err, url: linkCard.thumbUrl }, 'failed to fetch og:image for link card')
     }
+  }
 
-    const external: AppBskyEmbedExternal.External = {
-      uri: linkCard.uri,
-      title: linkCard.title,
-      description: linkCard.description,
-      ...(thumb ? { thumb } : {}),
-    }
+  const external: AppBskyEmbedExternal.External = {
+    uri: linkCard.uri,
+    title: linkCard.title,
+    description: linkCard.description,
+    ...(thumb ? { thumb } : {}),
+  }
 
-    log.info({ textLength: fullText.length, linkCard: linkCard.uri }, 'creating Bluesky post')
+  log.info({ textLength: fullText.length, linkCard: linkCard.uri }, 'creating Bluesky post')
 
-    const result = await a.post({
-      text: rt.text,
-      facets: rt.facets,
-      embed: { $type: 'app.bsky.embed.external', external },
-      ...postLangs(SITE_LANGUAGE),
-      createdAt: new Date().toISOString(),
-    })
-
-    log.info({ uri: result.uri, cid: result.cid }, 'Bluesky post created')
-
-    return { uri: result.uri, cid: result.cid }
+  const result = await a.post({
+    text: rt.text,
+    facets: rt.facets,
+    ...postLangs(SITE_LANGUAGE),
+    embed: { $type: 'app.bsky.embed.external', external },
+    createdAt: new Date().toISOString(),
   })
+
+  log.info({ uri: result.uri, cid: result.cid }, 'Bluesky post created')
+
+  return { uri: result.uri, cid: result.cid }
 }
 
 /** A plain-text reply under `parent`, its links made clickable; `parent` is the thread's root too (our post). */
@@ -189,8 +226,8 @@ export async function createReply(text: string, parent: { uri: string; cid: stri
     const result = await a.post({
       text: rt.text,
       facets: rt.facets,
-      reply: { root: parent, parent },
       ...postLangs(SITE_LANGUAGE),
+      reply: { root: parent, parent },
       createdAt: new Date().toISOString(),
     })
     return { uri: result.uri, cid: result.cid }

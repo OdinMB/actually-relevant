@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import Markdown, { type Components } from 'react-markdown'
-import type { PublicNewsletterIssue } from '@shared/types'
+import type { NewsletterEdition, PublicNewsletterIssue } from '@shared/types'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { formatEpisodeDate } from '../lib/podcast'
@@ -16,14 +16,16 @@ import LoadFailure from '../components/LoadFailure'
 import NewsletterEditionTag from '../components/NewsletterEditionTag'
 import PersonNoteBlock from '../components/PersonNoteBlock'
 import { loadStateOf } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { useNewsletterIssue } from '../hooks/useNewsletterArchive'
 import { usePublicIssues } from '../hooks/usePublicIssues'
 import { NEWSLETTER_FEED_URL, sectionOgImage, type PublicIssue } from '../lib/api'
 import { getCategoryColor } from '../lib/category-colors'
 import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../lib/newsletter-issue'
-import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
+import { FOCUS_RING } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
-import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
+import PassItOn from '../components/PassItOn'
+import SubscribeForm, { type SignupOffer } from '../components/SubscribeForm'
 import { BRAND, SITE_NAME } from '../config'
 import { TOPIC_SLUGS } from '../siteProfile'
 
@@ -174,29 +176,31 @@ function issueUrl(slug: string): string {
 
 /**
  * The issue's head tags. The backend writes the same for crawlers that run no JavaScript
- * (server/src/services/pagePreviews.ts); change both together. Except: the backend's card title is
- * the email's subject line, with the lead story's AI headline, and its image then carries the "AI"
- * badge (`newsletter-issue.png`); the public JSON has no ratings to pick the lead by, so this head
- * keeps the page's title, which carries no AI text, and the plain newsletter image.
+ * (server/src/services/pagePreviews.ts, `newsletterIssueCard()`); change both together. With a lead
+ * line (the email's subject line, the week and the lead story's AI headline), the page title and the
+ * card title carry it and the card image carries the "AI" badge (`newsletter-issue.png`), the label
+ * that travels with the card (the owner's decision, 2026-11-05); without one, the page's own title,
+ * which carries no AI text, and the plain newsletter image.
  */
 function IssueHead({ issue }: { issue: PublicNewsletterIssue }) {
   const url = issueUrl(issue.slug)
   // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
-  const title = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - ${SITE_NAME} Newsletter`
+  const pageTitle = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - ${SITE_NAME} Newsletter`
+  const title = issue.leadLine ? `${issue.leadLine} - ${SITE_NAME} Newsletter` : pageTitle
   const description = `${issue.title} of the ${SITE_NAME} weekly newsletter: the stories that matter to humanity this week, to read on the web.`
   return (
     <>
       <Helmet>
         <title>{title}</title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <link rel="alternate" type="application/rss+xml" title={`${SITE_NAME} newsletter`} href={NEWSLETTER_FEED_URL} />
-        <meta property="og:title" content={title} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:title" content={issue.leadLine ?? pageTitle} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={url} />
         <meta property="article:published_time" content={issue.publishedAt} />
-        {CommonOgTags(sectionOgImage('newsletter'))}
+        {CommonOgTags(sectionOgImage(issue.leadLine ? 'newsletter-issue' : 'newsletter'))}
       </Helmet>
       <StructuredData
         data={buildBreadcrumbSchema([{ name: 'Home', url: SEO.siteUrl }, { name: 'Newsletter', url: `${SEO.siteUrl}/newsletter` }, { name: issue.title }])}
@@ -213,38 +217,38 @@ function BackToArchive() {
   )
 }
 
-/** Opens the site's signup dialog in place, so a reader subscribes without leaving the issue. */
-function GetByEmail() {
+/**
+ * Opens the site's signup dialog in place, so a reader subscribes without leaving the issue, with
+ * the issue's edition preselected (an Actually Uplifting issue offers that edition, wherever the dial is).
+ */
+function GetByEmail({ edition }: { edition: NewsletterEdition }) {
   const { openSubscribe } = useSubscribe()
   return (
-    <button type="button" onClick={() => openSubscribe()} className={LINK_CLASS}>
+    <button type="button" onClick={() => openSubscribe({ source: 'newsletter_issue', edition })} className={LINK_CLASS}>
       Get the newsletter by email
     </button>
   )
 }
 
-const COPY_ISSUE_LINK = { copied: 'Copied', failed: 'Could not copy. Please copy the address from your browser.', copiedVisibleMs: 2000 }
-
 /**
- * The first line of the card's footer: an ask to pass the issue on, with a button inside the sentence
- * that copies the issue's canonical address, and a status region beside it that is always on the page,
- * so the result is announced. The same address for every reader, with nothing added to it.
+ * Under the title and the AI label, before the issue's text: a short signup for readers who came to
+ * this issue first (forwarded, from the archive or the feed), with the issue's own edition
+ * preselected. Mounted at once, since it sits on the first screen; one height whatever the token
+ * answers (the skeleton keeps its place), and left out while signups are paused. An Actually
+ * Uplifting issue promises "this" only while a signup can choose that edition; otherwise a signup
+ * gets the full newsletter, and the heading says only "the newsletter".
  */
-function PassItOn({ url }: { url: string }) {
-  const { message, copy } = useCopyWithStatus(COPY_ISSUE_LINK)
+function IssueSignup({ edition }: { edition: NewsletterEdition }) {
+  const [offer, setOffer] = useState<SignupOffer>('checking')
+  if (offer === 'paused') return null
+  const heading = edition === 'full' || offer === 'editions' ? 'Get this in your inbox every week' : 'Get the newsletter in your inbox every week'
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <p className="text-neutral-600">
-        Know someone who&apos;d like this issue?{' '}
-        <button type="button" onClick={() => void copy(url)} className={`inline-flex min-h-6 items-center ${TEXT_LINK}`}>
-          Copy link
-        </button>{' '}
-        and send it to them.
-      </p>
-      <span role="status" className="font-medium text-neutral-800">
-        {message}
-      </span>
-    </div>
+    <section aria-labelledby="issue-signup-heading" className="mx-auto mt-6 max-w-md rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-left">
+      <h2 id="issue-signup-heading" className="mb-3 text-sm font-semibold text-neutral-900">
+        {heading}
+      </h2>
+      <SubscribeForm compact hideHeading idPrefix="issue-signup" source="issue_top" edition={edition} statusHeadingLevel="h3" onOffer={setOffer} />
+    </section>
   )
 }
 
@@ -303,6 +307,7 @@ export default function NewsletterIssuePage() {
               {/* The badge is the sentence's subject and its only "AI": "[AI] selected the stories …" */}
               <AiBadge accessibleName={issue.aiLabel.lead} className="align-middle" /> {issue.aiLabel.text}
             </p>
+            <IssueSignup edition={issue.edition} />
           </div>
 
           {/* A person's one-off note, as in the email: after the AI label, outside the AI-generated content */}
@@ -317,12 +322,12 @@ export default function NewsletterIssuePage() {
           </AiText>
 
           <footer className="border-t border-neutral-200 bg-neutral-50 px-5 py-6 sm:px-10">
-            <PassItOn url={issueUrl(issue.slug)} />
+            <PassItOn url={issueUrl(issue.slug)} subject="this issue" />
             <div className="mt-4 flex flex-wrap justify-between gap-4">
               <BackToArchive />
-              <GetByEmail />
+              <GetByEmail edition={issue.edition} />
             </div>
-            <PodcastCrossLink className="mt-4" />
+            <PodcastCrossLink className="mt-4" withListenLinks />
           </footer>
         </article>
       </div>

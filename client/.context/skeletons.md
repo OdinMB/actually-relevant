@@ -34,6 +34,7 @@ All skeletons are in `client/src/components/skeletons/`:
 | `ApiReferenceSkeleton` | DevelopersPage, while the lazy Scalar reference chunk loads |
 | `NewsletterArchiveSkeleton` | NewsletterPage's past-issues list |
 | `NewsletterIssueSkeleton` | NewsletterIssuePage (a newsletter issue's web edition) |
+| `YearInReviewSkeleton` | YearInReviewPage's stories (`/year/<year>`), under its own heading and intro: the top story and two areas of six; takes `prerenderWaitProps` |
 | `OngoingIndexSkeleton` | OverviewsIndexPage (`/ongoing`): title, intro, "Most active now" as one large card beside two small ones, the first "Also developing" group |
 
 ## Usage Pattern

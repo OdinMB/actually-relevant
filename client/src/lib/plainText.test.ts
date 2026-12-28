@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { markdownToPlainText } from './plainText'
+import { cutAtWord, markdownToPlainText } from './plainText'
 
 // Mirrored in server/src/lib/plainText.test.ts: the two helpers must agree on every case.
 describe('markdownToPlainText', () => {
@@ -39,5 +39,22 @@ describe('markdownToPlainText', () => {
     ['leaves plain text as it is', 'Cities cut smog by 30% in 2026: a "fast" result.', 'Cities cut smog by 30% in 2026: a "fast" result.'],
   ])('%s', (_, markdown, plain) => {
     expect(markdownToPlainText(markdown)).toBe(plain)
+  })
+})
+
+// Mirrored in server/src/lib/plainText.test.ts: the two helpers must agree on every case.
+describe('cutAtWord', () => {
+  it.each([
+    ['leaves text that fits as it is', 'Cities cut smog.', 20, 'Cities cut smog.'],
+    ['leaves text of exactly the limit as it is', 'Cities cut smog.', 16, 'Cities cut smog.'],
+    ['cuts at the last word that fits, ending in an ellipsis', 'Cities cut smog by a third', 16, 'Cities cut smog…'],
+    ['keeps a word that ends right at the room', 'Cities cut smog by a third', 17, 'Cities cut smog…'],
+    ['drops a comma, colon or dash left before the ellipsis', 'Cities cut smog, rivers recover', 18, 'Cities cut smog…'],
+    ['keeps a sentence end before the ellipsis', 'Cities cut smog. Rivers recover', 20, 'Cities cut smog.…'],
+    ['cuts a word longer than half the room where the room ends', 'Cut extraordinarily', 12, 'Cut extraor…'],
+    ['counts an emoji as one character and never splits it', '🌍'.repeat(20), 10, `${'🌍'.repeat(9)}…`],
+  ])('%s', (_, text, max, cut) => {
+    expect(cutAtWord(text, max)).toBe(cut)
+    expect(Array.from(cutAtWord(text, max)).length).toBeLessThanOrEqual(max)
   })
 })

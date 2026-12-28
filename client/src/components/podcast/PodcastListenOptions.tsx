@@ -1,14 +1,5 @@
-import type { PublicPodcastResponse } from '@shared/types'
-import { APPLE_PODCASTS_URL } from '../../config'
 import { useCopyWithStatus } from '../../hooks/useCopyWithStatus'
-
-type ListenLink = PublicPodcastResponse['show']['listenLinks'][number]
-
-/**
- * Shown until the show data arrives, and if it cannot be loaded: the static page (prerendered,
- * no data yet) still has its Apple Podcasts badge.
- */
-const FALLBACK_LINKS: ListenLink[] = APPLE_PODCASTS_URL ? [{ name: 'Apple Podcasts', url: APPLE_PODCASTS_URL }] : []
+import { MAIN_SHOW_FALLBACK_LINKS, type ListenLink } from '../../lib/podcast'
 
 /** As tall as the Apple badge, so the row reads as one set of options. */
 const BUTTON_CLASS =
@@ -78,7 +69,8 @@ function CopyFeedButton({ feedUrl }: { feedUrl: string }) {
  * the XML in the browser. `listenLinks` is undefined until the show data loads, and if it fails.
  */
 export default function PodcastListenOptions({ listenLinks, feedUrl }: { listenLinks: ListenLink[] | undefined; feedUrl: string }) {
-  const links = listenLinks ?? FALLBACK_LINKS
+  // Until the show data arrives, and if it cannot be loaded, the static page (prerendered, no data yet) still has its Apple Podcasts badge
+  const links = listenLinks ?? MAIN_SHOW_FALLBACK_LINKS
   return (
     <>
       <ul className="flex flex-wrap items-center gap-3">

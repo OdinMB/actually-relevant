@@ -1,5 +1,6 @@
 import { ReactNode } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { useLocation } from 'react-router-dom'
 import { BRAND, SITE_NAME, SITE_URL } from '../config'
 import { SITE_PROFILE } from '../siteProfile'
 
@@ -34,6 +35,17 @@ export function CommonOgTags({ image = SEO.ogImage, imageType }: { image?: strin
 }
 
 /**
+ * A page's canonical address: the site's origin and the path, with no query and no trailing slash
+ * (the no-slash address is the one the sitemap and links use, `/<path>/` serves the same file), the
+ * homepage keeping its one slash. A list split into pages by `?page=N` passes its page: past the
+ * first, each page names itself (`?page=N`), so its own stories are not taken for duplicates of page 1's.
+ */
+export function canonicalUrl(pathname: string, page = 1): string {
+  const url = `${SEO.siteUrl}${pathname.replace(/\/+$/, '') || '/'}`
+  return page > 1 ? `${url}?page=${page}` : url
+}
+
+/**
  * Site-wide fallback head tags, rendered once above all routes.
  *
  * Helmet lets the innermost instance win per meta name/property, so any page
@@ -43,14 +55,21 @@ export function CommonOgTags({ image = SEO.ogImage, imageType }: { image?: strin
  * merged set, so each page (prerendered or navigated client-side) ends up with
  * exactly one of each.
  *
+ * Every page names itself as canonical (`canonicalUrl` of the current path)
+ * unless it sets its own `rel="canonical"`, which wins as the innermost one.
+ * index.html carries none: one fixed address would be wrong for every other
+ * page the file is served for.
+ *
  * No `article:author` default: only story pages carry it. StoryPage sets it
  * (and the backend injects it for crawlers, .context/seo.md).
  */
 export function DefaultSeo(): ReactNode {
+  const { pathname } = useLocation()
   return (
     <Helmet>
       <title>{SEO.defaultTitle}</title>
       <meta name="description" content={SEO.defaultDescription} />
+      <link rel="canonical" href={canonicalUrl(pathname)} />
       <meta property="og:type" content="website" />
       <meta property="og:title" content={SEO.defaultTitle} />
       <meta property="og:description" content={SEO.defaultDescription} />

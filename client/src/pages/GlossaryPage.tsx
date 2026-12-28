@@ -7,6 +7,7 @@ import { FOCUS_RING } from '../lib/control-classes'
 import { formatDate } from '../lib/constants'
 import { SITE_LOCALE } from '../siteProfile'
 import { loadStateOf } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { usePublicGlossaryEntry } from '../hooks/usePublicGlossary'
 import StructuredData from '../components/StructuredData'
@@ -14,6 +15,8 @@ import LoadFailure from '../components/LoadFailure'
 import AiBadge from '../components/ai/AiBadge'
 import AiText from '../components/ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
+import InlineSignup from '../components/InlineSignup'
+import { FOLLOW_PITCH } from '../config'
 import { GlossaryLabel, GlossaryMeta, GlossarySentences, GlossarySources } from '../components/glossary/GlossaryEntry'
 import { glossaryHead, glossaryUrl } from '../components/glossary/glossaryCopy'
 
@@ -33,10 +36,10 @@ function EntryHead({ entry }: { entry: PublicGlossaryPage }) {
     <>
       <Helmet>
         <title>{title}</title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <meta property="og:title" content={title} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={url} />
         {CommonOgTags(sectionOgImage('glossary'))}
@@ -67,7 +70,8 @@ function NotFound() {
 /**
  * A glossary entry's page, `/glossary/:slug` (`.context/glossary.md`, "Public"): the headword, the AI
  * label, the checked sentences with their sources, when it was checked and how many stories it
- * explains, the ongoing story's timeline when there is one, and the newest stories it explains. Not
+ * explains, the ongoing story's timeline when there is one, the newest stories it explains, and the
+ * newsletter signup. Not
  * prerendered; a 404 while the glossary is off, or for an entry not shown, shows "not found" with its
  * `noindex`.
  */
@@ -133,6 +137,8 @@ export default function GlossaryPage() {
             </ul>
           </AiText>
         )}
+
+        <InlineSignup heading={FOLLOW_PITCH} idPrefix="glossary-signup" source="glossary_inline" className="mt-10" />
       </article>
     </>
   )

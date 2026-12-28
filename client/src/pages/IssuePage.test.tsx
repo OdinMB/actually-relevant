@@ -19,6 +19,7 @@ vi.mock('../lib/api', async importOriginal => ({
 }))
 
 import { ApiError, type PublicIssue } from '../lib/api'
+import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
 import IssuePage from './IssuePage'
 
 function makeIssue(slug: string, name: string): PublicIssue {
@@ -57,11 +58,11 @@ function pending<T>() {
   return { promise, answer }
 }
 
-function renderIssue(slug = 'planet-climate') {
+function renderIssue(slug = 'planet-climate', search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <HelmetProvider>
-      <MemoryRouter initialEntries={[`/issues/${slug}`]}>
+      <MemoryRouter initialEntries={[`/issues/${slug}${search}`]}>
         <QueryClientProvider client={client}>
           <Link to="/issues/human-development">Go to Human Development</Link>
           <Routes>
@@ -281,6 +282,52 @@ describe('IssuePage head', () => {
     expect(meta('meta[property="og:image:type"]')).toBe('image/png')
     expect(meta('meta[property="og:image:width"]')).toBe('1200')
     expect(meta('meta[property="og:image:height"]')).toBe('630')
+  })
+
+  const canonical = () => [...document.head.querySelectorAll('link[rel="canonical"]')].map(link => link.getAttribute('href'))
+
+  it('names the topic as its canonical and og:url on the first page', async () => {
+    renderIssue('planet-climate', '?page=1')
+    await screen.findByRole('heading', { level: 1, name: 'Planet & Climate' })
+    await waitFor(() => expect(canonical()).toEqual([`${SITE_URL}/issues/planet-climate`]))
+    expect(meta('meta[property="og:url"]')).toBe(`${SITE_URL}/issues/planet-climate`)
+  })
+
+  it('keeps a later page of the list in its canonical and og:url, as the backend does', async () => {
+    mockApi.stories.list.mockResolvedValue(page([climateStory2], 2, 3))
+    renderIssue('planet-climate', '?page=2')
+    await screen.findByRole('heading', { level: 1, name: 'Planet & Climate' })
+    await waitFor(() => expect(canonical()).toEqual([`${SITE_URL}/issues/planet-climate?page=2`]))
+    expect(meta('meta[property="og:url"]')).toBe(`${SITE_URL}/issues/planet-climate?page=2`)
+    expect(await screen.findByText('Second page headline')).toBeInTheDocument()
+  })
+
+  it('goes back to the first page when the reader changes the mix, not on arrival', async () => {
+    mockApi.stories.list.mockResolvedValue(page([climateStory2], 2, 3))
+    function AllUplifting() {
+      const { setPositivity } = usePositivity()
+      return <button onClick={() => setPositivity(100)}>All uplifting</button>
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <HelmetProvider>
+        <MemoryRouter initialEntries={['/issues/planet-climate?page=2']}>
+          <QueryClientProvider client={client}>
+            <PositivityProvider>
+              <AllUplifting />
+              <Routes>
+                <Route path="/issues/:slug" element={<IssuePage />} />
+              </Routes>
+            </PositivityProvider>
+          </QueryClientProvider>
+        </MemoryRouter>
+      </HelmetProvider>,
+    )
+    await screen.findByRole('heading', { level: 1, name: 'Planet & Climate' })
+    await waitFor(() => expect(canonical()).toEqual([`${SITE_URL}/issues/planet-climate?page=2`]))
+
+    await userEvent.click(screen.getByRole('button', { name: 'All uplifting' }))
+    await waitFor(() => expect(canonical()).toEqual([`${SITE_URL}/issues/planet-climate`]))
   })
 })
 

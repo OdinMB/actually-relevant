@@ -18,8 +18,9 @@ export function buildFeed(options: { title: string; description: string; feedPat
     link: options.link ?? siteUrl,
     language: SITE_LANGUAGE,
     copyright: `© ${new Date().getFullYear()} ${config.site.name}`,
+    // The feeds are served by the API host only: the site's own /api/* paths answer with the app's HTML
     feedLinks: {
-      rss: `${siteUrl}${options.feedPath}`,
+      rss: `${config.apiUrl}${options.feedPath}`,
     },
   })
 }

@@ -118,14 +118,17 @@ describe('GET /api/sitemap.xml', () => {
     expect(mockPrisma.newsletter.findMany.mock.calls[0][0].where).toMatchObject({ status: 'published', slug: { not: null } })
   })
 
-  it('lists the static pages from shared/routes.json: /feedback and /uplifting in, /saved out, /widgets at 0.4', async () => {
+  it('lists the static pages from shared/routes.json: /about and /uplifting in, /saved, /search, /feedback and /thank-you out, /widgets at 0.4', async () => {
     mockPrisma.story.findMany.mockResolvedValue([])
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain(`<loc>${SITE}/feedback</loc>`)
+    expect(res.text).toContain(`<loc>${SITE}/about</loc>`)
     expect(res.text).toContain(`<loc>${SITE}/uplifting</loc>`)
     expect(res.text).not.toContain('/saved')
+    for (const path of ['/search', '/feedback', '/thank-you']) {
+      expect(res.text).not.toContain(`<loc>${SITE}${path}</loc>`)
+    }
     expect(res.text).toMatch(new RegExp(`<loc>${SITE_RE}\\/widgets<\\/loc>\\s*<changefreq>monthly<\\/changefreq>\\s*<priority>0\\.4<\\/priority>`))
   })
 

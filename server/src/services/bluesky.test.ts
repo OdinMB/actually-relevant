@@ -130,6 +130,19 @@ describe('assemblePostText', () => {
     expect(result).toContain('Science | found on Reuters')
   })
 
+  it('puts the hashtags on a line of their own after the metadata line, which keeps the AI label last', () => {
+    const result = assemblePostText({ blurb: 'Hook.', issueName: 'Wildlife', emotionTag: null, publisherName: 'Nature', hashtags: ['Climate'] })
+    expect(result).toBe('Hook.\nWildlife | found on Nature | AI-generated\n#Climate')
+  })
+
+  it('leaves the blurb less room by exactly the hashtag line, so a full post stays within 300 graphemes', () => {
+    const parts = { issueName: 'Science & Technology', emotionTag: 'frustrating', publisherName: 'P'.repeat(60) }
+    const tagged = { ...parts, hashtags: ['GlobalDevelopment'] }
+    expect(calcMaxBlurbChars(tagged)).toBe(calcMaxBlurbChars(parts) - '\n#GlobalDevelopment'.length)
+    const text = assemblePostText({ blurb: 'x'.repeat(calcMaxBlurbChars(tagged)), ...tagged })
+    expect([...new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(text)].length).toBeLessThanOrEqual(300)
+  })
+
   it('places metadata line after editorial text', () => {
     const result = assemblePostText({
       blurb: 'Editorial hook.',
@@ -186,6 +199,25 @@ describe('generateDraft', () => {
           status: 'draft',
         }),
       }),
+    )
+  })
+
+  // A topic of the site profile that has hashtags (this site's all have; a fork's may have none)
+  const taggedTopic = config.site.topics.find(topic => topic.hashtags?.length)
+
+  it.runIf(taggedTopic !== undefined)("tags the post with its top-level topic's hashtag, a subtopic with its parent's", async () => {
+    mockPrisma.story.findUnique.mockResolvedValue({ ...mockStory, issue: { name: 'Biodiversity', slug: 'biodiversity', parent: { slug: taggedTopic!.slug } } })
+    mockPrisma.blueskyPost.findFirst.mockResolvedValue(null)
+    mockLlm.invoke.mockResolvedValue({ postText: 'Hook.' })
+    mockPrisma.blueskyPost.create.mockImplementation(({ data }: any) => Promise.resolve({ id: 'post-1', ...data }))
+
+    await generateDraft('story-1')
+
+    expect((mockPrisma.blueskyPost.create.mock.calls[0][0] as any).data.postText).toBe(
+      `Hook.\nBiodiversity | Uplifting | found on Example | AI-generated\n${taggedTopic!.hashtags!.map(tag => `#${tag}`).join(' ')}`,
+    )
+    expect(mockPrisma.story.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ include: expect.objectContaining({ issue: { include: { parent: true } } }) }),
     )
   })
 

@@ -33,7 +33,7 @@
   "social": {
     "$comment": "githubRepo is required: the AGPL asks a site that runs changed code to offer its source. The others are null to leave them out.",
     "githubRepo": "https://github.com/OdinMB/actually-relevant",
-    "bluesky": "https://bsky.app/profile/actuallyrelevant.bsky.social",
+    "bluesky": "https://bsky.app/profile/did:plc:sqk6cmqyunm5pvv3b5ozrmmh",
     "mastodon": "https://mastodon.social/@actuallyrelevant",
     "applePodcasts": "https://podcasts.apple.com/us/podcast/actually-relevant/id1751127139"
   },
@@ -62,13 +62,14 @@
   },
   "topics": [
     {
-      "$comment": "The top-level topic areas, in the order the homepage, the menu and the newsletter show them. Each slug is an issue's slug in the admin's Issues; color is one of amber, teal, red or indigo, and brings its pattern. Each topic page also needs its line in shared/routes.json and its rewrite in render.yaml, which tests check.",
+      "$comment": "The top-level topic areas, in the order the homepage, the menu and the newsletter show them. Each slug is an issue's slug in the admin's Issues; color is one of amber, teal, red or indigo, and brings its pattern. hashtags (optional, without the #) are the tags a story's Bluesky post on the topic carries. Each topic page also needs its line in shared/routes.json and its rewrite in render.yaml, which tests check.",
       "slug": "human-development",
       "name": "Human Development",
-      "color": "amber"
+      "color": "amber",
+      "hashtags": ["GlobalDevelopment"]
     },
-    { "slug": "planet-climate", "name": "Planet & Climate", "color": "teal" },
-    { "slug": "existential-threats", "name": "Existential Threats", "color": "red" },
-    { "slug": "science-technology", "name": "Science & Technology", "color": "indigo" }
+    { "slug": "planet-climate", "name": "Planet & Climate", "color": "teal", "hashtags": ["Climate"] },
+    { "slug": "existential-threats", "name": "Existential Threats", "color": "red", "hashtags": ["GlobalRisks"] },
+    { "slug": "science-technology", "name": "Science & Technology", "color": "indigo", "hashtags": ["Science"] }
   ]
 }

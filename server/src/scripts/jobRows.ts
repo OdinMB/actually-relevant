@@ -54,6 +54,8 @@ export const JOB_ROWS: JobRowSeed[] = [
   { jobName: 'poll_plunk_activity', cronExpression: '20 * * * *', enabled: false },
   // Every ten minutes: sends the confirmation emails of signups queued over the hourly limit
   { jobName: 'send_queued_confirmations', cronExpression: '*/10 * * * *', enabled: false },
+  // Saturday 07:30 UTC, after the newsletter chain and the podcast's Saturday publish: the week's issues and episodes on Bluesky
+  { jobName: 'bluesky_weekly_post', cronExpression: '30 7 * * 6', enabled: false },
   // Monday 08:00 on Berlin's clock (jobs/jobTimeZones.ts): the owner's weekly push digest of each ended week (services/noticePushDigest.ts)
   { jobName: 'publish_push_digest', cronExpression: '0 8 * * 1', enabled: true },
   // Monthly story retention: roll up, then delete old unkept stories (.context/story-retention.md)

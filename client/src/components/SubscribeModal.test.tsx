@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import SubscribeModal from './SubscribeModal'
+import SubscribeProvider, { useSubscribe } from './SubscribeProvider'
 import { NEWSLETTER_PROMISE } from '../config'
 
 const mockApi = vi.hoisted(() => ({ getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
@@ -113,5 +114,40 @@ describe('SubscribeModal', () => {
     expect(link.getAttribute('href')).toBe('/newsletter')
     await user.click(link)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('SubscribeProvider', () => {
+  function Opener() {
+    const { openSubscribe } = useSubscribe()
+    return (
+      <button type="button" onClick={() => openSubscribe({ source: 'story_end' })}>
+        Open signup
+      </button>
+    )
+  }
+
+  it('counts the signup under the surface the dialog was opened from', async () => {
+    const saEvent = vi.fn()
+    ;(window as Window & { sa_event?: unknown }).sa_event = saEvent
+    const user = userEvent.setup()
+    mockApi.subscribe.mockResolvedValue({ success: true })
+    render(
+      <MemoryRouter>
+        <SubscribeProvider>
+          <Opener />
+        </SubscribeProvider>
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Open signup' }))
+    const dialog = screen.getByRole('dialog', { name: 'Stay informed' })
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: /^subscribe$/i })).toBeEnabled())
+    await user.type(within(dialog).getByRole('textbox', { name: 'Email address' }), 'reader@example.com')
+    await user.click(within(dialog).getByRole('button', { name: /^subscribe$/i }))
+
+    expect(await within(dialog).findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
+    expect(saEvent).toHaveBeenCalledWith('newsletter_signup_story_end')
+    delete (window as Window & { sa_event?: unknown }).sa_event
   })
 })
