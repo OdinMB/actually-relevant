@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { loadSiteProfile, siteProfile } from '../../lib/siteProfile.js'
 import { buildSyntheticDataset } from './dataset.js'
-import { topicsBySlot } from './issues.js'
+import { syntheticIssues, topicsBySlot } from './issues.js'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const SLOTS = ['a', 'b', 'c', 'd']
@@ -66,6 +66,26 @@ function publishedByTopic(topics: { slug: string; name: string }[]) {
 
 describe('the synthetic data set under a site profile', () => {
   const fork = loadSiteProfile(new URL('../../../../shared/fixtures/fork-site-profile.json', import.meta.url))
+
+  it("files everything as before under this site's profile: every item returned as it is, all six sub-issues written", () => {
+    const issues = syntheticIssues(siteProfile.topics)
+    expect(issues.children).toHaveLength(6)
+    const items = [...issues.topLevel, ...issues.children].flatMap(issue => [{ issue: issue.slug }, { issue: issue.slug }, { issue: issue.slug }])
+    const refiled = issues.refile(items)
+    refiled.forEach((item, i) => expect(item).toBe(items[i]))
+  })
+
+  it("leaves out a sub-issue whose slug is one of the profile's topics, so no issue is written twice", () => {
+    const child = syntheticIssues(siteProfile.topics).children[0]!
+    const topics = [
+      { slug: child.parent, name: 'Parent' },
+      { slug: child.slug, name: 'Own topic' },
+    ]
+    const issues = syntheticIssues(topics)
+    const slugs = [...issues.topLevel, ...issues.children].map(issue => issue.slug)
+    expect(new Set(slugs).size).toBe(slugs.length)
+    expect(issues.topLevelOf(child.slug)).toBe(child.slug)
+  })
 
   it("names the site's own name in the podcast, never another's", () => {
     const { data } = publishedByTopic(fork.topics)

@@ -99,7 +99,9 @@ export function syntheticIssues(topics: readonly SiteTopic[]): SyntheticIssues {
     })),
     ...(topics.some(topic => topic.slug === SPARE) ? [] : [known.get(SPARE)!]),
   ]
-  const children = CHILD_ISSUES.filter(child => keeps(child.parent))
+  // A sub-issue whose slug is one of the profile's topics is left out: that topic is the issue
+  const topicSlugs = new Set(topics.map(topic => topic.slug))
+  const children = CHILD_ISSUES.filter(child => keeps(child.parent) && !topicSlugs.has(child.slug))
   const parentOf = new Map(children.map(child => [child.slug, child.parent]))
   const names = new Map([...topLevel, ...children].map(issue => [issue.slug, issue.name]))
   const slotOf = (slug: string) => CHILD_ISSUES.find(child => child.slug === slug)?.parent ?? slug

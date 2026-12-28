@@ -1009,9 +1009,9 @@ function storyContext(stories: SyntheticStory[], seeds: Map<string, ResearchedSe
 
 /**
  * Every row of the data set, dated back from `now`; `siteUrl` is the site the newsletter links point
- * at, and `topics` (the site profile's) the top-level issues the feeds and stories are filed under.
+ * at, `topics` (the site profile's) the top-level issues the feeds and stories are filed under, and
+ * `siteName` (the profile's) the name the synthetic podcast says.
  */
-/** `siteName` is the site profile's name, which the synthetic podcast says (this site's in its tests). */
 export function buildSyntheticDataset(now: Date, siteUrl: string, topics: readonly SiteTopic[], siteName: string): SyntheticDataset {
   const issues = syntheticIssues(topics)
   const built = issues.refile(STORIES).map((story, index) => buildStory(story, index, now))
