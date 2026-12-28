@@ -23,7 +23,7 @@ function getSiteUrl(): string {
 }
 
 // The static pages, from shared/routes.json (the list the client prerenders), read once at
-// startup. Entries marked "sitemap": false (/saved) are left out.
+// startup. Entries marked "sitemap": false (/saved, /search, …) are left out.
 const STATIC_ROUTES = loadSitemapRoutes()
 
 /**

@@ -779,6 +779,12 @@ export interface PublicNewsletterIssue {
   title: string
   edition: NewsletterEdition
   publishedAt: string
+  /**
+   * The issue's title with the AI headline of its most relevant story that still has a page, as the
+   * email's subject gives it ("Week 42: …", led by "Actually Uplifting · " for that edition): what the
+   * page is titled by. Null when none of its stories has a page.
+   */
+  leadLine: string | null
   /** The issue's AI label, the same wording as at the top of the email */
   aiLabel: { lead: string; text: string }
   /** The one-off note a person wrote for the issue, shown after the AI label and outside it; null when none */

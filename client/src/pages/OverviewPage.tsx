@@ -6,6 +6,7 @@ import { sectionOgImage } from '../lib/api'
 import { getCategoryColor } from '../lib/category-colors'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { loadStateOf } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { buildBreadcrumbSchema, buildOverviewSchema } from '../lib/structured-data'
 import { usePublicOverview } from '../hooks/usePublicOverviews'
 import StructuredData from '../components/StructuredData'
@@ -36,11 +37,11 @@ function OverviewHead({ overview }: { overview: PublicOverview }) {
     <>
       <Helmet>
         <title>{title}</title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <link rel="alternate" type="application/rss+xml" title={`${overview.title}: RSS feed`} href={ongoingFeedUrl(overview.slug)} />
         <meta property="og:title" content={title} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={url} />
         {CommonOgTags(sectionOgImage('ongoing'))}

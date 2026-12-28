@@ -14,8 +14,8 @@ import { isUniqueViolation } from '../utils/errors.js'
 import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
 import { renderNote } from '../lib/noteText.js'
 import { AI_GENERATED_NEWSLETTER_FIELDS, IPTC_TRAINED_ALGORITHMIC_MEDIA } from '../lib/aiProvenance.js'
-import { storyHeadlines, storyMarker, toWebMarkdown } from './newsletterContent.js'
-import { inboxStoriesOf, topHeadlines } from './newsletterInbox.js'
+import { storyHeadings, storyHeadlines, storyMarker, toWebMarkdown } from './newsletterContent.js'
+import { byRelevance, inboxStoriesOf, leadLine, topHeadlines } from './newsletterInbox.js'
 
 /** Path segments under /newsletter/ that belong to pages or redirects, never to an issue. */
 const RESERVED_SLUGS = new Set(['archive'])
@@ -148,12 +148,43 @@ export async function findPublishedIssueHead(slug: string) {
   })
 }
 
+type IssueText = { title: string; edition: NewsletterEdition; content: string }
+
+/**
+ * The issue's lead line: `leadLine()`, the email subject's form ("Week 43: <headline>", led by the
+ * edition's label for Actually Uplifting), of the issue's most relevant story that still has a page,
+ * its heading as the issue shows it. `published` are the issue's stories that still have one. Null
+ * when no marked heading names one of them (its stories all lost their pages, or its headings predate
+ * the story markers). The web edition's page title and link preview carry it (`IssueHead` in
+ * NewsletterIssuePage.tsx, `pagePreviews.ts`); it holds the lead's AI headline.
+ */
+function issueLeadLine(issue: IssueText, published: { id: string; relevance: number | null }[]): string | null {
+  const relevance = new Map(published.map(story => [story.id, story.relevance]))
+  const candidates = storyHeadings(issue.content).flatMap(({ headline, storyId }) =>
+    storyId && relevance.has(storyId) ? [{ headline, relevance: relevance.get(storyId) ?? null }] : [],
+  )
+  const lead = byRelevance(candidates)[0]
+  return lead ? leadLine(issue.title, lead.headline, editionCopy(issue.edition).label) : null
+}
+
+/** The issue's lead line (`issueLeadLine`), reading its stories' pages and ratings; no query when no heading is marked. */
+export async function findIssueLeadLine(issue: IssueText): Promise<string | null> {
+  const ids = [...new Set(storyHeadings(issue.content).flatMap(heading => (heading.storyId ? [heading.storyId] : [])))]
+  if (ids.length === 0) return null
+  const published = await prisma.story.findMany({
+    where: { id: { in: ids }, status: 'published', slug: { not: null } },
+    select: { id: true, relevance: true },
+  })
+  return issueLeadLine(issue, published)
+}
+
 /**
  * One public issue with its stories, or null unless it is published. The stories are those its
  * content's story headings name (`newsletterContent.ts`) plus its shortlist; a marked story's
  * `headline` is its heading as it stands in the content, an unmarked one's (an issue generated
- * before the marker) its title, which is what that heading was generated from. `note` is the one-off
- * note a person wrote for the issue (not AI-generated, so not in `aiGenerated.fields`), or null.
+ * before the marker) its title, which is what that heading was generated from. `leadLine` is
+ * `issueLeadLine`, picked from these stories. `note` is the one-off note a person wrote for the issue
+ * (not AI-generated, so not in `aiGenerated.fields`), or null.
  */
 export async function getPublishedIssue(slug: string) {
   const issue = await prisma.newsletter.findFirst({
@@ -180,6 +211,7 @@ export async function getPublishedIssue(slug: string) {
           id: true,
           slug: true,
           status: true,
+          relevance: true,
           title: true,
           titleLabel: true,
           sourceTitle: true,
@@ -188,12 +220,14 @@ export async function getPublishedIssue(slug: string) {
         },
       })
     : []
+  const withPages = stories.filter(story => story.status === 'published' && story.slug)
 
   return {
     slug: issue.slug!,
     title: issue.title,
     edition: issue.edition,
     publishedAt: (issue.publishedAt ?? issue.createdAt).toISOString(),
+    leadLine: issueLeadLine(issue, withPages),
     aiLabel: NEWSLETTER_TOP_LABEL,
     note: issue.notePlacement ? renderNote(issue.notePlacement.note) : null,
     content: toWebMarkdown(issue.content),

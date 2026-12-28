@@ -6,68 +6,54 @@
  * entry here together. The static site's rewrites (render.yaml, `lib/linkPreviewPaths.ts`) send
  * these pages to the backend.
  */
+import type { NewsletterEdition } from '@prisma/client'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { GLOSSARY_AI_LABEL, OVERVIEW_AI_LABEL, PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX } from '../lib/aiLabelCopy.js'
+import { cutAtWord } from '../lib/plainText.js'
 import { publicOverviewHead } from './overviewPublic.js'
 import { publicGlossaryHead } from './glossaryPublic.js'
 import type { PreviewedSection } from '../lib/linkPreviewPaths.js'
 import { SITE_NAME, type LinkPreview, type PreviewTarget } from './linkPreview.js'
 import { findStoryLinkPreview } from './storyPreview.js'
 import { sectionImage, topicImage } from './sectionPreview.js'
-import { findPublishedIssueHead, newsletterIssueUrl } from './newsletterArchive.js'
-import { storyHeadings } from './newsletterContent.js'
-import { byRelevance, leadLine } from './newsletterInbox.js'
-import { editionCopy, labeledTitle } from './newsletterEdition.js'
+import { findIssueLeadLine, findPublishedIssueHead, newsletterIssueUrl } from './newsletterArchive.js'
+import { labeledTitle } from './newsletterEdition.js'
 import { findPublishedEpisodeHead } from './podcastPublish.js'
 
 // --- A newsletter issue, /newsletter/<slug> (IssueHead in NewsletterIssuePage.tsx) ---
 
-/** The heading of the issue's most relevant story that still has a page, as the issue shows it. */
-async function leadHeadline(content: string): Promise<string | null> {
-  const headings = storyHeadings(content)
-  const ids = [...new Set(headings.flatMap(heading => (heading.storyId ? [heading.storyId] : [])))]
-  if (ids.length === 0) return null
-  const stories = await prisma.story.findMany({
-    where: { id: { in: ids }, status: 'published', slug: { not: null } },
-    select: { id: true, slug: true, relevance: true },
-  })
-  const byId = new Map(stories.map(story => [story.id, story]))
-  const published = headings.flatMap(({ headline, storyId }) => {
-    const story = storyId ? byId.get(storyId) : undefined
-    return story?.slug ? [{ headline, relevance: story.relevance }] : []
-  })
-  return byRelevance(published)[0]?.headline ?? null
-}
-
 /**
- * The issue card's title, description and image. With a lead story, the title is the email's subject
- * line, the week and the lead's AI headline, and the image is the newsletter's with the website's
- * "AI" badge, the label that travels with the card. Without one (its stories all lost their pages, or
- * its headings predate the story markers), the page's own title and the plain newsletter image. The
- * badge as the label is the owner's decision (2026-11-05); this function alone makes the choice.
+ * The issue page's title and card: its title, description and image. With a lead line
+ * (`findIssueLeadLine`, the email's subject line: the week and the lead story's AI headline), the page
+ * title and the card title carry it, and the image is the newsletter's with the website's "AI" badge,
+ * the label that travels with the card. Without one (its stories all lost their pages, or its headings
+ * predate the story markers), the page's own title and the plain newsletter image. The badge as the
+ * label is the owner's decision (2026-11-05); this function and its mirror in `IssueHead` make the
+ * choice.
  */
-function newsletterIssueCard(pageTitle: string, description: string, aiTitle: string | null): Pick<LinkPreview, 'title' | 'description' | 'image'> {
+function newsletterIssueCard(
+  issue: { title: string; edition: NewsletterEdition },
+  description: string,
+  aiTitle: string | null,
+): Pick<LinkPreview, 'documentTitle' | 'title' | 'description' | 'image'> {
+  // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
+  const pageTitle = `${labeledTitle(issue.edition, issue.title)} - Actually Relevant Newsletter`
   return aiTitle
-    ? { title: aiTitle, description, image: sectionImage('newsletter-issue') }
-    : { title: pageTitle, description, image: sectionImage('newsletter') }
+    ? { documentTitle: `${aiTitle} - Actually Relevant Newsletter`, title: aiTitle, description, image: sectionImage('newsletter-issue') }
+    : { documentTitle: pageTitle, title: pageTitle, description, image: sectionImage('newsletter') }
 }
 
 async function newsletterIssuePreview(slug: string): Promise<LinkPreview | null> {
   const issue = await findPublishedIssueHead(slug)
   if (!issue?.slug) return null
-  // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
-  const documentTitle = `${labeledTitle(issue.edition, issue.title)} - Actually Relevant Newsletter`
-  const headline = await leadHeadline(issue.content)
   return {
-    documentTitle,
     ...newsletterIssueCard(
-      documentTitle,
+      issue,
       `${issue.title} of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.`,
-      headline && leadLine(issue.title, headline, editionCopy(issue.edition).label),
+      await findIssueLeadLine(issue),
     ),
     url: newsletterIssueUrl(issue.slug),
-    canonical: true,
     type: 'article',
     publishedTime: (issue.publishedAt ?? issue.createdAt).toISOString(),
   }
@@ -85,7 +71,6 @@ async function podcastTranscriptPreview(id: string): Promise<LinkPreview | null>
     title,
     description: `${PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX}${episode.summary}`,
     url: `${config.siteUrl}/podcast/${encodeURIComponent(episode.id)}/transcript`,
-    canonical: true,
     type: 'article',
     image: sectionImage('podcast'),
     publishedTime: episode.publishedAt.toISOString(),
@@ -103,8 +88,6 @@ async function topicPreview(slug: string): Promise<LinkPreview | null> {
     title,
     description: issue.intro || issue.description,
     url: `${config.siteUrl}/issues/${issue.slug}`,
-    // IssuePage sets no canonical link
-    canonical: false,
     type: 'website',
     image: topicImage(issue.slug),
   }
@@ -126,7 +109,6 @@ async function overviewPreview(slug: string): Promise<LinkPreview | null> {
     // Short enough that the 160-character cut never reaches the label
     description: `${count}, followed as one ongoing story. ${OVERVIEW_AI_LABEL}`,
     url: `${config.siteUrl}/ongoing/${encodeURIComponent(o.slug)}`,
-    canonical: true,
     type: 'website',
     image: sectionImage('ongoing'),
   }
@@ -139,15 +121,13 @@ async function glossaryPreview(slug: string): Promise<LinkPreview | null> {
   const g = await publicGlossaryHead(slug)
   if (!g) return null
   const title = `${g.headword}: glossary - ${SITE_NAME}`
-  // The first sentence cut so the 160-character cut never reaches the label
-  const room = 158 - GLOSSARY_AI_LABEL.length
-  const first = g.first.length > room ? `${g.first.slice(0, room - 1).trimEnd()}…` : g.first
+  // The first sentence cut at a word so the 160-character cut never reaches the label
+  const first = cutAtWord(g.first, 158 - GLOSSARY_AI_LABEL.length)
   return {
     documentTitle: title,
     title,
     description: `${first} ${GLOSSARY_AI_LABEL}`,
     url: `${config.siteUrl}/glossary/${encodeURIComponent(slug)}`,
-    canonical: true,
     type: 'article',
     image: sectionImage('glossary'),
   }
@@ -159,6 +139,8 @@ interface PagePreview {
   /** The page's record key from the path segments after the section; null for a path that is no such page. */
   keyOf(rest: (string | null)[]): string | null
   find(key: string): Promise<LinkPreview | null>
+  /** A list the page splits by `?page=N` (IssuePage): past the first page, the page is part of its address. */
+  paginated?: true
 }
 
 const onlySegment = (rest: (string | null)[]) => (rest.length === 1 ? (rest[0] ?? null) : null)
@@ -168,7 +150,7 @@ const PAGES: Record<PreviewedSection, PagePreview> = {
   stories: { keyOf: rest => rest[0] ?? null, find: findStoryLinkPreview },
   newsletter: { keyOf: onlySegment, find: newsletterIssuePreview },
   podcast: { keyOf: rest => (rest.length === 2 && rest[1] === 'transcript' ? (rest[0] ?? null) : null), find: podcastTranscriptPreview },
-  issues: { keyOf: onlySegment, find: topicPreview },
+  issues: { keyOf: onlySegment, find: topicPreview, paginated: true },
   ongoing: { keyOf: onlySegment, find: overviewPreview },
   glossary: { keyOf: onlySegment, find: glossaryPreview },
 }
@@ -181,10 +163,28 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
-/** The page with a preview at this path of the site (`/newsletter/week-43-2026`), or null when there is none. */
-export function previewTargetOf(sitePath: string): PreviewTarget | null {
+/** The list page `?page=` names, read as IssuePage reads it: anything that is no number past 1 is the first page. */
+function listPageOf(query: URLSearchParams): number {
+  return Number.parseInt(query.get('page') ?? '1', 10) || 1
+}
+
+/**
+ * The page with a preview at this path of the site (`/newsletter/week-43-2026`), or null when there is
+ * none. `query` is the address's query: a list's later page (`?page=2`) names itself in its canonical
+ * and og:url, and is cached apart.
+ */
+export function previewTargetOf(sitePath: string, query = new URLSearchParams()): PreviewTarget | null {
   const [section, ...rest] = sitePath.split('/').filter(Boolean).map(decodeSegment)
   const page = section && Object.hasOwn(PAGES, section) ? PAGES[section as PreviewedSection] : undefined
   const key = page?.keyOf(rest)
-  return page && key ? { key: `/${section}/${key}`, find: () => page.find(key) } : null
+  if (!page || !key) return null
+  const listPage = page.paginated ? listPageOf(query) : 1
+  const ofListPage = listPage > 1 ? `?page=${listPage}` : ''
+  return {
+    key: `/${section}/${key}${ofListPage}`,
+    find: async () => {
+      const preview = await page.find(key)
+      return preview && ofListPage ? { ...preview, url: `${preview.url}${ofListPage}` } : preview
+    },
+  }
 }

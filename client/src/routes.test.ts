@@ -15,7 +15,23 @@ describe('static routes (shared/routes.json)', () => {
     expect(saved?.sitemap).toBe(false)
     expect(saved?.sitemapNote).toBeTruthy()
     expect(sitemapRoutes.map(r => r.path)).not.toContain('/saved')
-    expect(sitemapRoutes.map(r => r.path)).toContain('/feedback')
+    expect(sitemapRoutes.map(r => r.path)).toContain('/about')
+  })
+
+  it('prerenders /search, /feedback and /thank-you but keeps them out of the sitemap, each with its reason', () => {
+    for (const path of ['/search', '/feedback', '/thank-you']) {
+      const route = routes.find(r => r.path === path)
+      expect(routePaths, path).toContain(path)
+      expect(route?.sitemap, path).toBe(false)
+      expect(route?.sitemapNote, path).toBeTruthy()
+      expect(sitemapRoutes.map(r => r.path)).not.toContain(path)
+    }
+  })
+
+  it('gives every route left out of the sitemap priority 0.2: the file requires a value, but none is published', () => {
+    const unlisted = routes.filter(r => r.sitemap === false)
+    expect(unlisted.length).toBeGreaterThan(0)
+    for (const route of unlisted) expect(route.priority, route.path).toBe(0.2)
   })
 
   it('prerenders /subscribed, the newsletter confirmation page, but keeps it out of the sitemap, with its reason', () => {

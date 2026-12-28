@@ -22,13 +22,20 @@ describe('loadSitemapRoutes', () => {
   it('reads shared/routes.json, the list the client prerenders', () => {
     const paths = loadSitemapRoutes().map(r => r.path)
     expect(paths[0]).toBe('/')
-    expect(paths).toContain('/feedback')
+    expect(paths).toContain('/about')
     expect(paths).toContain('/newsletter')
   })
 
   it('leaves out a route marked "sitemap": false (/saved, a personal page)', () => {
     const paths = loadSitemapRoutes().map(r => r.path)
     expect(paths).not.toContain('/saved')
+  })
+
+  it('leaves out /search, /feedback and /thank-you, which answer no search', () => {
+    const paths = loadSitemapRoutes().map(r => r.path)
+    expect(paths).not.toContain('/search')
+    expect(paths).not.toContain('/feedback')
+    expect(paths).not.toContain('/thank-you')
   })
 
   it('leaves out /subscribed, the newsletter confirmation page, which is noindex', () => {

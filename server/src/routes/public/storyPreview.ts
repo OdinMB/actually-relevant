@@ -4,7 +4,7 @@
  * - `storyImageRouter`, at `/api/stories`: `GET /:slug/og.png`, the story's 1200x630 preview image.
  * - `storyPageRouter`, at `/api/story-page`: the HTML for `/stories/<slug>` on the site, which a
  *   Render rewrite sends here. It is the shared link-preview page (`pagePreview.ts`): the client's
- *   index.html with the story's tags in the head; for a missing story or any failure, the shell
+ *   app shell with the story's tags in the head; for a missing story or any failure, the shell
  *   unchanged with 200, so the SPA shows its own page. Mounted before the shared rate limiter, as
  *   `/api/page` is.
  */

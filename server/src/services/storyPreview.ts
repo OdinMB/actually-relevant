@@ -121,7 +121,6 @@ export function storyLinkPreview(story: PreviewStory): LinkPreview {
     // Preview cards cannot render Markdown: the summary goes in as plain text, as StoryPage's Helmet sets it
     description: markdownToPlainText(story.summary ?? '') || displayTitle,
     url: `${config.siteUrl}/stories/${story.slug}`,
-    canonical: true,
     type: 'article',
     image: storyOgImage(story.slug!),
     author: STORY_AUTHOR,

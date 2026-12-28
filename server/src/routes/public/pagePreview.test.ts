@@ -184,12 +184,12 @@ describe('story pages', () => {
 describe('newsletter issue pages', () => {
   const DESCRIPTION = 'Week 43, 2026 of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.'
 
-  it("previews an issue by the email's subject line, with the newsletter image that carries the AI badge", async () => {
+  it("titles an issue by the email's subject line, in the page title and the card, with the newsletter image that carries the AI badge", async () => {
     const res = await request(app).get('/api/page/newsletter/week-43-2026')
     expect(res.status).toBe(200)
-    const title = 'Week 43, 2026 - Actually Relevant Newsletter'
     // The card title carries the lead story's AI headline, so the card's image carries the AI label
     const cardTitle = 'Week 43: Rivers &amp; lakes &lt;recover&gt;'
+    const title = `${cardTitle} - Actually Relevant Newsletter`
     const description = DESCRIPTION
     const url = `${config.siteUrl}/newsletter/week-43-2026`
     expect(res.text).toBe(
@@ -229,6 +229,7 @@ describe('newsletter issue pages', () => {
   it("keeps the page's title and the plain newsletter image when none of its stories has a page", async () => {
     mockPrisma.story.findMany.mockResolvedValue([])
     const html = (await request(app).get('/api/page/newsletter/week-43-2026')).text
+    expect(html).toContain('<title>Week 43, 2026 - Actually Relevant Newsletter</title>')
     expect(html).toContain(meta('property', 'og:title', 'Week 43, 2026 - Actually Relevant Newsletter'))
     expect(html).toContain(meta('name', 'description', DESCRIPTION))
     expect(html).toContain(meta('property', 'og:description', DESCRIPTION))
@@ -242,7 +243,7 @@ describe('newsletter issue pages', () => {
   it('names the edition in the title and card title of an Actually Uplifting issue', async () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({ ...ISSUE, slug: 'actually-uplifting-week-43-2026', edition: 'uplifting' })
     const html = (await request(app).get('/api/page/newsletter/actually-uplifting-week-43-2026')).text
-    expect(html).toContain('<title>Actually Uplifting · Week 43, 2026 - Actually Relevant Newsletter</title>')
+    expect(html).toContain('<title>Actually Uplifting · Week 43: Rivers &amp; lakes &lt;recover&gt; - Actually Relevant Newsletter</title>')
     expect(html).toContain(meta('property', 'og:title', 'Actually Uplifting · Week 43: Rivers &amp; lakes &lt;recover&gt;'))
   })
 
@@ -250,6 +251,7 @@ describe('newsletter issue pages', () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({ ...ISSUE, content: '## Cities cut smog\n\nText.', publishedAt: null })
     const html = (await request(app).get('/api/page/newsletter/week-43-2026')).text
     expect(mockPrisma.story.findMany).not.toHaveBeenCalled()
+    expect(html).toContain('<title>Week 43, 2026 - Actually Relevant Newsletter</title>')
     expect(html).toContain(meta('property', 'og:title', 'Week 43, 2026 - Actually Relevant Newsletter'))
     expect(html).toContain(meta('property', 'og:description', DESCRIPTION))
     // An issue without a first-publication date is dated by its creation, as on its page
@@ -304,14 +306,16 @@ describe('podcast transcript pages', () => {
     expect(mockPrisma.podcast.findFirst.mock.calls[0][0].where).toMatchObject({ id: 'ep-1', status: 'published', stage: 'ready', dryRun: false })
   })
 
-  it('cuts the labeled description, not the summary alone, to the description limits', async () => {
+  it('cuts the labeled description, not the summary alone, to the description limits at a word', async () => {
     const summary = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
     mockPrisma.podcast.findFirst.mockResolvedValue({ ...EPISODE, episodeSummary: summary })
     const html = (await request(app).get('/api/page/podcast/ep-1/transcript')).text
     const description = `AI: ${summary}`
-    expect(html).toContain(meta('name', 'description', description.slice(0, 160)))
-    expect(html).toContain(meta('property', 'og:description', description.slice(0, 200)))
-    expect(html).toContain(meta('name', 'twitter:description', description.slice(0, 200)))
+    // The whole words that fit before the limit's last character, then the ellipsis
+    const atWord = (max: number) => `${description.slice(0, description.lastIndexOf(' ', max - 1))}…`
+    expect(html).toContain(meta('name', 'description', atWord(160)))
+    expect(html).toContain(meta('property', 'og:description', atWord(200)))
+    expect(html).toContain(meta('name', 'twitter:description', atWord(200)))
   })
 
   it('returns the unchanged shell for an episode that is not published', async () => {
@@ -326,7 +330,7 @@ describe('podcast transcript pages', () => {
 })
 
 describe('topic pages', () => {
-  it("previews a topic that is not prerendered as IssuePage's Helmet sets it, without a canonical link", async () => {
+  it("previews a topic that is not prerendered as IssuePage's head sets it, its own address the canonical", async () => {
     mockPrisma.issue.findFirst.mockResolvedValue({ slug: 'air-quality', name: 'Air & Water', intro: '', description: 'Cleaner air and water for everyone.' })
     const res = await request(app).get('/api/page/issues/air-quality')
     const title = 'Air &amp; Water - Actually Relevant'
@@ -336,6 +340,7 @@ describe('topic pages', () => {
       shellWith([
         `<title>${title}</title>`,
         meta('name', 'description', 'Cleaner air and water for everyone.'),
+        `<link data-rh="true" rel="canonical" href="${url}" />`,
         meta('property', 'og:type', 'website'),
         meta('property', 'og:site_name', 'Actually Relevant'),
         meta('property', 'og:title', title),
@@ -362,6 +367,26 @@ describe('topic pages', () => {
 
   it('returns the unchanged shell for a topic that does not exist', async () => {
     expect((await request(app).get('/api/page/issues/nothing-here')).text).toBe(SHELL)
+  })
+
+  it("keeps a later page of the topic's list in the canonical and og:url, as IssuePage sets them", async () => {
+    mockPrisma.issue.findFirst.mockResolvedValue({ slug: 'air-quality', name: 'Air', intro: '', description: 'The description.' })
+    const named = (html: string) => [/rel="canonical" href="([^"]*)"/.exec(html)?.[1], /property="og:url" content="([^"]*)"/.exec(html)?.[1]]
+    const topic = `${config.siteUrl}/issues/air-quality`
+
+    expect(named((await request(app).get('/api/page/issues/air-quality?page=3')).text)).toEqual([`${topic}?page=3`, `${topic}?page=3`])
+    // What IssuePage reads as the first page names the topic itself, each page cached apart
+    for (const search of ['', '?page=1', '?page=0', '?page=-2', '?page=next']) {
+      expect(named((await request(app).get(`/api/page/issues/air-quality${search}`)).text)).toEqual([topic, topic])
+    }
+    expect(named((await request(app).get('/api/page/issues/air-quality?page=2&page=5')).text)).toEqual([`${topic}?page=2`, `${topic}?page=2`])
+  })
+
+  it('reads no page on pages that are not lists', async () => {
+    const html = (await request(app).get('/api/page/newsletter/week-43-2026?page=2')).text
+    expect(html).toContain(`<link data-rh="true" rel="canonical" href="${config.siteUrl}/newsletter/week-43-2026" />`)
+    expect(previewTargetOf('/newsletter/week-43-2026', new URLSearchParams('page=2'))?.key).toBe('/newsletter/week-43-2026')
+    expect(previewTargetOf('/issues/air-quality', new URLSearchParams('page=2'))?.key).toBe('/issues/air-quality?page=2')
   })
 })
 
@@ -408,12 +433,12 @@ describe('glossary entry pages', () => {
     expect(vi.mocked(publicGlossaryHead)).toHaveBeenCalledWith('ebola')
   })
 
-  it('cuts a long first sentence so the description still ends with the AI label', async () => {
+  it('cuts a long first sentence at a word so the description still ends with the AI label', async () => {
     vi.mocked(publicGlossaryHead).mockResolvedValueOnce({ headword: 'Ebola', first: 'word '.repeat(60).trim() })
     const html = (await request(app).get('/api/page/glossary/ebola')).text
     const description = html.match(/name="description" content="([^"]*)"/)![1]!
     expect(description.length).toBeLessThanOrEqual(160)
-    expect(description.endsWith('… Researched and written by AI.')).toBe(true)
+    expect(description.endsWith(' word… Researched and written by AI.')).toBe(true)
   })
 
   it('returns the unchanged shell for an entry not shown, or for a deeper path', async () => {

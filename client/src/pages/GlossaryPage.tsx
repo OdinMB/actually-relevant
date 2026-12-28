@@ -6,6 +6,7 @@ import { sectionOgImage } from '../lib/api'
 import { FOCUS_RING } from '../lib/control-classes'
 import { formatDate } from '../lib/constants'
 import { loadStateOf } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { usePublicGlossaryEntry } from '../hooks/usePublicGlossary'
 import StructuredData from '../components/StructuredData'
@@ -34,10 +35,10 @@ function EntryHead({ entry }: { entry: PublicGlossaryPage }) {
     <>
       <Helmet>
         <title>{title}</title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <meta property="og:title" content={title} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={url} />
         {CommonOgTags(sectionOgImage('glossary'))}

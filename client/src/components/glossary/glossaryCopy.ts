@@ -1,3 +1,4 @@
+import { cutAtWord } from '../../lib/plainText'
 import { SEO } from '../../lib/seo'
 
 /*
@@ -23,11 +24,9 @@ export const glossaryUrl = (slug: string) => `${SEO.siteUrl}${glossaryPath(slug)
 /**
  * The entry page's title and description, as its Helmet sets them; the backend writes the same for
  * crawlers (`glossaryPreview`, server/src/services/pagePreviews.ts), the AI label after the first
- * sentence, cut so the 160-character description keeps it.
+ * sentence, cut at a word so the 160-character description keeps it.
  */
 export function glossaryHead(entry: { headword: string; sentences: { text: string }[] }, aiLabel: string): { title: string; description: string } {
-  const first = entry.sentences[0]?.text ?? ''
-  const room = 158 - aiLabel.length
-  const cut = first.length > room ? `${first.slice(0, room - 1).trimEnd()}…` : first
-  return { title: `${entry.headword}: glossary - ${SEO.siteName}`, description: `${cut} ${aiLabel}` }
+  const first = cutAtWord(entry.sentences[0]?.text ?? '', 158 - aiLabel.length)
+  return { title: `${entry.headword}: glossary - ${SEO.siteName}`, description: `${first} ${aiLabel}` }
 }

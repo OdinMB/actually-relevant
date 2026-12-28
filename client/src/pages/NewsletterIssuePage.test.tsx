@@ -62,7 +62,8 @@ const ISSUE: PublicNewsletterIssue = {
     },
     { headline: 'Old story', title: null, titleLabel: null, sourceTitle: 'Old story', sourceUrl: 'https://news.example/2', publisher: 'Other', slug: null },
   ],
-  aiGenerated: { fields: ['content', 'stories'], digitalSourceType: 'x' },
+  leadLine: null,
+  aiGenerated: { fields: ['content', 'stories', 'leadLine'], digitalSourceType: 'x' },
 }
 
 function renderPage(slug = 'week-42-2026', address = `/newsletter/${slug}`) {
@@ -94,7 +95,22 @@ function dotOf(heading: HTMLElement): string {
 }
 
 describe('NewsletterIssuePage', () => {
-  it("sets the page's own title and description, unlabeled, and the newsletter's preview image", async () => {
+  it('titles an issue by its lead line, as its link preview does, with the newsletter image that carries the AI badge', async () => {
+    mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, leadLine: 'Week 42: Cities cut smog' })
+    renderPage()
+    await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
+    const meta = (selector: string) => document.head.querySelector(selector)?.getAttribute('content')
+    await waitFor(() => expect(document.title).toBe('Week 42: Cities cut smog - Actually Relevant Newsletter'))
+    expect(meta('meta[property="og:title"]')).toBe('Week 42: Cities cut smog')
+    // The card title carries the lead story's AI headline, so the card's image carries the AI label
+    expect(meta('meta[property="og:image"]')).toBe('/api/section-images/newsletter-issue.png')
+    expect(meta('meta[name="twitter:image"]')).toBe('/api/section-images/newsletter-issue.png')
+    // The breadcrumb keeps the issue's own title
+    const jsonLd = [...document.querySelectorAll('script[type="application/ld+json"]')].map(script => script.textContent).join('')
+    expect(jsonLd).toContain('"name":"Week 42, 2026"')
+  })
+
+  it("sets the page's own title and description, unlabeled, and the newsletter's preview image when the issue has no lead line", async () => {
     renderPage()
     await screen.findByRole('heading', { level: 1 })
     const meta = (selector: string) => document.head.querySelector(selector)?.getAttribute('content')
@@ -102,7 +118,7 @@ describe('NewsletterIssuePage', () => {
     await waitFor(() => expect(meta('meta[property="og:image"]')).toBe('/api/section-images/newsletter.png'))
     expect(document.title).toBe('Week 42, 2026 - Actually Relevant Newsletter')
     expect(meta('meta[property="og:title"]')).toBe('Week 42, 2026 - Actually Relevant Newsletter')
-    // Its title carries no AI headline (the public JSON has no ratings to pick a lead by), so no AI label
+    // Its title carries no AI headline (none of its stories has a page to lead with), so no AI label
     expect(meta('meta[name="description"]')).toBe(description)
     expect(meta('meta[property="og:description"]')).toBe(description)
     expect(meta('meta[name="twitter:image"]')).toBe('/api/section-images/newsletter.png')
@@ -119,6 +135,18 @@ describe('NewsletterIssuePage', () => {
     expect(tags()[0]!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await waitFor(() => expect(document.title).toBe('Actually Uplifting · Week 42, 2026 - Actually Relevant Newsletter'))
     unmount()
+
+    // Its lead line names the edition already
+    mockApi.newsletterIssue.mockResolvedValue({
+      ...ISSUE,
+      slug: 'actually-uplifting-week-42-2026',
+      edition: 'uplifting',
+      leadLine: 'Actually Uplifting · Week 42: Cities cut smog',
+    })
+    const led = renderPage('actually-uplifting-week-42-2026')
+    await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
+    await waitFor(() => expect(document.title).toBe('Actually Uplifting · Week 42: Cities cut smog - Actually Relevant Newsletter'))
+    led.unmount()
 
     mockApi.newsletterIssue.mockResolvedValue(ISSUE)
     renderPage()
