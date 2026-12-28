@@ -36,9 +36,8 @@ export interface LinkPreview {
   title: string
   /** Plain text. Cut to 160 characters for `description`, to 200 for og:description and twitter:description. */
   description: string
-  /** The page's address on the site: og:url, and the canonical link where the page sets one. */
+  /** The page's address on the site: og:url and the canonical link, as every page's head names itself. */
   url: string
-  canonical: boolean
   type: 'article' | 'website'
   image: PreviewImage
   /** article:author. Only story pages carry one. */
@@ -138,7 +137,7 @@ export function buildHeadTags(preview: LinkPreview): string {
   const tags = [
     `<title>${escapeHtml(preview.documentTitle)}</title>`,
     meta('name', 'description', preview.description.slice(0, 160)),
-    ...(preview.canonical ? [`<link data-rh="true" rel="canonical" href="${escapeHtml(preview.url)}" />`] : []),
+    `<link data-rh="true" rel="canonical" href="${escapeHtml(preview.url)}" />`,
     meta('property', 'og:type', preview.type),
     meta('property', 'og:site_name', SITE_NAME),
     meta('property', 'og:title', preview.title),

@@ -326,7 +326,7 @@ describe('podcast transcript pages', () => {
 })
 
 describe('topic pages', () => {
-  it("previews a topic that is not prerendered as IssuePage's Helmet sets it, without a canonical link", async () => {
+  it("previews a topic that is not prerendered as IssuePage's head sets it, its own address the canonical", async () => {
     mockPrisma.issue.findFirst.mockResolvedValue({ slug: 'air-quality', name: 'Air & Water', intro: '', description: 'Cleaner air and water for everyone.' })
     const res = await request(app).get('/api/page/issues/air-quality')
     const title = 'Air &amp; Water - Actually Relevant'
@@ -336,6 +336,7 @@ describe('topic pages', () => {
       shellWith([
         `<title>${title}</title>`,
         meta('name', 'description', 'Cleaner air and water for everyone.'),
+        `<link data-rh="true" rel="canonical" href="${url}" />`,
         meta('property', 'og:type', 'website'),
         meta('property', 'og:site_name', 'Actually Relevant'),
         meta('property', 'og:title', title),

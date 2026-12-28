@@ -10,7 +10,6 @@ const PREVIEW: LinkPreview = {
   title: 'A story',
   description: 'What happened.',
   url: 'https://actuallyrelevant.news/stories/a-story',
-  canonical: true,
   type: 'article',
   image: { url: 'https://actuallyrelevant.news/og.png', width: 1200, height: 630 },
 }

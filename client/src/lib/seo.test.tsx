@@ -1,13 +1,28 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import type { ReactNode } from 'react'
 import { render, waitFor, cleanup } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { Helmet, HelmetProvider } from 'react-helmet-async'
-import { DefaultSeo, SEO } from './seo'
+import { canonicalUrl, DefaultSeo, SEO } from './seo'
 import { MASTODON_PROFILE_URL } from '../config'
 
 const PAGE_DESCRIPTION = 'A page-specific description.'
 const STORY_AUTHOR = 'RelevanceAI by Actually Relevant'
+
+/** The providers the app renders DefaultSeo inside, at the address `path`. */
+function Providers({ path = '/', children }: { path?: string; children: ReactNode }) {
+  return (
+    <HelmetProvider>
+      <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
+    </HelmetProvider>
+  )
+}
+
+function canonicals(): (string | null)[] {
+  return Array.from(document.head.querySelectorAll('link[rel="canonical"]')).map(el => el.getAttribute('href'))
+}
 
 /** Load the real index.html <head>, so its fallback tags are what Helmet has to replace. */
 function seedTemplateHead() {
@@ -43,10 +58,10 @@ describe('DefaultSeo with the index.html fallback tags', () => {
 
   it('leaves exactly one description, the page’s own, when the page sets one', async () => {
     render(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <PageWithOwnTags />
-      </HelmetProvider>,
+      </Providers>,
     )
 
     await waitFor(() => {
@@ -63,12 +78,12 @@ describe('DefaultSeo with the index.html fallback tags', () => {
 
   it('falls back to exactly one generic description when the page sets none', async () => {
     render(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <Helmet>
           <title>Untitled page</title>
         </Helmet>
-      </HelmetProvider>,
+      </Providers>,
     )
 
     await waitFor(() => {
@@ -79,10 +94,10 @@ describe('DefaultSeo with the index.html fallback tags', () => {
 
   it('keeps one fediverse:creator tag naming the Mastodon account in MASTODON_PROFILE_URL', async () => {
     render(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <PageWithOwnTags />
-      </HelmetProvider>,
+      </Providers>,
     )
     await waitFor(() => {
       expect(contents('meta[name="description"]')).toEqual([PAGE_DESCRIPTION])
@@ -95,10 +110,10 @@ describe('DefaultSeo with the index.html fallback tags', () => {
 
   it('has no article:author on a page that is not a story', async () => {
     render(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <PageWithOwnTags />
-      </HelmetProvider>,
+      </Providers>,
     )
     await waitFor(() => {
       expect(contents('meta[name="description"]')).toEqual([PAGE_DESCRIPTION])
@@ -108,22 +123,22 @@ describe('DefaultSeo with the index.html fallback tags', () => {
 
   it('keeps the article:author a story page sets, once, and drops it when navigating to another page', async () => {
     const { rerender } = render(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <Helmet>
           <meta property="article:author" content={STORY_AUTHOR} />
         </Helmet>
-      </HelmetProvider>,
+      </Providers>,
     )
     await waitFor(() => {
       expect(contents('meta[property="article:author"]')).toEqual([STORY_AUTHOR])
     })
 
     rerender(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <PageWithOwnTags />
-      </HelmetProvider>,
+      </Providers>,
     )
 
     await waitFor(() => {
@@ -134,23 +149,82 @@ describe('DefaultSeo with the index.html fallback tags', () => {
 
   it('restores the generic description when navigating away from a page that set its own', async () => {
     const { rerender } = render(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
         <PageWithOwnTags />
-      </HelmetProvider>,
+      </Providers>,
     )
     await waitFor(() => {
       expect(contents('meta[name="description"]')).toEqual([PAGE_DESCRIPTION])
     })
 
     rerender(
-      <HelmetProvider>
+      <Providers>
         <DefaultSeo />
-      </HelmetProvider>,
+      </Providers>,
     )
 
     await waitFor(() => {
       expect(contents('meta[name="description"]')).toEqual([SEO.defaultDescription])
     })
+  })
+})
+
+describe('canonicalUrl', () => {
+  it.each([
+    ['the homepage keeps its one slash', '/', `${SEO.siteUrl}/`],
+    ['a page is named without a trailing slash', '/about', `${SEO.siteUrl}/about`],
+    ['the slash address names the no-slash one, which the sitemap lists', '/issues/planet-climate/', `${SEO.siteUrl}/issues/planet-climate`],
+    ['repeated trailing slashes go too', '/about//', `${SEO.siteUrl}/about`],
+  ])('%s', (_, path, url) => {
+    expect(canonicalUrl(path)).toBe(url)
+  })
+})
+
+describe('DefaultSeo canonical link', () => {
+  beforeEach(seedTemplateHead)
+  afterEach(cleanup)
+
+  it("names the page's own address, without its query, when the page sets none", async () => {
+    render(
+      <Providers path="/about/?ref=newsletter">
+        <DefaultSeo />
+        <Helmet>
+          <title>About</title>
+        </Helmet>
+      </Providers>,
+    )
+    await waitFor(() => expect(canonicals()).toEqual([`${SEO.siteUrl}/about`]))
+  })
+
+  it("leaves exactly one canonical, the page's own, when the page sets one", async () => {
+    const own = `${SEO.siteUrl}/stories/the-primary-slug`
+    render(
+      <Providers path="/stories/a-member-slug">
+        <DefaultSeo />
+        <Helmet>
+          <link rel="canonical" href={own} />
+        </Helmet>
+      </Providers>,
+    )
+    await waitFor(() => expect(canonicals()).toEqual([own]))
+  })
+
+  it('follows the reader to the next page', async () => {
+    const { rerender } = render(
+      <Providers path="/methodology">
+        <DefaultSeo />
+      </Providers>,
+    )
+    await waitFor(() => expect(canonicals()).toEqual([`${SEO.siteUrl}/methodology`]))
+
+    rerender(
+      <HelmetProvider>
+        <MemoryRouter initialEntries={['/privacy']} key="next">
+          <DefaultSeo />
+        </MemoryRouter>
+      </HelmetProvider>,
+    )
+    await waitFor(() => expect(canonicals()).toEqual([`${SEO.siteUrl}/privacy`]))
   })
 })

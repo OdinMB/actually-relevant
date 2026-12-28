@@ -67,7 +67,6 @@ async function newsletterIssuePreview(slug: string): Promise<LinkPreview | null>
       headline && leadLine(issue.title, headline, editionCopy(issue.edition).label),
     ),
     url: newsletterIssueUrl(issue.slug),
-    canonical: true,
     type: 'article',
     publishedTime: (issue.publishedAt ?? issue.createdAt).toISOString(),
   }
@@ -85,7 +84,6 @@ async function podcastTranscriptPreview(id: string): Promise<LinkPreview | null>
     title,
     description: `${PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX}${episode.summary}`,
     url: `${config.siteUrl}/podcast/${encodeURIComponent(episode.id)}/transcript`,
-    canonical: true,
     type: 'article',
     image: sectionImage('podcast'),
     publishedTime: episode.publishedAt.toISOString(),
@@ -103,8 +101,6 @@ async function topicPreview(slug: string): Promise<LinkPreview | null> {
     title,
     description: issue.intro || issue.description,
     url: `${config.siteUrl}/issues/${issue.slug}`,
-    // IssuePage sets no canonical link
-    canonical: false,
     type: 'website',
     image: topicImage(issue.slug),
   }
@@ -126,7 +122,6 @@ async function overviewPreview(slug: string): Promise<LinkPreview | null> {
     // Short enough that the 160-character cut never reaches the label
     description: `${count}, followed as one ongoing story. ${OVERVIEW_AI_LABEL}`,
     url: `${config.siteUrl}/ongoing/${encodeURIComponent(o.slug)}`,
-    canonical: true,
     type: 'website',
     image: sectionImage('ongoing'),
   }
@@ -147,7 +142,6 @@ async function glossaryPreview(slug: string): Promise<LinkPreview | null> {
     title,
     description: `${first} ${GLOSSARY_AI_LABEL}`,
     url: `${config.siteUrl}/glossary/${encodeURIComponent(slug)}`,
-    canonical: true,
     type: 'article',
     image: sectionImage('glossary'),
   }

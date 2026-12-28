@@ -126,6 +126,8 @@ export default function StoryPage() {
   // The Updates show with the researched version they changed; the newest one's day is the page's modified date
   const updates = research ? (story.updates ?? []) : []
   const modified = lastUpdated(updates)
+  // The story's own address: its canonical, og:url and share link, as the backend's preview names it
+  const url = `${SEO.siteUrl}/stories/${story.slug}`
   // Story context: notes beside their paragraph or point, the rest under More context (.context/public-website.md)
   const contextSources = new Map((context?.sources ?? []).map(source => [source.id, source]))
   const note = (inPoint: boolean) => (box: ContextBoxView | undefined) =>
@@ -140,11 +142,12 @@ export default function StoryPage() {
           {displayTitle} - {SEO.siteName}
         </title>
         <meta name="description" content={description.slice(0, 160)} />
+        <link rel="canonical" href={url} />
         <meta name="author" content="RelevanceAI by Actually Relevant" />
         <meta property="og:title" content={displayTitle} />
         <meta property="og:description" content={description.slice(0, 200)} />
         <meta property="og:type" content="article" />
-        <meta property="og:url" content={`${SEO.siteUrl}/stories/${story.slug}`} />
+        <meta property="og:url" content={url} />
         <meta property="article:author" content="RelevanceAI by Actually Relevant" />
         {story.datePublished && <meta property="article:published_time" content={story.datePublished} />}
         {modified && <meta property="article:modified_time" content={modified} />}
@@ -186,7 +189,7 @@ export default function StoryPage() {
                     <BookmarkButton slug={story.slug} size="sm" placement="row" />
                     <MetaSeparator />
                     <span className="inline-flex flex-wrap items-center gap-0.5">
-                      <ShareButtons url={`${SEO.siteUrl}/stories/${story.slug}`} title={displayTitle} description={shareDescription} />
+                      <ShareButtons url={url} title={displayTitle} description={shareDescription} />
                     </span>
                   </span>
                 </>

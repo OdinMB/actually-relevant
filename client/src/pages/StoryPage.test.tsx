@@ -1023,4 +1023,13 @@ describe('StoryPage for search engines', () => {
     await waitFor(() => expect(document.head.querySelector('meta[property="og:image"]')).not.toBeNull())
     expect(document.head.querySelector('meta[name="robots"]')).toBeNull()
   })
+
+  it("names the story's own address as its canonical, the one the backend injects for crawlers", async () => {
+    renderStory({ ...story, slug: 'the-primary-slug' })
+    await waitFor(() =>
+      expect(Array.from(document.head.querySelectorAll('link[rel="canonical"]')).map(el => el.getAttribute('href'))).toEqual([
+        'https://actuallyrelevant.news/stories/the-primary-slug',
+      ]),
+    )
+  })
 })
