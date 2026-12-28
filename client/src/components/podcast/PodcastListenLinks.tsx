@@ -10,10 +10,19 @@ const PILL = `inline-flex min-h-7 items-center rounded-full border border-neutra
  * A show's listings (`listenLinks` from the public podcast API, in its order) as a row of small
  * links, for the podcast offers outside /podcast: an issue page's footer and the story page's band.
  * The main show shows its Apple Podcasts listing until its data arrives, and keeps it if the data
- * fails; another show shows nothing until then.
+ * fails; another show shows nothing until then. `load` false holds the request back (the story band,
+ * until it comes near the screen), showing the same as before the data arrives.
  */
-export default function PodcastListenLinks({ edition = 'full', className = '' }: { edition?: PodcastEdition; className?: string }) {
-  const { data } = usePodcastEpisodes(edition)
+export default function PodcastListenLinks({
+  edition = 'full',
+  load = true,
+  className = '',
+}: {
+  edition?: PodcastEdition
+  load?: boolean
+  className?: string
+}) {
+  const { data } = usePodcastEpisodes(edition, { enabled: load })
   const links = data?.show.listenLinks ?? (edition === 'full' ? MAIN_SHOW_FALLBACK_LINKS : [])
   if (links.length === 0) return null
   return (

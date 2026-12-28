@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NewsletterCrossLink, PodcastCrossLink, PodcastShowCrossLink, StoryProductButtons } from './CrossLinks'
 import { PositivityProvider } from '../contexts/PositivityContext'
 import { TEXT_LINK } from '../lib/control-classes'
 import { focusRingProblems } from '../test/classes'
+import { stubIntersectionObserver } from '../test/intersectionObserver'
+import { APPLE_PODCASTS_URL } from '../config'
 
 const mockApi = vi.hoisted(() => ({ podcast: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -127,6 +129,22 @@ describe('the listen-on links', () => {
     expect(listenLinks().map(link => link.textContent)).toEqual(['Listen on Apple Podcasts (opens in new tab)'])
     await vi.waitFor(() => expect(mockApi.podcast).toHaveBeenCalled())
     expect(listenLinks()).toHaveLength(1)
+  })
+
+  it("asks for the show's listings in the story band only once it comes near the screen, showing Apple Podcasts meanwhile", async () => {
+    const { scrollNear } = stubIntersectionObserver()
+    try {
+      withProviders(<StoryProductButtons />)
+      await act(async () => {})
+      expect(mockApi.podcast).not.toHaveBeenCalled()
+      expect(listenLinks().map(link => link.getAttribute('href'))).toEqual([APPLE_PODCASTS_URL])
+
+      scrollNear(true)
+      await vi.waitFor(() => expect(listenLinks()).toHaveLength(3))
+      expect(mockApi.podcast).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('is not on the podcast offer unless asked for', () => {

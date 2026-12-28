@@ -3,6 +3,7 @@ import type { PodcastEdition } from '@shared/types'
 import { useSubscribe } from './SubscribeProvider'
 import { useUpliftingEdition } from '../contexts/PositivityContext'
 import { usePodcastEpisodes } from '../hooks/usePodcastEpisodes'
+import { useNearViewport } from '../hooks/useNearViewport'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { PODCAST_SHOWS, PODCAST_SUBSCRIBE_PATH } from '../lib/podcast'
 import { NewsletterIcon, PodcastIcon } from '../layouts/public/icons'
@@ -103,12 +104,19 @@ const STORY_PRODUCT_BUTTON = `inline-flex items-center justify-center gap-2 min-
  * The last thing on each story page: a brand-tinted band, "Get stories like this every week", with
  * the two weekly products side by side, centered. "Newsletter" opens the subscribe dialog, which
  * returns focus to it on close; "Podcast" leads to the podcast page's Subscribe section. Under them,
- * "Prefer to listen?" and the podcast's listings, each opening in a new tab.
+ * "Prefer to listen?" and the podcast's listings, each opening in a new tab: Apple Podcasts alone
+ * until the band comes near the screen, then the show's full list.
  */
 export function StoryProductButtons({ className = '' }: { className?: string }) {
   const { openSubscribe } = useSubscribe()
+  // The band ends the page: a story view that never gets there asks nothing of the podcast API
+  const [ref, near] = useNearViewport<HTMLElement>()
   return (
-    <section aria-labelledby="story-weekly-heading" className={`rounded-b-xl border-t-4 border-brand-700 bg-brand-50 px-4 py-7 text-center ${className}`}>
+    <section
+      ref={ref}
+      aria-labelledby="story-weekly-heading"
+      className={`rounded-b-xl border-t-4 border-brand-700 bg-brand-50 px-4 py-7 text-center ${className}`}
+    >
       <h2 id="story-weekly-heading" className="mb-4 text-base font-semibold text-neutral-800 sm:text-lg">
         Get stories like this every week
       </h2>
@@ -124,7 +132,7 @@ export function StoryProductButtons({ className = '' }: { className?: string }) 
       </div>
       {/* The podcast's listings, for a reader who would rather follow it in their app than open the podcast page */}
       <p className="mt-5 text-sm text-neutral-700">Prefer to listen? Follow the podcast:</p>
-      <PodcastListenLinks className="mt-2 justify-center" />
+      <PodcastListenLinks load={near} className="mt-2 justify-center" />
     </section>
   )
 }
