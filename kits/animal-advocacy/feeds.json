@@ -1,0 +1,73 @@
+{
+  "format": "actually-relevant/feed-changeset",
+  "version": 1,
+  "title": "Animal Advocacy starter kit: sources",
+  "createdAt": "2026-12-28",
+  "changes": [
+    {
+      "action": "create",
+      "feed": { "title": "Sentient Media", "rssUrl": "https://sentientmedia.org/feed/", "url": "https://sentientmedia.org", "region": "global", "issue": "farmed-animal-welfare" },
+      "reason": "Nonprofit newsroom covering animal agriculture, farmed animal welfare and its policy."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Farm Animal Welfare Newsletter", "rssUrl": "https://farmanimalwelfare.substack.com/feed", "url": "https://farmanimalwelfare.substack.com", "region": "global", "issue": "farmed-animal-welfare", "contentSource": "rss" },
+      "reason": "Lewis Bollard's monthly analysis of the farmed animal welfare movement; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Vox: Future Perfect", "rssUrl": "https://www.vox.com/rss/future-perfect/index.xml", "url": "https://www.vox.com/future-perfect", "region": "global", "issue": "farmed-animal-welfare" },
+      "reason": "Mainstream outlet with regular, well-sourced reporting on factory farming; also covers other topics, which the rating filters."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The Guardian: Animals", "rssUrl": "https://www.theguardian.com/world/animals/rss", "url": "https://www.theguardian.com/world/animals", "region": "western_europe", "issue": "animal-law-policy" },
+      "reason": "General newspaper's animals tag; catches European welfare laws and investigations, alongside pet stories the rating filters out."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "WATTPoultry", "rssUrl": "https://www.wattagnet.com/rss", "url": "https://www.wattagnet.com", "region": "global", "issue": "corporate-campaigns" },
+      "reason": "Poultry and egg industry trade news: the industry's view of cage-free and broiler commitments, production shifts and regulation."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Civil Eats", "rssUrl": "https://civileats.com/feed/", "url": "https://civileats.com", "region": "north_america", "issue": "corporate-campaigns" },
+      "reason": "Nonprofit food-system newsroom covering meatpacking, farm policy and industry consolidation."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Good Food Institute", "rssUrl": "https://gfi.org/feed/", "url": "https://gfi.org", "region": "global", "issue": "alternative-proteins" },
+      "reason": "Alternative protein think tank: market data, policy and research funding updates."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Green Queen", "rssUrl": "https://www.greenqueen.com.hk/feed/", "url": "https://www.greenqueen.com.hk", "region": "global", "issue": "alternative-proteins" },
+      "reason": "Alternative protein and food-system news with strong coverage of Asia."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "AgFunderNews", "rssUrl": "https://agfundernews.com/feed", "url": "https://agfundernews.com", "region": "global", "issue": "alternative-proteins" },
+      "reason": "Investment and scale-up news on food and agriculture technology, including fermentation and cultivated meat."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "vegconomist", "rssUrl": "https://vegconomist.com/feed/", "url": "https://vegconomist.com", "region": "western_europe", "issue": "alternative-proteins" },
+      "reason": "Business news on the plant-based and alternative protein industry, strong in Europe."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Faunalytics", "rssUrl": "https://faunalytics.org/feed/", "url": "https://faunalytics.org", "region": "global", "issue": "animal-welfare-science" },
+      "reason": "Research nonprofit summarizing studies relevant to animal advocates."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Animal Charity Evaluators", "rssUrl": "https://animalcharityevaluators.org/feed/", "url": "https://animalcharityevaluators.org", "region": "global", "issue": "animal-welfare-science" },
+      "reason": "Evaluates the cost-effectiveness of animal charities and interventions."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Wild Animal Initiative", "rssUrl": "https://www.wildanimalinitiative.org/blog?format=rss", "url": "https://www.wildanimalinitiative.org", "region": "global", "issue": "animal-welfare-science" },
+      "reason": "Research organization building the field of wild animal welfare science."
+    }
+  ]
+}

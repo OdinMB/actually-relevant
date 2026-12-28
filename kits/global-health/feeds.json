@@ -1,0 +1,58 @@
+{
+  "format": "actually-relevant/feed-changeset",
+  "version": 1,
+  "title": "Global Health & Development starter kit: sources",
+  "createdAt": "2026-12-28",
+  "changes": [
+    {
+      "action": "create",
+      "feed": { "title": "Health Policy Watch", "rssUrl": "https://healthpolicy-watch.news/feed/", "url": "https://healthpolicy-watch.news", "region": "global", "issue": "global-health" },
+      "reason": "Independent Geneva-based coverage of the WHO, global health funding and policy."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "UN News: Health", "rssUrl": "https://news.un.org/feed/subscribe/en/news/topic/health/feed/rss.xml", "url": "https://news.un.org/en/news/topic/health", "region": "global", "issue": "global-health" },
+      "reason": "Primary source for UN agencies' health reports and programs."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "WHO Africa", "rssUrl": "https://www.afro.who.int/rss/featured-news.xml", "url": "https://www.afro.who.int", "region": "sub_saharan_africa", "issue": "global-health" },
+      "reason": "The WHO's regional office for Africa, where the burden of preventable deaths is highest."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The GiveWell Blog", "rssUrl": "https://blog.givewell.org/feed/", "url": "https://blog.givewell.org", "region": "global", "issue": "global-health" },
+      "reason": "Cost-effectiveness research on health and poverty programs, with funding decisions and their reasoning."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "UNFPA", "rssUrl": "https://www.unfpa.org/rss.xml", "url": "https://www.unfpa.org", "region": "global", "issue": "maternal-child-health" },
+      "reason": "UN agency for maternal health and reproductive health; its feed items carry no dates, so the date comes from the article page."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Our World in Data", "rssUrl": "https://ourworldindata.org/atom.xml", "url": "https://ourworldindata.org", "region": "global", "issue": "poverty-development" },
+      "reason": "Data-driven articles on poverty, health and living conditions over the long run."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Vox: Future Perfect", "rssUrl": "https://www.vox.com/rss/future-perfect/index.xml", "url": "https://www.vox.com/future-perfect", "region": "global", "issue": "poverty-development" },
+      "reason": "Mainstream reporting on effective ways to improve the world, including aid and global health."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The Guardian: Global development", "rssUrl": "https://www.theguardian.com/global-development/rss", "url": "https://www.theguardian.com/global-development", "region": "global", "issue": "poverty-development" },
+      "reason": "General newspaper's global development desk: poverty, aid, rights and health in low-income countries."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The New Humanitarian", "rssUrl": "https://www.thenewhumanitarian.org/rss/all.xml", "url": "https://www.thenewhumanitarian.org", "region": "global", "issue": "humanitarian-crises" },
+      "reason": "Independent newsroom dedicated to humanitarian crises, including neglected ones."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "MSF", "rssUrl": "https://www.msf.org/rss/all", "url": "https://www.msf.org", "region": "global", "issue": "humanitarian-crises" },
+      "reason": "Doctors Without Borders' reports from crises where it works; a primary source, sometimes an advocate."
+    }
+  ]
+}

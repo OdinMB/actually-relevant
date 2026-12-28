@@ -1,0 +1,13 @@
+# Docker build context of the demo image (demo/Dockerfile). Secrets never go into an image: every
+# .env file stays out, so the demo can only use the throwaway values demo/start.sh sets.
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/logs
+**/coverage
+.git
+.claude
+.playwright-mcp
+pm
+DOCS

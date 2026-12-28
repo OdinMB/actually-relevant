@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { describe, it, expect, vi } from 'vitest'
 
 // Every list that names jobs names jobs that exist, and every job is where a new one must go
@@ -13,11 +12,12 @@ const { RESUMABLE_JOBS } = await import('./interruptedRuns.js')
 const { ENABLE_CHECKS } = await import('./jobEnableChecks.js')
 const { NOTES, WARNINGS } = await import('./jobNotes.js')
 const { FAILURE_SHARE_MESSAGES } = await import('./failureShare.js')
+const { JOB_ROWS } = await import('../scripts/jobRows.js')
 
 const JOBS = Object.keys(JOB_HANDLERS)
 
-/** The job names `seed-jobs.ts` creates rows for (a script: reading it runs it, so its text is read). */
-const seeded = () => [...readFileSync(new URL('../scripts/seed-jobs.ts', import.meta.url), 'utf8').matchAll(/create: \{ jobName: '([a-z_]+)'/g)].map(m => m[1]!)
+/** The job names `db:seed:jobs` and a kit's seed create rows for (`scripts/jobRows.ts`). */
+const seeded = () => JOB_ROWS.map(row => row.jobName)
 
 describe('the job lists', () => {
   it('give every job with a handler its place in the boot catch-up order, once', () => {

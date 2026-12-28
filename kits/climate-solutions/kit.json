@@ -1,0 +1,176 @@
+{
+  "format": "actually-relevant/kit",
+  "version": 1,
+  "name": "Climate Solutions",
+  "description": "Progress on climate change: cutting emissions, adapting to the warming already locked in, protecting nature and carbon sinks, and the policy and money that move all three.",
+  "issues": [
+    {
+      "slug": "decarbonization",
+      "name": "Decarbonization",
+      "description": "Cutting greenhouse gas emissions across power, transport, buildings, industry and food: deployment, costs, and the technologies that replace fossil fuels.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The emissions at stake: how many tonnes of CO2-equivalent per year the development avoids, adds, or puts within reach, and what share of a country's, a sector's or the world's emissions that is.",
+        "b) Deployment and cost: whether the development moves a low-carbon technology from pilot to commercial scale, lowers its cost against the fossil alternative, or removes a bottleneck such as grid connections, permitting, supply chains or skilled labor.",
+        "c) Lock-in: whether it commits long-lived assets (power plants, pipelines, steel mills, vehicle fleets, buildings) to a high- or low-carbon path for decades, or retires such assets early.",
+        "d) Spillover: whether the development can be copied in other countries and sectors, sets a price or performance benchmark others follow, or changes what investors, utilities and manufacturers consider normal."
+      ],
+      "promptAntifactors": [
+        "- Corporate or government pledges without interim targets, funding, a timeline or a way to verify them.",
+        "- Pilot projects and demonstrations whose path to commercial scale is unclear, and records set at a single site or on a single day.",
+        "- Product launches, model reviews and company earnings that do not change costs, deployment or policy.",
+        "- Claims of emission cuts that rely on offsets of uncertain quality or on accounting changes rather than physical reductions."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local project, product or announcement whose emissions effect is negligible or unproven, with no bearing on how a sector or country decarbonizes.",
+        "3-4: Minor impact: a regional or company-level development that cuts or locks in emissions on the order of millions of tonnes per year, or an incremental cost or performance gain in a low-carbon technology.",
+        "5-6: Moderate impact: a national policy, a large investment or a clear cost milestone that shifts a major economy's or a whole sector's emissions path, on the order of tens of millions of tonnes per year.",
+        "7-8: Significant impact: a development that changes the trajectory of global emissions in a sector, such as a low-carbon technology becoming cheaper than its fossil rival worldwide, or a top-five emitter adopting a binding and credible decarbonization law, on the order of hundreds of millions of tonnes per year.",
+        "9-10: Exceptional impact: a turning point for global emissions, such as a verified peak and decline in world fossil fuel use or a breakthrough that makes a hard-to-abate sector's decarbonization cheap everywhere."
+      ],
+      "intro": "Every tonne of CO2 we avoid adds to the warming that will not happen. The tools to cut most emissions already exist; what decides the climate of this century is how quickly they get cheaper, get built and replace fossil fuels across the world.",
+      "evaluationIntro": "We evaluate stories about decarbonization based on three criteria:",
+      "evaluationCriteria": [
+        "The emissions the development avoids, adds or locks in, and their share of a sector's, country's or the world's emissions",
+        "Whether it moves a low-carbon technology toward scale and cost parity, or removes a bottleneck to its deployment",
+        "Whether others can copy it, and whether it changes what investors, companies and governments treat as normal"
+      ],
+      "makeADifference": [
+        { "label": "Career advice", "url": "https://80000hours.org/problem-profiles/climate-change/" }
+      ],
+      "children": [
+        {
+          "slug": "clean-power",
+          "name": "Clean Power & Storage",
+          "description": "Solar, wind, storage, grids, nuclear, geothermal and the policies, markets and supply chains that decide how fast electricity stops burning fossil fuels.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The capacity and generation at stake (gigawatts installed, terawatt-hours generated, coal and gas plants retired or delayed) and the share of a grid or country that represents.",
+            "b) Changes in the cost, financing, permitting or market rules of clean power, storage and transmission.",
+            "c) Technological advances in generation, storage, grid management or manufacturing that make clean power cheaper, more reliable or easier to build.",
+            "d) The development's effect on how fast the world's electricity supply decarbonizes, including in fast-growing economies."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a single small project or a local announcement with no effect on a grid's mix.",
+            "3-4: Minor impact: projects or rules that change a regional grid's mix or costs at the margin, or incremental technology progress.",
+            "5-6: Moderate impact: a national auction, market reform, transmission plan or cost milestone that shifts a country's power mix.",
+            "7-8: Significant impact: a development that changes global deployment, such as a major economy's grid reaching a decisive clean share or storage costs passing a threshold that makes firm clean power cheaper than gas.",
+            "9-10: Exceptional impact: a turning point for the world's power sector, such as a verified, lasting decline in global fossil power generation."
+          ]
+        },
+        {
+          "slug": "transport-industry",
+          "name": "Transport, Buildings & Industry",
+          "description": "Electric vehicles, heat pumps, efficient buildings, and cleaner steel, cement, chemicals, aviation, shipping and agriculture.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The emissions of the activity the development changes (a vehicle fleet, a building stock, a plant or an industry) and how much of them it cuts.",
+            "b) Changes in standards, mandates, procurement, carbon prices or subsidies that apply to transport, buildings or heavy industry.",
+            "c) Technological advances that make electrification, efficiency, green hydrogen, carbon capture or new materials cheaper or practical at scale.",
+            "d) Whether the development shows a hard-to-abate sector a credible, repeatable route to deep cuts."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a single vehicle model, building or factory, or a product announcement without a measurable emissions effect.",
+            "3-4: Minor impact: a company's or city's change, or an incremental advance, with a limited share of a sector's emissions.",
+            "5-6: Moderate impact: a national standard or program, or a commercial-scale first in a heavy industry, that changes a sector's emissions in a major economy.",
+            "7-8: Significant impact: a global shift in a sector, such as electric vehicles passing a sales share that reshapes the car market worldwide, or a clean process becoming competitive in steel or cement.",
+            "9-10: Exceptional impact: a turning point that puts a whole hard-to-abate sector on a path to near-zero emissions worldwide."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "adaptation-resilience",
+      "name": "Adaptation & Resilience",
+      "description": "How people, cities and countries prepare for heat, floods, droughts, storms and sea-level rise, and the losses that preparation prevents.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The number of people whose exposure to climate hazards (heat, floods, drought, storms, sea-level rise, crop failure) the development changes, and how severe that exposure is, especially for poor and vulnerable people.",
+        "b) Changes in policies, building codes, early-warning systems, insurance, planning or finance that make communities better or worse prepared.",
+        "c) Technological and practical advances in adaptation: drought-tolerant crops, cooling, water management, flood defenses, forecasting and disaster response.",
+        "d) Whether the development shows a proven, affordable approach other places can copy, or reveals that a widely used approach fails."
+      ],
+      "promptAntifactors": [
+        "- Reports of a single extreme weather event that do not cover preparation, response or lessons for the future.",
+        "- Adaptation plans and funding announcements without money disbursed, a timeline or evidence of results.",
+        "- Approaches that move the risk to other people or places rather than reducing it (maladaptation)."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local project or event affecting fewer than about 100,000 people, with no lessons beyond it.",
+        "3-4: Minor impact: a city's or region's measure, or an evaluated program, protecting up to a few million people.",
+        "5-6: Moderate impact: a national program, early-warning system or financing mechanism protecting tens of millions of people, or strong evidence that an approach works at scale.",
+        "7-8: Significant impact: a development that changes how hundreds of millions of people are protected, such as a global early-warning or loss-and-damage mechanism that delivers, or an approach adopted across many countries.",
+        "9-10: Exceptional impact: a turning point in humanity's ability to live with climate change, protecting billions of people from its worst effects."
+      ],
+      "intro": "Even if emissions fell fast, the world would keep warming for decades. Adaptation decides how many people lose their homes, harvests and lives to heat, floods and drought, and the poorest countries, which did least to cause the problem, are hit hardest.",
+      "evaluationIntro": "We evaluate stories about adaptation and resilience based on three criteria:",
+      "evaluationCriteria": [
+        "The number of people whose exposure to climate hazards the development changes, and how severe that exposure is",
+        "Changes in policies, planning, warning systems and finance that make communities better or worse prepared",
+        "Whether the approach is proven, affordable and possible to copy elsewhere"
+      ]
+    },
+    {
+      "slug": "nature-carbon",
+      "name": "Nature & Carbon Removal",
+      "description": "Forests, oceans, soils and other carbon sinks, biodiversity, and the technologies that remove CO2 from the air.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The area of ecosystems (forests, peatlands, wetlands, mangroves, grasslands, oceans) and the carbon stocks the development protects, restores, degrades or destroys.",
+        "b) Changes in laws, enforcement, land rights, trade rules or finance that decide whether carbon sinks and biodiversity are protected, including the rights of Indigenous peoples and local communities.",
+        "c) Advances in carbon removal (natural and engineered) and in monitoring, such as satellite tracking of deforestation, together with evidence of their durability and cost.",
+        "d) The development's effect on the stability of the Earth's major carbon sinks and on the risk of ecological tipping points."
+      ],
+      "promptAntifactors": [
+        "- Tree-planting or offset schemes without evidence of survival, permanence or additionality.",
+        "- Carbon removal startups' announcements of funding or purchase agreements without delivered, verified tonnes.",
+        "- Studies with a narrow local scope whose findings are not shown to apply elsewhere."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local conservation project or a small removal purchase with no wider effect.",
+        "3-4: Minor impact: protection or loss of a regional ecosystem, or an incremental advance in carbon removal or monitoring.",
+        "5-6: Moderate impact: a national change in deforestation, a large protected area, or a removal method proven at meaningful scale and cost.",
+        "7-8: Significant impact: a change in a globally important sink, such as a sustained fall or rise in Amazon or Congo Basin deforestation, or a removal technology becoming cheap enough to deploy at hundreds of millions of tonnes.",
+        "9-10: Exceptional impact: a turning point for the planet's carbon sinks, such as a tipping point crossed or averted, or global deforestation ended."
+      ],
+      "intro": "Forests, soils and oceans absorb about half of the CO2 humanity emits. Protecting them, and learning to remove CO2 on purpose, decides how much warming the world's emission cuts buy.",
+      "evaluationIntro": "We evaluate stories about nature and carbon removal based on three criteria:",
+      "evaluationCriteria": [
+        "The ecosystems and carbon stocks the development protects, restores or destroys",
+        "Changes in the laws, rights and finance that decide whether carbon sinks are protected",
+        "Advances in carbon removal and monitoring, with evidence of their durability and cost"
+      ]
+    },
+    {
+      "slug": "policy-finance",
+      "name": "Climate Policy & Finance",
+      "description": "Climate laws, international negotiations, carbon pricing, and the public and private money that pays for the transition.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The emissions and the money the policy or deal covers: the share of global emissions under a new law or agreement, and the size of the funds committed or redirected.",
+        "b) Changes in climate laws, international agreements, carbon prices, subsidies, trade rules or financial regulation, and how binding and enforceable they are.",
+        "c) Shifts in investment: the flow of capital out of fossil fuels and into clean energy, adaptation and nature, including finance for developing countries.",
+        "d) The development's effect on the credibility of the world's climate targets and on cooperation between major emitters."
+      ],
+      "promptAntifactors": [
+        "- Negotiating positions, draft texts and speeches that do not change what any country is bound to do.",
+        "- Finance totals that relabel existing money or count loans at face value without saying so.",
+        "- Policies announced without the legislation, budget or enforcement that would make them take effect."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local policy or a statement of intent with no binding effect.",
+        "3-4: Minor impact: a state or provincial policy, a mid-sized fund, or a national measure covering a small share of a country's emissions.",
+        "5-6: Moderate impact: a binding national law or carbon price in a major economy, or finance of several billion dollars a year that is actually disbursed.",
+        "7-8: Significant impact: a policy or agreement that shifts global emissions or finance, such as a top emitter's binding net-zero law or an international agreement with real enforcement.",
+        "9-10: Exceptional impact: a turning point in global climate governance, such as a deal that binds all major emitters to a path consistent with the Paris goals."
+      ],
+      "intro": "Technology makes climate solutions possible; policy and money decide whether they happen in time. Laws, carbon prices and finance flows shape trillions of dollars of investment, and international agreements decide whether countries act together.",
+      "evaluationIntro": "We evaluate stories about climate policy and finance based on three criteria:",
+      "evaluationCriteria": [
+        "The share of global emissions and the amount of money the policy or deal covers",
+        "How binding and enforceable it is",
+        "Its effect on the credibility of the world's climate targets and on cooperation between major emitters"
+      ]
+    }
+  ]
+}
