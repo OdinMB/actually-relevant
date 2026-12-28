@@ -8,7 +8,7 @@ const PREFILL = 'An AI-written blurb. (AI summary via Actually Relevant)'
 const STORY_URL = 'https://actuallyrelevant.news/stories/a'
 
 /** Every control, by accessible name, when the browser offers native sharing. */
-const CONTROL_NAMES = ['Share', 'Share on X', 'Share on LinkedIn', 'Share via email', 'Copy link']
+const CONTROL_NAMES = ['Share', 'Share on X', 'Share on Bluesky', 'Share on LinkedIn', 'Share on Reddit', 'Share on WhatsApp', 'Share via email', 'Copy link']
 
 function renderButtons() {
   return render(<ShareButtons url={STORY_URL} title="AI headline" description={BLURB} />)
@@ -117,6 +117,21 @@ describe('ShareButtons prefill', () => {
     renderButtons()
     const href = screen.getByRole('link', { name: 'Share on X' }).getAttribute('href')!
     expect(new URL(href).searchParams.get('text')).toBe(PREFILL)
+  })
+
+  it('says it in the Bluesky and WhatsApp text, followed by the story address', () => {
+    renderButtons()
+    for (const name of ['Share on Bluesky', 'Share on WhatsApp']) {
+      const href = screen.getByRole('link', { name }).getAttribute('href')!
+      expect(new URL(href).searchParams.get('text'), name).toBe(`${PREFILL} ${STORY_URL}`)
+    }
+  })
+
+  it('says it in the Reddit title, beside the story address', () => {
+    renderButtons()
+    const params = new URL(screen.getByRole('link', { name: 'Share on Reddit' }).getAttribute('href')!).searchParams
+    expect(params.get('title')).toBe(PREFILL)
+    expect(params.get('url')).toBe(STORY_URL)
   })
 
   it('says it in the email body too', () => {
