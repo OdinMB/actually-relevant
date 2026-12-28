@@ -14,7 +14,8 @@ export const NEWSLETTER_PROMISE = 'Free, no ads, once a week. Unsubscribe anytim
 // Canonical public URLs. Use these instead of writing the addresses inline.
 export const SITE_URL = 'https://actuallyrelevant.news'
 export const KOFI_URL = 'https://ko-fi.com/odinmb'
-export const BLUESKY_PROFILE_URL = 'https://bsky.app/profile/actuallyrelevant.bsky.social'
+// By the account's DID, which never changes, so the link survives a handle change (.context/bluesky.md, "Domain handle")
+export const BLUESKY_PROFILE_URL = 'https://bsky.app/profile/did:plc:sqk6cmqyunm5pvv3b5ozrmmh'
 export const MASTODON_PROFILE_URL = 'https://mastodon.social/@actuallyrelevant'
 export const GITHUB_REPO_URL = 'https://github.com/OdinMB/actually-relevant'
 export const GITHUB_LICENSE_URL = `${GITHUB_REPO_URL}/blob/main/LICENSE`

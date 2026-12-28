@@ -219,7 +219,8 @@ export const config = {
   /** The project's donation page and social profiles, linked from the newsletter email. The client keeps its own copies (client/src/config.ts). */
   links: {
     kofi: 'https://ko-fi.com/odinmb',
-    blueskyProfile: 'https://bsky.app/profile/actuallyrelevant.bsky.social',
+    // By the account's DID, which never changes, so the link survives a handle change (.context/bluesky.md, "Domain handle")
+    blueskyProfile: 'https://bsky.app/profile/did:plc:sqk6cmqyunm5pvv3b5ozrmmh',
     mastodonProfile: 'https://mastodon.social/@actuallyrelevant',
   },
   /**

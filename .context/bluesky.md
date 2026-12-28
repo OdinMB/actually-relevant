@@ -13,6 +13,10 @@ Uses **app password** authentication (not OAuth). Credentials stored in environm
 
 The client (`server/src/lib/bluesky.ts`) creates a session on first use, caches it, and re-authenticates on 401. No token refresh logic needed — app passwords generate fresh sessions.
 
+### Domain handle
+
+The account (DID `did:plc:sqk6cmqyunm5pvv3b5ozrmmh`) can carry the handle `actuallyrelevant.news`: the static site serves the DID at `/.well-known/atproto-did` (`client/public/.well-known/atproto-did`, plain text, the DID alone), which is Bluesky's HTTPS handle verification. Some news feeds accept only domain handles. Every profile link the site and the email carry uses the DID (`BLUESKY_PROFILE_URL` in `client/src/config.ts`, `links.blueskyProfile` in `server/src/config.ts`), so links keep working whatever the handle is. Sign-in uses `BLUESKY_HANDLE`, which accepts the DID too: set it to the DID before changing the handle in the Bluesky app, or the next post fails to sign in. Never delete the file while the handle is in use: Bluesky re-checks it and falls back to an invalid handle.
+
 ## Post Format
 
 Each Bluesky post consists of:
