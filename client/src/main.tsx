@@ -8,7 +8,11 @@ import { AuthProvider } from './lib/auth'
 import { appRoutes } from './App'
 import { logRouteError } from './pages/RouteErrorPage'
 import { signalRenderComplete } from './lib/renderComplete'
+import { captureBakedData } from './lib/bakedData'
 import './index.css'
+
+// Before React replaces the static page: the data a prerendered page baked into it (lib/bakedData.tsx)
+captureBakedData()
 
 // A data router, so pages can block navigation (useBlocker) — browser Back included.
 const router = createBrowserRouter(appRoutes)

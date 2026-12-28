@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { PublicStory } from '@shared/types'
 import { publicApi } from '../lib/api'
+import { bakedData } from '../lib/bakedData'
 import { assembleYearInReview, FILL_MIN_RELEVANCE, fillGroups, PREFERRED_MIN_RELEVANCE, yearWindow, type YearInReview } from '../lib/yearInReview'
 
 /** The API's largest page. */
@@ -33,9 +34,37 @@ export async function loadYearInReview(year: number): Promise<YearInReview> {
   return assembleYearInReview({ total: count.total, pool, fills })
 }
 
+/** What the prerendered page bakes into its static HTML (`BakedData`): the review and when it was loaded. */
+export interface BakedReview {
+  v: 1
+  at: number
+  review: YearInReview
+}
+
+/** The key the review of `year` is baked under. */
+export const bakedReviewKey = (year: number) => `year-in-review:${year}`
+
+function isBakedReview(value: unknown): value is BakedReview {
+  if (typeof value !== 'object' || value === null) return false
+  const { v, at, review } = value as Partial<Record<keyof BakedReview, unknown>>
+  if (v !== 1 || typeof at !== 'number' || typeof review !== 'object' || review === null) return false
+  const { total, groups } = review as Partial<Record<keyof YearInReview, unknown>>
+  return typeof total === 'number' && typeof groups === 'object' && groups !== null
+}
+
+/** The review the static page baked for `year`, when it baked one of today's shape. */
+function bakedReview(year: number | null): BakedReview | undefined {
+  if (year == null) return undefined
+  const value = bakedData(bakedReviewKey(year))
+  return isBakedReview(value) ? value : undefined
+}
+
 /**
  * The year in review's stories. Asked for in the prerenderer too, unlike the topic pages' stories: the
- * page is an archive of a fixed year, so its static HTML is meant to carry them.
+ * page is an archive of a fixed year, so its static HTML is meant to carry them. A visitor starts from
+ * the review the static page baked, as of the build, so the first render shows what the static page
+ * shows; it is older than `staleTime`, so the stories are asked for again at once, in the background,
+ * and replace it when they come (a failed refetch keeps it).
  */
 export function useYearInReview(year: number | null) {
   return useQuery({
@@ -43,5 +72,7 @@ export function useYearInReview(year: number | null) {
     queryFn: () => loadYearInReview(year!),
     enabled: year != null,
     staleTime: 5 * 60 * 1000,
+    initialData: () => bakedReview(year)?.review,
+    initialDataUpdatedAt: () => bakedReview(year)?.at,
   })
 }

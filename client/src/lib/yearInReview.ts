@@ -17,7 +17,11 @@ import { sectionSlugOf } from './category-colors'
  * year; the 6s that fill a group are its newest, since the API cannot sort by rating.
  */
 
-/** The first year with a review; the page answers for this year up to the current UTC year. */
+/**
+ * The first year with a review, valid while it still runs. Every later year is valid only once it is
+ * over (from 1 January UTC of the next), so a year that has just begun is "not found", never a thin
+ * indexable page.
+ */
 export const FIRST_REVIEW_YEAR = 2026
 
 /** Stories rated this or more are preferred, and all of them are loaded. */
@@ -56,11 +60,12 @@ export interface YearInReview {
   groups: Record<string, PublicStory[]>
 }
 
-/** The year an address names, when it has a review: a plain four-digit year from 2026 up to the current UTC year. */
+/** The year an address names, when it has a review: a plain four-digit year from 2026 up to the last finished UTC year (2026 itself always). */
 export function reviewYearOf(value: string | undefined, now: Date = new Date()): number | null {
   if (!value || !/^\d{4}$/.test(value)) return null
   const year = Number(value)
-  return year >= FIRST_REVIEW_YEAR && year <= now.getUTCFullYear() ? year : null
+  const latest = Math.max(FIRST_REVIEW_YEAR, now.getUTCFullYear() - 1)
+  return year >= FIRST_REVIEW_YEAR && year <= latest ? year : null
 }
 
 /** The stories API's window for a year: 1 January 00:00 UTC, up to (not including) the next 1 January. */

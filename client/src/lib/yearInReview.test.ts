@@ -21,9 +21,11 @@ const ids = (stories: PublicStory[]) => stories.map(s => s.id)
 describe('reviewYearOf', () => {
   const now = new Date('2026-12-28T10:00:00Z')
 
-  it('takes the years from 2026 to the current UTC year', () => {
+  it('takes 2026 while it runs, and later a year only once it is over', () => {
     expect(reviewYearOf('2026', now)).toBe(2026)
-    expect(reviewYearOf('2027', new Date('2027-01-01T00:00:00Z'))).toBe(2027)
+    expect(reviewYearOf('2026', new Date('2027-06-01T00:00:00Z'))).toBe(2026)
+    expect(reviewYearOf('2027', new Date('2027-12-31T23:59:59Z'))).toBeNull()
+    expect(reviewYearOf('2027', new Date('2028-01-01T00:00:00Z'))).toBe(2027)
   })
 
   it('refuses a year before the first review, a year still to come and anything not a plain year', () => {
@@ -33,7 +35,8 @@ describe('reviewYearOf', () => {
   })
 
   it('goes by UTC, not the local clock', () => {
-    expect(reviewYearOf('2027', new Date('2026-12-31T23:59:59Z'))).toBeNull()
+    expect(reviewYearOf('2027', new Date('2027-12-31T23:59:59Z'))).toBeNull()
+    expect(reviewYearOf('2027', new Date('2028-01-01T00:00:00Z'))).toBe(2027)
   })
 })
 

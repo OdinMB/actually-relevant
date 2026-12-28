@@ -17,6 +17,9 @@ vi.mock('../lib/api', async importOriginal => ({
 }))
 
 import { ApiError } from '../lib/api'
+import { assembleYearInReview } from '../lib/yearInReview'
+import { _resetBakedData, captureBakedData } from '../lib/bakedData'
+import { toJsonLd } from '../lib/structured-data'
 import YearInReviewPage from './YearInReviewPage'
 
 const ISSUE = {
@@ -86,6 +89,7 @@ const sixOf = (prefix: string, issue: (typeof ISSUE)[keyof typeof ISSUE], overri
 
 beforeEach(() => {
   vi.clearAllMocks()
+  _resetBakedData()
   day = 0
   mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token' })
 })
@@ -236,6 +240,77 @@ describe('YearInReviewPage in the prerenderer', () => {
       expect(container.querySelector('.animate-pulse')).not.toBeNull()
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
       expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+      expect(container.querySelector('script[data-baked]')).toBeNull()
     })
+  })
+
+  it('bakes the review it shows into the page as data, safe for story text that closes a script', async () => {
+    await inPrerenderer(async () => {
+      answer({ total: 10, pool: [[story('top', 9, { title: 'Ends </script><b>early' })]], fills: {} })
+      const { container } = renderYear()
+      await screen.findByRole('region', { name: 'The highest-rated story of the year' })
+
+      const script = container.querySelector('script[type="application/json"][data-baked="year-in-review:2026"]')
+      expect(script?.innerHTML).not.toContain('</script>')
+      expect(script?.innerHTML).not.toContain('<b>')
+      // What a visitor's browser reads back from the static page
+      const staticPage = document.implementation.createHTMLDocument('static')
+      staticPage.body.innerHTML = container.innerHTML
+      captureBakedData(staticPage)
+      _resetBakedData()
+      const baked = JSON.parse(staticPage.querySelector('script[data-baked]')?.textContent ?? '{}')
+      expect(baked.v).toBe(1)
+      expect(baked.review.top.title).toBe('Ends </script><b>early')
+      expect(baked.review.total).toBe(10)
+    })
+  })
+})
+
+describe('YearInReviewPage for a visitor of the static page', () => {
+  /** The static page as the build baked it, read before the app starts (main.tsx). */
+  function staticPageBaked(value: unknown) {
+    const doc = document.implementation.createHTMLDocument('static')
+    doc.body.innerHTML = `<script type="application/json" data-baked="year-in-review:2026">${toJsonLd(value)}</script>`
+    captureBakedData(doc)
+  }
+
+  it('shows the baked stories on its first render, with no skeleton, then quietly loads the current ones', async () => {
+    const bakedTop = story('baked-top', 9)
+    staticPageBaked({ v: 1, at: Date.parse('2026-12-20T00:00:00Z'), review: assembleYearInReview({ total: 3000, pool: [bakedTop], fills: {} }) })
+    let release: () => void = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    mockApi.stories.list.mockImplementation(async (params: StoryListParams) => {
+      await held
+      return params.pageSize === 1 ? page([], 3155) : page([story('fresh-top', 9)])
+    })
+    const { container } = renderYear()
+
+    // At once, before any request answers
+    expect(headlines(section('The highest-rated story of the year'))).toEqual(['Headline baked-top'])
+    expect(screen.getByText(/In 2026 it published 3,000 stories\./)).toBeInTheDocument()
+    expect(container.querySelector('.animate-pulse')).toBeNull()
+    expect(mockApi.stories.list).toHaveBeenCalled()
+
+    release()
+    await waitFor(() => expect(headlines(section('The highest-rated story of the year'))).toEqual(['Headline fresh-top']))
+  })
+
+  it('keeps the baked stories when the background load fails', async () => {
+    staticPageBaked({ v: 1, at: 0, review: assembleYearInReview({ total: 5, pool: [story('baked-top', 9)], fills: {} }) })
+    mockApi.stories.list.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderYear()
+
+    await waitFor(() => expect(mockApi.stories.list).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(headlines(section('The highest-rated story of the year'))).toEqual(['Headline baked-top'])
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('ignores baked data of another shape and loads as usual', async () => {
+    staticPageBaked({ v: 2, review: { stories: [] } })
+    answer({ total: 1, pool: [[story('top', 9)]], fills: {} })
+    const { container } = renderYear()
+    expect(container.querySelector('.animate-pulse')).not.toBeNull()
+    expect(await screen.findByRole('region', { name: 'The highest-rated story of the year' })).toBeInTheDocument()
   })
 })

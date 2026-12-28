@@ -5,6 +5,7 @@ import prerender from '@prerenderer/rollup-plugin'
 import { routePaths } from './src/routes'
 import { BRAND } from './src/config'
 import { PRERENDER_FLAG } from './src/lib/prerenderFlag'
+import { prerenderWarning } from './src/lib/prerenderChecks'
 import path from 'path'
 
 // Plugin to inject preconnect for cross-origin API and brand copy
@@ -81,6 +82,10 @@ export default defineConfig({
           const preloadTag = `<link rel="preload" href="${apiUrl}/api/homepage" as="fetch" crossorigin />`
           renderedRoute.html = renderedRoute.html.replace('</head>', preloadTag + '\n</head>')
         }
+
+        // Only a build against the API is meant to bake stories (a CI build bakes skeletons)
+        const warning = apiUrl ? prerenderWarning(renderedRoute.route, renderedRoute.html) : null
+        if (warning) console.warn(`\n[prerender] warning: ${warning}\n`)
 
         return renderedRoute
       },

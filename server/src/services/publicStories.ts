@@ -66,7 +66,8 @@ export async function getPublishedStories(options: {
     conditions.push({ relevance: { gte: options.minRelevance } })
   }
 
-  const orderBy: Prisma.StoryOrderByWithRelationInput[] = [{ datePublished: 'desc' }, { dateCrawled: 'desc' }]
+  // The id makes the order total, so paging never skips or repeats a story whose timestamps equal another's
+  const orderBy: Prisma.StoryOrderByWithRelationInput[] = [{ datePublished: 'desc' }, { dateCrawled: 'desc' }, { id: 'desc' }]
 
   const where: Prisma.StoryWhereInput = {
     status: 'published',

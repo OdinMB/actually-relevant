@@ -7,7 +7,9 @@ import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { loadStateOf, prerenderWaitProps } from '../lib/loadState'
 import { buildBreadcrumbSchema, buildYearReviewSchema } from '../lib/structured-data'
 import { REVIEW_GROUPS, type YearInReview, reviewYearOf } from '../lib/yearInReview'
-import { useYearInReview } from '../hooks/useYearInReview'
+import { bakedReviewKey, useYearInReview, type BakedReview } from '../hooks/useYearInReview'
+import { BakedData } from '../lib/bakedData'
+import { isPrerendering } from '../lib/renderComplete'
 import { ISSUE_LINKS } from '../layouts/public/navLinks'
 import StoryCard from '../components/StoryCard'
 import StructuredData from '../components/StructuredData'
@@ -22,8 +24,9 @@ import NotFoundPage from './NotFoundPage'
 /*
  * `/year/:year`, the year in review (`.context/public-website.md`, "Year in review"): the year's
  * highest-rated stories, chosen on the client from the public stories API (lib/yearInReview.ts).
- * Only `/year/2026` is a static page (prerendered with its stories, in the sitemap); any year
- * before 2026 or after the current UTC year is the site's not-found page.
+ * Only `/year/2026` is a static page (prerendered with its stories, which it also bakes in as data
+ * for the app's first render, lib/bakedData.tsx; in the sitemap). A year before 2026, or a later one
+ * that is not over yet, is the site's not-found page.
  */
 
 const MORE_LINK = `shrink-0 text-sm text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
@@ -115,22 +118,26 @@ function Stories({ review, year }: { review: YearInReview; year: number }) {
   )
 }
 
-/** The page's intro: what the AI does, the year's count once it is known, and that no person reviews it. */
+/**
+ * The page's intro: what the AI does, the year's count once it is known, and what is AI-made here. The
+ * AI rated, picked and wrote up each story; which of them this page lists is a fixed rule over its
+ * ratings, so the copy says "lists the ones it rated highest", not that AI selected them.
+ */
 function Intro({ year, total }: { year: number; total: number | null }) {
   return (
     <>
       <p className="page-intro !mb-4">
-        An AI reads the news every day from sources around the world and rates each story for how much it matters to humanity.{' '}
-        {total != null && total > 0 ? (
+        An AI reads the news every day from sources around the world and rates each story for how much it matters to humanity.
+        {total != null && total > 0 && (
           <>
-            In {year} it published {total.toLocaleString('en-US')} stories. These are the ones it rated highest.
+            {' '}
+            In {year} it published {total.toLocaleString('en-US')} stories.
           </>
-        ) : (
-          <>These are the stories from {year} it rated highest.</>
         )}
       </p>
       <p className="mx-auto max-w-2xl text-center text-neutral-600">
-        The ratings, the selection and every headline and summary below were made by AI. No editor reviews anything before it&apos;s published.{' '}
+        Every story below was rated, picked for publication and written up by AI. This page lists the ones it rated highest. No editor reviews anything before
+        it&apos;s published.{' '}
         <Link to={AI_DISCLOSURE_COPY.howItWorksHref} className={TEXT_LINK}>
           {AI_DISCLOSURE_COPY.howItWorksLinkText}
         </Link>
@@ -164,6 +171,8 @@ export default function YearInReviewPage() {
       </Helmet>
       <StructuredData data={buildBreadcrumbSchema([{ name: 'Home', url: SEO.siteUrl }, { name: `${year} in review` }])} />
       {review && <StructuredData data={buildYearReviewSchema({ year, name: head.name, description: head.description }, shownStories(review))} />}
+      {/* The static page carries the review as data too, so a visitor's first render shows these stories, not a skeleton */}
+      {review && isPrerendering() && <BakedData id={bakedReviewKey(year)} value={{ v: 1, at: query.dataUpdatedAt, review } satisfies BakedReview} />}
 
       <div className="page-section-wide">
         <h1 className="page-title">What mattered for humanity in {year}</h1>
