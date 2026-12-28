@@ -25,6 +25,7 @@ export const FOOTER_NAV = [
   { label: 'About', href: '/about' },
   { label: 'Methodology', href: '/methodology' },
   { label: 'Topics', href: '/issues' },
+  { label: '2026 in Review', href: '/year/2026' },
   { label: 'How We Compare', href: '/compare' },
   { label: 'News Fatigue', href: '/news-fatigue' },
   { label: 'Thank You', href: '/thank-you' },

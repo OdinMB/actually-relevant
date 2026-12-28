@@ -43,6 +43,7 @@ const GlossaryPage = lazy(() => import('./pages/GlossaryPage'))
 const FeedbackPagePublic = lazy(() => import('./pages/FeedbackPage'))
 const ThankYouPage = lazy(() => import('./pages/ThankYouPage'))
 const UpliftingPage = lazy(() => import('./pages/UpliftingPage'))
+const YearInReviewPage = lazy(() => import('./pages/YearInReviewPage'))
 
 // Admin pages — lazy-loaded so public visitors never download admin code
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'))
@@ -375,6 +376,15 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
         element={
           <LazyPage>
             <ThankYouPage />
+          </LazyPage>
+        }
+      />
+      {/* The year in review: /year/2026 is a static page (shared/routes.json); another year is "not found" */}
+      <Route
+        path="/year/:year"
+        element={
+          <LazyPage>
+            <YearInReviewPage />
           </LazyPage>
         }
       />

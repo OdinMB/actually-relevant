@@ -21,9 +21,9 @@ import { usePublicIssues } from '../hooks/usePublicIssues'
 import { NEWSLETTER_FEED_URL, sectionOgImage, type PublicIssue } from '../lib/api'
 import { getCategoryColor } from '../lib/category-colors'
 import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../lib/newsletter-issue'
-import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
+import { FOCUS_RING } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
-import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
+import PassItOn from '../components/PassItOn'
 import { BRAND } from '../config'
 
 const LINK_CLASS = `text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
@@ -222,31 +222,6 @@ function GetByEmail() {
   )
 }
 
-const COPY_ISSUE_LINK = { copied: 'Copied', failed: 'Could not copy. Please copy the address from your browser.', copiedVisibleMs: 2000 }
-
-/**
- * The first line of the card's footer: an ask to pass the issue on, with a button inside the sentence
- * that copies the issue's canonical address, and a status region beside it that is always on the page,
- * so the result is announced. The same address for every reader, with nothing added to it.
- */
-function PassItOn({ url }: { url: string }) {
-  const { message, copy } = useCopyWithStatus(COPY_ISSUE_LINK)
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-      <p className="text-neutral-600">
-        Know someone who&apos;d like this issue?{' '}
-        <button type="button" onClick={() => void copy(url)} className={`inline-flex min-h-6 items-center ${TEXT_LINK}`}>
-          Copy link
-        </button>{' '}
-        and send it to them.
-      </p>
-      <span role="status" className="font-medium text-neutral-800">
-        {message}
-      </span>
-    </div>
-  )
-}
-
 function NotFound() {
   return (
     <div className="page-section text-center">
@@ -316,7 +291,7 @@ export default function NewsletterIssuePage() {
           </AiText>
 
           <footer className="border-t border-neutral-200 bg-neutral-50 px-5 py-6 sm:px-10">
-            <PassItOn url={issueUrl(issue.slug)} />
+            <PassItOn url={issueUrl(issue.slug)} subject="this issue" />
             <div className="mt-4 flex flex-wrap justify-between gap-4">
               <BackToArchive />
               <GetByEmail />

@@ -1,0 +1,241 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { axe } from 'vitest-axe'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { HelmetProvider } from 'react-helmet-async'
+import type { PaginatedResponse, PublicStory } from '@shared/types'
+import { makeStory } from '../test/stories'
+import { inPrerenderer } from '../test/prerenderer'
+import type { StoryListParams } from '../lib/api'
+
+const mockApi = vi.hoisted(() => ({ stories: { list: vi.fn() }, getSubscribeToken: vi.fn() }))
+vi.mock('../lib/api', async importOriginal => ({
+  ...(await importOriginal<typeof import('../lib/api')>()),
+  publicApi: mockApi,
+}))
+
+import { ApiError } from '../lib/api'
+import YearInReviewPage from './YearInReviewPage'
+
+const ISSUE = {
+  climate: { name: 'Planet & Climate', slug: 'planet-climate', parent: null },
+  human: { name: 'Human Development', slug: 'human-development', parent: null },
+  threats: { name: 'Existential Threats', slug: 'existential-threats', parent: null },
+  science: { name: 'Science & Technology', slug: 'science-technology', parent: null },
+  health: { name: 'Health', slug: 'health', parent: { name: 'Human Development', slug: 'human-development' } },
+}
+
+let day = 0
+/** A story published in 2026, each one a day later than the one before. */
+function story(id: string, relevance: number, overrides: Partial<PublicStory> = {}): PublicStory {
+  day += 1
+  const date = new Date(Date.UTC(2026, 1, day)).toISOString()
+  return makeStory({ id, slug: id, title: `Headline ${id}`, relevance, datePublished: date, emotionTag: 'calm', issue: ISSUE.climate, ...overrides })
+}
+
+function page(stories: PublicStory[], total = stories.length, pageNumber = 1, totalPages = 1): PaginatedResponse<PublicStory> {
+  return { data: stories, total, page: pageNumber, pageSize: stories.length, totalPages }
+}
+
+interface Api {
+  total: number
+  pool: PublicStory[][]
+  fills: Record<string, PublicStory[]>
+}
+
+/** Answers the page's three kinds of request: the year's total, the pool (by page) and the fills (by group). */
+function answer({ total, pool, fills }: Api) {
+  mockApi.stories.list.mockImplementation(async (params: StoryListParams) => {
+    if (params.pageSize === 1) return page([], total)
+    if (params.minRelevance === 7) {
+      const index = (params.page ?? 1) - 1
+      const all = pool.flat()
+      return page(pool[index] ?? [], all.length, index + 1, pool.length)
+    }
+    const key = params.issueSlug ?? params.emotionTags ?? ''
+    return page(fills[key] ?? [])
+  })
+}
+
+function renderYear(year = '2026') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <HelmetProvider>
+      <MemoryRouter initialEntries={[`/year/${year}`]}>
+        <QueryClientProvider client={client}>
+          <Routes>
+            <Route path="/year/:year" element={<YearInReviewPage />} />
+          </Routes>
+        </QueryClientProvider>
+      </MemoryRouter>
+    </HelmetProvider>,
+  )
+}
+
+const section = (name: string | RegExp) => screen.getByRole('region', { name })
+const headlines = (root: HTMLElement) =>
+  within(root)
+    .getAllByRole('heading', { level: 3 })
+    .map(h => h.textContent)
+
+const top = () => story('top', 9, { issue: ISSUE.human })
+const sixOf = (prefix: string, issue: (typeof ISSUE)[keyof typeof ISSUE], overrides: Partial<PublicStory> = {}) =>
+  Array.from({ length: 6 }, (_, i) => story(`${prefix}${i}`, 7, { issue, ...overrides }))
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  day = 0
+  mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token' })
+})
+
+describe('YearInReviewPage', () => {
+  it('shows the top story once, then each area and the good news, highest rated first and then the most recent', async () => {
+    const humanTop = top()
+    // Older than Science's own 7s, so not shown there
+    const uplifting = sixOf('u', ISSUE.science, { emotionTag: 'uplifting' })
+    const climate = [story('c-old', 7), story('c-new', 7), story('c-hi', 8), story('u-shown', 8, { emotionTag: 'uplifting' })]
+    const human = sixOf('h', ISSUE.health)
+    const threats = sixOf('t', ISSUE.threats)
+    const science = sixOf('s', ISSUE.science)
+    answer({ total: 3155, pool: [[humanTop, ...uplifting, ...climate, ...human, ...threats, ...science]], fills: {} })
+    renderYear()
+
+    expect(await screen.findByText(/In 2026 it published 3,155 stories\./)).toBeInTheDocument()
+    expect(headlines(section('The highest-rated story of the year'))).toEqual(['Headline top'])
+    // The top story is in Human Development, and shown only at the top; a sub-area's story counts in its section
+    expect(headlines(section('Human Development'))).toEqual(['Headline h5', 'Headline h4', 'Headline h3', 'Headline h2', 'Headline h1', 'Headline h0'])
+    expect(headlines(section('Planet & Climate'))).toEqual(['Headline u-shown', 'Headline c-hi', 'Headline c-new', 'Headline c-old'])
+    expect(headlines(section('Science & Technology'))).toEqual(['Headline s5', 'Headline s4', 'Headline s3', 'Headline s2', 'Headline s1', 'Headline s0'])
+    // The good news, whatever their area, without the one Planet & Climate already shows
+    expect(headlines(section('The good news of 2026'))).toEqual(['Headline u5', 'Headline u4', 'Headline u3', 'Headline u2', 'Headline u1', 'Headline u0'])
+    expect(within(section('Existential Threats')).getByRole('link', { name: /More in Existential Threats/ })).toHaveAttribute(
+      'href',
+      '/issues/existential-threats',
+    )
+    expect(within(section('The good news of 2026')).getByRole('link', { name: /Actually Uplifting/ })).toHaveAttribute('href', '/uplifting')
+  })
+
+  it('fills an area short of stories rated 7 with its newest 6s, and asks only for the areas that need it', async () => {
+    // The uplifting six are older than Science's own, so the good news keeps them all and needs no fill
+    const pool = [
+      top(),
+      ...sixOf('u', ISSUE.science, { emotionTag: 'uplifting' }),
+      ...sixOf('h', ISSUE.human),
+      ...sixOf('t', ISSUE.threats),
+      ...sixOf('s', ISSUE.science),
+    ]
+    const climate7 = story('c7', 7)
+    pool.push(climate7)
+    const climateSixes = [story('c6-a', 6), story('c6-b', 6), story('c6-c', 6), story('c6-d', 6), story('c6-e', 6), story('c6-f', 6)]
+    // The fill comes newest first and may repeat the 7s
+    answer({ total: 900, pool: [pool], fills: { 'planet-climate': [...climateSixes].reverse().concat(climate7) } })
+    renderYear()
+
+    await screen.findByRole('region', { name: 'Planet & Climate' })
+    expect(headlines(section('Planet & Climate'))).toEqual(['Headline c7', 'Headline c6-f', 'Headline c6-e', 'Headline c6-d', 'Headline c6-c', 'Headline c6-b'])
+    const asked: StoryListParams[] = mockApi.stories.list.mock.calls.map(call => call[0] as StoryListParams)
+    const fills = asked.filter(params => params.minRelevance === 6)
+    expect(fills).toEqual([
+      {
+        publishedSince: '2026-01-01T00:00:00.000Z',
+        publishedBefore: '2027-01-01T00:00:00.000Z',
+        issueSlug: 'planet-climate',
+        minRelevance: 6,
+        pageSize: 7,
+      },
+    ])
+  })
+
+  it('reads every page of stories rated 7 or more', async () => {
+    const first = [top(), ...sixOf('h', ISSUE.human)]
+    const second = [...sixOf('t', ISSUE.threats)]
+    answer({ total: 50, pool: [first, second], fills: {} })
+    renderYear()
+
+    await screen.findByRole('region', { name: 'Existential Threats' })
+    expect(headlines(section('Existential Threats'))).toHaveLength(6)
+    expect(mockApi.stories.list).toHaveBeenCalledWith(expect.objectContaining({ minRelevance: 7, page: 2, pageSize: 100 }))
+  })
+
+  it('describes the page for search engines: the stories it shows, each once, and its place on the site', async () => {
+    const humanTop = top()
+    answer({ total: 20, pool: [[humanTop, story('c1', 7), story('u1', 7, { emotionTag: 'uplifting' })]], fills: {} })
+    const { container } = renderYear()
+    await screen.findByRole('region', { name: 'Planet & Climate' })
+
+    const schemas = Array.from(container.querySelectorAll('script[type="application/ld+json"]')).map(s => JSON.parse(s.textContent ?? '{}'))
+    const collection = schemas.find(s => s['@type'] === 'CollectionPage')
+    expect(collection.url).toBe('https://actuallyrelevant.news/year/2026')
+    // u1 is in Planet & Climate and in the good news, newer than c1: listed once, where the page first shows it
+    expect(collection.mainEntity.itemListElement.map((item: { url: string }) => item.url)).toEqual([
+      'https://actuallyrelevant.news/stories/top',
+      'https://actuallyrelevant.news/stories/u1',
+      'https://actuallyrelevant.news/stories/c1',
+    ])
+    expect(schemas.find(s => s['@type'] === 'BreadcrumbList')).toBeTruthy()
+    await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://actuallyrelevant.news/year/2026'))
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull()
+  })
+
+  it('says the stories could not load, and loads them in place on "Try again"', async () => {
+    mockApi.stories.list.mockRejectedValueOnce(new ApiError(503, 'Service Unavailable'))
+    answer({ total: 1, pool: [[top()]], fills: {} })
+    mockApi.stories.list.mockRejectedValueOnce(new ApiError(503, 'Service Unavailable'))
+    renderYear()
+
+    expect(await screen.findByRole('heading', { level: 2, name: "The stories couldn't load" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('region', { name: 'The highest-rated story of the year' })).toBeInTheDocument()
+  })
+
+  it('has no accessibility violations once loaded', async () => {
+    answer({ total: 30, pool: [[top(), ...sixOf('c', ISSUE.climate)]], fills: {} })
+    const { container } = renderYear()
+    await screen.findByRole('region', { name: 'Planet & Climate' })
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('YearInReviewPage for a year it has no review of', () => {
+  it.each(['2025', '3000', 'last', '02026'])('shows the not-found page for /year/%s, kept out of search results, and asks for nothing', async year => {
+    renderYear(year)
+    expect(await screen.findByRole('heading', { level: 1, name: '404' })).toBeInTheDocument()
+    await waitFor(() => expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'))
+    expect(mockApi.stories.list).not.toHaveBeenCalled()
+  })
+})
+
+describe('YearInReviewPage in the prerenderer', () => {
+  const WAIT = '[data-prerender-wait]'
+
+  it('holds the snapshot until the stories are in, so the static page carries them', async () => {
+    await inPrerenderer(async () => {
+      let release: () => void = () => {}
+      const held = new Promise<void>(resolve => (release = resolve))
+      mockApi.stories.list.mockImplementation(async (params: StoryListParams) => {
+        await held
+        return params.pageSize === 1 ? page([], 10) : page([story('top', 8)])
+      })
+      const { container } = renderYear()
+      expect(container.querySelector(WAIT)).not.toBeNull()
+
+      release()
+      expect(await screen.findByRole('region', { name: 'The highest-rated story of the year' })).toBeInTheDocument()
+      expect(container.querySelector(WAIT)).toBeNull()
+    })
+  })
+
+  it('bakes the skeleton, and no failure, when the build cannot reach the API', async () => {
+    await inPrerenderer(async () => {
+      mockApi.stories.list.mockRejectedValue(new TypeError('Failed to fetch'))
+      const { container } = renderYear()
+      await waitFor(() => expect(mockApi.stories.list).toHaveBeenCalled())
+      await waitFor(() => expect(container.querySelector(WAIT)).toBeNull())
+      expect(container.querySelector('.animate-pulse')).not.toBeNull()
+      expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+      expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    })
+  })
+})

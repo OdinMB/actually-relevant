@@ -163,6 +163,39 @@ export function buildOverviewSchema(
   }
 }
 
+/**
+ * The year in review (`/year/<year>`): a collection of the year's highest-rated stories, each once, in
+ * the order the page shows them. Stories without a page (no slug) are left out.
+ */
+export function buildYearReviewSchema(
+  review: { year: number; name: string; description: string },
+  stories: Pick<PublicStory, 'slug' | 'title' | 'sourceTitle'>[],
+) {
+  const listed = stories.filter((story): story is typeof story & { slug: string } => !!story.slug)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: review.name,
+    description: review.description.slice(0, 200),
+    url: `${SEO.siteUrl}/year/${review.year}`,
+    temporalCoverage: String(review.year),
+    isPartOf: { '@type': 'WebSite', name: SEO.siteName, url: SEO.siteUrl },
+    publisher,
+    // The page that explains that AI rates and selects the stories and writes their text
+    publishingPrinciples: `${SEO.siteUrl}/methodology`,
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: listed.length,
+      itemListElement: listed.map((story, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: story.title || story.sourceTitle,
+        url: `${SEO.siteUrl}/stories/${encodeURIComponent(story.slug)}`,
+      })),
+    },
+  }
+}
+
 export function buildBreadcrumbSchema(items: { name: string; url?: string }[]) {
   return {
     '@context': 'https://schema.org',
