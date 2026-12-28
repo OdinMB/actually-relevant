@@ -127,6 +127,33 @@ describe('createPost', () => {
     })
   })
 
+  it('links the publisher in the metadata line, never inside a hashtag of the same word', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+    const text = 'Hook.\nScience | found on Science | AI-generated\n#Science'
+
+    await bsky.createPost(text, linkCard, 'Science', 'https://science.example/a')
+
+    const record = agent.post.mock.calls[0][0]
+    const byteStart = new TextEncoder().encode(text.slice(0, text.indexOf('found on Science') + 'found on '.length)).length
+    const links = record.facets.filter((f: { features: { $type: string }[] }) => f.features[0]?.$type === 'app.bsky.richtext.facet#link')
+    expect(links).toEqual([
+      { index: { byteStart, byteEnd: byteStart + 'Science'.length }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: 'https://science.example/a' }] },
+    ])
+  })
+
+  it('links the last mention above a closing hashtag line when the text has no "found on"', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+    const text = 'Edited by hand, from Science\n#Science #Climate'
+
+    await bsky.createPost(text, linkCard, 'Science', 'https://science.example/a')
+
+    const byteStart = text.indexOf('Science')
+    const links = agent.post.mock.calls[0][0].facets.filter((f: { features: { $type: string }[] }) => f.features[0]?.$type === 'app.bsky.richtext.facet#link')
+    expect(links.map((f: { index: { byteStart: number } }) => f.index.byteStart)).toEqual([byteStart])
+  })
+
   it('posts without a publisher link when given none', async () => {
     const bsky = await load()
     vi.stubGlobal('fetch', vi.fn())

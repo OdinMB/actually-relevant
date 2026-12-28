@@ -81,6 +81,18 @@ export interface CreatePostResult {
   cid: string
 }
 
+/** A closing line of hashtags only ("\n#Climate #Science"), which the publisher's name is never looked for in. */
+const CLOSING_HASHTAG_LINE = /\n#[^\s#]+(?: #[^\s#]+)*\s*$/u
+
+/**
+ * Where the publisher's name to link starts: its last mention above a closing hashtag line, which is
+ * the metadata line's "found on <name>" in a story post, never a hashtag spelling the same word
+ * (a feed named "Science" beside "#Science"). -1 when it is not there.
+ */
+function publisherNameStart(text: string, name: string): number {
+  return text.replace(CLOSING_HASHTAG_LINE, '').lastIndexOf(name)
+}
+
 /**
  * Create a Bluesky post with rich text and an external link card embed.
  *
@@ -95,8 +107,8 @@ export async function createPost(fullText: string, linkCard: LinkCardMeta, publi
     const rt = new RichText({ text: fullText })
     await rt.detectFacets(a)
 
-    // Add publisher name link facet (last occurrence in text)
-    const pubStart = publisherName && publisherUrl ? fullText.lastIndexOf(publisherName) : -1
+    // Add publisher name link facet
+    const pubStart = publisherName && publisherUrl ? publisherNameStart(fullText, publisherName) : -1
     if (publisherName && publisherUrl && pubStart >= 0) {
       const encoder = new TextEncoder()
       const byteStart = encoder.encode(fullText.substring(0, pubStart)).length
