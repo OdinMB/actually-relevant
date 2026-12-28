@@ -51,7 +51,7 @@ A fork's suite passes under its own profile with no test rewritten (measured on 
 
 - **Derived from the profile**, nearly all of them: a test reads the expected name, address, edition name, show title, crawler token or topic from `config.site`/`siteProfile` (server) or `SITE_NAME`/`SITE_URL`/`BRAND`/`SITE_PROFILE` (client), and fixtures take their topics from the profile's list (`exampleTopic(i)`, its first, second, last). Under this profile each expects exactly what it expected before.
 - **Pins of this site's output**, upstream only: `describe.runIf(isUpstreamProfile())`/`it.runIf(...)` on the prompt snapshots (`prompts/siteProfile.test.ts`, `prompts/englishPins.test.ts`, the social, uplifting-shortlist and podcast cases of `promptInputs.test.ts`), the newsletter's byte-for-byte snapshot and `siteHtml.test.ts`'s head lines. `isUpstreamProfile()` (`src/test/upstreamProfile.ts` in each package) is true when the profile's name and `siteUrl` are this site's (`UPSTREAM_IDENTITY`). Here they run, so a changed snapshot still means a prompt changed: never update one to make a profile change pass.
-- **Conditional on a field**: a check of something the profile may leave out runs only when it is there (the Ko-fi funding tag and the donation ask when `support` is set, the Apple badge when `applePodcasts` is, the homepage banner layout with four topics or more).
+- **Conditional on a field**: a check of something the profile may leave out runs only when it is there (the Ko-fi funding tag and the donation ask when `support` is set, the Apple badge when `applePodcasts` is, the homepage banner layout with four topics or more, the newsletter footer's social icons with a Bluesky or Mastodon link, the homepage support banner's placement with `support`). Measured again on 2026-12-28 after `site:init` for climate-solutions (four topics, no support or social link) with `GITHUB_REPOSITORY=example/climate-desk`: server 6,072 passed and 21 skipped, client 1,993 passed and 4 skipped.
 
 The guard: `upstreamProfile.test.ts` in each package fails when the repository is this site's (`GITHUB_REPOSITORY` is `OdinMB/actually-relevant`, or without it the clone's `origin` is) while `isUpstreamProfile()` is false, so a profile edit here cannot switch the pins off unnoticed. A fork's CI and clone name its own repository; with neither (a tarball, no remote) the guard passes.
 
@@ -76,7 +76,10 @@ A fork still needs at least three topics (the homepage and edition tests lay sec
 
 ## What a fork still edits by hand
 
-These stay outside the profile, because generating them would change this site's built output or they are content, not identity:
+These stay outside the profile, because generating them would change this site's built output or they are content, not identity.
+
+**`npm run site:init` writes the first three** (`server/src/scripts/site-init/`), with the profile itself: from a kit's top-level topics and its flags it writes `shared/site-profile.json` (crawler token from the name, support and social links `null` but `githubRepo`, UUIDv5 feed GUIDs, the operator from flags or `TODO` placeholders, `founderProfile: false`), validated with the server's parser, then `shared/routes.json`, `render.yaml` and the three `client/public/` files; all six are computed before any is written, and `--dry-run` writes nothing. It is refused in this repository while the profile is this site's, unless `--force`. A second run rewrites the whole profile from its flags, so the three stay hand edits only after a later hand change of the profile. Its test (`siteInit.test.ts`) runs the checks of `blueprint.test.ts` (shared through `server/src/test/renderBlueprint.ts`), `lib/siteProfile.test.ts` and `client/src/siteProfile.test.ts` on what it writes. It cannot run on a profile that fails validation (the server validates it on import): restore the file first.
+
 
 - **`shared/routes.json`**: the `/issues/<slug>` pages (its order is the sitemap's, which differs from display order). `server/src/lib/siteProfile.test.ts` fails until they match the profile's topics.
 - **`render.yaml`**: service names, domains and the rewrites (topic pages, feeds, story previews); `server/src/blueprint.test.ts` fails until each prerendered page in `shared/routes.json` has its rewrite and each rewrite host is a listed domain.
@@ -106,6 +109,7 @@ These stay outside the profile, because generating them would change this site's
 | `shared/site-profile.json` | The profile |
 | `shared/fixtures/fork-site-profile.json` | A fork's profile for the leak tests |
 | `server/src/lib/siteProfile.ts` | Schema, loader, `siteDomain()` |
+| `server/src/scripts/site-init/` | `npm run site:init`: a fork's profile and the files tests hold to it |
 | `server/src/lib/siteLanguage.ts` | `SITE_LANGUAGE`, `SITE_LOCALE`, `isEnglish()`, `primaryLanguage()`, `languageName()`, `localeFor()` (a copy of the client's, as the server cannot import TypeScript from `shared/`) |
 | `server/src/prompts/outputLanguage.ts` | The output-language block, `withOutputLanguage()` |
 | `server/src/config.ts` | `config.site`, `siteDomain`, URL and podcast defaults |
