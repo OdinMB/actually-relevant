@@ -3,9 +3,25 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 [![Looking for Maintainer](https://img.shields.io/badge/looking%20for-maintainer-orange)](https://actuallyrelevant.news/stewardship)
 
-News that matter to humanity. Curated with care by AI.
+An open-source engine for running your own AI news-curation site. You pick the sources and write down, per topic, what makes a story matter. The engine reads the feeds every few hours, has a language model rate each story against your criteria, merges duplicates, and publishes the stories that pass: a website, a weekly newsletter, a two-voice podcast, RSS feeds and a free API. No person needs to be in the loop, and everything the AI writes is labeled as AI.
 
-Crawls news sources, assesses relevance with structured AI analysis, and publishes curated stories.
+It runs [actuallyrelevant.news](https://actuallyrelevant.news), which rates about 90 sources worldwide by relevance to humanity and its long-term future, for about $26 a month at its core. A Spanish-language site in Chile runs on a fork of it.
+
+<p>
+  <img src="docs/images/home.webp" alt="The actuallyrelevant.news homepage: stories grouped by topic, with a dial for more or fewer uplifting stories" width="49%">
+  <img src="docs/images/story.webp" alt="A story page: AI-written summary with its source, date and AI label" width="49%">
+</p>
+
+**What you get**
+
+- **Your criteria, in plain language.** Each topic has relevance factors, limiting factors and a 1–10 scale with examples, edited in the admin. The model's reasoning is shown on every story.
+- **A full pipeline.** Crawling with a publisher opt-out check (robots.txt, Content-Signal, TDMRep), a cheap pre-screen, a full assessment, duplicate merging with embeddings, selection, optional research against further sources with citations, then publishing on a schedule.
+- **Every channel.** Website with topic pages, search and archive; weekly newsletter (Plunk); weekly podcast (ElevenLabs); RSS; a keyless JSON API with an OpenAPI description; embeddable widgets; Bluesky and Mastodon posts.
+- **Guardrails.** Visible AI labels and machine-readable AI markers (EU AI Act, Art. 50), a spending page with warning levels, monthly caps on research.
+- **Any OpenAI-compatible model server.** OpenAI by default; OpenRouter, Azure, Ollama, vLLM and others by setting a base URL ([`.context/llm-analysis.md`](.context/llm-analysis.md), "Using another provider").
+- **One file for who the site is.** Name, operator, crawler identity, links, podcast identity and homepage topics live in [`shared/site-profile.json`](shared/site-profile.json) ([`.context/site-profile.md`](.context/site-profile.md)).
+
+How it was built: by one person with extensive AI coding assistance. Every change goes through CI (types, lint, about 8,500 tests, builds) and review before it deploys.
 
 ## Run Your Own
 
