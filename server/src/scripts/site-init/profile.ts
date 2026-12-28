@@ -22,6 +22,14 @@ export interface BuiltProfile {
   guidsKept: boolean
 }
 
+/** The reader-facing texts the script writes in English when no flag gives them, with the flag that does. */
+export const TEXT_FLAGS = {
+  titleTagline: '--tagline',
+  claim: '--claim',
+  claimSupport: '--claim-support',
+  upliftingEditionName: '--uplifting-name',
+} as const
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
@@ -69,12 +77,12 @@ export function buildSiteProfile(options: SiteInitOptions, kit: Kit, base: Json)
   const derived = [
     ...(options.tagline === undefined ? ['titleTagline'] : []),
     ...(options.claim === undefined ? ['claim'] : []),
-    'claimSupport',
-    'upliftingEditionName',
+    ...(options.claimSupport === undefined ? ['claimSupport'] : []),
+    ...(options.upliftingName === undefined ? ['upliftingEditionName'] : []),
     'podcast.audioBaseUrl',
     'podcast.artworkUrl',
   ]
-  const upliftingName = `${options.name} Good News`
+  const upliftingName = options.upliftingName ?? `${options.name} Good News`
   const audioBaseUrl = `https://audio.${host.replace(/^www\./, '')}`
 
   const podcast = child(base, 'podcast')
@@ -95,7 +103,7 @@ export function buildSiteProfile(options: SiteInitOptions, kit: Kit, base: Json)
     name: options.name,
     titleTagline: options.tagline ?? kit.name,
     claim: options.claim ?? `News on ${kit.name}.`,
-    claimSupport: 'Curated by AI.',
+    claimSupport: options.claimSupport ?? 'Curated by AI.',
     upliftingEditionName: upliftingName,
     language: options.language ?? 'en',
     siteUrl: options.siteUrl,

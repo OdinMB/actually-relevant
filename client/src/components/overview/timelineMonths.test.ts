@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { PublicOverviewEntry } from '@shared/types'
+import { MONTH_YEAR, siteDate } from '../../test/siteDates'
 import { offersFilter, timelineMonths } from './timelineMonths'
 
 const entry = (slug: string, date: string, role: PublicOverviewEntry['role'] = 'routine'): PublicOverviewEntry => ({
@@ -19,8 +20,8 @@ describe('timelineMonths', () => {
   it('groups the stories by month, newest month first, keeping their order inside a month', () => {
     const months = timelineMonths([entry('c', '2026-11-03'), entry('b', '2026-10-20'), entry('a', '2026-10-02')])
     expect(months.map(m => [m.key, m.label, slugs(m.all)])).toEqual([
-      ['2026-11', 'November 2026', ['c']],
-      ['2026-10', 'October 2026', ['b', 'a']],
+      ['2026-11', siteDate('2026-11-01', MONTH_YEAR), ['c']],
+      ['2026-10', siteDate('2026-10-01', MONTH_YEAR), ['b', 'a']],
     ])
   })
 

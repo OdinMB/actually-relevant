@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { primaryLanguage, SITE_LANGUAGE } from './siteLanguage.js'
 
 const mockConfig = vi.hoisted(() => ({
   mastodon: { instanceUrl: 'https://mastodon.example', accessToken: 'token', visibility: 'unlisted' as const },
@@ -50,12 +51,12 @@ describe('client', () => {
 })
 
 describe('createStatus', () => {
-  it('posts with the configured visibility and English by default', async () => {
+  it("posts with the configured visibility and the profile's language by default: English on this site", async () => {
     const masto = await load()
     client.v1.statuses.create.mockResolvedValue({ id: '9', url: 'https://mastodon.example/@bot/9' })
 
     expect(await masto.createStatus('Hello')).toEqual({ id: '9', url: 'https://mastodon.example/@bot/9' })
-    expect(client.v1.statuses.create).toHaveBeenCalledWith({ status: 'Hello', visibility: 'unlisted', language: 'en' })
+    expect(client.v1.statuses.create).toHaveBeenCalledWith({ status: 'Hello', visibility: 'unlisted', language: primaryLanguage(SITE_LANGUAGE) })
   })
 
   it('takes visibility and language from the options, and answers an empty url when Mastodon gives none', async () => {

@@ -140,6 +140,25 @@ describe('runSiteInit', () => {
     expect(lines.filter(line => EDITED_FILES.some(file => line.includes(file))).length).toBeGreaterThanOrEqual(EDITED_FILES.length)
   })
 
+  it('names the English texts it wrote for a site in another language, with the flag for each, and only those', () => {
+    const englishLine = () => lines.find(line => /in English/.test(line))
+    expect(run([...flags, '--language', 'es', '--claim', 'Noticias del clima.', '--dry-run'])).toBe(0)
+    const line = englishLine()
+    expect(line).toBeDefined()
+    for (const flag of ['--tagline', '--claim-support', '--uplifting-name']) expect(line).toContain(flag)
+    expect(line).not.toMatch(/--claim(?!-)/)
+    expect(line).toContain('"Curated by AI."')
+
+    lines = []
+    expect(run([...flags, '--language', 'en-GB', '--dry-run'])).toBe(0)
+    expect(englishLine()).toBeUndefined()
+
+    lines = []
+    const translated = ['--tagline', 'Clima', '--claim', 'Noticias.', '--claim-support', 'Por IA.', '--uplifting-name', 'Buenas noticias']
+    expect(run([...flags, '--language', 'es', ...translated, '--dry-run'])).toBe(0)
+    expect(englishLine()).toBeUndefined()
+  })
+
   it("refuses this site's own repository while it has this site's profile, unless forced", () => {
     // This site's identity, whichever profile the repository running the test has
     const profile = JSON.parse(read('shared/site-profile.json')) as Record<string, unknown>

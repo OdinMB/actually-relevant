@@ -11,6 +11,10 @@ export interface SiteInitOptions {
   language?: string
   tagline?: string
   claim?: string
+  /** The line under the claim ("Curated by AI." unless given). */
+  claimSupport?: string
+  /** The second edition's name, of its newsletter and podcast ("<name> Good News" unless given). */
+  upliftingName?: string
   crawlerToken?: string
   operator: { name?: string; email?: string; address: string[] }
   dryRun: boolean
@@ -21,7 +25,8 @@ export type SiteInitArgs = { command: 'init'; options: SiteInitOptions } | { com
 
 export const USAGE = [
   'npm run site:init --prefix server -- --kit <kit> --name <site name> --site-url <https://…> --api-url <https://…> --github-repo <https://…>',
-  '  [--kit-dir <folder> instead of --kit] [--language <BCP 47 tag>] [--tagline <text>] [--claim <text>] [--crawler-token <token>]',
+  '  [--kit-dir <folder> instead of --kit] [--language <BCP 47 tag>] [--tagline <text>] [--claim <text>] [--claim-support <text>]',
+  '  [--uplifting-name <name>] [--crawler-token <token>]',
   '  [--operator-name <name>] [--operator-email <address>] [--operator-address <line>]... [--dry-run] [--force]',
 ]
 
@@ -36,6 +41,8 @@ const VALUE_FLAGS = {
   '--language': 'language',
   '--tagline': 'tagline',
   '--claim': 'claim',
+  '--claim-support': 'claimSupport',
+  '--uplifting-name': 'upliftingName',
   '--crawler-token': 'crawlerToken',
   '--operator-name': 'operatorName',
   '--operator-email': 'operatorEmail',
@@ -95,6 +102,8 @@ export function parseSiteInitArgs(argv: string[]): SiteInitArgs {
   if (values.language !== undefined) options.language = values.language
   if (values.tagline !== undefined) options.tagline = values.tagline
   if (values.claim !== undefined) options.claim = values.claim
+  if (values.claimSupport !== undefined) options.claimSupport = values.claimSupport
+  if (values.upliftingName !== undefined) options.upliftingName = values.upliftingName
   if (values.crawlerToken !== undefined) options.crawlerToken = values.crawlerToken
   if (values.operatorName !== undefined) options.operator.name = values.operatorName
   if (values.operatorEmail !== undefined) options.operator.email = values.operatorEmail

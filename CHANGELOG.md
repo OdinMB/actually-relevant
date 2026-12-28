@@ -25,3 +25,4 @@ The engine that has run actuallyrelevant.news since early 2026, made ready for o
 - The interface text, AI labels, fixed email and feed copy, Update notes and podcast voices stay English; a site in another language translates those by hand (`.context/site-profile.md`, "What stays English"). Prompts were tuned in English, so check output in another language with the eval harness before trusting it.
 - Prompts were tuned on OpenAI's GPT models; other models work but rate differently. The eval harness (`.context/model-eval.md`) measures the difference.
 - Deployment is documented for Render; Docker Compose covers the demo, not production.
+- The legal notice and privacy page are written for an operator in Germany (German law, the GDPR, this site's services); a fork rewrites them for its own jurisdiction and services.

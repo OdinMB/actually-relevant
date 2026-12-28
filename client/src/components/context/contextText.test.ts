@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { DAY_YEAR, MONTH_YEAR, siteDate } from '../../test/siteDates'
 import { asOfLine, chartCaption } from './contextText'
 
 describe('asOfLine', () => {
   it('gives the date as precisely as the facts give it', () => {
-    expect(asOfLine('2026-11-03')).toBe('As of Nov 3, 2026')
-    expect(asOfLine('2026-10')).toBe('As of October 2026')
+    expect(asOfLine('2026-11-03')).toBe(`As of ${siteDate('2026-11-03', DAY_YEAR)}`)
+    expect(asOfLine('2026-10')).toBe(`As of ${siteDate('2026-10-01', MONTH_YEAR)}`)
     expect(asOfLine('2026')).toBe('As of 2026')
   })
 

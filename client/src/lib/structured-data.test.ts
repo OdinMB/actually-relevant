@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import rawIndexHtml from '../../index.html?raw'
-import { SITE_PROFILE } from '../siteProfile'
+import { SITE_LANGUAGE, SITE_PROFILE } from '../siteProfile'
 import { fillSiteHtml } from './siteHtml'
 
 /** index.html as the build fills it from the site profile. */
@@ -13,7 +13,9 @@ describe('inLanguage', () => {
   it("names a language other than this site's English, and adds nothing for it, as the schemas had before the profile had a language", () => {
     expect(inLanguage('en')).toEqual({})
     expect(inLanguage('es-CL')).toEqual({ inLanguage: 'es-CL' })
-    expect(buildArticleSchema(makeStory())).not.toHaveProperty('inLanguage')
+    // The profile's language: on this site no inLanguage at all
+    const schema = buildArticleSchema(makeStory())
+    expect('inLanguage' in schema ? { inLanguage: schema.inLanguage } : {}).toEqual(inLanguage(SITE_LANGUAGE))
   })
 })
 

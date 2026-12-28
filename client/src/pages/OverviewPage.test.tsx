@@ -10,6 +10,7 @@ import { ApiError } from '../lib/api'
 import { inPrerenderer } from '../test/prerenderer'
 import { announcedText } from '../test/stories'
 import { SITE_NAME, SITE_URL } from '../config'
+import { DAY_YEAR, MONTH_YEAR, SHORT_DAY, siteDate } from '../test/siteDates'
 
 const mockApi = vi.hoisted(() => ({ overviews: { get: vi.fn(), list: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -120,9 +121,9 @@ describe('OverviewPage', () => {
     renderPage()
     const title = await screen.findByRole('heading', { level: 1, name: 'Ebola in Ituri' })
     expect(title).toHaveAttribute('data-ai-generated', 'title')
-    expect(screen.getByText('Ongoing story · since October 2026')).toBeInTheDocument()
+    expect(screen.getByText(`Ongoing story · since ${siteDate('2026-10-01', MONTH_YEAR)}`)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Human Development' })).toHaveAttribute('href', '/issues/human-development')
-    expect(screen.getByText('5 stories · last change Nov 12, 2026')).toBeInTheDocument()
+    expect(screen.getByText(`5 stories · last change ${siteDate('2026-11-12', DAY_YEAR)}`)).toBeInTheDocument()
     // The owner's label, its "AI" badge between "by" and the comma, announced as the word
     const label = screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent?.startsWith('Timeline by') === true)
     expect(announcedText(label)).toBe('Timeline by AI, from our stories.')
@@ -182,9 +183,9 @@ describe('OverviewPage', () => {
       within(timeline)
         .getAllByRole('heading', { level: 3 })
         .map(h => h.textContent),
-    ).toEqual(['November 2026', 'October 2026'])
+    ).toEqual([siteDate('2026-11-01', MONTH_YEAR), siteDate('2026-10-01', MONTH_YEAR)])
     expect(within(timeline).getByText('Turning point · response')).toBeInTheDocument()
-    expect(within(timeline).getByText('A newer count.').parentElement).toHaveTextContent('Updated Nov 12: A newer count.')
+    expect(within(timeline).getByText('A newer count.').parentElement).toHaveTextContent(`Updated ${siteDate('2026-11-12', SHORT_DAY)}: A newer count.`)
     // Each story links its page, its AI label behind the badge
     expect(within(timeline).getByRole('link', { name: 'AI-generated Ebola Headline d' })).toHaveAttribute('href', '/stories/d')
 
@@ -239,7 +240,7 @@ describe('OverviewPage', () => {
       within(timeline)
         .getAllByRole('heading', { level: 3 })
         .map(h => h.textContent),
-    ).toEqual(['November 2026'])
+    ).toEqual([siteDate('2026-11-01', MONTH_YEAR)])
     expect(
       within(timeline)
         .getAllByRole('link')
@@ -257,7 +258,9 @@ describe('OverviewPage', () => {
   it("sets the head tags the server's link preview writes, with the ongoing-story image and its JSON-LD", async () => {
     renderPage()
     await waitFor(() =>
-      expect(metaContent('meta[name="description"]')).toBe('5 stories since October 2026, followed as one ongoing story. Timeline by AI, from our stories.'),
+      expect(metaContent('meta[name="description"]')).toBe(
+        `5 stories since ${siteDate('2026-10-01', MONTH_YEAR)}, followed as one ongoing story. Timeline by AI, from our stories.`,
+      ),
     )
     expect(document.title).toBe(`Ebola in Ituri: ongoing story - ${SITE_NAME}`)
     expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_URL}/ongoing/ebola-in-ituri`)

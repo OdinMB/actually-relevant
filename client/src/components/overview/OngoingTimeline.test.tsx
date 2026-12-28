@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router-dom'
 import { axe } from 'vitest-axe'
 import type { PublicStoryTimeline, PublicTimelineRow } from '@shared/types'
 import { activityAt, daysBefore } from '../../test/overviews'
+import { DAY_YEAR, MONTH_YEAR, SHORT_DAY, SITE_MONTH_WORD, siteDate } from '../../test/siteDates'
 import { OngoingTimeline } from './OngoingTimeline'
+
+/** A row's day as the box shows it, in the story's year. */
+const day = (iso: string) => siteDate(iso, SHORT_DAY)
 
 const row = (slug: string, date: string, over: Partial<PublicTimelineRow> = {}): PublicTimelineRow => ({
   slug,
@@ -44,18 +48,18 @@ describe('OngoingTimeline', () => {
     expect(box).toHaveAttribute('data-ai-generated', 'overview')
     expect(within(box).getByRole('heading', { level: 2 })).toHaveTextContent('Ebola in Ituri')
     expect(within(box).getAllByText('AI')).toHaveLength(1)
-    expect(box).toHaveTextContent('30 stories since May 2026')
+    expect(box).toHaveTextContent(`30 stories since ${siteDate('2026-05-17', MONTH_YEAR)}`)
   })
 
   it('lists where it began, the latest turns with their kinds, and this story, the stories between counted', () => {
     renderBox()
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items.map(i => i.textContent)).toEqual([
-      'May 17decisionHeadline first',
+      `${day('2026-05-17')}decisionHeadline first`,
       '… 27 more stories26 more stories',
-      'Oct 4setbackHeadline turn-1',
-      'Oct 11spreadHeadline turn-2',
-      'Nov 29This story',
+      `${day('2026-10-04')}setbackHeadline turn-1`,
+      `${day('2026-10-11')}spreadHeadline turn-2`,
+      `${day('2026-11-29')}This story`,
     ])
     expect(screen.getByRole('link', { name: 'Headline turn-2' })).toHaveAttribute('href', '/stories/turn-2')
     // This story is marked, not linked
@@ -84,15 +88,15 @@ describe('OngoingTimeline', () => {
     })
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
     expect(items.map(i => i.textContent)).toEqual([
-      'May 17decisionHeadline first',
+      `${day('2026-05-17')}decisionHeadline first`,
       // The phone's and the desktop's counts, the same with a single turn before
       '… 27 more stories27 more stories',
-      'Oct 11spreadHeadline turn-2',
-      'Nov 29This story',
+      `${day('2026-10-11')}spreadHeadline turn-2`,
+      `${day('2026-11-29')}This story`,
       '… 1 more story',
-      'Nov 30responseHeadline next',
+      `${day('2026-11-30')}responseHeadline next`,
       '… 5 more stories3 more stories',
-      'Dec 3Headline latest',
+      `${day('2026-12-03')}Headline latest`,
     ])
     expect(screen.getByRole('link', { name: 'Headline latest' })).toHaveAttribute('href', '/stories/latest')
     expect(screen.queryByText(/newer stor/)).toBeNull()
@@ -107,7 +111,7 @@ describe('OngoingTimeline', () => {
   it('shows a single newer story right after this one, with nothing counted', () => {
     renderBox({ ...timeline, later: 1, after: [{ ...row('latest', '2026-12-03T08:00:00.000Z'), skipped: 0 }] })
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(items.map(i => i.textContent).slice(-2)).toEqual(['Nov 29This story', 'Dec 3Headline latest'])
+    expect(items.map(i => i.textContent).slice(-2)).toEqual([`${day('2026-11-29')}This story`, `${day('2026-12-03')}Headline latest`])
   })
 
   it('counts the newer stories, its title the one link to the full timeline', () => {
@@ -130,7 +134,7 @@ describe('OngoingTimeline', () => {
     const strip = screen.getByTestId('activity-strip')
     expect(strip).toHaveAttribute('aria-hidden', 'true')
     expect(strip.querySelectorAll('[data-mark]')).toHaveLength(1)
-    expect(strip).toHaveTextContent(/^\+3 before \w{3}● This storyNow$/)
+    expect(strip).toHaveTextContent(new RegExp(`^\\+3 before ${SITE_MONTH_WORD}● This storyNow$`))
   })
 
   it('rings this story without the "This story" legend when it is the newest, the strip\'s last dot', () => {
@@ -143,7 +147,7 @@ describe('OngoingTimeline', () => {
     )
     const strip = screen.getByTestId('activity-strip')
     expect(strip.querySelectorAll('[data-mark]')).toHaveLength(1)
-    expect(strip).toHaveTextContent(/^\+3 before \w{3}Now$/)
+    expect(strip).toHaveTextContent(new RegExp(`^\\+3 before ${SITE_MONTH_WORD}Now$`))
   })
 
   it('shows no strip without the activity', () => {
@@ -159,13 +163,13 @@ describe('OngoingTimeline', () => {
       later: 3,
     })
     const items = within(screen.getByRole('list')).getAllByRole('listitem')
-    expect(items.map(i => i.textContent)).toEqual(['Nov 29This story', '… 3 newer stories'])
+    expect(items.map(i => i.textContent)).toEqual([`${day('2026-11-29')}This story`, '… 3 newer stories'])
     renderBox({
       ...timeline,
       rows: [row('old', '2025-12-01T08:00:00.000Z', { began: true }), row('this', '2026-01-02T08:00:00.000Z', { current: true })],
       hidden: 0,
     })
-    expect(screen.getByText('Dec 1, 2025')).toBeInTheDocument()
+    expect(screen.getByText(siteDate('2025-12-01', DAY_YEAR))).toBeInTheDocument()
   })
 
   it('has no accessibility violations', async () => {

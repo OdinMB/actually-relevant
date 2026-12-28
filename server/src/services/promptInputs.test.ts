@@ -59,6 +59,8 @@ const { pickUpliftingShortlist } = await import('./upliftingIssue.js')
 const { selectEpisodeStories, writeEpisodeScript, loadEpisodeStories } = await import('./podcastScript.js')
 const { buildResearchedStory } = await import('./researchedStory.js')
 const { isUpstreamProfile } = await import('../test/upstreamProfile.js')
+const { SITE_LANGUAGE } = await import('../lib/siteLanguage.js')
+const { outputLanguageBlock } = await import('../prompts/outputLanguage.js')
 
 /** The prompts sent while `run` ran; a model failure after the last prompt is expected. */
 async function promptsOf(run: () => Promise<unknown>): Promise<string[]> {
@@ -103,14 +105,21 @@ describe('analysis prompts', () => {
     feed: { title: 'Ocean Daily', displayTitle: 'Ocean Daily (display)', issue: guidelines('Feed issue') },
   })
 
+  // The assessment's output-language block is the only part another language changes (outputLanguage.test.ts
+  // checks it), so the snapshots hold the prompt without it: on this site, whose language is English, the prompt as sent
+  const withoutLanguageBlock = (prompts: string[]) => {
+    const block = outputLanguageBlock(SITE_LANGUAGE)
+    return block ? prompts.map(prompt => prompt.replace(`${block}\n\n`, '')) : prompts
+  }
+
   it('assessStory takes the story issue guidelines and the feed title as publisher', async () => {
     mockPrisma.story.findUnique.mockResolvedValue(story(guidelines('Story issue')))
-    expect(await promptsOf(() => assessStory('story-1'))).toMatchSnapshot()
+    expect(withoutLanguageBlock(await promptsOf(() => assessStory('story-1')))).toMatchSnapshot()
   })
 
   it('assessStory falls back to the feed issue guidelines', async () => {
     mockPrisma.story.findUnique.mockResolvedValue(story(null))
-    expect(await promptsOf(() => assessStory('story-1'))).toMatchSnapshot()
+    expect(withoutLanguageBlock(await promptsOf(() => assessStory('story-1')))).toMatchSnapshot()
   })
 
   it('selectStories sends the primary and unclustered stories with their dates', async () => {

@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { announcedText } from '../../test/stories'
 import { focusRingProblems } from '../../test/classes'
+import { escapeRegExp } from '../../test/regex'
+import { SHORT_DAY, siteDate } from '../../test/siteDates'
 import { LatestStoryLine } from './LatestStoryLine'
 
 const story = { slug: 'rains-return', title: 'Rains return to the Sahel', datePublished: '2026-11-13T08:00:00.000Z' }
@@ -17,7 +19,7 @@ const renderLine = (layout: 'stacked' | 'inline') =>
 describe('LatestStoryLine', () => {
   it.each(['stacked', 'inline'] as const)('%s: links the latest story by its AI headline, marked as AI text, without a badge of its own', layout => {
     const { container } = renderLine(layout)
-    expect(container).toHaveTextContent(/^Latest · Nov 13/)
+    expect(container).toHaveTextContent(new RegExp(`^Latest · ${escapeRegExp(siteDate('2026-11-13', SHORT_DAY))}`))
     const link = screen.getByRole('link', { name: 'Rains return to the Sahel' })
     expect(link).toHaveAttribute('href', '/stories/rains-return')
     const marked = link.querySelector('[data-ai-generated="title"]')

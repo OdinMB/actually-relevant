@@ -19,6 +19,7 @@ import { gatherOutcome } from '../../hooks/useStoryContextAdmin'
 import { StoryContextAdmin } from './StoryContextAdmin'
 import { slotOutcomes } from './ContextRunView'
 import { REMOVED_FIGURE_REASONS } from './removedFigures'
+import { MONTH_YEAR, siteDate } from '../../test/siteDates'
 
 const box = (id: string, over: Partial<ContextAdminBox> = {}): ContextAdminBox => ({
   id,
@@ -212,7 +213,9 @@ describe('StoryContextAdmin', () => {
       .getAllByRole('heading', { level: 3 })
       .map(h => h.textContent)
     expect(groups.slice(0, 3)).toEqual(['Beside the text', 'Beside Why This Matters', 'More context'])
-    expect(within(region).getByText('Heading a').closest('li')).toHaveTextContent('Phone line: Teaser a · Budget Office · as of November 2026')
+    expect(within(region).getByText('Heading a').closest('li')).toHaveTextContent(
+      `Phone line: Teaser a · Budget Office · as of ${siteDate('2026-11-01', MONTH_YEAR)}`,
+    )
     expect(within(region).getByText('Heading h').closest('li')).toHaveTextContent('Readers no longer see it; nothing was deleted.')
     expect(within(region).getByRole('link', { name: /See it on the story page/ })).toHaveAttribute('href', '/stories/the-story')
   })

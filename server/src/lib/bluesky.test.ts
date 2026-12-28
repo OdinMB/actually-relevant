@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { SITE_LANGUAGE } from './siteLanguage.js'
 
 const mockConfig = vi.hoisted(() => ({
   bluesky: { handle: 'bot.example.com', appPassword: 'app-pass', serviceUrl: 'https://bsky.social' },
@@ -134,15 +135,17 @@ describe('createPost', () => {
     expect(agent.post.mock.calls[0][0].embed.external).not.toHaveProperty('thumb')
   })
 
-  it("posts and replies without a language tag on this site, whose language is 'en'", async () => {
+  it("posts and replies tagged with the profile's language: without a tag on this site, whose language is 'en'", async () => {
     const bsky = await load()
     vi.stubGlobal('fetch', vi.fn())
 
     await bsky.createPost('One Pub', linkCard, 'Pub', 'https://pub.example')
     await bsky.createReply('A reply', { uri: 'at://p', cid: 'c' })
 
-    expect(agent.post.mock.calls[0][0]).not.toHaveProperty('langs')
-    expect(agent.post.mock.calls[1][0]).not.toHaveProperty('langs')
+    const langsOf = (post: Record<string, unknown>) => ('langs' in post ? { langs: post.langs } : {})
+    const expected = SITE_LANGUAGE === 'en' ? {} : { langs: [SITE_LANGUAGE] }
+    expect(langsOf(agent.post.mock.calls[0][0])).toEqual(expected)
+    expect(langsOf(agent.post.mock.calls[1][0])).toEqual(expected)
   })
 })
 

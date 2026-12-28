@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { describe, it, expect } from 'vitest'
+import { isEnglish, SITE_LANGUAGE } from '../lib/siteLanguage.js'
 import type { PoolFact } from '../services/researchChecks.js'
 import {
   ARTICLE_COPYING_RULES,
@@ -180,7 +181,8 @@ describe('the fact check shows each fact once', () => {
   describe("the article's copying rules, apart from the shared check", () => {
     const lines = [{ id: 'S1T', sourceId: 'S1', role: 'title' as const, text: 'Title' }]
 
-    it('leaves the shared check byte for byte as it was, so its cached answers stay valid', () => {
+    // An English profile's text: another language names its own in the key-quote rule (outputLanguage.test.ts)
+    it.runIf(isEnglish(SITE_LANGUAGE))('leaves the shared check byte for byte as it was, so its cached answers stay valid', () => {
       const text = buildFactCheckPrompt([], lines, [])
       expect(createHash('sha256').update(text).digest('hex')).toBe('9e54a5c2e33626e8ad4d76bf739001bad4a7517c6e48b654cec24ac19fbcbfb8')
     })
