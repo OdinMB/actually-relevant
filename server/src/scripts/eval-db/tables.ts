@@ -553,6 +553,7 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   spend_warnings: 'spend warning levels',
   bluesky_posts: "our posts and their metrics (eval:models' social pick then scans synthetic windows)",
   mastodon_posts: "our posts and their metrics (eval:models' social pick then scans synthetic windows)",
+  bluesky_weekly_posts: 'our weekly posts of issues and episodes, which no eval reads',
   feed_favicons: 'images no eval reads',
   source_favicons: 'images no eval reads',
   story_archive_counts: 'counts of deleted stories, which no eval reads',

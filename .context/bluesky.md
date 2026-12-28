@@ -60,6 +60,16 @@ The unified `social_auto_post` job handles auto-posting for all channels (see `.
 2. Generates Bluesky-specific post text for the picked story
 3. Publishes with link card embed
 
+### Weekly Posts: Newsletter Issues and Podcast Episodes
+
+The `bluesky_weekly_post` job (`jobs/blueskyWeeklyPost.ts`, `services/blueskyWeekly.ts`; since 2026-12-28, **seeded disabled**, the owner switches it on in the Jobs page; enabling is refused while `BLUESKY_HANDLE`/`BLUESKY_APP_PASSWORD` are unset) runs Saturdays at 07:30 UTC, after the newsletter chain (04:00 UTC) and the podcast's 07:00 Berlin publish. It posts each newsletter issue (both editions) and each podcast episode published in the last `config.bluesky.weeklyPost.lookbackDays` (7) days, oldest first, issues before episodes; an older item is never posted, so switching it on does not post the archive. "Run now" posts what is due at once.
+
+- **Bluesky only.** mastodon.social's rule 1008 says accounts may not solely post AI-generated content, and the account posts only AI-written text, so these posts do not go to Mastodon.
+- **No model call.** The text is a template (`services/blueskyWeeklyText.ts`): an issue's post reads "This week's Actually Relevant newsletter:" (or "Actually Uplifting") and the headlines of its three most relevant stories as bullets, the same ranking and headlines as the archive's `topHeadlines`; an episode's reads "New episode of <show title>:" and the episode's title. Both end with a line holding the story posts' AI label, `SOCIAL_POST_AI_SEGMENT` ("AI-generated"), since headlines and episode titles are AI-written; an issue with no story headlines lists its title instead and carries no label (no AI text). The post stays within 300 graphemes: trailing headlines are dropped, then a lone one is shortened with an ellipsis; the label always stays.
+- **Link card:** an issue's web edition `/newsletter/<slug>` (title: the issue title with its edition label; description: the headlines; thumbnail: `newsletter-issue.png`, the section image with the "AI" badge, or `newsletter.png` with no headlines), an episode's page `/podcast/<id>/transcript` (title, AI summary, `podcast.png`, which always carries the badge). No publisher link facet; `langs: ['en']` as every post.
+- **Once per item:** `bluesky_weekly_posts` (Prisma `BlueskyWeeklyPost`: `kind` newsletter | podcast, `item_id`, `status` draft | published | failed, `post_uri`, `post_cid`, `post_text`, `error`, `published_at`; unique on `kind` + `item_id`, no foreign key). A run claims the item with a `draft` row before it posts, so a second run or another process skips it; a failed post is marked `failed` and never tried again (as a story post's). Delete its row (by hand) to let the next run post it again. Not resumable after an interruption (`interruptedRuns.test.ts`'s tripwire): a cut-off run leaves a `draft` row, and the item stays unposted until a person deletes that row.
+- **The run** fails (job-failure notice) only when every post it tried failed; with at least one out it succeeds, the others logged and named in its summary ("Posted 1 item, 1 failed"). Posts are `postDelayMs` apart. The rows are not shown in the admin's Bluesky page and get no metrics yet; the account's live feed there shows the posts as "Untracked".
+
 ### Metrics Polling
 
 The `bluesky_update_metrics` job runs daily (default `0 3 * * *`, disabled by default):
@@ -120,7 +130,7 @@ All under `/api/admin/bluesky/` (require auth):
 
 ## Database
 
-`bluesky_posts` table (Prisma model `BlueskyPost`):
+`bluesky_weekly_posts` holds the weekly posts of issues and episodes ("Weekly Posts" above). `bluesky_posts` table (Prisma model `BlueskyPost`):
 
 - `id` — UUID primary key
 - `storyId` — FK to `stories`
@@ -154,6 +164,7 @@ Both use the `medium` model tier (`config.bluesky.postModelTier` for the text; t
 | `server/src/routes/admin/bluesky.ts` | Admin API routes: the shared `socialChannelRouter` (`routes/admin/socialChannel.ts`) with Bluesky's service and schemas |
 | `server/src/jobs/socialAutoPost.ts` | Unified auto-post cron job for all channels |
 | `server/src/jobs/blueskyUpdateMetrics.ts` | Metrics polling cron job handler |
+| `server/src/jobs/blueskyWeeklyPost.ts`, `services/blueskyWeekly.ts`, `services/blueskyWeeklyText.ts` | The weekly posts of issues and episodes: the job, what is due and posting it once, the template text |
 | `server/src/config.ts` | Configuration (bluesky section) |
 | `server/prisma/schema.prisma` | BlueskyPost model |
 | `client/src/components/admin/BlueskyDraftPanel.tsx` | Draft review side panel: Bluesky's limit, grapheme count and link preview on the shared `social/SocialDraftPanel.tsx` |

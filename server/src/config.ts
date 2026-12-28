@@ -1168,6 +1168,14 @@ export const config = {
     },
     postDelayMs: parseWholeNumber(process.env.BLUESKY_POST_DELAY_MS, 2000, 'BLUESKY_POST_DELAY_MS', 0),
     postModelTier: 'medium' as const,
+    /**
+     * The weekly posts of newsletter issues and podcast episodes (`bluesky_weekly_post`, .context/bluesky.md,
+     * "Weekly posts"): an item published longer ago than this is never posted, so switching the job on
+     * does not post the archive.
+     */
+    weeklyPost: {
+      lookbackDays: 7,
+    },
   },
   mastodon: {
     instanceUrl: process.env.MASTODON_URL || '',

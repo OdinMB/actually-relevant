@@ -86,18 +86,18 @@ export interface CreatePostResult {
  *
  * @param fullText - Complete post text (title + blurb + footer, pre-assembled)
  * @param linkCard - External embed (Actually Relevant story page)
- * @param publisherName - Publisher display name to link in the footer
+ * @param publisherName - Publisher display name to link in the footer (a story post's; none for a weekly post)
  * @param publisherUrl - Original article URL for the publisher link
  */
-export async function createPost(fullText: string, linkCard: LinkCardMeta, publisherName: string, publisherUrl: string): Promise<CreatePostResult> {
+export async function createPost(fullText: string, linkCard: LinkCardMeta, publisherName?: string, publisherUrl?: string): Promise<CreatePostResult> {
   return withSessionRetry(async a => {
     // Parse rich text to detect facets
     const rt = new RichText({ text: fullText })
     await rt.detectFacets(a)
 
     // Add publisher name link facet (last occurrence in text)
-    const pubStart = fullText.lastIndexOf(publisherName)
-    if (pubStart >= 0) {
+    const pubStart = publisherName && publisherUrl ? fullText.lastIndexOf(publisherName) : -1
+    if (publisherName && publisherUrl && pubStart >= 0) {
       const encoder = new TextEncoder()
       const byteStart = encoder.encode(fullText.substring(0, pubStart)).length
       const byteEnd = byteStart + encoder.encode(publisherName).length

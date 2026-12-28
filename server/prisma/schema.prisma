@@ -1416,6 +1416,26 @@ model BlueskyPost {
   @@map("bluesky_posts")
 }
 
+/// The weekly Bluesky post of a published newsletter issue or podcast episode (.context/bluesky.md, "Weekly
+/// posts"): at most one per item, claimed as `draft` before posting, so no item is posted twice. No
+/// foreign key: `item_id` names a newsletter or a podcast by `kind`, and the row outlives either.
+model BlueskyWeeklyPost {
+  id          String    @id @default(uuid())
+  kind        String // newsletter | podcast
+  itemId      String    @map("item_id")
+  postUri     String?   @unique @map("post_uri")
+  postCid     String?   @map("post_cid")
+  status      String    @default("draft") // draft | published | failed
+  postText    String    @map("post_text")
+  error       String?
+  publishedAt DateTime? @map("published_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  @@unique([kind, itemId])
+  @@map("bluesky_weekly_posts")
+}
+
 // --- Mastodon Tables ---
 
 model MastodonPost {

@@ -78,6 +78,8 @@ Each post table (`bluesky_posts`, `mastodon_posts`) holds at most one post per s
 
 ### Automated: Unified Social Auto-Post
 
+The weekly posts of newsletter issues and podcast episodes (`bluesky_weekly_post`, `.context/bluesky.md`, "Weekly Posts") go to Bluesky only, for the reason under "Post Format" (mastodon.social's rule 1008).
+
 The `social_auto_post` job replaces per-channel auto-post jobs:
 
 1. Finds stories published in the last N hours (`SOCIAL_LOOKBACK_HOURS`, default 25)

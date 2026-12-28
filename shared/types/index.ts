@@ -75,6 +75,7 @@ export type JobName =
   | 'publish_podcast'
   | 'generate_uplifting_podcast'
   | 'publish_uplifting_podcast'
+  | 'bluesky_weekly_post'
   | 'poll_plunk_activity'
   | 'send_queued_confirmations'
   | 'publish_push_digest'

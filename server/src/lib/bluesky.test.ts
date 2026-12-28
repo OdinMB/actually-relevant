@@ -127,6 +127,16 @@ describe('createPost', () => {
     })
   })
 
+  it('posts without a publisher link when given none', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+
+    await bsky.createPost('This week: https://actuallyrelevant.news/newsletter/week-52-2026', linkCard)
+
+    // Only the detected URL is a facet: no zero-length or stray publisher link
+    expect(agent.post.mock.calls[0][0].facets).toHaveLength(1)
+  })
+
   it('marks a reply English too', async () => {
     const bsky = await load()
     await bsky.createReply('See the timeline', { uri: 'at://p', cid: 'c' })
