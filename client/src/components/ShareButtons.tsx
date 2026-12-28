@@ -1,6 +1,7 @@
 import { AI_DISCLOSURE_COPY } from './ai/aiDisclosureCopy'
 import { ROW_ICON_TARGET } from '../lib/control-classes'
 import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
+import { BLUESKY_TEXT_LIMIT, REDDIT_TITLE_LIMIT, fitShareText } from '../lib/sharePrefill'
 
 interface ShareButtonsProps {
   url: string
@@ -32,8 +33,11 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
   const encodedUrl = encodeURIComponent(url)
   const encodedTitle = encodeURIComponent(title)
   const encodedDesc = encodeURIComponent(shareText)
-  // Bluesky's and WhatsApp's share links take one text, so the address goes at its end
+  // WhatsApp's and Bluesky's share links take one text, so the address goes at its end
   const encodedTextWithUrl = encodeURIComponent(`${shareText} ${url}`)
+  // Bluesky and Reddit cap the length: the blurb is shortened there, never the AI note or the address
+  const blueskyText = `${fitShareText(description, AI_DISCLOSURE_COPY.shareSuffix, BLUESKY_TEXT_LIMIT, ` ${url}`.length)} ${url}`
+  const redditTitle = fitShareText(description, AI_DISCLOSURE_COPY.shareSuffix, REDDIT_TITLE_LIMIT)
 
   const supportsShare = typeof navigator !== 'undefined' && !!navigator.share
 
@@ -62,7 +66,7 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
 
       {/* Bluesky */}
       <a
-        href={`https://bsky.app/intent/compose?text=${encodedTextWithUrl}`}
+        href={`https://bsky.app/intent/compose?text=${encodeURIComponent(blueskyText)}`}
         target="_blank"
         rel="noopener noreferrer"
         className={btnClass}
@@ -88,7 +92,7 @@ export default function ShareButtons({ url, title, description }: ShareButtonsPr
 
       {/* Reddit: a link post, its title the same prefilled text */}
       <a
-        href={`https://www.reddit.com/submit?url=${encodedUrl}&title=${encodedDesc}`}
+        href={`https://www.reddit.com/submit?url=${encodedUrl}&title=${encodeURIComponent(redditTitle)}`}
         target="_blank"
         rel="noopener noreferrer"
         className={btnClass}

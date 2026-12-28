@@ -134,6 +134,27 @@ describe('ShareButtons prefill', () => {
     expect(params.get('url')).toBe(STORY_URL)
   })
 
+  it('shortens a long blurb for Bluesky and Reddit so the text fits their 300 limit, never cutting the AI note or the address', () => {
+    const longBlurb = 'A long AI-written blurb about rivers coming back. '.repeat(10).trim()
+    const suffix = PREFILL.slice(BLURB.length + 1)
+    render(<ShareButtons url={STORY_URL} title="AI headline" description={longBlurb} />)
+
+    const bluesky = new URL(screen.getByRole('link', { name: 'Share on Bluesky' }).getAttribute('href')!).searchParams.get('text')!
+    expect(bluesky.length).toBeLessThanOrEqual(300)
+    expect(bluesky.endsWith(`… ${suffix} ${STORY_URL}`)).toBe(true)
+    expect(longBlurb.startsWith(bluesky.slice(0, bluesky.indexOf('…')))).toBe(true)
+
+    const reddit = new URL(screen.getByRole('link', { name: 'Share on Reddit' }).getAttribute('href')!).searchParams.get('title')!
+    expect(reddit.length).toBeLessThanOrEqual(300)
+    expect(reddit.endsWith(`… ${suffix}`)).toBe(true)
+    // Reddit takes the address separately, so its title keeps more of the blurb
+    expect(reddit.length).toBeGreaterThan(bluesky.length - STORY_URL.length - 1)
+
+    // The others take a longer text: the whole blurb
+    const x = new URL(screen.getByRole('link', { name: 'Share on X' }).getAttribute('href')!).searchParams.get('text')
+    expect(x).toBe(`${longBlurb} ${suffix}`)
+  })
+
   it('says it in the email body too', () => {
     renderButtons()
     const href = screen.getByRole('link', { name: 'Share via email' }).getAttribute('href')!
