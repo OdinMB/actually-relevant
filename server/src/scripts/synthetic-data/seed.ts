@@ -60,7 +60,7 @@ export async function seedSyntheticData(db: PrismaClient, options: { now: Date; 
     )
   }
 
-  const data = buildSyntheticDataset(options.now, config.siteUrl, config.site.topics)
+  const data = buildSyntheticDataset(options.now, config.siteUrl, config.site.topics, config.site.name)
   const passwordHash = await hashPassword(SYNTHETIC_ADMIN.password)
   const favicon = new Uint8Array(await placeholderFaviconPng())
   await db.$transaction(

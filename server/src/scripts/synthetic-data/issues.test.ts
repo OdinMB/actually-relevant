@@ -48,7 +48,7 @@ describe('topicsBySlot', () => {
 
 /** The homepage emotion buckets of each top-level issue's published stories, by slug. */
 function publishedByTopic(topics: { slug: string; name: string }[]) {
-  const data = buildSyntheticDataset(NOW, 'http://localhost:5173', topics)
+  const data = buildSyntheticDataset(NOW, 'http://localhost:5173', topics, 'Civic Signal')
   const issues = [...data.issues, ...data.childIssues]
   const slugOf = new Map(issues.map(i => [i.id, i.slug]))
   const parentSlug = new Map(data.childIssues.map(i => [i.id, slugOf.get(i.parentId!)!]))
@@ -66,6 +66,14 @@ function publishedByTopic(topics: { slug: string; name: string }[]) {
 
 describe('the synthetic data set under a site profile', () => {
   const fork = loadSiteProfile(new URL('../../../../shared/fixtures/fork-site-profile.json', import.meta.url))
+
+  it("names the site's own name in the podcast, never another's", () => {
+    const { data } = publishedByTopic(fork.topics)
+    const text = JSON.stringify(data.podcasts)
+    expect(text).toContain('a made-up week of Civic Signal')
+    expect(data.podcasts.some(p => p.title === `Civic Signal, ${p.weekKey}`)).toBe(true)
+    expect(text).not.toContain(siteProfile.name)
+  })
 
   it("files every feed and screened story under a written issue, and a fork's topics are its top-level issues", () => {
     for (const topics of [siteProfile.topics, fork.topics]) {

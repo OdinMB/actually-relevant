@@ -6,7 +6,7 @@ import { siteProfile } from '../../lib/siteProfile.js'
 const NOW = new Date('2026-11-12T12:00:00Z')
 
 describe('the synthetic researched stories', () => {
-  const { stories } = buildSyntheticDataset(NOW, 'http://localhost:5173', siteProfile.topics)
+  const { stories } = buildSyntheticDataset(NOW, 'http://localhost:5173', siteProfile.topics, siteProfile.name)
   const researched = stories.filter(s => s.row.research)
   const byId = new Map(stories.map(s => [s.row.id, s]))
 

@@ -23,7 +23,6 @@ None. No dependency, model, prompt, outbound host or personal data changed.
   - `.context/site-profile.md`, "What a fork still edits by hand" (line 91): delete the bullet "The synthetic data set … shows a homepage without sections". It is no longer true.
 
 ## Suggested Follow-Up Work
-- The synthetic podcast still writes this site's name as literals: "Actually Relevant, <week>" as this week's episode title, and "Welcome to a made-up week of Actually Relevant" in the dialogue (`dataset.ts`). Under a fork they show this site's brand. Fix: read `config.site.podcast.showTitle` / `config.site.name`.
 - The researched stories' sources are on `synthetic.example.org`, so `/api/source-favicons/<host>` presumably finds no icon and the chip falls back to the site's own icon. I did not check whether that costs a 404 in the browser.
 
 ## Landing Queue

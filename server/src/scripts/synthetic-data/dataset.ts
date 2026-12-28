@@ -875,7 +875,7 @@ function episodeSnapshot(story: SyntheticStory, ref: number, issues: SyntheticIs
  * A two-speaker dialogue in the stored shape (`podcastDialogueSchema`): HOST_A says what happened,
  * HOST_B why it matters. The intro leads into the first story, so its segment opens with HOST_B.
  */
-function episodeDialogue(stories: SyntheticStory[], title: string) {
+function episodeDialogue(stories: SyntheticStory[], title: string, siteName: string) {
   return {
     episodeTitle: title,
     episodeSummary: 'A synthetic episode for local development. Every story in it is made up.',
@@ -883,7 +883,7 @@ function episodeDialogue(stories: SyntheticStory[], title: string) {
       {
         kind: 'intro',
         storyRef: null,
-        turns: [{ speaker: 'HOST_A', text: `Welcome to a made-up week of Actually Relevant. We start with this: ${stories[0]!.seed.gist}` }],
+        turns: [{ speaker: 'HOST_A', text: `Welcome to a made-up week of ${siteName}. We start with this: ${stories[0]!.seed.gist}` }],
       },
       ...stories.map((story, i) => ({
         kind: 'story',
@@ -908,10 +908,16 @@ function episodeBase(slot: string, stories: SyntheticStory[], weekKey: string, s
   }
 }
 
-function publishedEpisode(slot: string, stories: SyntheticStory[], publishedAt: Date, issues: SyntheticIssues): Prisma.PodcastCreateManyInput {
+function publishedEpisode(
+  slot: string,
+  stories: SyntheticStory[],
+  publishedAt: Date,
+  issues: SyntheticIssues,
+  siteName: string,
+): Prisma.PodcastCreateManyInput {
   const { key: weekKey } = isoWeek(publishedAt)
   const title = `${stories.map(s => s.seed.label).join(', ')} (synthetic)`
-  const dialogue = episodeDialogue(stories, title)
+  const dialogue = episodeDialogue(stories, title, siteName)
   const turns = dialogue.segments.flatMap(segment => segment.turns)
   return {
     ...episodeBase(slot, stories, weekKey, new Date(publishedAt.getTime() - DAY_MS), issues),
@@ -1005,7 +1011,8 @@ function storyContext(stories: SyntheticStory[], seeds: Map<string, ResearchedSe
  * Every row of the data set, dated back from `now`; `siteUrl` is the site the newsletter links point
  * at, and `topics` (the site profile's) the top-level issues the feeds and stories are filed under.
  */
-export function buildSyntheticDataset(now: Date, siteUrl: string, topics: readonly SiteTopic[]): SyntheticDataset {
+/** `siteName` is the site profile's name, which the synthetic podcast says (this site's in its tests). */
+export function buildSyntheticDataset(now: Date, siteUrl: string, topics: readonly SiteTopic[], siteName: string): SyntheticDataset {
   const issues = syntheticIssues(topics)
   const built = issues.refile(STORIES).map((story, index) => buildStory(story, index, now))
   const seeds = researchSeeds(built)
@@ -1037,13 +1044,13 @@ export function buildSyntheticDataset(now: Date, siteUrl: string, topics: readon
       },
     ],
     podcasts: [
-      publishedEpisode('two-weeks-ago', weekBefore.slice(0, 4), hoursBefore(now, 2 * WEEK_HOURS), issues),
-      publishedEpisode('last-week', lastWeek.slice(0, 4), hoursBefore(now, WEEK_HOURS), issues),
+      publishedEpisode('two-weeks-ago', weekBefore.slice(0, 4), hoursBefore(now, 2 * WEEK_HOURS), issues, siteName),
+      publishedEpisode('last-week', lastWeek.slice(0, 4), hoursBefore(now, WEEK_HOURS), issues, siteName),
       // This week's episode, stopped for review after its stories were selected. A dry run, as a
       // development server makes its episodes: continuing it uses the silent stub voice, never ElevenLabs
       {
         ...episodeBase('this-week', newest.slice(0, 4), thisWeek, hoursBefore(now, 1), issues),
-        title: `Actually Relevant, ${thisWeek}`,
+        title: `${siteName}, ${thisWeek}`,
         stage: 'selected',
         mode: 'interactive',
         dryRun: true,
