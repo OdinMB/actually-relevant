@@ -8,6 +8,7 @@ const { describeDb, useTestDatabase } = await import('../test/db/harness.js')
 const { recordNotice } = await import('./adminNotices.js')
 const { pushNotice } = await import('./noticePush.js')
 const { publishPushDigest } = await import('./noticePushDigest.js')
+const { siteProfile } = await import('../lib/siteProfile.js')
 type NoticeInput = import('./adminNotices.js').NoticeInput
 
 // Week of Monday 2026-11-30 to Sunday 2026-12-06 (UTC); the job runs Monday morning
@@ -57,7 +58,7 @@ describeDb('the weekly push digest (PostgreSQL)', () => {
     expect(mockPublish).toHaveBeenCalledOnce()
     const push = mockPublish.mock.calls[0]![0] as { title: string; message: string; sequenceId: string; priority: number }
     expect(push).toMatchObject({ title: 'Notices of the week of 2026-11-30', sequenceId: 'actually-relevant-week-2026-W49', priority: 2 })
-    expect(push.message).toBe('Issue sent: 1 (Actually Uplifting 1)\nPermanent bounce: 2')
+    expect(push.message).toBe(`Issue sent: 1 (${siteProfile.upliftingEditionName} 1)\nPermanent bounce: 2`)
     for (const junk of [SUBMITTED, EMAIL, IP, LOG_LINE, 'Jane', 'Prisma']) expect(JSON.stringify(push)).not.toContain(junk)
   })
 

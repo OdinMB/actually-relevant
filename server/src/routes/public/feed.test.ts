@@ -11,6 +11,9 @@ const mockOverviews = vi.hoisted(() => ({ servedOverview: vi.fn() }))
 vi.mock('../../services/overviewPublic.js', () => mockOverviews)
 
 const { default: feedRouter } = await import('./feed.js')
+const { siteProfile } = await import('../../lib/siteProfile.js')
+const SITE_NAME = siteProfile.name
+const UPLIFTING_NAME = siteProfile.upliftingEditionName
 
 const app = express()
 app.use('/api/feed', feedRouter)
@@ -137,9 +140,9 @@ describe('RSS feeds', () => {
 
       expect(res.status).toBe(200)
       expect(mockStoryService.getPublishedStories).toHaveBeenCalledWith(expect.objectContaining({ emotionTags: ['uplifting'], minRelevance: 6 }))
-      expect(res.text).toContain('<title>Actually Uplifting (relevance 6+)</title>')
+      expect(res.text).toContain(`<title>${UPLIFTING_NAME} (relevance 6+)</title>`)
       expect(res.text).toContain('/api/feed?minRelevance=6&amp;mix=uplifting')
-      expect(channelDescription(res.text)).toBe('Actually Uplifting: news that matters to humanity. Written and curated by AI.')
+      expect(channelDescription(res.text)).toBe(`${UPLIFTING_NAME}: news that matters to humanity. Written and curated by AI.`)
       expect(itemDescriptions(res.text)).toEqual(['[AI-generated] Good news.'])
     })
 
@@ -151,7 +154,7 @@ describe('RSS feeds', () => {
 
       expect(res.status).toBe(200)
       expect(mockStoryService.getPublishedStories).toHaveBeenCalledWith(expect.objectContaining({ emotionTags: ['uplifting'] }))
-      expect(res.text).toContain('<title>Actually Uplifting</title>')
+      expect(res.text).toContain(`<title>${UPLIFTING_NAME}</title>`)
     })
 
     it('below the far end, mixes positive and negative stories as the homepage does', async () => {
@@ -170,7 +173,7 @@ describe('RSS feeds', () => {
       expect(mockStoryService.getPublishedStories).toHaveBeenCalledWith(
         expect.objectContaining({ issueSlug: 'planet-climate', emotionTags: ['frustrating', 'scary'] }),
       )
-      expect(res.text).toContain('<title>Actually Relevant — Planet &amp; Climate (mostly uplifting)</title>')
+      expect(res.text).toContain(`<title>${SITE_NAME} — Planet &amp; Climate (mostly uplifting)</title>`)
       expect(itemDescriptions(res.text)).toHaveLength(2)
     })
 
@@ -199,7 +202,7 @@ describe('RSS feeds', () => {
       expect(mockStoryService.getPublishedStories).toHaveBeenNthCalledWith(1, expect.objectContaining({ minRelevance: 8 }))
       expect(mockStoryService.getPublishedStories).toHaveBeenNthCalledWith(2, expect.objectContaining({ minRelevance: 5 }))
       expect(mockStoryService.getPublishedStories).toHaveBeenCalledTimes(2)
-      expect(filtered.text).toContain('<title>Actually Relevant (relevance 8+)</title>')
+      expect(filtered.text).toContain(`<title>${SITE_NAME} (relevance 8+)</title>`)
       expect(filtered.text).toContain('/api/feed?minRelevance=8')
       expect(itemDescriptions(filtered.text)).toEqual(['[AI-generated] High signal.'])
       expect(itemDescriptions(otherFloor.text)).toEqual(['[AI-generated] Medium signal.'])

@@ -9,6 +9,7 @@ import BlueskyPage from './BlueskyPage'
 import MastodonPage from './MastodonPage'
 import { BlueskyDraftPanel } from '../../components/admin/BlueskyDraftPanel'
 import { MastodonDraftPanel } from '../../components/admin/MastodonDraftPanel'
+import { SITE_URL } from '../../config'
 
 vi.mock('../../lib/admin-api', () => ({
   adminApi: {
@@ -136,7 +137,7 @@ describe('social draft panels', () => {
     const box = await screen.findByLabelText('Post text')
     fireEvent.change(box, { target: { value: '👍🏽👍🏽' } }) // two graphemes, eight UTF-16 units
     expect(screen.getByText('2/300')).toBeInTheDocument()
-    expect(screen.getByText('actuallyrelevant.news/stories/a')).toBeInTheDocument()
+    expect(screen.getByText(`${SITE_URL.replace(/^https:\/\//, '')}/stories/a`)).toBeInTheDocument()
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Post to Bluesky' }))

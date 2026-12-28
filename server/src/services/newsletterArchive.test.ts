@@ -9,6 +9,9 @@ vi.mock('../lib/prisma.js', () => ({ default: mockPrisma }))
 
 // Publication dates are the lifecycle's publish move (newsletterLifecycle.db.test.ts)
 const { newsletterSlugBase, ensureNewsletterSlug, findFirstIssueWithStory, listPublishedIssues, listNewestIssues } = await import('./newsletterArchive.js')
+const { siteProfile } = await import('../lib/siteProfile.js')
+/** The uplifting edition's slug prefix: its name as a slug ("actually-uplifting" here). */
+const UPLIFTING_PREFIX = newsletterSlugBase(siteProfile.upliftingEditionName)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -99,8 +102,8 @@ describe('newsletterSlugBase', () => {
   })
 
   it("prefixes an Actually Uplifting issue's slug, so it never takes the full issue's of the same week", () => {
-    expect(newsletterSlugBase('Week 45, 2026', 'uplifting')).toBe('actually-uplifting-week-45-2026')
-    expect(newsletterSlugBase('???', 'uplifting')).toBe('actually-uplifting-issue')
+    expect(newsletterSlugBase('Week 45, 2026', 'uplifting')).toBe(`${UPLIFTING_PREFIX}-week-45-2026`)
+    expect(newsletterSlugBase('???', 'uplifting')).toBe(`${UPLIFTING_PREFIX}-issue`)
     expect(newsletterSlugBase('Week 45, 2026', 'full')).toBe('week-45-2026')
   })
 })
@@ -129,8 +132,8 @@ describe('ensureNewsletterSlug', () => {
     mockPrisma.newsletter.findFirst.mockImplementation(async ({ where }: { where: { slug: string } }) =>
       where.slug === 'week-45-2026' ? { id: 'full' } : null,
     )
-    expect(await ensureNewsletterSlug({ id: 'n2', title: 'Week 45, 2026', edition: 'uplifting' })).toBe('actually-uplifting-week-45-2026')
-    expect(mockPrisma.newsletter.update).toHaveBeenCalledWith({ where: { id: 'n2' }, data: { slug: 'actually-uplifting-week-45-2026' } })
+    expect(await ensureNewsletterSlug({ id: 'n2', title: 'Week 45, 2026', edition: 'uplifting' })).toBe(`${UPLIFTING_PREFIX}-week-45-2026`)
+    expect(mockPrisma.newsletter.update).toHaveBeenCalledWith({ where: { id: 'n2' }, data: { slug: `${UPLIFTING_PREFIX}-week-45-2026` } })
   })
 })
 

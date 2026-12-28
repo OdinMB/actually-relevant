@@ -5,6 +5,7 @@ import { axe } from 'vitest-axe'
 import { MemoryRouter } from 'react-router-dom'
 import type { ResearchCitation, ResearchedSource } from '@shared/types'
 import { announcedText } from '../../test/stories'
+import { SITE_NAME } from '../../config'
 import { Citation, type SourcesById } from './Citation'
 
 const source = (over: Partial<ResearchedSource> & Pick<ResearchedSource, 'id' | 'origin' | 'outlet'>): ResearchedSource => ({
@@ -23,7 +24,7 @@ const SOURCES: SourcesById = new Map(
   [
     source({ id: 'S1', origin: 'source', outlet: 'Coverage Outlet', host: 'coverage.example.org', url: 'https://coverage.example.org/a' }),
     source({ id: 'S2', origin: 'source', outlet: 'Odd Outlet', url: 'javascript:alert(1)' }),
-    source({ id: 'E1', origin: 'earlier', outlet: 'Actually Relevant', title: 'Our earlier headline', storyId: 'story-0', slug: 'earlier-story' }),
+    source({ id: 'E1', origin: 'earlier', outlet: SITE_NAME, title: 'Our earlier headline', storyId: 'story-0', slug: 'earlier-story' }),
   ].map(s => [s.id, s]),
 )
 
@@ -50,10 +51,10 @@ describe('Citation', () => {
       { sourceId: 'S1', sentence: 'The coverage sentence.' },
       { sourceId: 'E1', sentence: 'The earlier sentence.' },
     ])
-    const button = screen.getByRole('button', { name: 'Sources: Coverage Outlet, Earlier on Actually Relevant' })
+    const button = screen.getByRole('button', { name: `Sources: Coverage Outlet, Earlier on ${SITE_NAME}` })
     expect(screen.getAllByRole('button', { name: /^Sources?:/ })).toHaveLength(1)
     const chips = [...button.children] as HTMLElement[]
-    expect(chips.map(chip => chip.textContent)).toEqual(['Coverage Outlet', 'Earlier on Actually Relevant'])
+    expect(chips.map(chip => chip.textContent)).toEqual(['Coverage Outlet', `Earlier on ${SITE_NAME}`])
     expect(chips.map(chip => chip.querySelector('img')?.getAttribute('src'))).toEqual(['/api/source-favicons/coverage.example.org', '/favicon-32x32.png'])
     for (const chip of chips) expect(chip).toHaveClass('rounded-full', 'bg-neutral-100', 'text-xs')
   })
@@ -63,7 +64,7 @@ describe('Citation', () => {
       { sourceId: 'S1', sentence: 'The coverage sentence.' },
       { sourceId: 'E1', sentence: 'The earlier sentence.' },
     ])
-    const { button, card } = await openCard('Sources: Coverage Outlet, Earlier on Actually Relevant')
+    const { button, card } = await openCard(`Sources: Coverage Outlet, Earlier on ${SITE_NAME}`)
     expect(card).toHaveAccessibleName('Sources for this passage')
     expect(card).toContainElement(document.activeElement as HTMLElement)
 
@@ -83,7 +84,7 @@ describe('Citation', () => {
       { sourceId: 'S1', sentence: 'The coverage sentence.' },
       { sourceId: 'E1', sentence: 'The earlier sentence.' },
     ])
-    const { card } = await openCard('Sources: Coverage Outlet, Earlier on Actually Relevant')
+    const { card } = await openCard(`Sources: Coverage Outlet, Earlier on ${SITE_NAME}`)
     const [outside, earlier] = within(card).getAllByRole('listitem')
     expect(announcedText(outside!)).not.toContain('AI-generated')
     expect(announcedText(earlier!)).toContain('AI-generated “The earlier sentence.”')
@@ -94,7 +95,7 @@ describe('Citation', () => {
       { sourceId: 'S1', sentence: 'The coverage sentence.' },
       { sourceId: 'E1', sentence: 'The earlier sentence.' },
     ])
-    const { card } = await openCard('Sources: Coverage Outlet, Earlier on Actually Relevant')
+    const { card } = await openCard(`Sources: Coverage Outlet, Earlier on ${SITE_NAME}`)
     const [outside, earlier] = within(card).getAllByRole('listitem')
     expect(announcedText(outside!)).toContain('“The coverage sentence.” · chosen by AI, may be translated')
     expect(announcedText(earlier!)).not.toContain('chosen by AI')
@@ -132,7 +133,7 @@ describe('Citation', () => {
       { sourceId: 'S1', sentence: 'The coverage sentence.' },
       { sourceId: 'E1', sentence: 'The earlier sentence.' },
     ])
-    const { card } = await openCard('Sources: Coverage Outlet, Earlier on Actually Relevant')
+    const { card } = await openCard(`Sources: Coverage Outlet, Earlier on ${SITE_NAME}`)
     // The card is portaled to the end of the body, outside the render container
     expect(container).not.toContainElement(card)
     expect(await axe(container)).toHaveNoViolations()

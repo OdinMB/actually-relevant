@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import type { ResearchFact, ResearchResult, ResearchRun, ResearchSource, ResearchVerdict } from '@shared/types'
 import { ResearchRunView } from './ResearchRunView'
+import { SITE_NAME } from '../../config'
 
 const fact = (id: string, found = true): ResearchFact => ({ id, statement: `Fact ${id}.`, supportingSentence: `Sentence ${id}.`, measures: '', found })
 
@@ -124,13 +125,13 @@ describe('ResearchRunView', () => {
   it('names each citation chip after its source, and our earlier stories as Actually Relevant', () => {
     render(<ResearchRunView run={run()} />)
     expect(screen.getAllByRole('link', { name: 'Source: Dawn' })[0]).toHaveAttribute('href', 'https://dawn.example/a')
-    expect(screen.getByRole('link', { name: 'Source: Actually Relevant' })).toHaveAttribute('href', '/stories/old-story')
+    expect(screen.getByRole('link', { name: `Source: ${SITE_NAME}` })).toHaveAttribute('href', '/stories/old-story')
   })
 
   it('shows a draft cited per paragraph, and one stored before 2026-11-13 cited per sentence', () => {
     const { unmount } = render(<ResearchRunView run={run()} />)
     const first = screen.getByText('Pakistan added solar.').closest('p')
-    expect(first).toHaveTextContent(/^Pakistan added solar\. Source: Dawn.*Source: Actually Relevant$/)
+    expect(first).toHaveTextContent(new RegExp(`^Pakistan added solar\\. Source: Dawn.*Source: ${SITE_NAME}$`))
     expect(first).not.toHaveTextContent('An odd claim.')
     unmount()
 

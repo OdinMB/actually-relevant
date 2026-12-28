@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import type { NonIndexRouteObject } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { appRoutes } from './App'
+import { SITE_NAME } from './config'
 // A route behind React.lazy imports its page on first render, and vitest transforms that module on its first
 // import, which under CPU load takes longer than findBy's 1s default. Importing here the lazy pages these tests
 // reach does that work before any test starts, outside every timeout: the route's lazy import then resolves
@@ -46,7 +47,7 @@ describe('appRoutes', () => {
     await screen.findByRole('main')
     await act(() => router.navigate('/another-missing-page'))
 
-    expect(await screen.findByText('Page Not Found - Actually Relevant', { selector: '[role="status"]' }, { timeout: 3000 })).toBeTruthy()
+    expect(await screen.findByText(`Page Not Found - ${SITE_NAME}`, { selector: '[role="status"]' }, { timeout: 3000 })).toBeTruthy()
     expect(document.activeElement).toBe(screen.getByRole('main'))
   })
 

@@ -8,6 +8,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import type { PublicNewsletterIssue } from '@shared/types'
 import { ApiError } from '../lib/api'
+import { BRAND, SITE_NAME, SITE_URL } from '../config'
+import { exampleTopic, SITE_PROFILE, type SiteTopic } from '../siteProfile'
+import { sectionSlug } from '../lib/newsletter-issue'
+import { getCategoryColor } from '../lib/category-colors'
 
 const mockApi = vi.hoisted(() => ({ newsletterIssue: vi.fn(), issues: { list: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -22,6 +26,16 @@ vi.mock('../components/SubscribeProvider', () => ({
 
 import NewsletterIssuePage from './NewsletterIssuePage'
 
+/** From the second topic on, round the list: the first topic `fits`. */
+const topicFrom = (start: number, fits: (topic: SiteTopic) => boolean) =>
+  [...SITE_PROFILE.topics.slice(start), ...SITE_PROFILE.topics.slice(0, start)].find(fits)
+/** The issue's one section: a topic of the site's whose slug is its name as a slug, so the page finds it without the categories. */
+const NAMED = topicFrom(1, topic => sectionSlug(topic.name) === topic.slug)
+const SECTION = NAMED ?? exampleTopic(1)
+/** A topic in another color than the section's. */
+const OTHER_TOPIC = topicFrom(2, topic => topic.color !== SECTION.color)
+const UPLIFTING = BRAND.upliftingEdition
+
 const ISSUE: PublicNewsletterIssue = {
   slug: 'week-42-2026',
   title: 'Week 42, 2026',
@@ -34,10 +48,10 @@ const ISSUE: PublicNewsletterIssue = {
     '',
     '---',
     '',
-    '# Planet & Climate',
+    `# ${SECTION.name}`,
     '',
     '## Cities cut smog',
-    'Nation · [original article](https://news.example/1) · [ongoing story timeline](https://actuallyrelevant.news/ongoing/clean-air-push)',
+    `Nation · [original article](https://news.example/1) ·[ongoing story timeline](${SITE_URL}/ongoing/clean-air-push)`,
     '',
     'Based on 4 sources: Nation, DW, BBC +1',
     '',
@@ -95,10 +109,10 @@ describe('NewsletterIssuePage', () => {
     renderPage()
     await screen.findByRole('heading', { level: 1 })
     const meta = (selector: string) => document.head.querySelector(selector)?.getAttribute('content')
-    const description = 'Week 42, 2026 of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.'
+    const description = `Week 42, 2026 of the ${SITE_NAME} weekly newsletter: the stories that matter to humanity this week, to read on the web.`
     await waitFor(() => expect(meta('meta[property="og:image"]')).toBe('/api/section-images/newsletter.png'))
-    expect(document.title).toBe('Week 42, 2026 - Actually Relevant Newsletter')
-    expect(meta('meta[property="og:title"]')).toBe('Week 42, 2026 - Actually Relevant Newsletter')
+    expect(document.title).toBe(`Week 42, 2026 - ${SITE_NAME} Newsletter`)
+    expect(meta('meta[property="og:title"]')).toBe(`Week 42, 2026 - ${SITE_NAME} Newsletter`)
     // Its title carries no AI headline (the public JSON has no ratings to pick a lead by), so no AI label
     expect(meta('meta[name="description"]')).toBe(description)
     expect(meta('meta[property="og:description"]')).toBe(description)
@@ -106,19 +120,19 @@ describe('NewsletterIssuePage', () => {
     expect(meta('meta[property="og:image:type"]')).toBe('image/png')
   })
 
-  it('tags an Actually Uplifting issue above its title, and names the edition in its page title; a full issue has no tag', async () => {
+  it('tags an uplifting issue above its title, and names the edition in its page title; a full issue has no tag', async () => {
     mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, slug: 'actually-uplifting-week-42-2026', edition: 'uplifting' })
     const { unmount } = renderPage('actually-uplifting-week-42-2026')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
-    const tag = screen.getByText('Actually Uplifting')
+    const tag = screen.getByText(UPLIFTING)
     expect(tag.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await waitFor(() => expect(document.title).toBe('Actually Uplifting · Week 42, 2026 - Actually Relevant Newsletter'))
+    await waitFor(() => expect(document.title).toBe(`${UPLIFTING} · Week 42, 2026 - ${SITE_NAME} Newsletter`))
     unmount()
 
     mockApi.newsletterIssue.mockResolvedValue(ISSUE)
     renderPage()
     await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
-    expect(screen.queryByText('Actually Uplifting')).toBeNull()
+    expect(screen.queryByText(UPLIFTING)).toBeNull()
   })
 
   it("shows the issue's AI label before any AI-written text", async () => {
@@ -160,22 +174,24 @@ describe('NewsletterIssuePage', () => {
   it('renders issue sections as headings under the page title', async () => {
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Planet & Climate' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: SECTION.name })).toBeInTheDocument()
   })
 
-  it("colors a section's dot by its category, found by name among the site's categories", async () => {
+  // Each of these two needs a profile with such a topic: two colors, and a slug made from the name
+  it.runIf(OTHER_TOPIC !== undefined)("colors a section's dot by its category, found by name among the site's categories", async () => {
     // Renamed since: the slug, not the name, picks the color
-    mockApi.issues.list.mockResolvedValue([{ name: 'Planet & Climate', slug: 'existential-threats', children: [] }])
+    mockApi.issues.list.mockResolvedValue([{ name: SECTION.name, slug: OTHER_TOPIC!.slug, children: [] }])
     renderPage()
-    const section = await screen.findByRole('heading', { level: 2, name: 'Planet & Climate' })
-    await waitFor(() => expect(dotOf(section)).toContain('bg-red-400'))
+    const section = await screen.findByRole('heading', { level: 2, name: SECTION.name })
+    await waitFor(() => expect(dotOf(section)).toContain(getCategoryColor(OTHER_TOPIC!.slug).dotBg))
   })
 
-  it("colors a section's dot from its name while the categories cannot load", async () => {
+  it.runIf(NAMED !== undefined)("colors a section's dot from its name while the categories cannot load", async () => {
     mockApi.issues.list.mockRejectedValue(new ApiError(503, 'Service Unavailable'))
     renderPage()
-    const section = await screen.findByRole('heading', { level: 2, name: 'Planet & Climate' })
-    expect(dotOf(section)).toContain('bg-teal-400')
+    const section = await screen.findByRole('heading', { level: 2, name: SECTION.name })
+    expect(dotOf(section)).toContain(getCategoryColor(SECTION.slug).dotBg)
+    expect(getCategoryColor(SECTION.slug).dotBg).not.toBe(getCategoryColor('general-news').dotBg)
   })
 
   it("sets each story's publisher line in small type, apart from its text", async () => {
@@ -220,7 +236,7 @@ describe('NewsletterIssuePage', () => {
   })
 
   describe('the ask to pass the issue on', () => {
-    const ISSUE_URL = 'https://actuallyrelevant.news/newsletter/week-42-2026'
+    const ISSUE_URL = `${SITE_URL}/newsletter/week-42-2026`
 
     function stubClipboard(writeText: (text: string) => Promise<void>) {
       const fn = vi.fn(writeText)

@@ -35,6 +35,8 @@ const { _resetStoryPreviewCaches } = await import('../../services/storyPreview.j
 const { previewTargetOf } = await import('../../services/pagePreviews.js')
 const { PAGE_PREVIEW_MOUNT } = await import('../../lib/linkPreviewPaths.js')
 const { config } = await import('../../config.js')
+const NAME = config.site.name
+const UPLIFTING = config.site.upliftingEditionName
 
 // helmet() as app.ts applies it, so the test sees the headers the route must remove
 const app = express()
@@ -139,11 +141,11 @@ describe('story pages', () => {
     expect(res.status).toBe(200)
     expect(res.text).toBe(
       shellWith([
-        `<title>${title} - Actually Relevant</title>`,
+        `<title>${title} - ${NAME}</title>`,
         '<meta data-rh="true" name="description" content="A summary that is AI-written." />',
         `<link data-rh="true" rel="canonical" href="${url}" />`,
         '<meta data-rh="true" property="og:type" content="article" />',
-        '<meta data-rh="true" property="og:site_name" content="Actually Relevant" />',
+        `<meta data-rh="true" property="og:site_name" content="${NAME}" />`,
         `<meta data-rh="true" property="og:title" content="${title}" />`,
         '<meta data-rh="true" property="og:description" content="A summary that is AI-written." />',
         `<meta data-rh="true" property="og:url" content="${url}" />`,
@@ -151,7 +153,7 @@ describe('story pages', () => {
         '<meta data-rh="true" property="og:image:type" content="image/png" />',
         '<meta data-rh="true" property="og:image:width" content="1200" />',
         '<meta data-rh="true" property="og:image:height" content="630" />',
-        '<meta data-rh="true" property="article:author" content="RelevanceAI by Actually Relevant" />',
+        `<meta data-rh="true" property="article:author" content="RelevanceAI by ${NAME}" />`,
         '<meta data-rh="true" property="article:published_time" content="2026-10-12T07:30:00.000Z" />',
         '<meta data-rh="true" name="twitter:card" content="summary_large_image" />',
         `<meta data-rh="true" name="twitter:title" content="${title}" />`,
@@ -166,7 +168,7 @@ describe('story pages', () => {
     mockPrisma.story.findFirst.mockResolvedValue({ ...STORY, datePublished: null })
     const html = (await request(app).get('/api/story-page/clean-air')).text
     expect(html).not.toContain('article:published_time')
-    expect(html).toContain('<meta data-rh="true" property="article:author" content="RelevanceAI by Actually Relevant" />')
+    expect(html).toContain(`<meta data-rh="true" property="article:author" content="RelevanceAI by ${NAME}" />`)
   })
 
   it('takes the first path segment as the slug, as before', async () => {
@@ -182,12 +184,12 @@ describe('story pages', () => {
 })
 
 describe('newsletter issue pages', () => {
-  const DESCRIPTION = 'Week 43, 2026 of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.'
+  const DESCRIPTION = `Week 43, 2026 of the ${NAME} weekly newsletter: the stories that matter to humanity this week, to read on the web.`
 
   it("previews an issue by the email's subject line, with the newsletter image that carries the AI badge", async () => {
     const res = await request(app).get('/api/page/newsletter/week-43-2026')
     expect(res.status).toBe(200)
-    const title = 'Week 43, 2026 - Actually Relevant Newsletter'
+    const title = `Week 43, 2026 - ${NAME} Newsletter`
     // The card title carries the lead story's AI headline, so the card's image carries the AI label
     const cardTitle = 'Week 43: Rivers &amp; lakes &lt;recover&gt;'
     const description = DESCRIPTION
@@ -198,7 +200,7 @@ describe('newsletter issue pages', () => {
         meta('name', 'description', description),
         `<link data-rh="true" rel="canonical" href="${url}" />`,
         meta('property', 'og:type', 'article'),
-        meta('property', 'og:site_name', 'Actually Relevant'),
+        meta('property', 'og:site_name', NAME),
         meta('property', 'og:title', cardTitle),
         meta('property', 'og:description', description),
         meta('property', 'og:url', url),
@@ -229,7 +231,7 @@ describe('newsletter issue pages', () => {
   it("keeps the page's title and the plain newsletter image when none of its stories has a page", async () => {
     mockPrisma.story.findMany.mockResolvedValue([])
     const html = (await request(app).get('/api/page/newsletter/week-43-2026')).text
-    expect(html).toContain(meta('property', 'og:title', 'Week 43, 2026 - Actually Relevant Newsletter'))
+    expect(html).toContain(meta('property', 'og:title', `Week 43, 2026 - ${NAME} Newsletter`))
     expect(html).toContain(meta('name', 'description', DESCRIPTION))
     expect(html).toContain(meta('property', 'og:description', DESCRIPTION))
     expect(html).toContain(meta('name', 'twitter:description', DESCRIPTION))
@@ -242,15 +244,15 @@ describe('newsletter issue pages', () => {
   it('names the edition in the title and card title of an Actually Uplifting issue', async () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({ ...ISSUE, slug: 'actually-uplifting-week-43-2026', edition: 'uplifting' })
     const html = (await request(app).get('/api/page/newsletter/actually-uplifting-week-43-2026')).text
-    expect(html).toContain('<title>Actually Uplifting · Week 43, 2026 - Actually Relevant Newsletter</title>')
-    expect(html).toContain(meta('property', 'og:title', 'Actually Uplifting · Week 43: Rivers &amp; lakes &lt;recover&gt;'))
+    expect(html).toContain(`<title>${UPLIFTING} · Week 43, 2026 - ${NAME} Newsletter</title>`)
+    expect(html).toContain(meta('property', 'og:title', `${UPLIFTING} · Week 43: Rivers &amp; lakes &lt;recover&gt;`))
   })
 
   it('reads no stories for an issue whose headings carry no story markers', async () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({ ...ISSUE, content: '## Cities cut smog\n\nText.', publishedAt: null })
     const html = (await request(app).get('/api/page/newsletter/week-43-2026')).text
     expect(mockPrisma.story.findMany).not.toHaveBeenCalled()
-    expect(html).toContain(meta('property', 'og:title', 'Week 43, 2026 - Actually Relevant Newsletter'))
+    expect(html).toContain(meta('property', 'og:title', `Week 43, 2026 - ${NAME} Newsletter`))
     expect(html).toContain(meta('property', 'og:description', DESCRIPTION))
     // An issue without a first-publication date is dated by its creation, as on its page
     expect(html).toContain(meta('property', 'article:published_time', '2026-10-24T09:00:00.000Z'))
@@ -276,7 +278,7 @@ describe('podcast transcript pages', () => {
   it("previews a published episode's transcript as its page's Helmet sets it, the summary behind the AI label", async () => {
     mockPrisma.podcast.findFirst.mockResolvedValue(EPISODE)
     const res = await request(app).get('/api/page/podcast/ep-1/transcript')
-    const title = 'Transcript: W43: Clean &quot;air&quot; - Actually Relevant'
+    const title = `Transcript: W43: Clean &quot;air&quot; - ${NAME}`
     const description = 'AI: Two hosts talk about cleaner air.'
     const url = `${config.siteUrl}/podcast/ep-1/transcript`
     expect(res.text).toBe(
@@ -285,7 +287,7 @@ describe('podcast transcript pages', () => {
         meta('name', 'description', description),
         `<link data-rh="true" rel="canonical" href="${url}" />`,
         meta('property', 'og:type', 'article'),
-        meta('property', 'og:site_name', 'Actually Relevant'),
+        meta('property', 'og:site_name', NAME),
         meta('property', 'og:title', title),
         meta('property', 'og:description', description),
         meta('property', 'og:url', url),
@@ -329,7 +331,7 @@ describe('topic pages', () => {
   it("previews a topic that is not prerendered as IssuePage's Helmet sets it, without a canonical link", async () => {
     mockPrisma.issue.findFirst.mockResolvedValue({ slug: 'air-quality', name: 'Air & Water', intro: '', description: 'Cleaner air and water for everyone.' })
     const res = await request(app).get('/api/page/issues/air-quality')
-    const title = 'Air &amp; Water - Actually Relevant'
+    const title = `Air &amp; Water - ${NAME}`
     const url = `${config.siteUrl}/issues/air-quality`
     const image = `${config.apiUrl}/api/section-images/issues/air-quality.png`
     expect(res.text).toBe(
@@ -337,7 +339,7 @@ describe('topic pages', () => {
         `<title>${title}</title>`,
         meta('name', 'description', 'Cleaner air and water for everyone.'),
         meta('property', 'og:type', 'website'),
-        meta('property', 'og:site_name', 'Actually Relevant'),
+        meta('property', 'og:site_name', NAME),
         meta('property', 'og:title', title),
         meta('property', 'og:description', 'Cleaner air and water for everyone.'),
         meta('property', 'og:url', url),
@@ -382,7 +384,7 @@ describe('ongoing story pages', () => {
   it("previews a public ongoing story as OverviewPage's Helmet sets it, the AI label last, with the ongoing image", async () => {
     vi.mocked(publicOverviewHead).mockResolvedValueOnce(HEAD)
     const html = (await request(app).get('/api/page/ongoing/ebola-in-ituri')).text
-    const title = 'Ebola in Ituri: ongoing story - Actually Relevant'
+    const title = `Ebola in Ituri: ongoing story - ${NAME}`
     const description = '41 stories since May 2026, followed as one ongoing story. Timeline by AI, from our stories.'
     expect(html).toContain(`<title>${title}</title>`)
     expect(html).toContain(meta('name', 'description', description))
@@ -401,7 +403,7 @@ describe('glossary entry pages', () => {
   it("previews a shown entry as GlossaryPage's Helmet sets it, its first sentence then the AI label, with the glossary image", async () => {
     vi.mocked(publicGlossaryHead).mockResolvedValueOnce({ headword: 'Ebola', first: 'Ebola is a viral disease that spreads through bodily fluids.' })
     const html = (await request(app).get('/api/page/glossary/ebola')).text
-    expect(html).toContain('<title>Ebola: glossary - Actually Relevant</title>')
+    expect(html).toContain(`<title>Ebola: glossary - ${NAME}</title>`)
     expect(html).toContain(meta('name', 'description', 'Ebola is a viral disease that spreads through bodily fluids. Researched and written by AI.'))
     expect(html).toContain(`<link data-rh="true" rel="canonical" href="${config.siteUrl}/glossary/ebola" />`)
     expect(html).toContain(meta('property', 'og:image', `${config.apiUrl}/api/section-images/glossary.png`))

@@ -20,30 +20,29 @@ vi.mock('../components/SubscribeProvider', () => ({
 import { PositivityProvider } from '../contexts/PositivityContext'
 import { MoodDialPanel } from '../components/PositivitySlider'
 import { BRAND } from '../config'
+import { SITE_PROFILE } from '../siteProfile'
 import { SEO, DefaultSeo } from '../lib/seo'
 import UpliftingPage from './UpliftingPage'
 
-const ISSUES = [
-  { id: 'i1', name: 'Human Development', slug: 'human-development' },
-  { id: 'i2', name: 'Planet & Climate', slug: 'planet-climate' },
-  { id: 'i3', name: 'Existential Threats', slug: 'existential-threats' },
-  { id: 'i4', name: 'Science & Technology', slug: 'science-technology' },
-]
+// The site's own topics, which the page lays its sections out by
+const TOPICS = SITE_PROFILE.topics
+const ISSUES = TOPICS.map((topic, i) => ({ id: `i${i + 1}`, name: topic.name, slug: topic.slug }))
 
 function story(id: string, day: number, emotionTag: PublicStory['emotionTag']): PublicStory {
   return makeStory({ id, slug: id, title: `${id} headline`, titleLabel: `${id} label`, emotionTag, datePublished: `2026-10-${day}T00:00:00Z` })
 }
 
-/** Uplifting stories in two issues; the newest story of all is a calm one, so the balanced hero differs */
-const HOMEPAGE = {
-  issues: ISSUES,
-  storiesByIssue: {
-    'human-development': { uplifting: [story('up-1', 28, 'uplifting'), story('up-2', 26, 'uplifting')], calm: [story('calm-1', 30, 'calm')], negative: [] },
-    'planet-climate': { uplifting: [], calm: [story('calm-2', 27, 'calm')], negative: [] },
-    'existential-threats': { uplifting: [story('up-3', 25, 'uplifting')], calm: [], negative: [] },
-    'science-technology': { uplifting: [], calm: [], negative: [story('heavy-1', 29, 'frustrating')] },
-  },
-}
+type Mix = { uplifting: PublicStory[]; calm: PublicStory[]; negative: PublicStory[] }
+const storiesByIssue: Record<string, Mix> = Object.fromEntries(TOPICS.map(topic => [topic.slug, { uplifting: [], calm: [], negative: [] } as Mix]))
+const mixOf = (index: number): Mix => storiesByIssue[TOPICS[index]!.slug]!
+mixOf(0).uplifting.push(story('up-1', 28, 'uplifting'), story('up-2', 26, 'uplifting'))
+mixOf(0).calm.push(story('calm-1', 30, 'calm'))
+mixOf(1).calm.push(story('calm-2', 27, 'calm'))
+mixOf(2).uplifting.push(story('up-3', 25, 'uplifting'))
+mixOf(TOPICS.length - 1).negative.push(story('heavy-1', 29, 'frustrating'))
+
+/** Uplifting stories in two issues (the first and third topics); the newest story of all is a calm one, so the balanced hero differs */
+const HOMEPAGE = { issues: ISSUES, storiesByIssue }
 
 function LocationProbe() {
   const location = useLocation()
@@ -95,7 +94,7 @@ describe('UpliftingPage', () => {
     expect(h1s()[0]).toHaveTextContent(BRAND.upliftingEdition)
     // No intro above the feed: the page looks like the homepage in the edition
     expect(h1s()[0]).toHaveClass('sr-only')
-    expect(sectionHeadings()).toEqual(['Human Development', 'Existential Threats'])
+    expect(sectionHeadings()).toEqual([TOPICS[0]!.name, TOPICS[2]!.name])
   })
 
   it('keeps the hidden h1 as the only h1 while the stories load', () => {

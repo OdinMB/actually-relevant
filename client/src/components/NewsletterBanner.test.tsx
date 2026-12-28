@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import NewsletterBanner from './NewsletterBanner'
-import { NEWSLETTER_PROMISE } from '../config'
+import { BRAND, NEWSLETTER_PROMISE } from '../config'
 import { PositivityProvider } from '../contexts/PositivityContext'
 
 const openSubscribe = vi.fn()
@@ -31,7 +31,7 @@ describe('NewsletterBanner', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Actually Uplifting, once a week.')).toBeInTheDocument()
+    expect(screen.getByText(`${BRAND.upliftingEdition}, once a week.`)).toBeInTheDocument()
     expect(screen.queryByText('Don’t miss what’s actually relevant.')).not.toBeInTheDocument()
   })
 

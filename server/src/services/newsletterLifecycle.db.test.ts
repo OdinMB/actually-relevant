@@ -221,8 +221,8 @@ describeDb('newsletter lifecycle', () => {
         expect.objectContaining({
           audienceType: 'SEGMENT',
           segmentId: 'seg-uplifting',
-          name: 'Actually Uplifting · Week 8, 2026',
-          subject: 'Actually Uplifting · Week 8: A story',
+          name: `${config.site.upliftingEditionName} · Week 8, 2026`,
+          subject: `${config.site.upliftingEditionName} · Week 8: A story`,
         }),
       ])
     })
@@ -293,8 +293,8 @@ describeDb('newsletter lifecycle', () => {
         expect.objectContaining({
           audienceType: 'SEGMENT',
           segmentId: 'seg-test',
-          name: '[TEST] Actually Uplifting · Week 8, 2026',
-          subject: '[TEST] Actually Uplifting · Week 8: A story',
+          name: `[TEST] ${config.site.upliftingEditionName} · Week 8, 2026`,
+          subject: `[TEST] ${config.site.upliftingEditionName} · Week 8: A story`,
         }),
       ])
     })

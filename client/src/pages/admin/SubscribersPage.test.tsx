@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import SubscribersPage from './SubscribersPage'
 import { adminApi } from '../../lib/admin-api'
+import { BRAND } from '../../config'
 
 vi.mock('../../lib/admin-api', () => ({
   adminApi: { subscribers: { list: vi.fn() } },
@@ -87,7 +88,7 @@ describe('SubscribersPage', () => {
     expect(screen.getByRole('columnheader', { name: 'Edition' })).toBeInTheDocument()
     expect(screen.getByText('Subscribed by edition')).toBeInTheDocument()
     expect(screen.getByText('1 / 1')).toBeInTheDocument()
-    expect(screen.getByText('full / Actually Uplifting')).toBeInTheDocument()
+    expect(screen.getByText(`full / ${BRAND.upliftingEdition}`)).toBeInTheDocument()
   })
 
   it('shows a "Plunk unavailable" notice when Plunk could not be read', async () => {

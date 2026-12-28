@@ -8,6 +8,11 @@ import { aiMarkers, makeStory, announcedText } from '../test/stories'
 import { homepageDev, oldHomepageDev } from '../test/overviews'
 import { focusRingProblems } from '../test/classes'
 import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
+import { SITE_PROFILE } from '../siteProfile'
+
+// The page shows the site's own topics: the first two hold stories, the last none
+const [FIRST, SECOND] = SITE_PROFILE.topics as [(typeof SITE_PROFILE.topics)[number], (typeof SITE_PROFILE.topics)[number]]
+const ELSEWHERE = SITE_PROFILE.topics[SITE_PROFILE.topics.length - 1]!
 
 // The page asks the public API for nothing beyond the mocked homepage data
 vi.mock('../lib/api', async importOriginal => ({
@@ -23,7 +28,7 @@ const hero = makeStory({
   quote: 'Words from the hero story.',
   quoteAttribution: 'Dr. Hero',
   datePublished: '2026-09-22T00:00:00Z',
-  issue: { name: 'Human Development', slug: 'human-development', parent: null },
+  issue: { name: FIRST.name, slug: FIRST.slug, parent: null },
 })
 const card = makeStory({
   id: 'card',
@@ -31,7 +36,7 @@ const card = makeStory({
   title: 'Card headline',
   titleLabel: 'Card label',
   datePublished: '2026-09-21T00:00:00Z',
-  issue: { name: 'Human Development', slug: 'human-development', parent: null },
+  issue: { name: FIRST.name, slug: FIRST.slug, parent: null },
 })
 const other = makeStory({ id: 'other', slug: 'other', title: 'Other headline', titleLabel: 'Other label' })
 
@@ -41,7 +46,7 @@ const heroReasons = vi.hoisted(() => ({ current: null as string | null }))
 const heroExtra = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 /** The homepage's open ongoing stories: none by default. */
 const homepageOngoing = vi.hoisted(() => ({ current: [] as unknown[] }))
-/** Planet & Climate's stories after `other`: none by default. */
+/** The second topic's stories after `other`: none by default. */
 const planetMore = vi.hoisted(() => ({ current: [] as unknown[] }))
 
 vi.mock('../hooks/useHomepageData', () => ({
@@ -49,12 +54,12 @@ vi.mock('../hooks/useHomepageData', () => ({
     isLoading: false,
     data: {
       issues: [
-        { id: 'i1', name: 'Human Development', slug: 'human-development' },
-        { id: 'i2', name: 'Planet & Climate', slug: 'planet-climate' },
+        { id: 'i1', name: FIRST.name, slug: FIRST.slug },
+        { id: 'i2', name: SECOND.name, slug: SECOND.slug },
       ],
       storiesByIssue: {
-        'human-development': { uplifting: [], calm: [{ ...hero, relevanceReasons: heroReasons.current, ...heroExtra.current }, card], negative: [] },
-        'planet-climate': { uplifting: [], calm: [other, ...planetMore.current], negative: [] },
+        [FIRST.slug]: { uplifting: [], calm: [{ ...hero, relevanceReasons: heroReasons.current, ...heroExtra.current }, card], negative: [] },
+        [SECOND.slug]: { uplifting: [], calm: [other, ...planetMore.current], negative: [] },
       },
       ongoing: homepageOngoing.current,
     },
@@ -122,7 +127,7 @@ describe('HomePage newsletter button', () => {
     const signup = within(slot).getByRole('button', { name: 'Get the newsletter' })
     expect(within(slot).queryAllByRole('link')).toEqual([])
     const heroHeading = screen.getByRole('heading', { level: 1, name: 'Hero headline' })
-    const firstSection = screen.getByRole('heading', { level: 2, name: 'Human Development' }).closest('section')!
+    const firstSection = screen.getByRole('heading', { level: 2, name: FIRST.name }).closest('section')!
     expect(heroHeading.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(slot.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The slot takes the place of the first section's top margin (jsdom can't measure, so the classes stand in)
@@ -150,10 +155,10 @@ describe('HomePage ongoing stories', () => {
   const sectionOf = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('section')!
 
   it("lists every one of a section's developments under its grid, with every open one counted, and takes no story's slot", () => {
-    homepageOngoing.current = ['a', 'b', 'c'].map(slug => dev(slug, 'planet-climate'))
+    homepageOngoing.current = ['a', 'b', 'c'].map(slug => dev(slug, SECOND.slug))
     renderHome()
-    const section = sectionOf('Planet & Climate')
-    const list = within(section).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })
+    const section = sectionOf(SECOND.name)
+    const list = within(section).getByRole('complementary', { name: `More ongoing in ${SECOND.name}` })
     expect(list).toHaveAttribute('data-ai-generated', 'overview')
     expect(within(list).getAllByRole('listitem')).toHaveLength(3)
     const first = within(list).getByRole('link', { name: /Development a/ })
@@ -174,40 +179,36 @@ describe('HomePage ongoing stories', () => {
         overview: i === 3 ? { slug: 'glaciers', title: 'Development glaciers' } : null,
       }),
     )
-    homepageOngoing.current = [dev('glaciers', 'planet-climate')]
+    homepageOngoing.current = [dev('glaciers', SECOND.slug)]
     renderHome()
-    const section = sectionOf('Planet & Climate')
+    const section = sectionOf(SECOND.name)
     expect(within(section).queryByRole('heading', { name: 'Planet p4' })).toBeNull()
-    expect(within(section).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })).toHaveTextContent(/Development glaciers/)
+    expect(within(section).getByRole('complementary', { name: `More ongoing in ${SECOND.name}` })).toHaveTextContent(/Development glaciers/)
   })
 
   it('gives every section its own list, the one with a single development too', () => {
-    homepageOngoing.current = [dev('people', 'human-development'), dev('glaciers', 'planet-climate')]
+    homepageOngoing.current = [dev('people', FIRST.slug), dev('glaciers', SECOND.slug)]
     renderHome()
-    expect(within(sectionOf('Human Development')).getByRole('complementary', { name: 'More ongoing in Human Development' })).toHaveTextContent(
-      /Development people/,
-    )
-    expect(within(sectionOf('Planet & Climate')).getByRole('complementary', { name: 'More ongoing in Planet & Climate' })).toHaveTextContent(
-      /Development glaciers/,
-    )
+    expect(within(sectionOf(FIRST.name)).getByRole('complementary', { name: `More ongoing in ${FIRST.name}` })).toHaveTextContent(/Development people/)
+    expect(within(sectionOf(SECOND.name)).getByRole('complementary', { name: `More ongoing in ${SECOND.name}` })).toHaveTextContent(/Development glaciers/)
   })
 
   it('shows no ongoing block, and does not fail, for developments an older API served during a deploy', () => {
     homepageOngoing.current = [oldHomepageDev('old-a'), oldHomepageDev('old-b')]
     renderHome()
-    expect(screen.getByRole('heading', { level: 2, name: 'Planet & Climate' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: SECOND.name })).toBeInTheDocument()
     expect(screen.queryByRole('complementary', { name: /More ongoing/ })).toBeNull()
   })
 
   it('shows neither block where no development qualifies, nor once the dial leaves none (which ones do is ongoing-blocks.test.ts)', async () => {
-    homepageOngoing.current = [dev('elsewhere', 'science-technology')]
+    homepageOngoing.current = [dev('elsewhere', ELSEWHERE.slug)]
     const { unmount } = renderHome()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()
     unmount()
 
-    homepageOngoing.current = [dev('alarming', 'planet-climate', { latestTone: 'negative' }), dev('also', 'planet-climate', { latestTone: 'negative' })]
+    homepageOngoing.current = [dev('alarming', SECOND.slug, { latestTone: 'negative' }), dev('also', SECOND.slug, { latestTone: 'negative' })]
     renderHome('/', true)
-    expect(screen.getByRole('complementary', { name: 'More ongoing in Planet & Climate' })).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: `More ongoing in ${SECOND.name}` })).toBeInTheDocument()
     await act(async () => screen.getByRole('button', { name: 'Dial to 75' }).click())
     expect(screen.getByRole('link', { name: /Other headline/ })).toBeInTheDocument()
     expect(document.querySelector('[data-ai-generated="overview"]')).toBeNull()

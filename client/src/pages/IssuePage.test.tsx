@@ -10,6 +10,7 @@ import { listItem, oldListItem } from '../test/overviews'
 import type { ServedOverviewListItem } from '../lib/ongoing-served'
 import { focusRingProblems } from '../test/classes'
 import { inPrerenderer } from '../test/prerenderer'
+import { SITE_NAME, SITE_URL } from '../config'
 
 const mockApi = vi.hoisted(() => ({ issues: { get: vi.fn() }, stories: { list: vi.fn() }, overviews: { list: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -296,10 +297,8 @@ describe('IssuePage in the prerenderer', () => {
       topic.answer(ISSUES['planet-climate']!)
       expect(await screen.findByRole('heading', { level: 1, name: 'Planet & Climate' })).toBeInTheDocument()
       expect(container.querySelector(WAIT)).toBeNull()
-      await waitFor(() =>
-        expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe('https://actuallyrelevant.news/issues/planet-climate'),
-      )
-      expect(document.title).toBe('Planet & Climate - Actually Relevant')
+      await waitFor(() => expect(document.head.querySelector('meta[property="og:url"]')?.getAttribute('content')).toBe(`${SITE_URL}/issues/planet-climate`))
+      expect(document.title).toBe(`Planet & Climate - ${SITE_NAME}`)
       expect(document.head.querySelector('meta[property="og:image"]')?.getAttribute('content')).toBe('/api/section-images/issues/planet-climate.png')
     })
   })

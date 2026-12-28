@@ -79,7 +79,8 @@ describe('DefaultSeo with the index.html fallback tags', () => {
     expect(contents('meta[property="og:description"]')).toEqual([SEO.defaultDescription])
   })
 
-  it('keeps one fediverse:creator tag naming the Mastodon account in MASTODON_PROFILE_URL', async () => {
+  // A profile without a Mastodon account has no fediverse:creator (the fork leak test checks that)
+  it.runIf(MASTODON_PROFILE_URL !== null)('keeps one fediverse:creator tag naming the Mastodon account in MASTODON_PROFILE_URL', async () => {
     render(
       <HelmetProvider>
         <DefaultSeo />
@@ -91,7 +92,7 @@ describe('DefaultSeo with the index.html fallback tags', () => {
     })
     const profile = new URL(MASTODON_PROFILE_URL ?? '')
     const handle = `${profile.pathname.slice(1)}@${profile.host}`
-    expect(handle).toBe('@actuallyrelevant@mastodon.social')
+    expect(handle).toMatch(/^@[^@/]+@[^@/]+$/)
     expect(contents('meta[name="fediverse:creator"]')).toEqual([handle])
   })
 

@@ -5,6 +5,7 @@ import { fillSiteHtml } from './siteHtml'
 
 /** index.html as the build fills it from the site profile. */
 const indexHtml = fillSiteHtml(rawIndexHtml, SITE_PROFILE)
+const SITE = SITE_PROFILE.siteUrl
 import { buildArticleSchema, buildPodcastEpisodeSchema, inLanguage, toJsonLd } from './structured-data'
 import { makeStory } from '../test/stories'
 
@@ -19,8 +20,8 @@ describe('inLanguage', () => {
 describe('buildArticleSchema', () => {
   it('points machines to the page that explains the AI process, and keeps the Organization author', () => {
     const schema = buildArticleSchema(makeStory())
-    expect(schema.publishingPrinciples).toBe('https://actuallyrelevant.news/methodology')
-    expect(schema.author).toEqual({ '@type': 'Organization', name: 'Actually Relevant', url: 'https://actuallyrelevant.news' })
+    expect(schema.publishingPrinciples).toBe(`${SITE}/methodology`)
+    expect(schema.author).toEqual({ '@type': 'Organization', name: SITE_PROFILE.name, url: SITE })
   })
 
   it('describes the story by its summary as plain text, cut to 200 characters', () => {
@@ -57,19 +58,19 @@ describe('buildPodcastEpisodeSchema', () => {
   it('states the duration as ISO 8601 and points at the transcript page and the show', () => {
     const schema = buildPodcastEpisodeSchema(episode)
     expect(schema.timeRequired).toBe('PT6M12S')
-    expect(schema.url).toBe('https://actuallyrelevant.news/podcast/ep-1/transcript')
+    expect(schema.url).toBe(`${SITE}/podcast/ep-1/transcript`)
     expect(schema.partOfSeries).toMatchObject({
-      name: 'Actually Relevant',
-      url: 'https://actuallyrelevant.news/podcast',
-      webFeed: 'https://actuallyrelevant.news/podcast.xml',
+      name: SITE_PROFILE.name,
+      url: `${SITE}/podcast`,
+      webFeed: `${SITE}/podcast.xml`,
     })
   })
 
   it("names an Actually Uplifting episode's own show and feed", () => {
     expect(buildPodcastEpisodeSchema({ ...episode, edition: 'uplifting' }).partOfSeries).toMatchObject({
-      name: 'Actually Uplifting',
-      url: 'https://actuallyrelevant.news/podcast/uplifting',
-      webFeed: 'https://actuallyrelevant.news/podcast-uplifting.xml',
+      name: SITE_PROFILE.upliftingEditionName,
+      url: `${SITE}/podcast/uplifting`,
+      webFeed: `${SITE}/podcast-uplifting.xml`,
     })
   })
 
@@ -82,7 +83,7 @@ describe('app shell author metadata', () => {
   const doc = new DOMParser().parseFromString(indexHtml, 'text/html')
 
   it('names the project, not a person, as the author', () => {
-    expect(doc.querySelector('meta[name="author"]')?.getAttribute('content')).toBe('Actually Relevant')
+    expect(doc.querySelector('meta[name="author"]')?.getAttribute('content')).toBe(SITE_PROFILE.name)
   })
 
   it('carries no article:author, which only story pages set (their Helmet, and the backend for crawlers)', () => {

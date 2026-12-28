@@ -1,7 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import widgetSource from '../../public/widget.js?raw'
+import { SITE_NAME } from '../config'
 
-const AI_HEADER = 'AI-generated headlines from Actually Relevant'
+// widget.js is a fork's hand edit; siteProfile.test.ts holds it to the profile
+const AI_HEADER = `AI-generated headlines from ${SITE_NAME}`
 
 /** Stand-in for the XHR the widget sends to the public API: answers with one story. */
 class FakeXhr {
@@ -69,7 +71,7 @@ describe('widget.js AI header', () => {
 
   it('keeps the "Powered by" footer', () => {
     const shadow = runWidget()
-    expect(shadow.querySelector('.ar-footer')?.textContent).toBe('Powered by Actually Relevant')
+    expect(shadow.querySelector('.ar-footer')?.textContent).toBe(`Powered by ${SITE_NAME}`)
   })
 })
 

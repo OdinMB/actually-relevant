@@ -11,6 +11,7 @@ import {
   type ResearchRunForReaders,
 } from './researchedStory.js'
 import type { ResearchEarlier, ResearchSource } from './researchPipeline.js'
+import { siteProfile } from '../lib/siteProfile.js'
 
 function source(id: string, over: Partial<ResearchSource> = {}): ResearchSource {
   return {
@@ -128,7 +129,7 @@ describe('buildResearchedStory', () => {
   it('names our earlier story as Actually Relevant, with its story id and slug and no outside link', () => {
     const story = buildResearchedStory(run({ story: [cited('Earlier.', ['E1F1'])] }))
     expect(story.sources.find(s => s.id === 'E1')).toMatchObject({
-      outlet: 'Actually Relevant',
+      outlet: siteProfile.name,
       storyId: 'story-e1',
       slug: 'slug-then-story-e1',
       url: null,

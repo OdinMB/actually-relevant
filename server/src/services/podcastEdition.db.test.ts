@@ -1,6 +1,7 @@
 import { it, expect, beforeAll, afterAll, vi } from 'vitest'
 import type { PodcastEdition } from '@prisma/client'
 import prisma from '../lib/prisma.js'
+import { config } from '../config.js'
 import { describeDb, useTestDatabase } from '../test/db/harness.js'
 import { findOrCreateWeekEpisode } from './podcastWeekly.js'
 import { alertMissedWeek } from './podcastMissedWeek.js'
@@ -77,7 +78,7 @@ describeDb("the podcast's two shows (PostgreSQL)", () => {
     ])
     expect(claims[1]!.reason).toMatch(/blocked: cap reached/)
     expect((await notices()).map(n => [n.severity, n.title])).toEqual([
-      ['warning', 'No Actually Uplifting episode ready to publish this Saturday'],
+      ['warning', `No ${config.podcast.uplifting.showTitle} episode ready to publish this Saturday`],
       ['warning', 'No podcast episode ready to publish this Saturday'],
     ])
   })
@@ -87,7 +88,7 @@ describeDb("the podcast's two shows (PostgreSQL)", () => {
     await alertMissedWeek(SATURDAY, 'uplifting')
     expect(await prisma.podcastMissedWeekAlert.count()).toBe(0)
     expect(await notices()).toEqual([
-      { severity: 'info', title: 'No Actually Uplifting episode this week', dedupeKey: 'podcast-uplifting-no-stories:2026-W42' },
+      { severity: 'info', title: `No ${config.podcast.uplifting.showTitle} episode this week`, dedupeKey: 'podcast-uplifting-no-stories:2026-W42' },
     ])
   })
 

@@ -5,6 +5,7 @@ import { buildPodcastSelectPrompt, type PodcastSelectKind } from './podcast-sele
 import { buildPodcastPrompt, type PodcastPromptKind } from './podcast.js'
 import { buildEarlierPrompt, CITATIONS, factsBlock } from './research.js'
 import { buildUpliftingSelectPrompt } from './uplifting-select.js'
+import { isUpstreamProfile } from '../test/upstreamProfile.js'
 
 /**
  * Every prompt that names the site reads the name from the site profile (`shared/site-profile.json`,
@@ -29,7 +30,8 @@ const budget = { min: 4200, max: 6200, aim: 4900 }
 const fact = { id: 'E1F1', statement: 'A statement.', measures: null, supportingSentence: 'A sentence.' }
 const kinds = ['weekly', 'standalone', 'uplifting'] as const
 
-describe('prompts that name the site', () => {
+// This site's prompts byte for byte: only with its own profile (a fork's are checked by siteProfile.fork.test.ts)
+describe.runIf(isUpstreamProfile())('prompts that name the site', () => {
   it('social posts', () => {
     expect(buildBlueskyPostPrompt(post)).toMatchSnapshot()
     expect(buildBlueskyPickBestPrompt([pick])).toMatchSnapshot()

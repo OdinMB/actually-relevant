@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import SubscribedPage from './SubscribedPage'
 import { inPrerenderer } from '../test/prerenderer'
+import { SITE_NAME, SITE_URL } from '../config'
 
 const mockConfirm = vi.fn()
 
@@ -83,9 +84,11 @@ describe('SubscribedPage', () => {
     expect(screen.queryByText(/know someone/i)).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /confirm my subscription/i }))
 
-    const link = await screen.findByRole('link', { name: 'actuallyrelevant.news/newsletter' })
+    const address = `${SITE_URL.replace(/^https:\/\//, '')}/newsletter`
+    const link = await screen.findByRole('link', { name: address })
     expect(link).toHaveAttribute('href', '/newsletter')
-    expect(link.closest('p')).toHaveTextContent(/^Know someone who'd like it too\? They can sign up at actuallyrelevant\.news\/newsletter\.$/)
+    const escaped = address.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+    expect(link.closest('p')).toHaveTextContent(new RegExp(`^Know someone who'd like it too\\? They can sign up at ${escaped}\\.$`))
     // The address bar still holds the token and the address: nothing on the page carries or copies them
     for (const each of screen.getAllByRole('link')) expect(each.getAttribute('href')).not.toMatch(/subscribed|token|email|abc|%40|@/)
     expect(screen.queryByRole('button')).toBeNull()
@@ -203,7 +206,7 @@ describe('SubscribedPage', () => {
       expect(screen.getByText("One moment while this page loads. If it doesn't change, open the link in your confirmation email again.")).toBeInTheDocument()
       expect(screen.queryByText(/confirmed/i)).not.toBeInTheDocument()
       expect(screen.queryByRole('heading', { name: /welcome to the newsletter/i })).not.toBeInTheDocument()
-      expect(await robotsOnceHeadIs('Confirm Your Subscription - Actually Relevant')).toBe('noindex')
+      expect(await robotsOnceHeadIs(`Confirm Your Subscription - ${SITE_NAME}`)).toBe('noindex')
     })
   })
 
@@ -217,9 +220,9 @@ describe('SubscribedPage', () => {
   })
 
   it.each([
-    ['the confirm step', '/subscribed?token=abc&email=u%40example.com', 'Confirm Your Subscription - Actually Relevant'],
-    ['an expired link', '/subscribed?error=expired', 'Link Expired - Actually Relevant'],
-    ['an invalid link', '/subscribed?error=invalid', 'Invalid Link - Actually Relevant'],
+    ['the confirm step', '/subscribed?token=abc&email=u%40example.com', `Confirm Your Subscription - ${SITE_NAME}`],
+    ['an expired link', '/subscribed?error=expired', `Link Expired - ${SITE_NAME}`],
+    ['an invalid link', '/subscribed?error=invalid', `Invalid Link - ${SITE_NAME}`],
   ])('is noindex on %s', async (_case, path, title) => {
     renderAt(path)
 
@@ -233,6 +236,6 @@ describe('SubscribedPage', () => {
     renderAt('/subscribed?token=abc&email=u%40example.com')
     await user.click(screen.getByRole('button', { name: /confirm my subscription/i }))
 
-    expect(await robotsOnceHeadIs('Welcome to the Newsletter - Actually Relevant')).toBe('noindex')
+    expect(await robotsOnceHeadIs(`Welcome to the Newsletter - ${SITE_NAME}`)).toBe('noindex')
   })
 })

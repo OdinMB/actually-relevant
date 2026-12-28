@@ -7,6 +7,9 @@ import { axe } from 'vitest-axe'
 import NewsletterEditionPage from './NewsletterEditionPage'
 import { ApiError } from '../lib/api'
 import { inPrerenderer } from '../test/prerenderer'
+import { BRAND, SITE_NAME } from '../config'
+
+const UPLIFTING = BRAND.upliftingEdition
 
 const mockSwitch = vi.fn()
 
@@ -45,14 +48,14 @@ describe('NewsletterEditionPage', () => {
     const user = userEvent.setup()
     renderAt(TO_UPLIFTING)
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Get Actually Uplifting instead?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: `Get ${UPLIFTING} instead?` })).toBeInTheDocument()
     // Time for a request on load to be made, were one made
     await act(() => new Promise(resolve => setTimeout(resolve, 20)))
     expect(mockSwitch).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Switch to Actually Uplifting' }))
+    await user.click(screen.getByRole('button', { name: `Switch to ${UPLIFTING}` }))
     expect(mockSwitch).toHaveBeenCalledWith({ contactId: 'contact-1', edition: 'uplifting' })
-    const done = await screen.findByRole('heading', { level: 1, name: "You'll get Actually Uplifting from the next issue." })
+    const done = await screen.findByRole('heading', { level: 1, name: `You'll get ${UPLIFTING} from the next issue.` })
     expect(done).toHaveFocus()
   })
 
@@ -61,7 +64,7 @@ describe('NewsletterEditionPage', () => {
     const user = userEvent.setup()
     renderAt(TO_UPLIFTING)
 
-    await user.click(screen.getByRole('button', { name: 'Switch to Actually Uplifting' }))
+    await user.click(screen.getByRole('button', { name: `Switch to ${UPLIFTING}` }))
     await user.click(await screen.findByRole('button', { name: 'Switch back' }))
 
     expect(mockSwitch).toHaveBeenLastCalledWith({ contactId: 'contact-1', edition: 'full' })
@@ -88,10 +91,10 @@ describe('NewsletterEditionPage', () => {
     const user = userEvent.setup()
     renderAt(TO_UPLIFTING)
 
-    await user.click(screen.getByRole('button', { name: 'Switch to Actually Uplifting' }))
+    await user.click(screen.getByRole('button', { name: `Switch to ${UPLIFTING}` }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message)
-    expect(screen.queryByRole('button', { name: 'Switch to Actually Uplifting' })).toBeNull()
+    expect(screen.queryByRole('button', { name: `Switch to ${UPLIFTING}` })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Subscribe again' }) !== null).toBe(subscribeAgain)
     if (subscribeAgain) {
       await user.click(screen.getByRole('button', { name: 'Subscribe again' }))
@@ -104,10 +107,10 @@ describe('NewsletterEditionPage', () => {
     const user = userEvent.setup()
     renderAt(TO_UPLIFTING)
 
-    await user.click(screen.getByRole('button', { name: 'Switch to Actually Uplifting' }))
+    await user.click(screen.getByRole('button', { name: `Switch to ${UPLIFTING}` }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.')
-    await user.click(screen.getByRole('button', { name: 'Switch to Actually Uplifting' }))
-    expect(await screen.findByRole('heading', { level: 1, name: "You'll get Actually Uplifting from the next issue." })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: `Switch to ${UPLIFTING}` }))
+    expect(await screen.findByRole('heading', { level: 1, name: `You'll get ${UPLIFTING} from the next issue.` })).toBeInTheDocument()
   })
 
   it.each([
@@ -122,7 +125,7 @@ describe('NewsletterEditionPage', () => {
 
   it('is never indexed', async () => {
     renderAt(TO_UPLIFTING)
-    await waitFor(() => expect(document.title).toBe('Switch Newsletter Edition - Actually Relevant'))
+    await waitFor(() => expect(document.title).toBe(`Switch Newsletter Edition - ${SITE_NAME}`))
     expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex')
   })
 

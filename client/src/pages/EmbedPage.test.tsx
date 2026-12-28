@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import EmbedPage, { loadEmbedStories } from './EmbedPage'
 import { makeStory, announcedText } from '../test/stories'
 import { publicApi } from '../lib/api'
+import { SITE_NAME } from '../config'
 import type { PublicStory } from '@shared/types'
 
 vi.mock('../lib/api', () => ({
@@ -39,8 +40,8 @@ describe('EmbedPage AI header', () => {
   it.each(['', '?theme=dark'])('labels the embedded headlines at the top, before the first story (%s)', async query => {
     renderEmbed(query)
     const headline = await screen.findByText('AI label: AI headline')
-    const header = screen.getByText('AI-generated headlines from Actually Relevant').closest('p')!
-    expect(announcedText(header)).toBe('AI-generated headlines from Actually Relevant')
+    const header = screen.getByText(`AI-generated headlines from ${SITE_NAME}`).closest('p')!
+    expect(announcedText(header)).toBe(`AI-generated headlines from ${SITE_NAME}`)
     expect(header.querySelector('[aria-hidden="true"]')?.textContent).toBe('AI')
     expect(header.compareDocumentPosition(headline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -97,6 +98,6 @@ describe('EmbedPage AI header', () => {
   it('keeps the "Powered by" footer', async () => {
     renderEmbed()
     await screen.findByText('AI label: AI headline')
-    expect(screen.getByText('Powered by Actually Relevant')).toBeInTheDocument()
+    expect(screen.getByText(`Powered by ${SITE_NAME}`)).toBeInTheDocument()
   })
 })

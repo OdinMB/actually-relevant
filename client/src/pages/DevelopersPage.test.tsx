@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import DevelopersPage from './DevelopersPage'
 import { DefaultSeo } from '../lib/seo'
+import { SITE_NAME, SITE_URL } from '../config'
 
 // The Scalar reference module is held pending until the test releases it, so
 // the page has to render its own content without waiting for the heavy chunk.
@@ -63,11 +64,11 @@ describe('DevelopersPage', () => {
     renderPage()
 
     await waitFor(() => {
-      expect(headContent('meta[property="og:url"]')).toEqual(['https://actuallyrelevant.news/developers'])
+      expect(headContent('meta[property="og:url"]')).toEqual([`${SITE_URL}/developers`])
     })
-    expect(headContent('meta[property="og:title"]')).toEqual(['API Documentation - Actually Relevant'])
+    expect(headContent('meta[property="og:title"]')).toEqual([`API Documentation - ${SITE_NAME}`])
     expect(headContent('meta[property="og:description"]')).toEqual([
-      'Public API documentation for Actually Relevant. Access published stories, issues, and RSS feeds programmatically, with endpoints and example requests.',
+      `Public API documentation for ${SITE_NAME}. Access published stories, issues, and RSS feeds programmatically, with endpoints and example requests.`,
     ])
     expect(headContent('meta[name="description"]')).toEqual(headContent('meta[property="og:description"]'))
     expect(headContent('meta[property="article:author"]')).toEqual([])

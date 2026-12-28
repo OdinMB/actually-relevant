@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import SubscribeForm from './SubscribeForm'
 import { ApiError } from '../lib/api'
-import { NEWSLETTER_PROMISE } from '../config'
+import { NEWSLETTER_PROMISE, SITE_NAME } from '../config'
 import type { TurnstileRenderOptions } from '../lib/turnstile'
 import { fieldBorderProblems, fieldFocusProblems } from '../test/classes'
 import { setPrerendering } from '../test/prerenderer'
@@ -442,7 +442,7 @@ describe('SubscribeForm', () => {
 
   describe('the edition choice', () => {
     // By label text: jsdom puts a space before the colon in the accessible name, which browsers don't
-    const fullOption = () => screen.getByLabelText('Actually Relevant: the full picture')
+    const fullOption = () => screen.getByLabelText(`${SITE_NAME}: the full picture`)
     const upliftingOption = () => screen.getByLabelText('Actually Uplifting: only uplifting news')
 
     async function renderAt(path: string) {

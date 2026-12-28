@@ -116,7 +116,14 @@ The rest is edited by hand, and tests fail until several of these agree with the
 - the newsletter banner's "Don't miss what's actually relevant." (`client/src/components/NewsletterBanner.tsx`), which plays on this site's name;
 - the Simple Analytics script in `client/index.html`, which is tied to this site's account (build with `SIMPLE_ANALYTICS_SCRIPT=off` to leave it out), with the footer's Simple Analytics credit and the privacy page's paragraphs on it.
 
-**Your fork's tests.** About 200 of the repository's tests pin this site's own name, addresses and topics, so that its output never changes by accident, and they fail under your profile. CI runs them before it deploys, so update those expectations once in your fork (vitest's `-u`, as in `npm run test --prefix server -- -u`, rewrites the snapshots; the rest are plain strings) and keep the leak tests (`siteProfile.fork.test.ts` in both packages), which pass under any profile. CI's `deploy` job also needs your Render deploy hooks as repository secrets (README, "Deploying to Render.com", step 4).
+**Your fork's tests.** The tests read their expectations from the site profile, so they pass under yours with nothing to rewrite. The few that pin this site's exact output (the prompts' wording and two byte-for-byte snapshots) run only under this site's own profile and skip under yours, as do the checks of something your profile leaves out (a support link, an Apple Podcasts link, a fourth topic). What the tests still need from you:
+
+- the hand edits above that tests check: the topic pages in `shared/routes.json`, the rewrites and addresses in `render.yaml` (the blueprint tests compare it with the profile, because it is what Render deploys), and the three files in `client/public/`;
+- at least three topics, as every starter kit has: the homepage tests lay out sections from the profile's own;
+- your own GitHub repository as the clone's `origin` and as CI's repository: one guard test (`upstreamProfile.test.ts` in both packages) fails when this site's repository runs under another profile, so that this site's pins never stop running here by accident;
+- the leak tests (`siteProfile.fork.test.ts` in both packages), which keep this site's name out of your output: keep them.
+
+CI's `deploy` job also needs your Render deploy hooks as repository secrets (README, "Deploying to Render.com", step 4).
 
 Also check:
 

@@ -18,6 +18,7 @@ vi.mock('../services/podcastEdition.js', async importOriginal => {
 const { runPublishPodcast, runPublishUpliftingPodcast, isPublishDay, PUBLISH_PODCAST_JOB } = await import('./publishPodcast.js')
 const { PodcastBlockedError, PodcastStoppedError, PodcastRefusedError } = await import('../services/podcastGuards.js')
 const { editionClosedReason, PUBLISH_UPLIFTING_PODCAST_JOB } = await import('../services/podcastEdition.js')
+const { config } = await import('../config.js')
 
 // Saturday 07:00 in Berlin (CEST, UTC+2): the cron slot.
 const SATURDAY = new Date('2026-10-17T05:00:00Z')
@@ -152,7 +153,7 @@ describe('runPublishUpliftingPodcast', () => {
     expect(mockGuards.assertJobEnabled).toHaveBeenCalledWith(PUBLISH_UPLIFTING_PODCAST_JOB)
     expect(mockPublish.publishEpisode).toHaveBeenCalledWith('pod-u', SATURDAY)
     const [{ title, message }] = mockNotify.notify.mock.calls[0]
-    expect(title).toBe('Actually Uplifting episode published')
+    expect(title).toBe(`${config.podcast.uplifting.showTitle} episode published`)
     expect(message).toContain('on /podcast/uplifting.')
   })
 

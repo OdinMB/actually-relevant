@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import type { Newsletter, NewsletterSend, Story } from '@shared/types'
 import { ToastProvider } from '../ui/Toast'
+import { BRAND } from '../../config'
 
 const mockNewsletters = vi.hoisted(() => ({ listSends: vi.fn(), markSendFailed: vi.fn(), select: vi.fn(), note: vi.fn(), attachNote: vi.fn() }))
 const mockStories = vi.hoisted(() => ({ batch: vi.fn(), newerCoverage: vi.fn() }))
@@ -106,8 +107,8 @@ describe('NewsletterDetail', () => {
 
     await waitFor(() => expect(screen.queryByText(/Loading send history/)).toBeNull())
     expect(screen.queryByRole('button', { name: 'Send to Subscribers' })).toBeNull()
-    await userEvent.click(button('Send to Actually Uplifting subscribers'))
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('to all Actually Uplifting subscribers'))
+    await userEvent.click(button(`Send to ${BRAND.upliftingEdition} subscribers`))
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining(`to all ${BRAND.upliftingEdition} subscribers`))
     confirm.mockRestore()
   })
 

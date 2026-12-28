@@ -13,6 +13,7 @@ vi.mock('../config.js', async importOriginal => {
 
 const { upliftingShowProblem, isEditionOpen, openEditions, editionRunRefusal, editionClosedReason, podcastEditionInfo, episodeNoticeTitle } =
   await import('./podcastEdition.js')
+const { siteDomain, siteProfile } = await import('../lib/siteProfile.js')
 
 const OPEN = { enabled: true, copyConfirmed: true, artworkUrl: 'https://audio.example/show/uplifting.jpg' }
 
@@ -93,7 +94,7 @@ describe('podcastEditionInfo', () => {
   it("derives each show's channel GUID from its production feed address (Podcasting 2.0), whatever SITE_URL says", () => {
     for (const edition of ['full', 'uplifting'] as const) {
       const info = podcastEditionInfo(edition)
-      expect(info.feedGuid).toBe(uuidv5(PODCASTING_2_NAMESPACE, `actuallyrelevant.news${info.feedPath}`))
+      expect(info.feedGuid).toBe(uuidv5(PODCASTING_2_NAMESPACE, `${siteDomain(siteProfile)}${info.feedPath}`))
     }
   })
 
@@ -108,6 +109,6 @@ describe('podcastEditionInfo', () => {
 describe('episodeNoticeTitle', () => {
   it('names the show in front of the event, capitalized', () => {
     expect(episodeNoticeTitle('full', 'ready')).toBe('Podcast episode ready')
-    expect(episodeNoticeTitle('uplifting', 'ready')).toBe('Actually Uplifting episode ready')
+    expect(episodeNoticeTitle('uplifting', 'ready')).toBe(`${siteProfile.podcast.uplifting.showTitle} episode ready`)
   })
 })

@@ -17,6 +17,7 @@ import { contrastRatio } from '../test/contrast'
 import { announcedText } from '../test/stories'
 import { contextBox, contextSource, storyContext } from '../test/context'
 import { updatedLinkText } from '../components/research/StoryUpdates'
+import { SITE_NAME } from '../config'
 
 const mockApi = vi.hoisted(() => ({ submitFeedback: vi.fn(), getFeedbackToken: vi.fn(), getSubscribeToken: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -548,7 +549,7 @@ describe('StoryPage', () => {
     renderStory(story)
     await waitFor(() => {
       expect(Array.from(document.head.querySelectorAll('meta[property="article:author"]')).map(el => el.getAttribute('content'))).toEqual([
-        'RelevanceAI by Actually Relevant',
+        `RelevanceAI by ${SITE_NAME}`,
       ])
     })
   })
@@ -588,7 +589,7 @@ describe('StoryPage researched format', () => {
     source({
       id: 'E1',
       origin: 'earlier',
-      outlet: 'Actually Relevant',
+      outlet: SITE_NAME,
       title: 'Our earlier headline',
       date: '2026-03-01',
       storyId: 'story-0',
@@ -673,7 +674,7 @@ describe('StoryPage researched format', () => {
     const icons = [...link.querySelectorAll('img')]
     const tipOf = (icon: Element) => icon.parentElement!.querySelector('[role="tooltip"]')!
     // Our earlier stories go by the name the sources list gives them
-    expect(icons.map(icon => tipOf(icon).textContent)).toEqual(['Example Feed', 'Coverage Outlet', 'Earlier on Actually Relevant'])
+    expect(icons.map(icon => tipOf(icon).textContent)).toEqual(['Example Feed', 'Coverage Outlet', `Earlier on ${SITE_NAME}`])
     for (const icon of icons) expect(tipOf(icon).parentElement).toHaveClass('hidden')
     await userEvent.hover(icons[1]!)
     expect(tipOf(icons[1]!).parentElement).not.toHaveClass('hidden')
@@ -727,8 +728,8 @@ describe('StoryPage researched format', () => {
 
   it('names each citation after its sources and opens a card with the supporting sentence and a link to read the source', async () => {
     renderStory(researched)
-    const citation = screen.getByRole('button', { name: 'Sources: Coverage Outlet, Earlier on Actually Relevant' })
-    expect(citation).toHaveTextContent(/^Coverage OutletEarlier on Actually Relevant$/)
+    const citation = screen.getByRole('button', { name: `Sources: Coverage Outlet, Earlier on ${SITE_NAME}` })
+    expect(citation).toHaveTextContent(new RegExp(`^Coverage OutletEarlier on ${SITE_NAME}$`))
     expect(focusRingProblems(citation)).toEqual([])
     await userEvent.click(citation)
 
@@ -749,7 +750,7 @@ describe('StoryPage researched format', () => {
     expect(items.map(item => [...item.querySelectorAll('p')].map(announcedText))).toEqual([
       ['Example Feed · Pakistan · Nov 10, 2026 · initially found here', 'Headline of S0 (opens in new tab)'],
       ['Coverage Outlet · Switzerland · analysis · Nov 10, 2026', 'Headline of S1 (opens in new tab)'],
-      ['Earlier on Actually Relevant · Mar 2026', 'AI-generated Our earlier headline'],
+      [`Earlier on ${SITE_NAME} · Mar 2026`, 'AI-generated Our earlier headline'],
     ])
     expect(within(items[2]!).getByRole('link', { name: 'Our earlier headline' })).toHaveAttribute('href', '/stories/earlier-story')
   })

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { SITE_NAME } from '../../config'
 import { cardMeta, countLine, newCount, newLine, overviewHead, OVERVIEW_LABEL_TEXT, roleLine, shortDay, statusLine } from './overviewCopy'
 
 const head = { status: 'open' as const, since: '2026-03-04T08:00:00.000Z', closedAt: null, closedReason: null, lastEntryAt: '2026-11-18T08:00:00.000Z' }
@@ -66,7 +67,7 @@ describe('overviewHead', () => {
     // The label's wording, as server/src/lib/aiLabelCopy.ts holds it (OVERVIEW_AI_LABEL)
     expect(OVERVIEW_LABEL_TEXT).toBe('Timeline by AI, from our stories.')
     expect(overviewHead({ title: 'Ebola in Ituri', stories: 3, since: '2026-10-01T08:00:00.000Z' })).toEqual({
-      title: 'Ebola in Ituri: ongoing story - Actually Relevant',
+      title: `Ebola in Ituri: ongoing story - ${SITE_NAME}`,
       description: '3 stories since October 2026, followed as one ongoing story. Timeline by AI, from our stories.',
     })
   })

@@ -19,6 +19,8 @@ const { default: publicRouter } = await import('./index.js')
 const { default: podcastRouter } = await import('./podcast.js')
 const { invalidateFeedCache } = await import('../../services/podcastFeed.js')
 const { PODCAST_EPISODE_AI_LINE } = await import('../../lib/aiLabelCopy.js')
+const { siteProfile } = await import('../../lib/siteProfile.js')
+const UPLIFTING_SHOW = siteProfile.podcast.uplifting.showTitle
 
 const viaPublicApi = express().use('/api', publicRouter)
 const podcastOnly = express().use('/api/podcast', podcastRouter)
@@ -106,7 +108,7 @@ describe('GET /api/podcast/uplifting/feed.xml', () => {
     const res = await request(viaPublicApi).get('/api/podcast/uplifting/feed.xml')
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toBe('application/rss+xml; charset=utf-8')
-    expect(res.text).toContain('<title>Actually Uplifting</title>')
+    expect(res.text).toContain(`<title>${UPLIFTING_SHOW}</title>`)
     expect(res.text).toContain('<guid isPermaLink="false">podcast-u1</guid>')
     expect(res.text).not.toContain('<guid isPermaLink="false">podcast-1</guid>')
     expect(mockPublish.getPublishedEpisodes).toHaveBeenCalledWith('uplifting')
@@ -153,7 +155,7 @@ describe('GET /api/podcast', () => {
     uplifting.open = true
     const res = await request(await routerWithoutLimiter()).get('/api/podcast?edition=uplifting')
     expect(res.status).toBe(200)
-    expect(res.body.show).toMatchObject({ title: 'Actually Uplifting' })
+    expect(res.body.show).toMatchObject({ title: UPLIFTING_SHOW })
     expect(res.body.show.feedUrl).toMatch(/\/podcast-uplifting\.xml$/)
     expect(res.body.episodes.map((e: { id: string; edition: string }) => [e.id, e.edition])).toEqual([['podcast-u1', 'uplifting']])
     expect(res.body.upliftingShowOpen).toBe(true)

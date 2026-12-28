@@ -43,6 +43,10 @@ const { sitemapCache } = await import('./sitemap.js')
 const { isEditionOpen } = await import('../../services/podcastEdition.js')
 const { publicOverviewList } = await import('../../services/overviewPublic.js')
 const { publicGlossarySitemap } = await import('../../services/glossaryPublic.js')
+const { config } = await import('../../config.js')
+
+const SITE = config.siteUrl
+const SITE_RE = SITE.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 
 const publishedStories = [
   { slug: 'ai-breakthrough-2024', datePublished: new Date('2024-06-15') },
@@ -75,9 +79,9 @@ describe('GET /api/sitemap.xml', () => {
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/ongoing</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/ongoing</loc>`)
     expect(res.text).toContain(
-      '<loc>https://actuallyrelevant.news/ongoing/ebola-in-ituri</loc>\n    <lastmod>2026-11-18</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>',
+      `<loc>${SITE}/ongoing/ebola-in-ituri</loc>\n    <lastmod>2026-11-18</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>`,
     )
   })
 
@@ -93,9 +97,9 @@ describe('GET /api/sitemap.xml', () => {
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/glossary</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/glossary</loc>`)
     expect(res.text).toContain(
-      '<loc>https://actuallyrelevant.news/glossary/ebola</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.5</priority>',
+      `<loc>${SITE}/glossary/ebola</loc>\n    <lastmod>2026-12-01</lastmod>\n    <changefreq>monthly</changefreq>\n    <priority>0.5</priority>`,
     )
   })
 
@@ -107,9 +111,9 @@ describe('GET /api/sitemap.xml', () => {
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/newsletter</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/newsletter</loc>`)
     expect(res.text).not.toContain('/newsletter/archive')
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/newsletter/week-42-2026</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/newsletter/week-42-2026</loc>`)
     expect(res.text).toContain('<lastmod>2026-10-18</lastmod>')
     expect(mockPrisma.newsletter.findMany.mock.calls[0][0].where).toMatchObject({ status: 'published', slug: { not: null } })
   })
@@ -119,10 +123,10 @@ describe('GET /api/sitemap.xml', () => {
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/feedback</loc>')
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/uplifting</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/feedback</loc>`)
+    expect(res.text).toContain(`<loc>${SITE}/uplifting</loc>`)
     expect(res.text).not.toContain('/saved')
-    expect(res.text).toMatch(/<loc>https:\/\/actuallyrelevant\.news\/widgets<\/loc>\s*<changefreq>monthly<\/changefreq>\s*<priority>0\.4<\/priority>/)
+    expect(res.text).toMatch(new RegExp(`<loc>${SITE_RE}\\/widgets<\\/loc>\\s*<changefreq>monthly<\\/changefreq>\\s*<priority>0\\.4<\\/priority>`))
   })
 
   it('lists the transcript page of each published podcast episode', async () => {
@@ -131,7 +135,7 @@ describe('GET /api/sitemap.xml', () => {
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/podcast/ep-1/transcript</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/podcast/ep-1/transcript</loc>`)
     expect(res.text).toContain('<lastmod>2026-10-12</lastmod>')
     expect(mockPrisma.podcast.findMany.mock.calls[0][0].where).toMatchObject({ status: 'published', dryRun: false })
   })
@@ -145,9 +149,7 @@ describe('GET /api/sitemap.xml', () => {
     vi.mocked(isEditionOpen).mockImplementation(edition => edition === 'uplifting' || edition === 'full')
     const open = await request(app).get('/api/sitemap.xml')
     vi.mocked(isEditionOpen).mockReset()
-    expect(open.text).toMatch(
-      /<loc>https:\/\/actuallyrelevant\.news\/podcast\/uplifting<\/loc>\s*<changefreq>weekly<\/changefreq>\s*<priority>0\.7<\/priority>/,
-    )
+    expect(open.text).toMatch(new RegExp(`<loc>${SITE_RE}\\/podcast\\/uplifting<\\/loc>\\s*<changefreq>weekly<\\/changefreq>\\s*<priority>0\\.7<\\/priority>`))
   })
 
   it('returns valid XML with correct content type', async () => {
@@ -166,9 +168,9 @@ describe('GET /api/sitemap.xml', () => {
 
     const res = await request(app).get('/api/sitemap.xml')
 
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/stories/ai-breakthrough-2024</loc>')
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/stories/climate-summit-results</loc>')
-    expect(res.text).toContain('<loc>https://actuallyrelevant.news/stories/space-mission-launch</loc>')
+    expect(res.text).toContain(`<loc>${SITE}/stories/ai-breakthrough-2024</loc>`)
+    expect(res.text).toContain(`<loc>${SITE}/stories/climate-summit-results</loc>`)
+    expect(res.text).toContain(`<loc>${SITE}/stories/space-mission-launch</loc>`)
     expect(res.text).toContain('<lastmod>2024-06-15</lastmod>')
   })
 

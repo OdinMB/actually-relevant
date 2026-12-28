@@ -32,6 +32,8 @@ const { advanceEpisode, rewindEpisode, withEpisodeLease, releaseHeldLeases, paus
   await import('./podcastPipeline.js')
 const { PodcastStoppedError, PodcastRefusedError } = await import('./podcastGuards.js')
 const { PODCAST_OPENER, PODCAST_EPISODE_COPY } = await import('../lib/aiLabelCopy.js')
+const { siteProfile } = await import('../lib/siteProfile.js')
+const SHOW = siteProfile.podcast.showTitle
 
 const snapshot = (ref: number) => ({ ref, id: `story-${ref}`, title: `T${ref}`, publisher: 'P', sourceUrl: 'https://x.example', slug: `t${ref}`, issue: 'I' })
 const dialogue = {
@@ -349,9 +351,11 @@ describe('advanceEpisode: one-off notes', () => {
 
 describe('defaultEpisodeTitle', () => {
   it('names a weekly row by its show and week and a standalone row by its UTC creation date', () => {
-    expect(defaultEpisodeTitle({ weekKey: '2026-W41', createdAt: CREATED_AT, edition: 'full' })).toBe('Actually Relevant, 2026-W41')
-    expect(defaultEpisodeTitle({ weekKey: '2026-W41', createdAt: CREATED_AT, edition: 'uplifting' })).toBe('Actually Uplifting, 2026-W41')
-    expect(defaultEpisodeTitle({ weekKey: null, createdAt: new Date('2026-10-07T23:30:00Z'), edition: 'full' })).toBe('Actually Relevant, 2026-10-07')
+    expect(defaultEpisodeTitle({ weekKey: '2026-W41', createdAt: CREATED_AT, edition: 'full' })).toBe(`${SHOW}, 2026-W41`)
+    expect(defaultEpisodeTitle({ weekKey: '2026-W41', createdAt: CREATED_AT, edition: 'uplifting' })).toBe(
+      `${siteProfile.podcast.uplifting.showTitle}, 2026-W41`,
+    )
+    expect(defaultEpisodeTitle({ weekKey: null, createdAt: new Date('2026-10-07T23:30:00Z'), edition: 'full' })).toBe(`${SHOW}, 2026-10-07`)
   })
 })
 
@@ -411,7 +415,7 @@ describe('rewindEpisode', () => {
       episodeSummary: '',
       scriptModelId: null,
       ttsSeed: null,
-      title: 'Actually Relevant, 2026-W41',
+      title: `${SHOW}, 2026-W41`,
     })
     for (const kept of ['episodeStories', 'storyIds', 'storiesSelectedAt', 'humanEdited']) expect(write.data).not.toHaveProperty(kept)
   })
@@ -419,7 +423,7 @@ describe('rewindEpisode', () => {
   it("restores a standalone episode's dated default title", async () => {
     mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(episode('scripted', { kind: 'standalone', title: 'A model title' }))
     await rewindEpisode('pod-1', 'selected', { dryRun: false })
-    expect(writesWith('stage')[0].data.title).toBe('Actually Relevant, 2026-10-10')
+    expect(writesWith('stage')[0].data.title).toBe(`${SHOW}, 2026-10-10`)
   })
 
   it('to created also clears the stories and the "edited by a person" flag', async () => {

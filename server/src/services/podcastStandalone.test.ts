@@ -58,7 +58,14 @@ describe('createStandaloneEpisode', () => {
     mockPrisma.podcast.create.mockResolvedValueOnce(standalone())
     await createStandaloneEpisode(NOW)
     expect(mockPrisma.podcast.create).toHaveBeenCalledWith({
-      data: { kind: 'standalone', stage: 'created', weekKey: null, title: 'Actually Relevant, 2026-10-07', createdAt: NOW, dryRun: config.podcast.dryRun },
+      data: {
+        kind: 'standalone',
+        stage: 'created',
+        weekKey: null,
+        title: `${config.podcast.showTitle}, 2026-10-07`,
+        createdAt: NOW,
+        dryRun: config.podcast.dryRun,
+      },
     })
   })
 })

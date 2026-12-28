@@ -153,7 +153,10 @@ describe('alertMissedWeek for Actually Uplifting', () => {
     mockPoolSize.mockResolvedValueOnce(6)
     await alertMissedWeek(SATURDAY, 'uplifting')
     expect(mockPrisma.$executeRaw.mock.calls[0].slice(1)).toEqual(expect.arrayContaining(['uplifting', '2026-W42']))
-    expect(mockNotify.notify.mock.calls[0][0]).toMatchObject({ severity: 'warning', title: 'No Actually Uplifting episode ready to publish this Saturday' })
+    expect(mockNotify.notify.mock.calls[0][0]).toMatchObject({
+      severity: 'warning',
+      title: `No ${config.podcast.uplifting.showTitle} episode ready to publish this Saturday`,
+    })
   })
 
   it('warns about a blocked uplifting episode without counting the pool', async () => {

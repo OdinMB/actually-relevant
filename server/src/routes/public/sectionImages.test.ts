@@ -19,6 +19,7 @@ const { default: publicRouter } = await import('./index.js')
 const { _resetSectionImageCache, sectionImage, topicImage } = await import('../../services/sectionPreview.js')
 const { SECTION_IMAGE_MOUNT } = await import('../../lib/linkPreviewPaths.js')
 const { config } = await import('../../config.js')
+const { topicColorsOf } = await import('../../lib/topicColors.js')
 
 const app = express().use(helmet()).use(SECTION_IMAGE_MOUNT, sectionImageRouter)
 const viaPublicApi = express().use('/api', publicRouter)
@@ -84,21 +85,25 @@ describe('the section images', () => {
 })
 
 describe('the topic images', () => {
+  // The site profile's own topics, so the colors are the profile's whatever site runs the tests
+  const topic = config.site.topics[0]!
+  const parent = config.site.topics.at(-1)!
+
   it("names a top-level topic beside a dot in the topic's color", async () => {
-    mockPrisma.issue.findFirst.mockResolvedValue({ name: 'Planet & Climate', slug: 'planet-climate', parent: null })
+    mockPrisma.issue.findFirst.mockResolvedValue({ name: topic.name, slug: topic.slug, parent: null })
     const res = await request(app)
-      .get(pathOf(topicImage('planet-climate').url))
+      .get(pathOf(topicImage(topic.slug).url))
       .buffer(true)
     expect(res.status).toBe(200)
     expect(res.headers['content-type']).toBe('image/png')
-    expect(createSectionImage).toHaveBeenCalledWith({ text: 'Planet & Climate', accent: '#2dd4bf' })
-    expect(mockPrisma.issue.findFirst.mock.calls[0][0].where).toEqual({ slug: 'planet-climate' })
+    expect(createSectionImage).toHaveBeenCalledWith({ text: topic.name, accent: topicColorsOf([topic])[topic.slug] })
+    expect(mockPrisma.issue.findFirst.mock.calls[0][0].where).toEqual({ slug: topic.slug })
   })
 
   it("gives a subtopic its parent's color", async () => {
-    mockPrisma.issue.findFirst.mockResolvedValue({ name: 'Pandemics', slug: 'pandemics', parent: { slug: 'existential-threats' } })
+    mockPrisma.issue.findFirst.mockResolvedValue({ name: 'Pandemics', slug: 'pandemics', parent: { slug: parent.slug } })
     await request(app).get('/api/section-images/issues/pandemics.png')
-    expect(createSectionImage).toHaveBeenCalledWith({ text: 'Pandemics', accent: '#f87171' })
+    expect(createSectionImage).toHaveBeenCalledWith({ text: 'Pandemics', accent: topicColorsOf([parent])[parent.slug] })
   })
 
   it('answers 404 for a topic that does not exist, and asks again next time', async () => {
