@@ -1,0 +1,144 @@
+{
+  "format": "actually-relevant/kit",
+  "version": 1,
+  "name": "Biosecurity & Pandemic Preparedness",
+  "description": "Outbreaks with global relevance, the vaccines, tests and systems that prepare for the next pandemic, and the policy that governs biological weapons and risky research.",
+  "issues": [
+    {
+      "slug": "outbreaks",
+      "name": "Outbreaks & Emerging Threats",
+      "description": "Outbreaks of infectious diseases with pandemic or regional potential, including avian influenza, novel coronaviruses, mpox, Ebola and other high-consequence pathogens, and the surveillance that detects them.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The pathogen's potential to spread and harm: transmissibility, severity, evidence of human-to-human transmission, adaptation to mammals, and the number of people infected, killed or at risk.",
+        "b) The speed and quality of detection and response: surveillance, sequencing, reporting to the WHO under the International Health Regulations, contact tracing and containment.",
+        "c) Availability of countermeasures for this pathogen: vaccines, treatments and tests, and who can get them.",
+        "d) The development's effect on the likelihood of a pandemic or of a regional epidemic that overwhelms health systems."
+      ],
+      "promptAntifactors": [
+        "- Routine seasonal outbreaks within their usual range and severity.",
+        "- Single cases of a known disease without signs of new transmission patterns.",
+        "- Preliminary or unreviewed findings about a pathogen's mutations whose significance experts dispute."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a contained local outbreak of a well-understood disease.",
+        "3-4: Minor impact: a regional outbreak, or a notable finding about a pathogen of concern, without signs of sustained spread between people.",
+        "5-6: Moderate impact: a national epidemic, an outbreak of a high-consequence pathogen in a new area, or evidence that a pathogen of concern is adapting toward easier spread in humans.",
+        "7-8: Significant impact: a public health emergency of international concern, sustained human-to-human transmission of a novel or high-severity pathogen, or an outbreak crossing many borders.",
+        "9-10: Exceptional impact: the start of a severe pandemic, or a development that clearly averts one."
+      ],
+      "intro": "COVID-19 killed millions of people and cost trillions of dollars, and future pandemics could be worse. Catching outbreaks early, and understanding which pathogens could spread widely, is one of the most valuable things public health can do.",
+      "evaluationIntro": "We evaluate stories about outbreaks based on three criteria:",
+      "evaluationCriteria": [
+        "The pathogen's potential to spread and harm, and the number of people infected or at risk",
+        "The speed and quality of detection and response",
+        "The development's effect on the likelihood of a pandemic"
+      ],
+      "makeADifference": [
+        { "label": "Career advice", "url": "https://80000hours.org/problem-profiles/preventing-catastrophic-pandemics/" }
+      ]
+    },
+    {
+      "slug": "preparedness",
+      "name": "Preparedness & Countermeasures",
+      "description": "Vaccines, treatments, diagnostics, protective equipment, early-warning systems and the institutions and financing that prepare the world for the next pandemic.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The number of people the capability protects, and against how broad a range of threats: platform technologies and broad-spectrum countermeasures count more than products for a single pathogen.",
+        "b) Changes in the speed of response: the time from detecting a new pathogen to having tests, vaccines and treatments at scale, including manufacturing capacity in low- and middle-income countries.",
+        "c) Changes in the institutions, agreements and financing for preparedness, such as the WHO Pandemic Agreement, the International Health Regulations and the Pandemic Fund, and whether they are funded and enforced.",
+        "d) Advances in technologies that could stop pandemics early, such as metagenomic surveillance, far-UVC light, better respirators and rapid vaccine platforms."
+      ],
+      "promptAntifactors": [
+        "- Funding announcements without disbursement, and plans without a timeline.",
+        "- Early-stage research, animal studies or phase 1 trials presented as if a countermeasure were ready.",
+        "- Exercises and reports that make recommendations without any institution committing to act on them."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local preparedness measure or an early-stage result with little bearing on future response.",
+        "3-4: Minor impact: a national program, a funded research advance, or an approval of a countermeasure for a limited threat.",
+        "5-6: Moderate impact: a major advance in a platform technology, a large financing commitment that is disbursed, or a national system that clearly speeds response.",
+        "7-8: Significant impact: a development that changes the world's ability to respond, such as a binding international agreement with funding and compliance, or a broad-spectrum countermeasure proven to work.",
+        "9-10: Exceptional impact: a turning point that makes severe pandemics far less likely or far less deadly worldwide."
+      ],
+      "intro": "The world was slow to make and share tests, vaccines and treatments during COVID-19. Faster platforms, better surveillance and agreements that work could cut the toll of the next pandemic by orders of magnitude.",
+      "evaluationIntro": "We evaluate stories about preparedness and countermeasures based on three criteria:",
+      "evaluationCriteria": [
+        "The number of people the capability protects, and against how broad a range of threats",
+        "Changes in how fast the world can respond to a new pathogen",
+        "Changes in the institutions, agreements and financing for preparedness, and whether they are funded and enforced"
+      ]
+    },
+    {
+      "slug": "biosecurity-policy",
+      "name": "Biosecurity & Biodefense Policy",
+      "description": "Biological weapons, dual-use research, laboratory safety, DNA synthesis screening, AI and biology, and national biodefense.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The severity of the biological risk the development raises or lowers, with the greatest weight on risks of deliberate or accidental release of pathogens that could cause a pandemic.",
+        "b) Changes in laws, regulations, oversight and international agreements on biological weapons, gain-of-function and other dual-use research, laboratory biosafety, and DNA synthesis screening, and how enforceable they are.",
+        "c) Changes in the tools available to people who might misuse biology, including AI systems that provide uplift in designing or producing pathogens, and in the safeguards against them.",
+        "d) The development's effect on the global risk of a catastrophic biological event, including trust and cooperation between states under the Biological Weapons Convention."
+      ],
+      "promptAntifactors": [
+        "- Allegations of biological weapons programs or lab leaks without new evidence.",
+        "- Policy proposals and hearings without a decision.",
+        "- Speculation about misuse that does not rest on a demonstrated capability or a documented incident."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local biosafety incident without exposure, or commentary without new information.",
+        "3-4: Minor impact: a national guideline, a documented lab incident with limited exposure, or a research result with modest dual-use concern.",
+        "5-6: Moderate impact: a binding national rule on dual-use research or DNA synthesis, a significant documented incident, or evidence that a widely available tool provides real uplift toward biological weapons.",
+        "7-8: Significant impact: a development that changes global biological risk, such as a verification mechanism for the Biological Weapons Convention, a major state program revealed, or international rules on AI-enabled biology.",
+        "9-10: Exceptional impact: a deliberate or accidental release causing mass casualties, or a breakthrough in governance that makes such a release far less likely."
+      ],
+      "intro": "Advances in biotechnology and AI make it easier to create dangerous pathogens, on purpose or by accident. The rules for risky research, the screening of DNA orders and the norms against biological weapons stand between that capability and a catastrophe.",
+      "evaluationIntro": "We evaluate stories about biosecurity and biodefense policy based on three criteria:",
+      "evaluationCriteria": [
+        "The severity of the biological risk the development raises or lowers",
+        "Changes in the laws, oversight and agreements on biological weapons and risky research, and how enforceable they are",
+        "Changes in the tools available for misuse, including AI, and in the safeguards against them"
+      ],
+      "children": [
+        {
+          "slug": "dual-use-research",
+          "name": "Dual-Use Research & Biotech Governance",
+          "description": "Oversight of gain-of-function and other dual-use research, laboratory biosafety, DNA synthesis screening, and AI models with biological capabilities.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The danger of the research or tool if misused or if an accident happens.",
+            "b) Changes in oversight: funding conditions, review boards, screening requirements, publication norms, and their enforcement.",
+            "c) How widely the capability or the rule applies: one lab, a country, or the global research community and industry.",
+            "d) The development's effect on the chance of an accidental or deliberate release of a pandemic pathogen."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a single institution's policy or a minor incident.",
+            "3-4: Minor impact: a national guideline or a research result with modest concern.",
+            "5-6: Moderate impact: binding national rules or a widely available tool with real dual-use potential.",
+            "7-8: Significant impact: rules that cover most of the world's DNA synthesis or frontier AI models, or a dangerous capability demonstrated publicly.",
+            "9-10: Exceptional impact: a turning point in the governance of dangerous biology worldwide."
+          ]
+        },
+        {
+          "slug": "bioweapons-arms-control",
+          "name": "Bioweapons & Arms Control",
+          "description": "Biological and chemical weapons programs, the Biological Weapons Convention, verification, attribution and national biodefense.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The scale and credibility of the weapons program, attack or threat.",
+            "b) Changes in the Biological and Chemical Weapons Conventions, verification, export controls and national biodefense.",
+            "c) Changes in states' and non-state groups' access to biological weapons capabilities.",
+            "d) The development's effect on the norm against biological weapons."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a minor statement or a small exercise.",
+            "3-4: Minor impact: a national biodefense measure or a credible but limited report.",
+            "5-6: Moderate impact: a significant revelation about a program, a meaningful step in the Convention's process, or a major biodefense investment.",
+            "7-8: Significant impact: a use of biological weapons, or an agreed verification regime.",
+            "9-10: Exceptional impact: a large-scale biological attack or a decisive strengthening of the global ban."
+          ]
+        }
+      ]
+    }
+  ]
+}

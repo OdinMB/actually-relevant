@@ -38,8 +38,11 @@ const feedUpdateFieldsSchema = updateFeedSchema
 /** A new feed: the fields of POST /api/admin/feeds, with an issue slug for issueId. */
 const newFeedFieldsSchema = createFeedSchema.omit({ issueId: true }).extend({ issue: issueSlugSchema }).strict()
 
+/** A change that creates a feed; a starter kit's `feeds.json` holds only these (`schemas/kit.ts`). */
+export const createFeedChangeSchema = z.object({ action: z.literal('create'), feed: newFeedFieldsSchema, reason: reasonSchema }).strict()
+
 export const feedChangeSchema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('create'), feed: newFeedFieldsSchema, reason: reasonSchema }).strict(),
+  createFeedChangeSchema,
   z.object({ action: z.literal('update'), match: feedMatchSchema, set: feedUpdateFieldsSchema, reason: reasonSchema }).strict(),
   // Deletes as DELETE /api/admin/feeds/:id does: outright without stories, deactivated with them.
   z.object({ action: z.literal('delete'), match: feedMatchSchema, reason: reasonSchema }).strict(),

@@ -1,0 +1,143 @@
+{
+  "format": "actually-relevant/kit",
+  "version": 1,
+  "name": "Global Health & Development",
+  "description": "News that changes how many people die young, live in poverty or suffer in crises, weighed by scale, cost-effectiveness and the strength of the evidence.",
+  "issues": [
+    {
+      "slug": "global-health",
+      "name": "Global Health",
+      "description": "Disease, child and maternal mortality, health systems and the treatments, vaccines and programs that save the most lives per dollar, especially in low- and middle-income countries.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The health burden at stake: the number of deaths and the years of healthy life (DALYs) the development averts or causes, with extra weight on the young, whose deaths cost the most years of life.",
+        "b) Cost-effectiveness and scalability: the cost per life saved or DALY averted, and whether the intervention can reach many more people within existing health systems.",
+        "c) The strength of the evidence: randomized trials, systematic reviews and routine data count more than pilot results, modeling or anecdotes.",
+        "d) Changes in funding, policy and health systems that decide whether proven interventions reach the people who need them, including cuts to aid budgets and shifts in global health institutions."
+      ],
+      "promptAntifactors": [
+        "- Awareness days, pledges and campaign launches without money, targets or delivery.",
+        "- Treatments and programs whose cost per person makes them unaffordable where the burden is highest, unless the story covers a path to lower prices.",
+        "- Studies with small samples, no control group, or outcomes that stand in for health (such as attendance or knowledge) without evidence that health improved."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local program or a finding affecting fewer than about 100,000 people, or weak evidence.",
+        "3-4: Minor impact: a program or policy affecting up to a few million people, a credible study of a promising intervention, or a modest funding change.",
+        "5-6: Moderate impact: a national program, a large funding decision or strong evidence on an intervention that could avert tens of thousands of deaths a year.",
+        "7-8: Significant impact: a development that changes the outlook for a major cause of death worldwide, such as a new malaria or tuberculosis vaccine rolled out at scale, or a major change in global health funding.",
+        "9-10: Exceptional impact: a turning point, such as the eradication of a major disease or a change that averts millions of deaths a year."
+      ],
+      "intro": "About five million children die before their fifth birthday every year, most of them from causes that are cheap to prevent or treat. Some health programs save a life for a few thousand dollars; finding and funding them is one of the best ways to help people today.",
+      "evaluationIntro": "We evaluate stories about global health based on three criteria:",
+      "evaluationCriteria": [
+        "The deaths and years of healthy life the development averts or causes",
+        "The cost-effectiveness and scalability of the intervention",
+        "The strength of the evidence"
+      ],
+      "makeADifference": [
+        { "label": "Recommended charities", "url": "https://www.givewell.org/charities/top-charities" }
+      ],
+      "children": [
+        {
+          "slug": "infectious-disease",
+          "name": "Infectious Disease",
+          "description": "Malaria, tuberculosis, HIV, neglected tropical diseases, diarrheal and respiratory infections, and vaccines against them.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The deaths and illness from the disease that the development averts or causes.",
+            "b) The cost-effectiveness of the intervention and whether it can be scaled in high-burden countries.",
+            "c) The strength of the evidence, and threats such as drug or insecticide resistance.",
+            "d) The development's effect on the long-term trajectory of the disease, toward control, elimination or resurgence."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a local outbreak or a minor study.",
+            "3-4: Minor impact: a program or finding affecting up to a few million people.",
+            "5-6: Moderate impact: a national program, a new tool approved, or a funding change affecting tens of thousands of deaths a year.",
+            "7-8: Significant impact: a development that changes the global outlook for malaria, tuberculosis, HIV or another major killer.",
+            "9-10: Exceptional impact: the eradication of a major disease, or a resurgence that undoes decades of progress."
+          ]
+        },
+        {
+          "slug": "maternal-child-health",
+          "name": "Maternal & Child Health",
+          "description": "Deaths in pregnancy, childbirth and early childhood, malnutrition, and the programs that prevent them.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The number of mothers and children whose survival or health the development changes.",
+            "b) The cost-effectiveness of the intervention, such as vitamin A supplementation, vaccines, nutrition or skilled birth attendance.",
+            "c) The strength of the evidence.",
+            "d) Changes in funding and policy that decide whether proven interventions reach mothers and children."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a local program with no wider lessons.",
+            "3-4: Minor impact: a program or study affecting up to a few million mothers and children.",
+            "5-6: Moderate impact: a national program or funding decision affecting tens of thousands of deaths a year.",
+            "7-8: Significant impact: a global change in child or maternal mortality, or in the funding of the programs that prevent it.",
+            "9-10: Exceptional impact: a change that averts millions of child deaths a year."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "poverty-development",
+      "name": "Poverty & Development",
+      "description": "Extreme poverty, economic growth, aid, cash transfers and the evidence on what lifts people out of poverty.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The number of people whose income, consumption or living standards the development changes, with the greatest weight on those living in extreme poverty.",
+        "b) Changes in aid budgets, trade, debt, tax and economic policies that affect poor countries and poor people.",
+        "c) The strength of the evidence on what works, such as randomized evaluations of cash transfers, graduation programs and education.",
+        "d) The development's effect on long-run growth and on the number of people in extreme poverty."
+      ],
+      "promptAntifactors": [
+        "- Pledges and summit declarations without disbursement.",
+        "- GDP forecasts and rankings that do not reflect a change in policy or conditions.",
+        "- Programs evaluated only by the organization that runs them, without independent evidence."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local program or an announcement without effect.",
+        "3-4: Minor impact: a program, policy or study affecting up to a few million people.",
+        "5-6: Moderate impact: a national policy or aid decision affecting tens of millions of people, or strong evidence that changes how aid is spent.",
+        "7-8: Significant impact: a development that changes extreme poverty worldwide, such as a large change in global aid or growth in a populous poor country.",
+        "9-10: Exceptional impact: a turning point in the end of extreme poverty."
+      ],
+      "intro": "Hundreds of millions of people live in extreme poverty, on less than $3 a day. Growth, trade and good policy lift the most people out of poverty; well-evaluated programs such as cash transfers show what aid can do directly.",
+      "evaluationIntro": "We evaluate stories about poverty and development based on three criteria:",
+      "evaluationCriteria": [
+        "The number of people whose living standards the development changes, with the most weight on the poorest",
+        "Changes in aid and economic policy that affect poor countries",
+        "The strength of the evidence on what works"
+      ]
+    },
+    {
+      "slug": "humanitarian-crises",
+      "name": "Humanitarian Crises",
+      "description": "Famine, displacement, conflict and disasters, and the response to them.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The number of people facing death, hunger, displacement or loss of access to health care, and the severity of their situation.",
+        "b) The scale and funding of the response, and access for humanitarian workers.",
+        "c) Changes in the course of the crisis: ceasefires, escalation, famine declarations, returns.",
+        "d) Whether the crisis is neglected relative to its scale."
+      ],
+      "promptAntifactors": [
+        "- Repeated reports on a crisis that add no new information about its scale, course or response.",
+        "- Appeals and statements without changes in funding or access."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local event affecting fewer than about 10,000 people.",
+        "3-4: Minor impact: a crisis or change affecting up to a few hundred thousand people.",
+        "5-6: Moderate impact: a crisis or change affecting millions of people, such as a famine declaration or large displacement.",
+        "7-8: Significant impact: a crisis or change affecting tens of millions of people, or a major shift in global humanitarian funding.",
+        "9-10: Exceptional impact: a humanitarian catastrophe or relief on a historic scale."
+      ],
+      "intro": "Conflict, disasters and economic collapse push hundreds of millions of people into urgent need. Some crises receive a fraction of the attention and funding of others of similar size.",
+      "evaluationIntro": "We evaluate stories about humanitarian crises based on three criteria:",
+      "evaluationCriteria": [
+        "The number of people in danger and the severity of their situation",
+        "The scale and funding of the response",
+        "Whether the crisis is neglected relative to its scale"
+      ]
+    }
+  ]
+}

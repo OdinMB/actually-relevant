@@ -1,0 +1,145 @@
+{
+  "format": "actually-relevant/kit",
+  "version": 1,
+  "name": "Animal Advocacy",
+  "description": "News that matters for the welfare of animals, above all the tens of billions of farmed land animals and the trillions of fish raised or caught each year: laws, corporate campaigns, alternative proteins and welfare research.",
+  "issues": [
+    {
+      "slug": "farmed-animal-welfare",
+      "name": "Farmed Animal Welfare",
+      "description": "The conditions of animals raised for food: cages and confinement, breeding, slaughter, fish and invertebrate farming, and the laws, campaigns and industry decisions that change them.",
+      "minPreRating": 2,
+      "promptFactors": [
+        "a) The number of animals whose conditions the development changes, and how much it changes them: confinement, painful procedures, breeds selected for fast growth, transport, slaughter methods, and the length of their lives. Count animals, not only people; fish and invertebrates count too.",
+        "b) Changes in laws, regulations, enforcement, trade rules, subsidies or certification schemes that set how farmed animals are kept and killed, and how binding they are.",
+        "c) Changes in industry practice: corporate welfare commitments, their implementation and reporting, shifts in production systems, and the growth or decline of factory farming in a country or species.",
+        "d) The development's effect on the movement's long-term prospects: precedents others can copy, the strength of advocacy organizations, and public and political attitudes toward animals."
+      ],
+      "promptAntifactors": [
+        "- Corporate pledges without deadlines, a reporting mechanism, or evidence that earlier pledges were kept.",
+        "- Stories about companion animals, zoos or individual rescues that do not bear on the treatment of large numbers of animals.",
+        "- Laws that have been proposed but have no realistic path to adoption, and court cases still at an early stage.",
+        "- Welfare labels and marketing claims without independent standards or audits."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a single farm, company or local measure affecting fewer than about a million animals, or an announcement without a binding commitment.",
+        "3-4: Minor impact: a measure affecting millions of animals, such as a regional law, a mid-sized company's implemented commitment, or a meaningful enforcement action.",
+        "5-6: Moderate impact: a national law, a major retailer's or producer's implemented change, or a campaign win affecting tens to hundreds of millions of animals a year.",
+        "7-8: Significant impact: a change affecting billions of animals a year or a major producing region, such as an EU-wide or large-country ban on a confinement system, or a lasting decline in factory farming in a major market.",
+        "9-10: Exceptional impact: a turning point in humanity's treatment of farmed animals, such as an end to the most intensive confinement systems worldwide."
+      ],
+      "intro": "More than 80 billion land animals and over a trillion fish are killed for food every year, most of them raised in industrial systems that cause severe and prolonged suffering. Because the numbers are so large, changes in how these animals are kept can matter more than almost any other development for the amount of suffering in the world.",
+      "evaluationIntro": "We evaluate stories about farmed animal welfare based on three criteria:",
+      "evaluationCriteria": [
+        "The number of animals whose conditions the development changes, and how much it changes them",
+        "Changes in laws, enforcement and industry practice, and how binding and verifiable they are",
+        "The development's effect on the movement's long-term prospects, including precedents others can copy"
+      ],
+      "makeADifference": [
+        { "label": "Career advice", "url": "https://80000hours.org/problem-profiles/factory-farming/" }
+      ],
+      "children": [
+        {
+          "slug": "animal-law-policy",
+          "name": "Laws & Policy",
+          "description": "Animal welfare laws, regulations, court rulings, subsidies and trade rules, and their enforcement.",
+          "minPreRating": 2,
+          "promptFactors": [
+            "a) The number of animals the law, rule or ruling covers, and the species and practices it addresses.",
+            "b) How binding and enforceable it is: deadlines, penalties, inspections, and whether it covers imports.",
+            "c) Whether it sets a precedent likely to spread to other jurisdictions or to other species.",
+            "d) Its effect on the political standing of animal welfare as a policy issue."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a local ordinance or a proposal with no path to adoption.",
+            "3-4: Minor impact: a state or small-country law, a regulator's guidance, or a ruling affecting millions of animals.",
+            "5-6: Moderate impact: a national law or major ruling affecting tens to hundreds of millions of animals.",
+            "7-8: Significant impact: a law in a major producing region affecting billions of animals, or a trade rule that extends welfare standards to imports.",
+            "9-10: Exceptional impact: a global or near-global legal change in how farmed animals may be kept."
+          ]
+        },
+        {
+          "slug": "corporate-campaigns",
+          "name": "Corporate Campaigns & Industry",
+          "description": "Cage-free, broiler and fish welfare commitments, their implementation, and changes in how the animal farming industry operates.",
+          "minPreRating": 2,
+          "promptFactors": [
+            "a) The number of animals in the supply chains the commitment or change covers.",
+            "b) Whether it is implemented and reported, or only announced, and the track record of the company or sector.",
+            "c) The welfare improvement it brings, such as the end of cages, slower-growing breeds or stunning before slaughter.",
+            "d) Whether it shifts the norm for a sector, a country or a species."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a small company's pledge or a marketing claim.",
+            "3-4: Minor impact: a mid-sized company's implemented change or a regional sector shift affecting millions of animals.",
+            "5-6: Moderate impact: a major retailer's, food service company's or producer's implemented change affecting tens of millions of animals or more.",
+            "7-8: Significant impact: a sector-wide shift in a major market, such as most of a country's egg supply going cage-free.",
+            "9-10: Exceptional impact: a global industry change affecting billions of animals a year."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "alternative-proteins",
+      "name": "Alternative Proteins",
+      "description": "Plant-based, fermented and cultivated meat, dairy, eggs and seafood: costs, taste, regulation, investment and market share.",
+      "minPreRating": 2,
+      "promptFactors": [
+        "a) The share of animal products the development could replace, and in which markets, with attention to the most-consumed products and the fastest-growing markets.",
+        "b) Progress on price and taste parity: production costs, scale-up of facilities, and evidence that consumers buy the products repeatedly.",
+        "c) Changes in regulation, public research funding, labeling rules and approvals for new proteins.",
+        "d) The development's effect on the long-term outlook for replacing factory-farmed products, including investment trends and failures."
+      ],
+      "promptAntifactors": [
+        "- Product launches, recipes and celebrity endorsements without evidence of sales or cost progress.",
+        "- Funding rounds and partnership announcements that do not show production at scale.",
+        "- Company claims about costs without independent verification."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a single product launch or a small company's news.",
+        "3-4: Minor impact: a notable funding round, a regional approval, or a modest cost or market-share change.",
+        "5-6: Moderate impact: a national regulatory approval or ban, a large facility reaching production, or a clear cost milestone in a major product category.",
+        "7-8: Significant impact: an alternative reaching price and taste parity in a major category at scale, or a major economy committing substantial public funding.",
+        "9-10: Exceptional impact: alternatives displacing a large share of a major animal product worldwide."
+      ],
+      "intro": "If alternatives to meat, dairy, eggs and seafood become cheaper and as good as animal products, demand for factory farming falls without anyone needing to be persuaded. Progress depends on costs, regulation and research funding.",
+      "evaluationIntro": "We evaluate stories about alternative proteins based on three criteria:",
+      "evaluationCriteria": [
+        "The share of animal products the development could replace, and in which markets",
+        "Progress on price and taste parity, and evidence that consumers buy the products",
+        "Changes in regulation and public funding for new proteins"
+      ]
+    },
+    {
+      "slug": "animal-welfare-science",
+      "name": "Welfare Research & Movement",
+      "description": "Research on animal sentience and welfare, including wild animals, and evidence on what works for the animal protection movement.",
+      "minPreRating": 2,
+      "promptFactors": [
+        "a) The number of animals the finding bears on: for instance, evidence of sentience in fish, crustaceans or insects, which are farmed and caught in the hundreds of billions or more.",
+        "b) The quality of the evidence: study design, sample size, replication, and whether experts in the field take it seriously.",
+        "c) Evidence on advocacy and interventions: what changes diets, policies, corporate behavior and public attitudes, and at what cost.",
+        "d) The development's effect on how society and decision-makers weigh animals' interests, including recognition of sentience in law."
+      ],
+      "promptAntifactors": [
+        "- Studies of single individuals or small groups whose findings are not shown to generalize.",
+        "- Opinion surveys that measure stated attitudes without behavior.",
+        "- Reports by advocacy groups without a transparent method."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a minor study or commentary without new evidence.",
+        "3-4: Minor impact: a credible study on a species or practice, or a useful evaluation of an intervention.",
+        "5-6: Moderate impact: strong evidence that changes how a widely farmed or caught species is understood, or a rigorous finding about what works in advocacy.",
+        "7-8: Significant impact: a scientific or institutional recognition that changes how billions of animals are treated, such as legal recognition of sentience for a large group of species.",
+        "9-10: Exceptional impact: a turning point in how humanity understands and weighs the interests of animals."
+      ],
+      "intro": "What we know about animals' capacity to suffer, and what we know about which interventions help them, decides where effort and money go. Research is extending moral concern to fish, crustaceans and insects, and to the vast number of wild animals.",
+      "evaluationIntro": "We evaluate stories about welfare research and the movement based on three criteria:",
+      "evaluationCriteria": [
+        "The number of animals the finding bears on",
+        "The quality of the evidence",
+        "The development's effect on how society and decision-makers weigh animals' interests"
+      ]
+    }
+  ]
+}

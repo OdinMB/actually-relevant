@@ -1,0 +1,145 @@
+{
+  "format": "actually-relevant/kit",
+  "version": 1,
+  "name": "AI Policy & Safety",
+  "description": "How artificial intelligence is governed, how its risks are studied and managed, and how it is changing work, rights and public life.",
+  "issues": [
+    {
+      "slug": "ai-governance",
+      "name": "AI Governance",
+      "description": "Laws, regulators, standards, international agreements and the control of compute and chips that shape how AI is built and used.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) Who the rule or decision binds: the number of countries, companies and people under it, and whether it covers the most capable AI systems and the companies that build them.",
+        "b) Changes in laws, regulations, standards, liability, procurement rules or international agreements on AI, and how enforceable they are (penalties, audits, an empowered regulator).",
+        "c) Changes in who controls the inputs of AI (chips, compute, data, talent) through export controls, industrial policy, investment screening or market concentration.",
+        "d) The development's effect on the world's ability to steer advanced AI: cooperation or rivalry between the major AI powers, and whether oversight keeps pace with capabilities."
+      ],
+      "promptAntifactors": [
+        "- Voluntary commitments, principles and summit declarations without reporting duties, audits or consequences for breaking them.",
+        "- Bills that have been introduced but have no realistic path to becoming law, and draft texts that may change substantially.",
+        "- Commentary and speeches by officials that do not announce a decision.",
+        "- Rules that apply to narrow, low-risk uses of AI without bearing on general-purpose or frontier systems."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a local or institutional AI policy, or a statement without binding effect.",
+        "3-4: Minor impact: a binding rule for a sector, a state or a small country, a regulator's guidance, or a standard that a few companies adopt.",
+        "5-6: Moderate impact: a binding national law or major enforcement action in a large economy, a significant export control, or guidance that applies to frontier AI developers.",
+        "7-8: Significant impact: a development that changes how frontier AI is governed worldwide, such as the EU, the US or China imposing binding obligations on the most capable models, or a major international agreement with verification.",
+        "9-10: Exceptional impact: a turning point in humanity's ability to govern advanced AI, such as a verified international regime on the most capable systems, or its collapse."
+      ],
+      "intro": "AI is advancing faster than the rules around it. Whether governments, companies and international bodies manage to steer it will shape who benefits, who is harmed, and how well humanity handles the risks of systems that may soon match or exceed human abilities.",
+      "evaluationIntro": "We evaluate stories about AI governance based on three criteria:",
+      "evaluationCriteria": [
+        "Who the rule or decision binds, and whether it covers the most capable AI systems",
+        "How enforceable it is, with penalties, audits or an empowered regulator",
+        "Its effect on the world's ability to steer advanced AI, including cooperation between the major AI powers"
+      ],
+      "children": [
+        {
+          "slug": "ai-regulation",
+          "name": "Laws & Regulation",
+          "description": "AI laws, regulators, enforcement, standards and court decisions, such as the EU AI Act and national AI rules.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The jurisdiction and the number of people and companies the law, rule or ruling covers.",
+            "b) How binding and enforceable it is: obligations, penalties, audits, and a regulator with the means to act.",
+            "c) Whether it applies to general-purpose and frontier AI systems or only to narrow uses.",
+            "d) Whether other jurisdictions are likely to copy it or align with it."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a local rule or a minor procedural step.",
+            "3-4: Minor impact: guidance, a state law, a single enforcement action or a court ruling with limited reach.",
+            "5-6: Moderate impact: a national law, a landmark ruling or a major enforcement action in a large economy.",
+            "7-8: Significant impact: binding rules for frontier AI in a jurisdiction that sets the global standard.",
+            "9-10: Exceptional impact: a regulatory turning point that changes how AI is built everywhere."
+          ]
+        },
+        {
+          "slug": "ai-geopolitics",
+          "name": "Compute & Geopolitics",
+          "description": "Chips, data centers, export controls, industrial policy and the competition and cooperation between AI powers.",
+          "minPreRating": 3,
+          "promptFactors": [
+            "a) The amount of compute, chips, energy or investment at stake, and the share of the world's AI capacity it represents.",
+            "b) Changes in export controls, industrial policy, investment screening or international agreements on AI hardware and infrastructure.",
+            "c) Shifts in the balance of AI capabilities between countries and companies, including market concentration.",
+            "d) The development's effect on the risk of a destabilizing AI race, or on the chances of cooperation and verification."
+          ],
+          "promptRatings": [
+            "1-2: Minimal impact: a single company's purchase or a small facility with no strategic effect.",
+            "3-4: Minor impact: a regional investment, a narrow control or a shift in one supply chain.",
+            "5-6: Moderate impact: a major export control, a national compute program or a shift in chip supply that affects leading AI developers.",
+            "7-8: Significant impact: a development that changes the global balance of AI capabilities or the terms of competition between the US and China.",
+            "9-10: Exceptional impact: a turning point, such as an enforceable international agreement on AI compute or a breakdown that sets off an open race."
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "ai-safety",
+      "name": "AI Safety & Security",
+      "description": "Risks from advanced AI and the work to reduce them: alignment and interpretability research, evaluations, misuse for cyberattacks or weapons, accidents, and frontier labs' safety practices.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The severity and scale of the risk the development raises or lowers, from individual harms to large-scale misuse (cyberattacks, biological or chemical weapons) and loss of human control over advanced systems.",
+        "b) Changes in the safety practices, evaluations, incident reporting or security of frontier AI developers, and in independent oversight of them.",
+        "c) Research advances in alignment, interpretability, robustness and evaluation, or capability jumps that outpace them, with how well the results are supported.",
+        "d) The development's effect on humanity's long-term prospects with advanced AI."
+      ],
+      "promptAntifactors": [
+        "- Single studies or preprints with small samples, no replication, or results that depend on contrived setups.",
+        "- Company safety announcements without independent evaluation or published evidence.",
+        "- Speculation about future risks that the story does not tie to a new development, finding or decision."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: an isolated incident, a minor research result or an opinion without new evidence.",
+        "3-4: Minor impact: a credible incremental research result, a documented misuse case with limited harm, or a change in one company's practices.",
+        "5-6: Moderate impact: a significant safety finding, evaluation or incident involving widely used or frontier systems, or a major change in how a frontier lab manages risk.",
+        "7-8: Significant impact: a development that clearly changes the outlook for advanced AI risk, such as a demonstrated dangerous capability in a released model or a breakthrough in understanding and controlling such systems.",
+        "9-10: Exceptional impact: a turning point for humanity's long-term future with AI, such as a severe AI-enabled catastrophe or a solution to a central alignment problem."
+      ],
+      "intro": "The companies building the most capable AI systems say themselves that these could cause catastrophic harm. Research into understanding and controlling them, and the practices that keep them secure, may matter more for humanity's long-term future than almost any other field.",
+      "evaluationIntro": "We evaluate stories about AI safety and security based on three criteria:",
+      "evaluationCriteria": [
+        "The severity and scale of the risk the development raises or lowers",
+        "Changes in the safety practices of frontier AI developers and in independent oversight of them",
+        "Research advances in understanding and controlling AI systems, and how well they are supported"
+      ],
+      "makeADifference": [
+        { "label": "Career advice", "url": "https://80000hours.org/problem-profiles/artificial-intelligence/" }
+      ]
+    },
+    {
+      "slug": "ai-society",
+      "name": "AI & Society",
+      "description": "How AI changes work, education, health, rights, media and democracy, for better and for worse.",
+      "minPreRating": 3,
+      "promptFactors": [
+        "a) The number of people whose work, rights, health, education or access to information the development changes, and how much.",
+        "b) Changes in how institutions (employers, schools, courts, hospitals, media, public services) use AI, and in the rules and norms that govern that use.",
+        "c) Evidence on AI's effects: studies of productivity, jobs, wages, discrimination, misinformation or wellbeing, weighted by their quality.",
+        "d) The development's effect on the distribution of AI's benefits and harms, between countries, companies and groups of people."
+      ],
+      "promptAntifactors": [
+        "- Product launches, demos and funding rounds that do not show a change in how people live or work.",
+        "- Anecdotes and surveys of opinion presented as evidence of effects.",
+        "- Forecasts of job losses or gains without a method or track record."
+      ],
+      "promptRatings": [
+        "1-2: Minimal impact: a single product, anecdote or local use with no wider effect.",
+        "3-4: Minor impact: a change affecting up to a few million people, an institution's adoption, or a credible but limited study.",
+        "5-6: Moderate impact: a change affecting tens of millions of people, a sector-wide shift, or strong evidence of AI's effects on work, rights or information.",
+        "7-8: Significant impact: a development that changes the lives of hundreds of millions of people, such as a measurable labor market shift or a widespread harm to rights or democracy.",
+        "9-10: Exceptional impact: a transformation of how billions of people live and work."
+      ],
+      "intro": "AI is already changing how people work, learn, get medical care and find information. These changes can spread benefits widely or concentrate power and harm, depending on choices being made now.",
+      "evaluationIntro": "We evaluate stories about AI and society based on three criteria:",
+      "evaluationCriteria": [
+        "The number of people whose work, rights, health or access to information the development changes",
+        "Changes in how institutions use AI and in the rules that govern that use",
+        "The quality of the evidence on AI's effects"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "format": "actually-relevant/feed-changeset",
+  "version": 1,
+  "title": "Biosecurity & Pandemic Preparedness starter kit: sources",
+  "createdAt": "2026-12-28",
+  "changes": [
+    {
+      "action": "create",
+      "feed": { "title": "Avian Flu Diary", "rssUrl": "https://afludiary.blogspot.com/feeds/posts/default", "url": "https://afludiary.blogspot.com", "region": "global", "issue": "outbreaks" },
+      "reason": "Long-running daily tracker of emerging infectious disease reports, linking to the official sources."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "ECDC News", "rssUrl": "https://www.ecdc.europa.eu/en/taxonomy/term/1307/feed", "url": "https://www.ecdc.europa.eu", "region": "western_europe", "issue": "outbreaks" },
+      "reason": "European Centre for Disease Prevention and Control: risk assessments and outbreak news."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "PAHO News", "rssUrl": "https://www.paho.org/en/rss.xml", "url": "https://www.paho.org", "region": "latin_america", "issue": "outbreaks" },
+      "reason": "The WHO's regional office for the Americas: outbreaks, alerts and vaccination campaigns."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "WHO Africa", "rssUrl": "https://www.afro.who.int/rss/featured-news.xml", "url": "https://www.afro.who.int", "region": "sub_saharan_africa", "issue": "outbreaks" },
+      "reason": "The WHO's regional office for Africa, where many high-consequence outbreaks start."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "STAT: Infectious Disease", "rssUrl": "https://www.statnews.com/topic/infectious-disease/feed/", "url": "https://www.statnews.com/topic/infectious-disease/", "region": "north_america", "issue": "outbreaks" },
+      "reason": "Specialist health newsroom; some articles are paywalled (STAT+)."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Contagion Live", "rssUrl": "https://www.contagionlive.com/rss", "url": "https://www.contagionlive.com", "region": "north_america", "issue": "outbreaks" },
+      "reason": "Infectious disease news for clinicians; high volume, which the rating filters."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Health Policy Watch", "rssUrl": "https://healthpolicy-watch.news/feed/", "url": "https://healthpolicy-watch.news", "region": "global", "issue": "preparedness" },
+      "reason": "Independent Geneva-based coverage of the WHO, pandemic agreement negotiations and global health security."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Global Biodefense", "rssUrl": "https://globalbiodefense.com/feed/", "url": "https://globalbiodefense.com", "region": "global", "issue": "preparedness" },
+      "reason": "News on biodefense, medical countermeasures and preparedness funding and contracts."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Pandora Report", "rssUrl": "https://pandorareport.org/feed/", "url": "https://pandorareport.org", "region": "global", "issue": "biosecurity-policy" },
+      "reason": "George Mason University's weekly biodefense and biosecurity briefing."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Council on Strategic Risks", "rssUrl": "https://councilonstrategicrisks.org/feed/", "url": "https://councilonstrategicrisks.org", "region": "global", "issue": "biosecurity-policy" },
+      "reason": "Think tank with a program on ending biological threats; policy analysis and commentary."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Arms Control Association", "rssUrl": "https://www.armscontrol.org/rss.xml", "url": "https://www.armscontrol.org", "region": "global", "issue": "bioweapons-arms-control" },
+      "reason": "Arms control news and analysis, including the Biological and Chemical Weapons Conventions; nuclear items are filtered by the rating."
+    }
+  ]
+}

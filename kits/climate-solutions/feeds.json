@@ -1,0 +1,98 @@
+{
+  "format": "actually-relevant/feed-changeset",
+  "version": 1,
+  "title": "Climate Solutions starter kit: sources",
+  "createdAt": "2026-12-28",
+  "changes": [
+    {
+      "action": "create",
+      "feed": { "title": "Carbon Brief", "rssUrl": "https://www.carbonbrief.org/feed/", "url": "https://www.carbonbrief.org", "region": "global", "issue": "policy-finance" },
+      "reason": "Specialist climate science and policy outlet with data-driven analysis of emissions, negotiations and national policies."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Inside Climate News", "rssUrl": "https://insideclimatenews.org/feed/", "url": "https://insideclimatenews.org", "region": "north_america", "issue": "policy-finance" },
+      "reason": "Nonprofit newsroom covering US climate policy, energy and environmental justice in depth."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "UN News: Climate Change", "rssUrl": "https://news.un.org/feed/subscribe/en/news/topic/climate-change/feed/rss.xml", "url": "https://news.un.org/en/news/topic/climate-change", "region": "global", "issue": "policy-finance" },
+      "reason": "Primary source for UN climate negotiations, reports and agency programs."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Dialogue Earth", "rssUrl": "https://dialogue.earth/en/feed/", "url": "https://dialogue.earth/en/", "region": "global", "issue": "policy-finance" },
+      "reason": "Covers climate and energy in China and the Global South, where most future emissions growth is decided."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The Guardian: Climate crisis", "rssUrl": "https://www.theguardian.com/environment/climate-crisis/rss", "url": "https://www.theguardian.com/environment/climate-crisis", "region": "western_europe", "issue": "policy-finance" },
+      "reason": "General newspaper with a large dedicated climate desk; broad coverage of policy, science and impacts."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Anthropocene Magazine", "rssUrl": "https://www.anthropocenemagazine.org/feed/", "url": "https://www.anthropocenemagazine.org", "region": "global", "issue": "decarbonization" },
+      "reason": "Reports new research on sustainability solutions across energy, materials, food and cities."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Canary Media", "rssUrl": "https://www.canarymedia.com/rss.rss", "url": "https://www.canarymedia.com", "region": "north_america", "issue": "clean-power" },
+      "reason": "Nonprofit newsroom on the clean energy transition: power, grids, storage and buildings."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "pv magazine", "rssUrl": "https://www.pv-magazine.com/feed/", "url": "https://www.pv-magazine.com", "region": "global", "issue": "clean-power" },
+      "reason": "Trade publication tracking solar deployment, prices, manufacturing and research worldwide."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Energy-Storage.News", "rssUrl": "https://www.energy-storage.news/feed/", "url": "https://www.energy-storage.news", "region": "global", "issue": "clean-power" },
+      "reason": "Trade publication covering battery and long-duration storage projects, markets and policy."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Utility Dive", "rssUrl": "https://www.utilitydive.com/feeds/news/", "url": "https://www.utilitydive.com", "region": "north_america", "issue": "clean-power" },
+      "reason": "Trade publication on US utilities, grid regulation, transmission and power markets."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Electrek", "rssUrl": "https://electrek.co/feed/", "url": "https://electrek.co", "region": "global", "issue": "transport-industry" },
+      "reason": "High-volume electric vehicle and electrified transport news; the rating filters out product reviews."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Trellis", "rssUrl": "https://trellis.net/feed/", "url": "https://trellis.net", "region": "global", "issue": "transport-industry" },
+      "reason": "Corporate sustainability and supply-chain decarbonization news (formerly GreenBiz)."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "edie", "rssUrl": "https://www.edie.net/feed/", "url": "https://www.edie.net", "region": "western_europe", "issue": "transport-industry" },
+      "reason": "UK and European business decarbonization, buildings, industry and resource efficiency."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "New Security Beat", "rssUrl": "https://www.newsecuritybeat.org/feed/", "url": "https://www.newsecuritybeat.org", "region": "global", "issue": "adaptation-resilience" },
+      "reason": "Wilson Center blog on climate, security, adaptation and development in vulnerable countries."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Grist", "rssUrl": "https://grist.org/feed/", "url": "https://grist.org", "region": "north_america", "issue": "adaptation-resilience" },
+      "reason": "Nonprofit climate newsroom with strong coverage of climate impacts, adaptation and solutions in communities."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The Conversation: Environment", "rssUrl": "https://theconversation.com/global/environment/articles.atom", "url": "https://theconversation.com/global/environment", "region": "global", "issue": "adaptation-resilience" },
+      "reason": "Researchers writing about their own climate and environment findings, with sources."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Yale Environment 360", "rssUrl": "https://e360.yale.edu/feed.xml", "url": "https://e360.yale.edu", "region": "global", "issue": "nature-carbon" },
+      "reason": "Long-form reporting on ecosystems, biodiversity and carbon sinks from the Yale School of the Environment."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Mongabay", "rssUrl": "https://news.mongabay.com/feed/", "url": "https://news.mongabay.com", "region": "global", "issue": "nature-carbon" },
+      "reason": "Nonprofit conservation newsroom covering forests, oceans and biodiversity worldwide, strong in the tropics."
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "format": "actually-relevant/feed-changeset",
+  "version": 1,
+  "title": "AI Policy & Safety starter kit: sources",
+  "createdAt": "2026-12-28",
+  "changes": [
+    {
+      "action": "create",
+      "feed": { "title": "AI Policy Perspectives", "rssUrl": "https://aipolicyperspectives.substack.com/feed", "url": "https://www.aipolicyperspectives.com", "region": "global", "issue": "ai-governance", "contentSource": "rss" },
+      "reason": "Newsletter on AI policy questions with research-backed analysis; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "AI Now Institute", "rssUrl": "https://www.ainowinstitute.org/feed", "url": "https://ainowinstitute.org", "region": "north_america", "issue": "ai-governance" },
+      "reason": "Policy research institute on AI, market power and accountability."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The EU AI Act Newsletter", "rssUrl": "https://artificialintelligenceact.substack.com/feed", "url": "https://artificialintelligenceact.substack.com", "region": "western_europe", "issue": "ai-regulation", "contentSource": "rss" },
+      "reason": "Biweekly digest of the EU AI Act's implementation; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Transformer", "rssUrl": "https://www.transformernews.ai/feed", "url": "https://www.transformernews.ai", "region": "global", "issue": "ai-regulation", "contentSource": "rss" },
+      "reason": "News and analysis on AI policy and frontier AI regulation; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "CSET", "rssUrl": "https://cset.georgetown.edu/feed/", "url": "https://cset.georgetown.edu", "region": "north_america", "issue": "ai-geopolitics" },
+      "reason": "Georgetown's Center for Security and Emerging Technology: chips, export controls and AI in national security."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Epoch AI: Gradient Updates", "rssUrl": "https://epochai.substack.com/feed", "url": "https://epoch.ai", "region": "global", "issue": "ai-geopolitics", "contentSource": "rss" },
+      "reason": "Data on compute, training costs and AI progress trends; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "AI Safety Newsletter (CAIS)", "rssUrl": "https://newsletter.safe.ai/feed", "url": "https://newsletter.safe.ai", "region": "global", "issue": "ai-safety", "contentSource": "rss" },
+      "reason": "The Center for AI Safety's roundup of safety research and policy; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Import AI", "rssUrl": "https://importai.substack.com/feed", "url": "https://importai.substack.com", "region": "global", "issue": "ai-safety", "contentSource": "rss" },
+      "reason": "Weekly analysis of AI research and its implications; Substack, so the text is taken from the feed."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Future of Life Institute", "rssUrl": "https://futureoflife.org/feed/", "url": "https://futureoflife.org", "region": "global", "issue": "ai-safety" },
+      "reason": "Nonprofit working on risks from advanced AI and autonomous weapons; statements, policy work and research."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Google DeepMind Blog", "rssUrl": "https://deepmind.google/blog/rss.xml", "url": "https://deepmind.google/blog/", "region": "global", "issue": "ai-safety" },
+      "reason": "Primary source for one frontier lab's capability and safety announcements; the rating weighs company claims."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "MIT Technology Review: AI", "rssUrl": "https://www.technologyreview.com/topic/artificial-intelligence/feed", "url": "https://www.technologyreview.com/topic/artificial-intelligence/", "region": "global", "issue": "ai-society" },
+      "reason": "In-depth reporting on AI research, industry and its effects on society."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "The Verge: AI", "rssUrl": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "url": "https://www.theverge.com/ai-artificial-intelligence", "region": "north_america", "issue": "ai-society" },
+      "reason": "Fast general coverage of AI products, companies and policy fights."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Ars Technica: AI", "rssUrl": "https://arstechnica.com/ai/feed/", "url": "https://arstechnica.com/ai/", "region": "north_america", "issue": "ai-society" },
+      "reason": "Technically literate AI coverage, including failures, lawsuits and research."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "WIRED: AI", "rssUrl": "https://www.wired.com/feed/tag/ai/latest/rss", "url": "https://www.wired.com/tag/artificial-intelligence/", "region": "north_america", "issue": "ai-society" },
+      "reason": "Investigations and features on AI's effects on work, rights and politics."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "Rest of World", "rssUrl": "https://restofworld.org/feed/latest", "url": "https://restofworld.org", "region": "global", "issue": "ai-society" },
+      "reason": "Technology's effects outside the US and Western Europe, where most of the world lives."
+    },
+    {
+      "action": "create",
+      "feed": { "title": "AI as Normal Technology", "rssUrl": "https://www.normaltech.ai/feed", "url": "https://www.normaltech.ai", "region": "global", "issue": "ai-society", "contentSource": "rss" },
+      "reason": "Princeton researchers' evidence-focused essays on AI's real-world effects; Substack, so the text is taken from the feed."
+    }
+  ]
+}

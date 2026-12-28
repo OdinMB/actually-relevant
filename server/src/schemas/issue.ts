@@ -3,7 +3,8 @@ import { z } from 'zod'
 /** An issue's slug: lowercase letters and digits in words joined by single hyphens. */
 export const ISSUE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
-const makeADifferenceItem = z.object({
+/** One "make a difference" link on an issue's page (also a starter kit's, `schemas/kit.ts`). */
+export const makeADifferenceItem = z.object({
   label: z.string().min(1),
   url: z.string().url(),
 })

@@ -10,6 +10,7 @@
     "build:server": "npm run build --prefix server",
     "test:client": "npm run test --prefix client",
     "test:server": "npm run test --prefix server",
-    "test": "npm run test:client && npm run test:server"
+    "test": "npm run test:client && npm run test:server",
+    "demo": "docker compose -f docker-compose.demo.yml up --build"
   }
 }

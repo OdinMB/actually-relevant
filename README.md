@@ -7,6 +7,10 @@ News that matter to humanity. Curated with care by AI.
 
 Crawls news sources, assesses relevance with structured AI analysis, and publishes curated stories.
 
+## Run Your Own
+
+The engine works on any subject. Try it in five minutes with made-up content and no API keys (`docker compose -f docker-compose.demo.yml up --build`, or open the repository in a GitHub Codespace), then seed a starter kit of topics, rating guidelines and verified sources: [climate solutions](kits/climate-solutions/), [AI policy](kits/ai-policy/), [animal advocacy](kits/animal-advocacy/), [biosecurity](kits/biosecurity/) or [global health](kits/global-health/). The guide for newsrooms and nonprofits, from demo to deployment, costs and the license: [docs/run-your-own.md](docs/run-your-own.md).
+
 ## Tech Stack
 
 - **Frontend:** Vite + React 18 + TypeScript + Tailwind CSS
@@ -191,6 +195,9 @@ actually-relevant/
 │   └── package.json
 ├── shared/          # Shared types and constants
 ├── scripts/         # Build helper shared by client and server (devDependency install)
+├── kits/            # Starter kits: a site's topics, rating guidelines and feeds (kits/README.md)
+├── docs/            # Guide for running your own site (docs/run-your-own.md)
+├── demo/            # The no-keys demo behind docker-compose.demo.yml and the dev container
 ├── .context/        # Subsystem docs (behavior and implementation) and the decision log
 ├── CONTRIBUTING.md  # Contribution guidelines
 ├── LICENSE          # AGPL v3
