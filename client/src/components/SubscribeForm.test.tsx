@@ -498,6 +498,28 @@ describe('SubscribeForm', () => {
       await user.click(screen.getByRole('button', { name: /subscribe/i }))
       await waitFor(() => expect(mockSubscribe).toHaveBeenCalledWith(expect.objectContaining({ edition: 'uplifting' })))
     })
+
+    it.each([
+      ['Actually Uplifting on the main site', '/', 'uplifting' as const],
+      ['the full edition inside Actually Uplifting', '/uplifting', 'full' as const],
+    ])('preselects the edition the page names over where the dial is: %s', async (_, path, edition) => {
+      mockGetToken.mockResolvedValue({ token: 'test-token', editionChoice: true })
+      mockSubscribe.mockResolvedValue({ success: true, message: 'ok' })
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter initialEntries={[path]}>
+          <PositivityProvider>
+            <SubscribeForm idPrefix="test" edition={edition} />
+          </PositivityProvider>
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(screen.getByRole('button', { name: /subscribe/i })).toBeEnabled())
+
+      expect((edition === 'uplifting' ? upliftingOption : fullOption)()).toBeChecked()
+      await user.type(screen.getByPlaceholderText('you@example.com'), 'hello@example.com')
+      await user.click(screen.getByRole('button', { name: /subscribe/i }))
+      await waitFor(() => expect(mockSubscribe).toHaveBeenCalledWith(expect.objectContaining({ edition })))
+    })
   })
 
   describe('when the form stays open a long time', () => {

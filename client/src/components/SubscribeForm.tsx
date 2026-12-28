@@ -25,6 +25,11 @@ interface SubscribeFormProps {
    * followed (e.g. to close a modal). Leave it out on /newsletter, which lists the issues itself.
    */
   onPastIssuesClick?: () => void
+  /**
+   * The edition to preselect when the page is about one (an Actually Uplifting issue), over where
+   * the dial is. Without it the form follows the dial.
+   */
+  edition?: NewsletterEdition
 }
 
 /**
@@ -90,22 +95,30 @@ function availabilityOf(first: FormTokenStatus): Availability {
   return isPrerendering() ? 'checking' : 'unavailable'
 }
 
-export default function SubscribeForm({ onSuccess, autoFocus = false, idPrefix = 'subscribe', hideHeading = false, onPastIssuesClick }: SubscribeFormProps) {
+export default function SubscribeForm({
+  onSuccess,
+  autoFocus = false,
+  idPrefix = 'subscribe',
+  hideHeading = false,
+  onPastIssuesClick,
+  edition: pageEdition,
+}: SubscribeFormProps) {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<SubmitStatus>('idle')
   const [errorMessage, setErrorMessage] = useState('')
   const [website, setWebsite] = useState('') // honeypot — humans never fill this
-  // Offered only when the token's answer says so; preselected to where the reader is (inside the
-  // Actually Uplifting edition, that edition).
+  // Offered only when the token's answer says so; preselected to the edition the page names, else
+  // to where the reader is (inside the Actually Uplifting edition, that edition).
   const [editionChoice, setEditionChoice] = useState(false)
   const inUpliftingEdition = useUpliftingEdition()
-  const [edition, setEdition] = useState<NewsletterEdition>(inUpliftingEdition ? 'uplifting' : 'full')
-  // Moving the dial into or out of the edition moves the preselection with it (the form on /newsletter
-  // stays mounted while the dial moves)
-  const [preselectedFor, setPreselectedFor] = useState(inUpliftingEdition)
-  if (preselectedFor !== inUpliftingEdition) {
-    setPreselectedFor(inUpliftingEdition)
-    setEdition(inUpliftingEdition ? 'uplifting' : 'full')
+  const preselected: NewsletterEdition = pageEdition ?? (inUpliftingEdition ? 'uplifting' : 'full')
+  const [edition, setEdition] = useState<NewsletterEdition>(preselected)
+  // A change of what to preselect moves the choice with it: the dial moving into or out of the
+  // edition while the form on /newsletter stays mounted, or the page naming another edition
+  const [preselectedFor, setPreselectedFor] = useState(preselected)
+  if (preselectedFor !== preselected) {
+    setPreselectedFor(preselected)
+    setEdition(preselected)
   }
   // The anti-bot form token, fetched on mount; its answer also says whether signups are open.
   // If both attempts fail, submit stays disabled (the API is unreachable anyway) and the

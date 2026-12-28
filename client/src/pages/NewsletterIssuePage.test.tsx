@@ -206,8 +206,16 @@ describe('NewsletterIssuePage', () => {
 
     fireEvent.click(signup)
     expect(openSubscribe).toHaveBeenCalledTimes(1)
+    expect(openSubscribe).toHaveBeenCalledWith({ edition: 'full' })
     // "All issues" still leads to the archive
     expect(screen.getByRole('link', { name: '← All issues' })).toHaveAttribute('href', '/newsletter')
+  })
+
+  it('opens the signup dialog on Actually Uplifting from an Actually Uplifting issue, wherever the dial is', async () => {
+    mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, slug: 'actually-uplifting-week-42-2026', edition: 'uplifting' })
+    renderPage('actually-uplifting-week-42-2026')
+    fireEvent.click(await screen.findByRole('button', { name: 'Get the newsletter by email' }))
+    expect(openSubscribe).toHaveBeenCalledWith({ edition: 'uplifting' })
   })
 
   it('offers the podcast after the issue text', async () => {

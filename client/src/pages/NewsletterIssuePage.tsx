@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import Markdown, { type Components } from 'react-markdown'
-import type { PublicNewsletterIssue } from '@shared/types'
+import type { NewsletterEdition, PublicNewsletterIssue } from '@shared/types'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { formatEpisodeDate } from '../lib/podcast'
@@ -212,11 +212,14 @@ function BackToArchive() {
   )
 }
 
-/** Opens the site's signup dialog in place, so a reader subscribes without leaving the issue. */
-function GetByEmail() {
+/**
+ * Opens the site's signup dialog in place, so a reader subscribes without leaving the issue, with
+ * the issue's edition preselected (an Actually Uplifting issue offers that edition, wherever the dial is).
+ */
+function GetByEmail({ edition }: { edition: NewsletterEdition }) {
   const { openSubscribe } = useSubscribe()
   return (
-    <button type="button" onClick={() => openSubscribe()} className={LINK_CLASS}>
+    <button type="button" onClick={() => openSubscribe({ edition })} className={LINK_CLASS}>
       Get the newsletter by email
     </button>
   )
@@ -319,7 +322,7 @@ export default function NewsletterIssuePage() {
             <PassItOn url={issueUrl(issue.slug)} />
             <div className="mt-4 flex flex-wrap justify-between gap-4">
               <BackToArchive />
-              <GetByEmail />
+              <GetByEmail edition={issue.edition} />
             </div>
             <PodcastCrossLink className="mt-4" />
           </footer>
