@@ -1,5 +1,6 @@
 import { loadCharterLimits } from './lib/charterLimits.js'
 import type { NoticeKind } from './lib/noticeKinds.js'
+import { resolveOpenAiEndpoints } from './lib/openaiEndpoints.js'
 import { siteDomain, siteProfile } from './lib/siteProfile.js'
 
 /** An overview's title and charter limits, shared with the admin's forms (shared/overviewCharterLimits.json). */
@@ -82,6 +83,17 @@ export function parseOneOf<T extends string>(value: string | undefined, fallback
   }
   return match
 }
+
+/**
+ * Where the chat models and embeddings are sent (`.context/llm-analysis.md`, "Using another
+ * provider"); throws at startup on a malformed or unsafe address (lib/openaiEndpoints.ts).
+ */
+const openAiEndpoints = resolveOpenAiEndpoints({
+  OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
+  OPENAI_API_BASE: process.env.OPENAI_API_BASE,
+  OPENAI_EMBEDDINGS_BASE_URL: process.env.OPENAI_EMBEDDINGS_BASE_URL,
+  OPENAI_EMBEDDINGS_API_KEY: process.env.OPENAI_EMBEDDINGS_API_KEY,
+})
 
 export interface EditionSegments {
   /** Plunk segment of the full edition's subscribers ('' while the editions are not open). */
@@ -287,6 +299,13 @@ export const config = {
         reasoningEffort: parseEffort(process.env.OPENAI_EFFORT_LARGE, 'medium', 'OPENAI_EFFORT_LARGE'),
       },
     },
+    /**
+     * An OpenAI-compatible server the chat models go to instead of OpenAI (OPENAI_BASE_URL, else
+     * OPENAI_API_BASE: OpenRouter, Azure OpenAI's v1 endpoint, Ollama, vLLM, LM Studio, LiteLLM);
+     * undefined, as production is assumed to run (open question q5, `.context/ai-transparency.md`), is
+     * OpenAI's own API. `.context/llm-analysis.md`, "Using another provider".
+     */
+    baseUrl: openAiEndpoints.chatBaseUrl,
     delayMs: parseWholeNumber(process.env.LLM_DELAY_MS, 500, 'LLM_DELAY_MS', 0),
     /**
      * USD per 1M tokens at standard pricing, from the eval's verified table (scripts/eval/models.ts).
@@ -309,6 +328,8 @@ export const config = {
      * `timeoutMs` for its answer, the 15 minutes OpenAI's flex guide uses.
      */
     flex: {
+      /** Flex is OpenAI's own service tier: asked for only while the chat models go to api.openai.com, by default or by name. */
+      offered: openAiEndpoints.chatAtOpenAi,
       priceFactor: 0.5,
       attempts: 3,
       retryDelaysMs: [5_000, 30_000],
@@ -699,8 +720,19 @@ export const config = {
   },
   embedding: {
     model: process.env.EMBEDDING_MODEL || 'text-embedding-3-small',
-    // Changing dimensions requires a DB migration to alter the vector(1536) column and rebuild the index
+    // Changing dimensions requires a DB migration to alter the vector(1536) column and rebuild the index.
+    // Every request asks for this many and services/embedding.ts refuses a vector of any other length,
+    // so EMBEDDING_MODEL must be one that returns 1536 (or shortens to it on request).
     dimensions: 1536,
+    /** Where embeddings are sent (OPENAI_EMBEDDINGS_BASE_URL), by default where the chat models go; undefined is OpenAI. */
+    baseUrl: openAiEndpoints.embeddingBaseUrl,
+    /**
+     * A key of their own for that server ('' = OPENAI_API_KEY, which the SDK reads itself); startup is
+     * refused without one when embeddings go to another host than the chat models.
+     */
+    get apiKey(): string {
+      return process.env.OPENAI_EMBEDDINGS_API_KEY || ''
+    },
     batchSize: parseWholeNumber(process.env.EMBEDDING_BATCH_SIZE, 100, 'EMBEDDING_BATCH_SIZE'),
     concurrency: parseWholeNumber(process.env.EMBEDDING_CONCURRENCY, 5, 'EMBEDDING_CONCURRENCY'),
     delayMs: parseWholeNumber(process.env.EMBEDDING_DELAY_MS, 100, 'EMBEDDING_DELAY_MS', 0),

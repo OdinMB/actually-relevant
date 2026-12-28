@@ -19,11 +19,13 @@ function paramsOf(llm: ChatOpenAI): Record<string, unknown> {
 }
 
 const TIER_ENV_VARS = ['OPENAI_MODEL_SMALL', 'OPENAI_MODEL_MEDIUM', 'OPENAI_MODEL_LARGE', 'OPENAI_EFFORT_SMALL', 'OPENAI_EFFORT_MEDIUM', 'OPENAI_EFFORT_LARGE']
+// LangChain reads both (OPENAI_API_BASE first) and the SDK the second when the code passes no base URL.
+const BASE_URL_ENV_VARS = ['OPENAI_BASE_URL', 'OPENAI_API_BASE']
 
 describe('llm client construction', () => {
   beforeEach(() => {
-    // Neutralise any tier overrides from the developer's shell.
-    for (const name of TIER_ENV_VARS) vi.stubEnv(name, '')
+    // Neutralise any tier overrides and base URLs from the developer's shell.
+    for (const name of [...TIER_ENV_VARS, ...BASE_URL_ENV_VARS]) vi.stubEnv(name, '')
     vi.stubEnv('OPENAI_API_KEY', '')
   })
   afterEach(() => {
@@ -103,7 +105,7 @@ describe('llm client construction', () => {
         { status: 200, headers: { 'content-type': 'application/json' } },
       )
 
-    async function sent(model: string, split: boolean): Promise<Record<string, unknown>> {
+    async function request(model: string, split: boolean): Promise<{ url: string; body: Record<string, unknown> }> {
       vi.stubEnv('OPENAI_API_KEY', 'test-key-not-real')
       const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(answer())
       vi.stubGlobal('fetch', fetchMock)
@@ -115,11 +117,30 @@ describe('llm client construction', () => {
         await createChatModel({ name: model, reasoningEffort: 'low' })
           .withStructuredOutput(z.object({ ok: z.boolean() }))
           .invoke([promptMessage(prompt, model)])
-        return JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>
+        const [input, init] = fetchMock.mock.calls[0] ?? []
+        const url = typeof input === 'string' ? input : input instanceof URL ? input.href : (input?.url ?? '')
+        return { url, body: JSON.parse(String(init?.body)) as Record<string, unknown> }
       } finally {
         vi.unstubAllGlobals()
       }
     }
+
+    const sent = async (model: string, split: boolean) => (await request(model, split)).body
+
+    it("goes to OpenAI's own API when no base URL is set", async () => {
+      expect((await request('gpt-6-luna', false)).url).toBe('https://api.openai.com/v1/chat/completions')
+    })
+
+    it('goes to OPENAI_BASE_URL when it is set, ahead of OPENAI_API_BASE, with the same body', async () => {
+      const openAi = await request('gpt-6-luna', true)
+      // LangChain on its own reads OPENAI_API_BASE first, so only the address createChatModel passes
+      // (config.llm.baseUrl) sends this request to OPENAI_BASE_URL.
+      vi.stubEnv('OPENAI_API_BASE', 'https://elsewhere.example.org/v1')
+      vi.stubEnv('OPENAI_BASE_URL', 'http://localhost:11434/v1')
+      const other = await request('gpt-6-luna', true)
+      expect(other.url).toBe('http://localhost:11434/v1/chat/completions')
+      expect(other.body).toEqual(openAi.body)
+    })
 
     it('carries explicit mode and the breakpoint after the stable part for a split prompt on gpt-6', async () => {
       const body = await sent('gpt-6-luna', true)

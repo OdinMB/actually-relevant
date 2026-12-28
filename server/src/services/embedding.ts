@@ -11,8 +11,29 @@ const log = createLogger('embedding')
 // The SDK retries 408/409/429/5xx and connection errors with backoff, honoring Retry-After; the
 // same 3 retries as the chat models (createChatModel). Never wrap these calls in withRetry() as
 // well: the layers multiply (`.context/llm-analysis.md`, "Retries"). Inside a job run its tokens
-// count toward the run's cost (services/openaiFetch.ts); embeddings never go at flex.
-const openai = new OpenAI({ maxRetries: 3, fetch: openAiFetch })
+// count toward the run's cost (services/openaiFetch.ts); embeddings never go at flex. Unless an
+// OpenAI-compatible server is configured (`config.embedding.baseUrl`, a key of its own), the client
+// is built with exactly these two options and talks to OpenAI.
+const openai = new OpenAI({
+  maxRetries: 3,
+  fetch: openAiFetch,
+  ...(config.embedding.baseUrl ? { baseURL: config.embedding.baseUrl } : {}),
+  ...(config.embedding.apiKey ? { apiKey: config.embedding.apiKey } : {}),
+})
+
+/**
+ * The vector, refused unless it has the length the `story_embeddings` column holds: an embedding
+ * model of another size would otherwise fail at the database, or not at all for a search query.
+ */
+function checkedLength(embedding: number[]): number[] {
+  const { dimensions, model } = config.embedding
+  if (embedding.length !== dimensions) {
+    throw new Error(
+      `${model} returned ${embedding.length} dimensions, but story_embeddings holds ${dimensions}: set EMBEDDING_MODEL to a model that returns ${dimensions} (.context/llm-analysis.md, "Using another provider")`,
+    )
+  }
+  return embedding
+}
 
 export type StoryForEmbedding = StoryEmbeddingRow
 
@@ -58,7 +79,7 @@ export async function generateEmbedding(text: string): Promise<number[]> {
   })
   const [first] = response.data
   if (!first) throw new Error('OpenAI returned no embedding')
-  return first.embedding
+  return checkedLength(first.embedding)
 }
 
 /**
@@ -77,7 +98,7 @@ export async function generateEmbeddingsBatch(texts: string[]): Promise<number[]
     dimensions: config.embedding.dimensions,
   })
   // OpenAI returns embeddings in order of input, but sort by index to be safe
-  return response.data.sort((a, b) => a.index - b.index).map(d => d.embedding)
+  return response.data.sort((a, b) => a.index - b.index).map(d => checkedLength(d.embedding))
 }
 
 /**

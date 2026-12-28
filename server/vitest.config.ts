@@ -66,7 +66,16 @@ export default defineConfig({
           // Nothing calls OpenAI in unit tests, but the openai SDK's constructor throws without a key
           // (services/embedding.ts builds one at import), so test files load without a `.env`.
           // Usage counting stays off whatever a local `.env` says, so no test sends Simple Analytics an event.
-          env: { OPENAI_API_KEY: 'sk-test-dummy', SIMPLE_ANALYTICS_EVENTS_ENABLED: 'false' },
+          // A shell's base URLs would move the clients and turn flex off (lib/openaiEndpoints.ts), so
+          // they start blank; a test that needs one stubs it.
+          env: {
+            OPENAI_API_KEY: 'sk-test-dummy',
+            SIMPLE_ANALYTICS_EVENTS_ENABLED: 'false',
+            OPENAI_BASE_URL: '',
+            OPENAI_API_BASE: '',
+            OPENAI_EMBEDDINGS_BASE_URL: '',
+            OPENAI_EMBEDDINGS_API_KEY: '',
+          },
         },
       },
       {

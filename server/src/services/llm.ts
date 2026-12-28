@@ -41,8 +41,10 @@ export function createChatModel(spec: ChatModelSpec): ChatOpenAI {
     maxRetries: 3,
     // Flex answers can be slow: every call waits as long as a flex call may need
     timeout: config.llm.flex.timeoutMs,
-    // Flex processing and usage recording inside a job run (services/openaiFetch.ts)
-    configuration: { fetch: openAiFetch },
+    // Flex processing and usage recording inside a job run (services/openaiFetch.ts); an
+    // OpenAI-compatible server instead of OpenAI only when OPENAI_BASE_URL (or OPENAI_API_BASE) is
+    // set. Passed explicitly, so LangChain's own reading of those variables never decides.
+    configuration: { fetch: openAiFetch, ...(config.llm.baseUrl ? { baseURL: config.llm.baseUrl } : {}) },
   })
 }
 

@@ -71,6 +71,21 @@ describe('openAiFetch', () => {
     expect(sentBodies()[0]).not.toHaveProperty('service_tier')
   })
 
+  it('never asks for flex from another provider (OPENAI_BASE_URL set), and counts a model it has no price for as unpriced', async () => {
+    const offered = config.llm.flex.offered
+    config.llm.flex.offered = false
+    try {
+      mockFetch.mockResolvedValue(answer('default'))
+      const localInit = { method: 'POST', body: JSON.stringify({ model: 'llama3.3:70b', messages: [] }) }
+      const { usage } = await inRun(true, () => openAiFetch('http://localhost:11434/v1/chat/completions', localInit))
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(sentBodies()[0]).not.toHaveProperty('service_tier')
+      expect(usage).toMatchObject({ calls: 1, flexCalls: 0, unpricedCalls: 1, costUsd: 0 })
+    } finally {
+      config.llm.flex.offered = offered
+    }
+  })
+
   it('never asks for flex on an embedding, and counts its tokens', async () => {
     mockFetch.mockResolvedValue(new Response(JSON.stringify({ usage: { prompt_tokens: 500, total_tokens: 500 } }), { status: 200 }))
     const { usage } = await inRun(true, () =>
