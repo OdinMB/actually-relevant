@@ -1,6 +1,7 @@
 import type { OverviewRoleKind, PublicOverviewEntry, PublicOverviewHead } from '@shared/types'
 import { API_BASE } from '../../lib/api'
 import { SEO } from '../../lib/seo'
+import { SITE_LOCALE } from '../../siteProfile'
 import { AI_DISCLOSURE_COPY } from '../ai/aiDisclosureCopy'
 
 /*
@@ -41,8 +42,8 @@ export const moreStories = (n: number): string => `${n} more ${n === 1 ? 'story'
 /** "2 newer stories", "1 newer story". */
 export const newerStories = (n: number): string => `${n} newer ${n === 1 ? 'story' : 'stories'}`
 
-const MONTH_YEAR = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const MONTH_YEAR = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const DAY = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 
 /** "November 2026" (UTC, as the server's link preview writes it). */
 export const monthYear = (iso: string): string => MONTH_YEAR.format(new Date(iso))
@@ -73,8 +74,8 @@ export const storyCount = (n: number): string => `${n} ${n === 1 ? 'story' : 'st
  */
 export const OVERVIEW_TITLE_BADGE: boolean = true
 
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const SHORT_MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+const SHORT_DAY = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const SHORT_MONTH = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', timeZone: 'UTC' })
 
 /** "Nov 14" (UTC). */
 export const shortDay = (iso: string): string => SHORT_DAY.format(new Date(iso))

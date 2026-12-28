@@ -12,6 +12,7 @@
  * Cache: off for all four. Their rules are under the 1,024-token minimum with their schemas, and
  * the merge call runs once or a few times a run.
  */
+import { withOutputLanguage } from './outputLanguage.js'
 import { promptVersionOf } from './promptVersion.js'
 import { FACTS_INTRO, factsBlock, type PoolSourceBrief } from './research.js'
 import { escapeXml } from './shared.js'
@@ -47,13 +48,14 @@ Name, for each story in <STORIES>, the terms a general reader might need explain
 - Answer with every story id given.
 </RULES>`
 
+/** The terms named here become the glossary's headwords, so they are in the readers' language. */
 export function buildNamingPrompt(stories: NamingStory[]): string {
-  return `${NAMING_RULES}
+  return withOutputLanguage(`${NAMING_RULES}
 
 <STORIES>
 ${UNTRUSTED}
 ${stories.map(s => `<STORY id="${escapeXml(s.id)}">\n${escapeXml(s.text)}\n</STORY>`).join('\n')}
-</STORIES>`
+</STORIES>`)
 }
 
 // ---------------------------------------------------------------------------
@@ -82,8 +84,9 @@ For each term in <NEW_TERMS>, name the glossary headword it belongs under, and s
 - Every term in <NEW_TERMS> is answered once.
 </RULES>`
 
+/** The headwords it gives are shown to readers. */
 export function buildMergePrompt(input: MergeInput): string {
-  return `${MERGE_RULES}
+  return withOutputLanguage(`${MERGE_RULES}
 
 <HEADWORDS>
 ${input.headwords.length > 0 ? input.headwords.map(h => tag('HEADWORD', h)).join('\n') : 'None yet.'}
@@ -92,7 +95,7 @@ ${input.headwords.length > 0 ? input.headwords.map(h => tag('HEADWORD', h)).join
 <NEW_TERMS>
 Each with how many of our stories named it.
 ${input.newTerms.map(t => `<TERM stories="${t.stories}">${escapeXml(t.term)}</TERM>`).join('\n')}
-</NEW_TERMS>`
+</NEW_TERMS>`)
 }
 
 // ---------------------------------------------------------------------------
@@ -123,7 +126,7 @@ Write one glossary entry for the term in <REQUEST>, from the facts in <FACTS> on
 </RULES>`
 
 export function buildEntryPrompt(input: EntryInput): string {
-  return `${ENTRY_RULES}
+  return withOutputLanguage(`${ENTRY_RULES}
 
 <FACTS>
 ${FACTS_INTRO}
@@ -132,7 +135,7 @@ ${factsBlock(input.sources, [])}
 
 <REQUEST>
 Term: ${escapeXml(input.headword)}
-</REQUEST>`
+</REQUEST>`)
 }
 
 // ---------------------------------------------------------------------------

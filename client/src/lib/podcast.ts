@@ -1,6 +1,6 @@
 /** How a published podcast episode and its show are addressed and its facts are written on the public site. */
 import type { PodcastEdition } from '@shared/types'
-import { SITE_PROFILE } from '../siteProfile'
+import { SITE_LOCALE, SITE_PROFILE } from '../siteProfile'
 
 /** The episode's transcript page. The id is the feed GUID and never changes once published. */
 export function podcastTranscriptPath(id: string): string {
@@ -32,5 +32,5 @@ export function formatEpisodeDuration(sec: number | null): string | null {
 
 /** "October 12, 2026", in UTC so it matches the feed's date. */
 export function formatEpisodeDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  return new Date(iso).toLocaleDateString(SITE_LOCALE, { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 }

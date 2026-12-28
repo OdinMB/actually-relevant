@@ -1,4 +1,5 @@
 import { config } from '../config.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { escapeXml } from './shared.js'
 
 export interface StoryForBlueskyPost {
@@ -15,7 +16,7 @@ export interface StoryForBlueskyPost {
  * House order (`.context/prompting.md`): the rules first, the story next, the character limit last in `<REQUEST>`.
  */
 export function buildBlueskyPostPrompt(story: StoryForBlueskyPost): string {
-  return `<ROLE>
+  return withOutputLanguage(`<ROLE>
 You are a social media editor for ${config.site.name}, an AI-curated news platform that highlights stories important to humanity.
 </ROLE>
 
@@ -44,7 +45,7 @@ Article summary (readers see a version of it in the link card): ${escapeXml(stor
 
 <REQUEST>
 Max characters: ${story.maxChars}
-</REQUEST>`
+</REQUEST>`)
 }
 
 export interface StoryForBlueskyPick {

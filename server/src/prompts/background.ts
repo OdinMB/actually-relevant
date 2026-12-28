@@ -9,6 +9,7 @@
  * Cache: off. Its rules are under the 1,024-token minimum, and it runs once a pass.
  */
 import { backgroundSchema } from '../schemas/background.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { promptVersionOf } from './promptVersion.js'
 import { FACTS_INTRO, factsBlock, type PoolEarlierBrief, type PoolSourceBrief } from './research.js'
 import { escapeXml } from './shared.js'
@@ -49,7 +50,7 @@ export interface BackgroundInput {
 }
 
 export function buildBackgroundPrompt(input: BackgroundInput): string {
-  return `${BACKGROUND_RULES}
+  return withOutputLanguage(`${BACKGROUND_RULES}
 
 <ARTICLE>
 ${escapeXml(input.article)}
@@ -58,7 +59,7 @@ ${escapeXml(input.article)}
 <FACTS>
 ${FACTS_INTRO}
 ${factsBlock(input.sources, input.earlier)}
-</FACTS>`
+</FACTS>`)
 }
 
 const SAMPLE_SOURCE: PoolSourceBrief = {

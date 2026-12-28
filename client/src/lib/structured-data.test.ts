@@ -5,8 +5,16 @@ import { fillSiteHtml } from './siteHtml'
 
 /** index.html as the build fills it from the site profile. */
 const indexHtml = fillSiteHtml(rawIndexHtml, SITE_PROFILE)
-import { buildArticleSchema, buildPodcastEpisodeSchema, toJsonLd } from './structured-data'
+import { buildArticleSchema, buildPodcastEpisodeSchema, inLanguage, toJsonLd } from './structured-data'
 import { makeStory } from '../test/stories'
+
+describe('inLanguage', () => {
+  it("names a language other than this site's English, and adds nothing for it, as the schemas had before the profile had a language", () => {
+    expect(inLanguage('en')).toEqual({})
+    expect(inLanguage('es-CL')).toEqual({ inLanguage: 'es-CL' })
+    expect(buildArticleSchema(makeStory())).not.toHaveProperty('inLanguage')
+  })
+})
 
 describe('buildArticleSchema', () => {
   it('points machines to the page that explains the AI process, and keeps the Organization author', () => {

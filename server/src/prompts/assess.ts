@@ -1,5 +1,6 @@
 import { config } from '../config.js'
 import { promptParts, promptText, type PromptParts } from '../lib/promptCache.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { Guidelines, buildGuidelinesXml } from './shared.js'
 
 /**
@@ -186,7 +187,7 @@ export function buildAssessPromptParts(
   const truncatedContent = content.substring(0, config.assess.contentMaxLength)
   const toneBlock = emotionTag === 'uplifting' ? UPLIFTING_TONE_BLOCK : ''
   return promptParts(
-    ASSESS_RULES,
+    withOutputLanguage(ASSESS_RULES),
     `${buildGuidelinesXml(guidelines)}
 
 <ARTICLE>

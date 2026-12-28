@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SITE_PROFILE, exampleTopic, mastodonHandle } from './siteProfile'
+import { SITE_PROFILE, exampleTopic, localeFor, mastodonHandle } from './siteProfile'
 
 /** A file under client/public, which the build copies as it is: a fork edits these by hand (.context/site-profile.md). */
 function publicFile(name: string): string {
@@ -12,6 +12,15 @@ describe('mastodonHandle', () => {
   it("turns a profile's address into the handle fediverse:creator takes", () => {
     expect(mastodonHandle('https://mastodon.social/@actuallyrelevant')).toBe('@actuallyrelevant@mastodon.social')
     expect(mastodonHandle('https://social.example/@civic/')).toBe('@civic@social.example')
+  })
+})
+
+describe('localeFor', () => {
+  it('formats in en-US for "en", as the site did before it had a language, and in the tag itself otherwise', () => {
+    expect(localeFor(undefined)).toBe('en-US')
+    expect(localeFor('en')).toBe('en-US')
+    expect(localeFor('en-GB')).toBe('en-GB')
+    expect(localeFor('es-CL')).toBe('es-CL')
   })
 })
 

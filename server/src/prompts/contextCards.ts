@@ -9,6 +9,7 @@
  * story's text is marked as ours. No example is a fact from the eval's keys.
  */
 import { promptParts, promptText, type PromptParts } from '../lib/promptCache.js'
+import { withOutputLanguage } from './outputLanguage.js'
 import { escapeXml } from './shared.js'
 import { FACT_RECORD, RECORD_GOVERNS, tag, UNTRUSTED } from './research.js'
 import { storyBlock, type StoryText } from './storyContext.js'
@@ -120,11 +121,11 @@ export interface DraftInput {
  */
 export function buildDraftPromptParts(type: CardPromptType, input: DraftInput): PromptParts {
   return promptParts(
-    `${DRAFT_ROLE}
+    withOutputLanguage(`${DRAFT_ROLE}
 
 ${cardBlock(type, type.draft)}
 
-${DRAFT_RULES}`,
+${DRAFT_RULES}`),
     `${storyBlock(input.story)}
 
 ${factsBlock("Facts checked against their sources, marked current or expired on the story's date.", input.facts)}

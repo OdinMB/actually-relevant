@@ -4,14 +4,14 @@ import { mastodonHandle, type SiteProfile } from '../siteProfile'
 const FEDIVERSE_LINES = /\n[ \t]*<!-- Mastodon author byline[^\n]*-->\n[ \t]*<meta name="fediverse:creator" content="__FEDIVERSE_CREATOR__" \/>/
 
 /**
- * index.html with the site profile's name, title and address in place of its placeholders
- * (`__SITE_NAME__`, `__DEFAULT_TITLE__`, `__SITE_URL__`, `__FEDIVERSE_CREATOR__`): the pre-JS head
- * tags every page starts from. vite.config.ts runs it on every build and in dev.
+ * index.html with the site profile's language, name, title and address in place of its placeholders
+ * (`__SITE_LANGUAGE__`, `__SITE_NAME__`, `__DEFAULT_TITLE__`, `__SITE_URL__`, `__FEDIVERSE_CREATOR__`):
+ * the pre-JS head tags every page starts from. vite.config.ts runs it on every build and in dev.
  */
 export function fillSiteHtml(html: string, profile: SiteProfile): string {
   const mastodon = profile.social.mastodon
   const withByline = mastodon ? fill(html, '__FEDIVERSE_CREATOR__', mastodonHandle(mastodon)) : html.replace(FEDIVERSE_LINES, '')
-  const titled = fill(withByline, '__DEFAULT_TITLE__', `${profile.name} - ${profile.titleTagline}`)
+  const titled = fill(fill(withByline, '__DEFAULT_TITLE__', `${profile.name} - ${profile.titleTagline}`), '__SITE_LANGUAGE__', profile.language ?? 'en')
   return fill(fill(titled, '__SITE_NAME__', profile.name), '__SITE_URL__', profile.siteUrl)
 }
 

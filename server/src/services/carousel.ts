@@ -6,6 +6,7 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { aiGeneratedXmpDescription, aiGeneratedXmpPacket, embedXmpInPng } from '../lib/xmp.js'
 import { CAROUSEL_COPY } from '../lib/aiLabelCopy.js'
+import { SITE_LOCALE } from '../lib/siteLanguage.js'
 import { config } from '../config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -119,7 +120,7 @@ export function createStoryImage(story: CarouselStory): Buffer {
     try {
       const d = new Date(story.date)
       if (d.getTime() > 0) {
-        const formatted = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        const formatted = d.toLocaleDateString(SITE_LOCALE, { month: 'short', day: 'numeric' })
         publisherText += `, ${formatted}`
       }
     } catch {

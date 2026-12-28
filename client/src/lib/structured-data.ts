@@ -3,8 +3,17 @@ import type { PublicIssue } from './api'
 import { markdownToPlainText } from './plainText'
 import { podcastTranscriptPath, PODCAST_SHOWS } from './podcast'
 import { SEO } from './seo'
+import { SITE_LANGUAGE } from '../siteProfile'
 
 const LOGO_URL = `${SEO.siteUrl}/images/logo.png`
+
+/**
+ * The schemas' `inLanguage`: the profile's language, left out for "en", so this site's JSON-LD is what
+ * it was before the profile had a language (`.context/site-profile.md`, "Language").
+ */
+export const inLanguage = (language: string): { inLanguage?: string } => (language === 'en' ? {} : { inLanguage: language })
+
+const SITE_IN_LANGUAGE = inLanguage(SITE_LANGUAGE)
 
 // `<`, `>`, `&` and the two JS line terminators U+2028 / U+2029 (built from
 // char codes so the source file stays plain ASCII).
@@ -43,6 +52,7 @@ export function buildArticleSchema(story: PublicStory, updates?: readonly Pick<P
   return {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
+    ...SITE_IN_LANGUAGE,
     headline: displayTitle.slice(0, 110),
     description: (markdownToPlainText(story.summary ?? '') || displayTitle).slice(0, 200),
     datePublished: story.datePublished || story.dateCrawled,
@@ -65,6 +75,7 @@ export function buildWebSiteSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    ...SITE_IN_LANGUAGE,
     name: SEO.siteName,
     url: SEO.siteUrl,
     description: SEO.defaultDescription,
@@ -91,6 +102,7 @@ export function buildCollectionPageSchema(issue: PublicIssue) {
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
+    ...SITE_IN_LANGUAGE,
     name: `${issue.name} - ${SEO.siteName}`,
     description: (issue.intro || issue.description).slice(0, 200),
     url: `${SEO.siteUrl}/issues/${issue.slug}`,
@@ -110,6 +122,7 @@ export function buildPodcastEpisodeSchema(
   return {
     '@context': 'https://schema.org',
     '@type': 'PodcastEpisode',
+    ...SITE_IN_LANGUAGE,
     name: episode.title,
     description: episode.summary.slice(0, 200),
     datePublished: episode.publishedAt,
@@ -140,6 +153,7 @@ export function buildOverviewSchema(
   return {
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
+    ...SITE_IN_LANGUAGE,
     name: overview.title,
     description: description.slice(0, 200),
     url,

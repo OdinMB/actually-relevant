@@ -1,4 +1,5 @@
 import type { OverviewActivity } from '@shared/types'
+import { SITE_LOCALE } from '../../siteProfile'
 
 /*
  * The activity strip's geometry (`ActivityStrip`): one dot per story on a window of days ending now,
@@ -14,7 +15,7 @@ export const STRIP_DAYS = 183
 export const HOME_STRIP_DAYS = 92
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+const MONTH = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', timeZone: 'UTC' })
 
 export interface StripDot {
   /** Where it sits, 0 at the window's start to 100 now. */

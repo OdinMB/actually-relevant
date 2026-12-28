@@ -6,6 +6,7 @@
 import type { Response } from 'express'
 import { Feed } from 'feed'
 import { config } from '../config.js'
+import { SITE_LANGUAGE } from './siteLanguage.js'
 
 /** A channel on the site, its self link at `feedPath` (absolute path on the API, e.g. `/api/feed`). */
 export function buildFeed(options: { title: string; description: string; feedPath: string; link?: string }): Feed {
@@ -15,7 +16,7 @@ export function buildFeed(options: { title: string; description: string; feedPat
     description: options.description,
     id: options.link ?? siteUrl,
     link: options.link ?? siteUrl,
-    language: 'en',
+    language: SITE_LANGUAGE,
     copyright: `© ${new Date().getFullYear()} ${config.site.name}`,
     feedLinks: {
       rss: `${siteUrl}${options.feedPath}`,

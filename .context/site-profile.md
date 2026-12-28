@@ -8,6 +8,7 @@ Who the site is, in one checked-in file: `shared/site-profile.json`. Name, claim
 |-----|---------------|
 | `name`, `titleTagline`, `claim`, `claimSupport` | Page titles and meta, `index.html`'s head, the footer, newsletter and confirmation emails, RSS and OpenAPI titles, link previews, the carousel PDF, push notices, every prompt that names the site (`research.ts`, `podcast*.ts`, `bluesky.ts`, `mastodon.ts`, `uplifting-select.ts`) and research's "our outlet"; with `siteUrl`, the Simple Analytics server events' user agent (`serverUserAgent()`: the name in one word, any bot, spider, crawler or agent word dropped, since Simple Analytics leaves such events out) |
 | `upliftingEditionName` | The second edition everywhere (newsletter edition copy and slug prefix, podcast show, notices, OpenAPI) |
+| `language` (optional, default `"en"`) | The language readers get: what the reader-facing prompts write in, `<html lang>`, the feeds' and the newsletter's declared language, JSON-LD `inLanguage`, reader-facing dates ("Language" below) |
 | `siteUrl`, `apiUrl` | Defaults of `SITE_URL`/`CLIENT_URL` and `API_URL` (the env vars still win on the server); `config.siteDomain` is `siteUrl`'s host, never the env var's |
 | `operator` | Imprint and privacy contact (`ImprintPage`, `ObfuscatedAddress`, `ObfuscatedEmail`); `founderProfile: false` hides `ProfileCard` (this site's founder card with photo and links) |
 | `crawler.productToken`, `crawler.infoUrl` | The crawler's user agent and the robots.txt token it is matched by (`.context/content-extraction.md`, "Crawler identity"); the methodology page's line naming the crawler |
@@ -16,7 +17,7 @@ Who the site is, in one checked-in file: `shared/site-profile.json`. Name, claim
 | `podcast` (server only) | Show titles (also the show the podcast prompts name), author, owner email, audio host, artwork, categories, feed GUIDs and listen links of both shows (`config.podcast`). **Never change a `feedGuid` once a feed is published**; a fork makes its own (UUIDv5, as the file's `$comment` says) |
 | `topics` | Slug, name and color (`amber`, `teal`, `red` or `indigo`) of each top-level topic, in display order: menu, homepage and `/issues` order, color strips (site and newsletter), category colors and patterns, prompts' issue order, the widget generator, the example topics of the OpenAPI document and the free API page (`exampleTopic()`: the first, second and third, counting round a shorter list) |
 
-The server validates the file at startup (`server/src/lib/siteProfile.ts`, zod, strict objects: a misspelled key, a trailing slash on `siteUrl`, `apiUrl` or `crawler.infoUrl`, an unknown color, a duplicate slug or no topics stops the server). The client imports it at build time (`client/src/siteProfile.ts`), so a change needs a new build. Server code reads it as `config.site`; client code through `config.ts` (`BRAND`, `SITE_NAME`, `SITE_URL`, the links) and `lib/seo.tsx`.
+The server validates the file at startup (`server/src/lib/siteProfile.ts`, zod, strict objects: a misspelled key, a trailing slash on `siteUrl`, `apiUrl` or `crawler.infoUrl`, a `language` that is not a BCP 47 tag in its canonical form ("es", "es-CL", "pt-BR"; never "ES" or "es_CL") or whose primary subtag is not a 2- or 3-letter language `Intl.DisplayNames` knows (so no "spanish", "deutsch", "root" or "und"), an unknown color, a duplicate slug or no topics stops the server). The client imports it at build time (`client/src/siteProfile.ts`), so a change needs a new build. Server code reads it as `config.site`; client code through `config.ts` (`BRAND`, `SITE_NAME`, `SITE_URL`, the links) and `lib/seo.tsx`.
 
 `index.html` carries placeholders that `fillSiteHtml()` (`client/src/lib/siteHtml.ts`) fills at build time, HTML-escaped (`.context/seo.md`).
 
@@ -30,7 +31,9 @@ With the default profile nothing a reader, subscriber, listener, crawler or mode
 
 - `server/src/prompts/siteProfile.test.ts`: snapshots of every prompt that reads the name, recorded on the code before the profile existed. A changed snapshot means a prompt changed; never update it to make a profile change pass.
 - The existing snapshots and exact-string tests: the newsletter HTML, `promptInputs`, the public API contract (`api:snapshot`), the AI label tests.
-- `client/src/lib/siteHtml.test.ts`: the filled `index.html`, its head lines pinned as they were before the profile.
+- `client/src/lib/siteHtml.test.ts`: the filled `index.html`, its head lines pinned as they were before the profile, `<html lang="en">` included.
+- `server/src/prompts/outputLanguage.test.ts`: no output-language block in any prompt with an English profile ("Language").
+- `server/src/prompts/englishPins.test.ts`: the prompts `withOutputLanguage` wraps, pinned as they were at 3ce7fc2, before the profile had a language: the glossary, overview, research pass, Background and context step versions as literals, and research's write, repair, derive and lead and the fact check (both copying-rule variants) as snapshots. Like the other pins, never update them to make a language change pass.
 - When the profile code was introduced (2026-12-28), the client was built before and after: all 234 prerendered pages and public files identical (HTML compared with asset hashes normalized) but `version.json`, which carries the build time; CSS byte-identical. Only JS chunks differ, as they now read the profile.
 
 ## The leak tests
@@ -45,6 +48,23 @@ A new place that names the site should read the profile and be added to one of t
 ## A fork's own test suite
 
 The pins that hold this site's output identical fail under any other profile: measured on 2026-12-28 with a fork's profile and topics, 75 server and 127 client tests failed, nearly all on this site's name, addresses, topic names or colors (the prompt snapshots, page titles, feed titles, sitemap addresses). CI runs them and its `deploy` job waits for CI, so a fork updates those expectations once in its own repository (vitest's `-u` rewrites the snapshots) and keeps the leak tests, which pass under any profile. Here, never update a pin to make a profile change pass. `docs/run-your-own.md` tells the adopter.
+
+## Language
+
+`language` is the language readers get, a BCP 47 tag ("es", "es-CL"); left out, it is "en". Any English tag ("en", "en-GB") keeps every prompt as it is, byte for byte; only "en" itself keeps the formatted dates en-US and leaves `inLanguage` out, so this site's output is unchanged (the prompt snapshots, `siteHtml.test.ts` and a client build at 3ce7fc2 compared with one after the language change on 2026-12-28: with asset hashes normalized, 368 of 472 files identical, every HTML, CSS and public file among them; only JS chunks and `version.json` differ).
+
+**The prompts.** Every prompt whose output readers see goes through `withOutputLanguage` (`server/src/prompts/outputLanguage.ts`). For a language other than English it opens with one `<OUTPUT_LANGUAGE>` block: every text readers see, published or spoken, in that language whatever the source's; the prompt's English rules (English or American spelling, a quote translated into English) apply to that language instead, and its English examples show the pattern, not the language; titles, labels and headlines capitalized as that language does, never in English title case; names as that language's news writes them; ids and fixed values as given. The block is fixed for a deployment, so it sits first, in the cached prefix of a cached prompt. The prompts that take it: the full assessment; research's write, repair, derive and lead; a research pass's update rewrite and Background; the context card draft; the glossary's naming, merge (both give the headwords) and entry; the overview founding draft, stands, review and re-center (each may write the title); the podcast dialogue (its episode title and summary too); the Bluesky and Mastodon posts. The rest answer with ids, ratings, tags, verdicts or internal records and stay as they are: pre-assessment, reclassification, the emotion tag, selection, dedup, related stories, research's queries, extraction and earlier coverage, the checks, the overview link and its checks, the glossary's "helps" call, the Update note's choice of lines. One check changes with the language: the fact check takes a key quote translated into the site's language (`READER_LANGUAGE_NAME`), not only into English. Schema `.describe()` texts stay English. `prompts/outputLanguage.test.ts` builds every reader-facing prompt under "es" (block first, once, inside a cached prompt's stable part) and "en" (no block), and the internal ones under "es" (no block): a new prompt whose output readers see takes `withOutputLanguage` and a line in that test.
+
+**Declared and formatted.** `<html lang>` (`__SITE_LANGUAGE__` in `index.html`, `fillSiteHtml`), the RSS feeds' `<language>`, the podcast feeds' `<language>` and their transcripts' `language`, the newsletter email's `<html lang>`, a Mastodon post's `language` (the primary subtag only, "es" for "es-CL", since Mastodon takes an ISO 639 code), and `inLanguage` on the JSON-LD of stories, the site, topic pages, episodes and ongoing stories (`structured-data.ts`, left out for "en"). Reader-facing dates format in the language's locale (`SITE_LOCALE`: client `siteProfile.ts`, server `lib/siteLanguage.ts`; "en" is "en-US"): story cards and the story's meta row, sources, Updates, context cards, the glossary, overviews and their activity strips, episode dates, the story preview image and the carousel; the glossary index sorts by the language. The admin's own dates and counts stay en-US. No code title-cases reader text (checked 2026-12-28: no title-case helper or `capitalize` class on a reader's path).
+
+**What stays English** (a fork translates it by hand, or measures it):
+
+- **UI text is English; translate client strings by hand**: every page and component, the AI labels (`client/src/components/ai/aiDisclosureCopy.ts`, `server/src/lib/aiLabelCopy.ts`; this site's wording is owner-approved, a fork's labels are its own transparency record's), and the server's fixed copy: the confirmation email (its `<html lang>` stays "en" with its text), the newsletter's frame and subject ("Week 43: …"), feed channel descriptions, the social posts' metadata line ("found on …", "AI-generated"), link-preview descriptions, the podcast opener, sign-off and show-note lines.
+- **Text code composes from internal records.** Research extracts facts as English statements and fields, which code reads (numbers, dates, credits); an Update note's lines are written by code from them (`researchPassNoteLines.ts`, the first pass's note in `articleVersions.ts`), so a fork's Update notes come out in English.
+- **Numbers inside English words**: the context cards' charts and tiles (`compact()` and `spelledNumber()` in `storyContextVisuals.ts`: "2.88bn", "1.2 billion", "400,000") and the Update note lines' figures (`plain()` in `researchPassNoteLines.ts`) format in en-US, because the "bn", "m", "billion", "million" and "as of" around them are English too; switching only the separators to the site locale would give mixed text. A fork localizes the words and the separators together.
+- **Podcast checks that read English wording** (`services/podcastDialogue.ts`): the outro's no-sign-off check (`CLOSING_RE`: "thanks for listening", "see you next time"), the standalone episode's rule against relative dates (`RELATIVE_TIME_RE`: "this week", "last month"), and the speaker-prefix check (`PREFIX_RE`: "Host:", "Speaker:"). In another language they find nothing, so those rules go unenforced until a fork adds its language's wording.
+- **Podcast voices and the TTS language**: ElevenLabs `eleven_v4` is called with `language_code: 'en'` (`lib/elevenlabs.ts`) and two English voices (`config.podcast`); a fork chooses voices for its language, changes the code and runs the listening test again. The spoken-length aim (`config.podcast.spokenCharAim`) was measured on English dialogue.
+- **Checks tuned on English**: the prompts (`.context/prompting.md`), and code checks that read written text: the copying check's mid-sentence capitals for names, the fact check's number hints (digits as English writes them, so "1.200" or "3,5" can be named as not found), the glossary's plural lookup (`glossaryKeys.ts`, a final -s), and the eval's English checks (`labelTitleDistinct`, the Latin-script check).
 
 ## What a fork still edits by hand
 
@@ -63,6 +83,7 @@ These stay outside the profile, because generating them would change this site's
 - **The synthetic data set** (`server/src/scripts/synthetic-data/dataset.ts`) uses this site's topics, so the demo under a fork's profile shows a homepage without sections.
 - **Env and services**: a fork's own `.env` (Plunk, OpenAI, Bunny, Bluesky and Mastodon tokens, `SITE_URL` etc.); `env.example` lists them.
 - **`.github/FUNDING.yml`**, the README, `.context/` and the ADR log.
+- **A site in another language**: the interface's text, the AI labels, the fixed copy and the podcast voices ("Language", "What stays English").
 
 ## Modifying
 
@@ -77,9 +98,11 @@ These stay outside the profile, because generating them would change this site's
 | `shared/site-profile.json` | The profile |
 | `shared/fixtures/fork-site-profile.json` | A fork's profile for the leak tests |
 | `server/src/lib/siteProfile.ts` | Schema, loader, `siteDomain()` |
+| `server/src/lib/siteLanguage.ts` | `SITE_LANGUAGE`, `SITE_LOCALE`, `isEnglish()`, `primaryLanguage()`, `languageName()`, `localeFor()` (a copy of the client's, as the server cannot import TypeScript from `shared/`) |
+| `server/src/prompts/outputLanguage.ts` | The output-language block, `withOutputLanguage()` |
 | `server/src/config.ts` | `config.site`, `siteDomain`, URL and podcast defaults |
 | `server/src/services/newsletterSiteParts.ts` | Newsletter color strip, support block, social links |
-| `client/src/siteProfile.ts` | Client import, `TOPIC_SLUGS`, `topicColorName()` |
+| `client/src/siteProfile.ts` | Client import, `TOPIC_SLUGS`, `topicColorName()`, `SITE_LANGUAGE`, `SITE_LOCALE` |
 | `client/src/lib/siteHtml.ts` | `index.html` placeholders |
 | `server/src/prompts/siteProfile.test.ts` | Prompt pins |
 | `server/src/siteProfile.fork.test.ts`, `client/src/siteProfile.fork.test.tsx` | Leak tests |

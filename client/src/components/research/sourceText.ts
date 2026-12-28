@@ -1,5 +1,6 @@
 import type { PublicOverviewLink, ResearchedSource } from '@shared/types'
 import { SITE_NAME } from '../../config'
+import { SITE_LOCALE } from '../../siteProfile'
 
 /**
  * How a researched story's sources read (`.context/public-website.md`, "Researched stories"): the
@@ -32,7 +33,7 @@ export function sourceDate(source: Pick<ResearchedSource, 'date' | 'origin'>): s
   if (Number.isNaN(date.getTime())) return null
   const parts: Intl.DateTimeFormatOptions =
     source.origin === 'earlier' ? { month: 'short', year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' }
-  return date.toLocaleDateString('en-US', { ...parts, timeZone: 'UTC' })
+  return date.toLocaleDateString(SITE_LOCALE, { ...parts, timeZone: 'UTC' })
 }
 
 /** The parts of a source's details line that it has: country, kind, date. */

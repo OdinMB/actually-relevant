@@ -11,6 +11,7 @@
 import { createCanvas, GlobalFonts, type Image, type SKRSContext2D } from '@napi-rs/canvas'
 import { aiGeneratedXmpPacket, embedXmpInPng } from '../lib/xmp.js'
 import { CAROUSEL_COPY } from '../lib/aiLabelCopy.js'
+import { SITE_LOCALE } from '../lib/siteLanguage.js'
 import { STORY_FONT_PATHS } from './carousel.js'
 import { BAND_COLOR, OG_IMAGE_SIZE, STRIP_HEIGHT, drawTopicStrip, loadPreviewLogo } from './previewImageParts.js'
 
@@ -125,7 +126,7 @@ export function fitHeadline(measure: Measure, text: string, maxWidth: number, ma
 /** "Nation, Oct 11": the source and the day it published the story, leaving out whichever is missing. */
 export function sourceLine(publisher: string, date: string | null): string {
   const day = date ? new Date(date) : null
-  const when = day && !Number.isNaN(day.getTime()) ? day.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''
+  const when = day && !Number.isNaN(day.getTime()) ? day.toLocaleDateString(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''
   return [publisher.trim(), when].filter(Boolean).join(', ')
 }
 

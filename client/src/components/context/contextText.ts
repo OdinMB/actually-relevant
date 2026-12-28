@@ -1,4 +1,5 @@
 import type { ContextBoxType, ContextChartView } from '@shared/types'
+import { SITE_LOCALE } from '../../siteProfile'
 
 /**
  * The fixed words of story context on the page (`.context/public-website.md`, "Story context"): the
@@ -23,7 +24,8 @@ const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH = /^(\d{4})-(\d{2})$/
 const YEAR = /^\d{4}$/
 
-const format = (iso: string, options: Intl.DateTimeFormatOptions) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
+const format = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString(SITE_LOCALE, { ...options, timeZone: 'UTC' })
 
 /**
  * A fact date as precise as it was given: "Nov 13, 2026" for a day, "November 2026" for a month,

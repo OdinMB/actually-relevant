@@ -5,6 +5,7 @@ import { SEO, CommonOgTags } from '../lib/seo'
 import { sectionOgImage } from '../lib/api'
 import { FOCUS_RING } from '../lib/control-classes'
 import { formatDate } from '../lib/constants'
+import { SITE_LOCALE } from '../siteProfile'
 import { loadStateOf } from '../lib/loadState'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { usePublicGlossaryEntry } from '../hooks/usePublicGlossary'
@@ -126,7 +127,7 @@ export default function GlossaryPage() {
                     <AiBadge className="mr-1.5 align-middle" /> {story.titleLabel ? `${story.titleLabel}: ` : ''}
                     {story.title}
                   </Link>
-                  <p className="text-sm text-neutral-500">{formatDate(story.datePublished)}</p>
+                  <p className="text-sm text-neutral-500">{formatDate(story.datePublished, 'UTC', SITE_LOCALE)}</p>
                 </li>
               ))}
             </ul>

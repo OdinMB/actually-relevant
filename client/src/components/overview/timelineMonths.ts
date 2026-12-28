@@ -1,4 +1,5 @@
 import type { PublicOverviewEntry } from '@shared/types'
+import { SITE_LOCALE } from '../../siteProfile'
 
 /*
  * An ongoing story's timeline as the page lays it out (`.context/public-website.md`, "Ongoing
@@ -23,7 +24,7 @@ export interface TimelineMonth {
   all: PublicOverviewEntry[]
 }
 
-const MONTH_LABEL = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const MONTH_LABEL = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 const monthKey = (iso: string): string => iso.slice(0, 7)
 

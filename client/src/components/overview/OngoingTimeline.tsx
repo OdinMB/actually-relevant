@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { OverviewActivity, PublicStoryTimeline, PublicTimelineRow } from '@shared/types'
 import { FOCUS_RING } from '../../lib/control-classes'
 import { getHeadline } from '../../lib/title-label'
+import { SITE_LOCALE } from '../../siteProfile'
 import AiText from '../ai/AiText'
 import { ActivityStrip } from './ActivityStrip'
 import { OngoingTitleLink } from './OngoingTitle'
@@ -25,8 +26,8 @@ import { monthYear, moreStories, newerStories, roleKindName, storyCount } from '
 /** The brand's text shade: the title's arrow, as this story's mark. */
 const BRAND_TEXT = '#b01a6a'
 
-const SHORT_DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
-const DAY_YEAR = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const SHORT_DAY = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
+const DAY_YEAR = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const yearOf = (iso: string) => new Date(iso).getUTCFullYear()
 
 /** "Oct 4", with the year when it is not this story's. */

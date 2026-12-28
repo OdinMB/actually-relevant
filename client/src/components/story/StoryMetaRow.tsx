@@ -10,6 +10,7 @@ import { UPDATE_COPY, UPDATES_ID, updateDay } from '../research/StoryUpdates'
 import { Tooltip } from '../ui/Tooltip'
 import { FOCUS_RING, TEXT_LINK } from '../../lib/control-classes'
 import { lastUpdated } from '../../lib/structured-data'
+import { SITE_LOCALE } from '../../siteProfile'
 
 /*
  * The metadata row's text items (date, source, "Original article", AI label). From `md` up this
@@ -64,11 +65,11 @@ function PlainItems({ story }: { story: PublicStoryDetail }) {
   const displayDate = story.datePublished || story.dateCrawled
   return (
     <>
-      <time dateTime={displayDate}>{new Date(displayDate).toLocaleDateString('en-US', LONG_DATE)}</time>
+      <time dateTime={displayDate}>{new Date(displayDate).toLocaleDateString(SITE_LOCALE, LONG_DATE)}</time>
       <MetaSeparator />
       <span className={`inline-flex items-center ${PHONE_SEPARATOR}`}>
         <OriginalSourceLink story={story}>
-          {story.sourceDatePublished && <>, {new Date(story.sourceDatePublished).toLocaleDateString('en-US', LONG_DATE)}</>}
+          {story.sourceDatePublished && <>, {new Date(story.sourceDatePublished).toLocaleDateString(SITE_LOCALE, LONG_DATE)}</>}
         </OriginalSourceLink>
       </span>
       <MetaSeparator />
