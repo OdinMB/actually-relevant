@@ -12,7 +12,7 @@ interface InlineSignupProps {
 
 /**
  * The newsletter signup inside a page's own content (a story after Why This Matters, an ongoing
- * story after its timeline, a glossary entry after its stories): a heading worded for the page over
+ * story or a glossary entry at the end of its content): a heading worded for the page over
  * the site's signup form, with its edition choice while the editions are open and its promise line.
  * The form, and with it its token request, mounts only once the block comes near the screen, so a
  * reader who leaves before costs no request, as the dialog's form mounts only while open. Nothing

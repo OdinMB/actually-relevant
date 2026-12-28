@@ -13,6 +13,8 @@ import LoadFailure from '../components/LoadFailure'
 import AiBadge from '../components/ai/AiBadge'
 import AiText from '../components/ai/AiText'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
+import InlineSignup from '../components/InlineSignup'
+import { FOLLOW_PITCH } from '../config'
 import { GlossaryLabel, GlossaryMeta, GlossarySentences, GlossarySources } from '../components/glossary/GlossaryEntry'
 import { glossaryHead, glossaryUrl } from '../components/glossary/glossaryCopy'
 
@@ -66,7 +68,8 @@ function NotFound() {
 /**
  * A glossary entry's page, `/glossary/:slug` (`.context/glossary.md`, "Public"): the headword, the AI
  * label, the checked sentences with their sources, when it was checked and how many stories it
- * explains, the ongoing story's timeline when there is one, and the newest stories it explains. Not
+ * explains, the ongoing story's timeline when there is one, the newest stories it explains, and the
+ * newsletter signup. Not
  * prerendered; a 404 while the glossary is off, or for an entry not shown, shows "not found" with its
  * `noindex`.
  */
@@ -132,6 +135,8 @@ export default function GlossaryPage() {
             </ul>
           </AiText>
         )}
+
+        <InlineSignup heading={FOLLOW_PITCH} idPrefix="glossary-signup" className="mt-10" />
       </article>
     </>
   )
