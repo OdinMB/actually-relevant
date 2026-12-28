@@ -17,6 +17,7 @@ Code: `server/src/scripts/kits/` (`index.ts` the command, `args.ts` its argument
 - **A database with any story is refused without `--force`** (`seedRefusal`): it is a site in use whose guidelines an editor may have tuned. `--dry-run` writes nothing and runs on such a database too, saying whether the real run would be refused (`seedAction`).
 - **No local-only guard**, like `db:seed`: it writes to whatever `DATABASE_URL` names, a Render database included (that is how a new deployment is seeded).
 - `seedKit.db.test.ts` runs the writes against the test database.
+- Then `npm run site:init --prefix server -- --kit <kit> …` sets the site profile's topics to the kit's top-level slugs with the rest of the site's identity (`docs/run-your-own.md`, "Before you go public"; `.context/site-profile.md`).
 
 ## The demo
 

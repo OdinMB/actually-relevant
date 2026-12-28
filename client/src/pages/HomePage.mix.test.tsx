@@ -190,12 +190,13 @@ describe('HomePage when the mix leaves some sections with no stories', () => {
     expect(section(second)).not.toHaveClass('mt-14')
     expect(section(third)).toHaveClass('mt-14')
 
-    // The support banner follows the second section shown, the newsletter banner the third
-    const support = screen.getByText(SUPPORT)
-    const newsletter = screen.getByText(NEWSLETTER)
-    expect(precedes(section(third), support)).toBe(true)
-    expect(precedes(support, section(fourth))).toBe(true)
-    expect(precedes(section(fourth), newsletter)).toBe(true)
+    // The support banner follows the second section shown (when the profile has a donation page), the newsletter banner the third
+    if (SITE_PROFILE.support) {
+      const support = screen.getByText(SUPPORT)
+      expect(precedes(section(third), support)).toBe(true)
+      expect(precedes(support, section(fourth))).toBe(true)
+    } else expect(screen.queryByText(SUPPORT)).toBeNull()
+    expect(precedes(section(fourth), screen.getByText(NEWSLETTER))).toBe(true)
   })
 
   it('ends with the last section shown, with no pull quote after it', async () => {

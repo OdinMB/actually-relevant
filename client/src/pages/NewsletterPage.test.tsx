@@ -294,13 +294,15 @@ describe('NewsletterPage edition filter', () => {
     it('preselects the signup form’s edition to follow the dial', async () => {
       mockApi.getSubscribeToken.mockResolvedValue({ token: 't', editionChoice: true })
       renderPage('/newsletter', { withDial: true })
-      const full = await screen.findByRole('radio', { name: literally(SITE_NAME) })
+      // The full edition's option names the site; a fork's uplifting edition may carry the site's name too ("Climate Desk Good News")
+      const fullEdition = (name: string) => literally(SITE_NAME).test(name) && !literally(UPLIFTING).test(name)
+      const full = await screen.findByRole('radio', { name: fullEdition })
       expect(full).toBeChecked()
 
       await dial(100)
       expect(screen.getByRole('radio', { name: literally(UPLIFTING) })).toBeChecked()
       await dial(75)
-      expect(screen.getByRole('radio', { name: literally(SITE_NAME) })).toBeChecked()
+      expect(screen.getByRole('radio', { name: fullEdition })).toBeChecked()
     })
   })
 })
