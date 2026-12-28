@@ -206,6 +206,7 @@ describe('NewsletterIssuePage', () => {
 
     fireEvent.click(signup)
     expect(openSubscribe).toHaveBeenCalledTimes(1)
+    expect(openSubscribe).toHaveBeenCalledWith('newsletter_issue')
     // "All issues" still leads to the archive
     expect(screen.getByRole('link', { name: '← All issues' })).toHaveAttribute('href', '/newsletter')
   })

@@ -9,6 +9,7 @@ import { useTurnstileChallenge } from '../hooks/useTurnstileChallenge'
 import { FIELD_FOCUS } from '../lib/control-classes'
 import { useUpliftingEdition } from '../contexts/PositivityContext'
 import NewsletterEditionChoice from './NewsletterEditionChoice'
+import { countSignup, type SignupSource } from '../lib/signupEvents'
 import type { NewsletterEdition } from '@shared/types'
 
 interface SubscribeFormProps {
@@ -25,6 +26,8 @@ interface SubscribeFormProps {
    * followed (e.g. to close a modal). Leave it out on /newsletter, which lists the issues itself.
    */
   onPastIssuesClick?: () => void
+  /** The surface the form sits on or was opened from, counted once the signup is accepted (lib/signupEvents). */
+  source?: SignupSource
 }
 
 /**
@@ -90,7 +93,14 @@ function availabilityOf(first: FormTokenStatus): Availability {
   return isPrerendering() ? 'checking' : 'unavailable'
 }
 
-export default function SubscribeForm({ onSuccess, autoFocus = false, idPrefix = 'subscribe', hideHeading = false, onPastIssuesClick }: SubscribeFormProps) {
+export default function SubscribeForm({
+  onSuccess,
+  autoFocus = false,
+  idPrefix = 'subscribe',
+  hideHeading = false,
+  onPastIssuesClick,
+  source = 'other',
+}: SubscribeFormProps) {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<SubmitStatus>('idle')
   const [errorMessage, setErrorMessage] = useState('')
@@ -182,6 +192,7 @@ export default function SubscribeForm({ onSuccess, autoFocus = false, idPrefix =
         return
       }
       setStatus('success')
+      countSignup(source)
     } catch (err) {
       if (isSignupsPaused(err)) {
         setPausedAtSubmit(true)

@@ -82,6 +82,11 @@ export function podcastShowInfo(edition: PodcastEdition): PodcastShowInfo {
   }
 }
 
+/** The episode's own public page, its transcript: the feed item's link, its link preview and what is shared of it. */
+export function episodePageUrl(id: string): string {
+  return `${config.siteUrl}/podcast/${encodeURIComponent(id)}/transcript`
+}
+
 /**
  * The episode's plain-text description (the show notes): the AI line, the summary, the one-off note
  * a person wrote for it if any, each story with our analysis and its source, the show notes' links

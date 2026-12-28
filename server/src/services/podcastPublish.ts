@@ -17,7 +17,8 @@ import { withEpisodeLease } from './podcastPipeline.js'
 import { invalidateFeedCache } from './podcastFeed.js'
 import { episodeSnapshots } from './podcastScript.js'
 import { isoWeekKey } from './podcastWeekly.js'
-import type { PublishedEpisode } from './podcastShow.js'
+import { episodePageUrl, type PublishedEpisode } from './podcastShow.js'
+import { announcePage } from './indexNow.js'
 import { renderNote } from '../lib/noteText.js'
 
 const log = createLogger('podcast-publish')
@@ -83,6 +84,7 @@ export async function publishEpisode(id: string, now: Date = new Date()): Promis
   )
   invalidateFeedCache()
   log.info({ podcastId: id }, 'podcast episode published')
+  void announcePage(episodePageUrl(id))
 }
 
 /**

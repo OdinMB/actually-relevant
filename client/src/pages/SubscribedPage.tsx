@@ -18,7 +18,7 @@ function NewLinkActions() {
     <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
       <button
         type="button"
-        onClick={() => openSubscribe()}
+        onClick={() => openSubscribe('subscribed_page')}
         className="inline-block px-6 py-2.5 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"
       >
         Subscribe again

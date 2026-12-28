@@ -95,6 +95,7 @@ describe('jobNotes', () => {
     ],
     ['publish_podcast', () => override(config.podcast, { autoPublishMinAgeHours: 7, publishTimeZone: 'America/New_York' }), ['7', 'New York']],
     ['generate_uplifting_podcast', () => override(config.podcast, { minStories: 6 }), ['6']],
+    ['bluesky_weekly_post', () => override(config.bluesky.weeklyPost, { lookbackDays: 12 }), ['12']],
     ['poll_plunk_activity', () => override(config.plunk, { activityLookbackDays: 31 }), ['31']],
     ['send_queued_confirmations', () => override(config.subscribe, { globalHourlyMax: 53, confirmTokenExpiryHours: 26 }), ['53', '26']],
     ['cleanup_old_stories', () => override(config.storyRetention, { maxAgeMonths: 7 }), ['7']],

@@ -23,7 +23,8 @@ export interface SocialDraftStory {
   summary: string
   relevanceSummary: string | null
   emotionTag: string | null
-  issue: { name: string } | null
+  /** Its slug and parent's, where read, give Bluesky's hashtags (`socialHashtags.ts`). */
+  issue: { name: string; slug?: string; parent?: { slug: string } | null } | null
   feed: { title: string; displayTitle: string | null }
   /** The stored summary of a researched story's outside sources (`storySources.ts`); absent or null for none. */
   sourceSummary?: unknown

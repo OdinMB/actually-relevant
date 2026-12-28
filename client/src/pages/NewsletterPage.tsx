@@ -215,7 +215,7 @@ export default function NewsletterPage() {
             Subscribe
           </h2>
           <div className="max-w-md">
-            <SubscribeForm hideHeading idPrefix="newsletter-page" />
+            <SubscribeForm hideHeading idPrefix="newsletter-page" source="newsletter_page" />
             <p className="mt-3 text-sm text-neutral-600">
               Prefer a feed reader?{' '}
               <a href={NEWSLETTER_FEED_URL} className={INLINE_LINK_CLASS}>

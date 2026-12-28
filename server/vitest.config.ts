@@ -65,8 +65,9 @@ export default defineConfig({
           exclude: [...configDefaults.exclude, 'src/**/*.db.test.ts'],
           // Nothing calls OpenAI in unit tests, but the openai SDK's constructor throws without a key
           // (services/embedding.ts builds one at import), so test files load without a `.env`.
-          // Usage counting stays off whatever a local `.env` says, so no test sends Simple Analytics an event.
-          env: { OPENAI_API_KEY: 'sk-test-dummy', SIMPLE_ANALYTICS_EVENTS_ENABLED: 'false' },
+          // Usage counting and IndexNow stay off whatever a local `.env` says, so no test sends Simple
+          // Analytics an event or submits a page to IndexNow.
+          env: { OPENAI_API_KEY: 'sk-test-dummy', SIMPLE_ANALYTICS_EVENTS_ENABLED: 'false', INDEXNOW_ENABLED: 'false' },
         },
       },
       {
@@ -77,7 +78,7 @@ export default defineConfig({
           globalSetup: ['src/test/db/globalSetup.ts'],
           // One database, truncated between tests: files must not run side by side
           fileParallelism: false,
-          env: { SIMPLE_ANALYTICS_EVENTS_ENABLED: 'false', ...(testDatabaseUrl ? { DATABASE_URL: testDatabaseUrl } : {}) },
+          env: { SIMPLE_ANALYTICS_EVENTS_ENABLED: 'false', INDEXNOW_ENABLED: 'false', ...(testDatabaseUrl ? { DATABASE_URL: testDatabaseUrl } : {}) },
         },
       },
     ],

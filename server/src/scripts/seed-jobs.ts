@@ -185,6 +185,12 @@ async function main() {
       update: {},
       create: { jobName: 'send_queued_confirmations', cronExpression: '*/10 * * * *', enabled: false },
     }),
+    // Saturday 07:30 UTC, after the newsletter chain and the podcast's Saturday publish: the week's issues and episodes on Bluesky
+    prisma.jobRun.upsert({
+      where: { jobName: 'bluesky_weekly_post' },
+      update: {},
+      create: { jobName: 'bluesky_weekly_post', cronExpression: '30 7 * * 6', enabled: false },
+    }),
     // Monday 08:00 on Berlin's clock (jobs/jobTimeZones.ts): the owner's weekly push digest of each ended week (services/noticePushDigest.ts)
     prisma.jobRun.upsert({
       where: { jobName: 'publish_push_digest' },

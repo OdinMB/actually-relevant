@@ -12,6 +12,7 @@ import { runBlueskyUpdateMetrics } from './blueskyUpdateMetrics.js'
 import { runGenerateNewsletter, runGenerateUpliftingNewsletter } from './generateNewsletter.js'
 import { runPublishNewsletter, runPublishUpliftingNewsletter } from './publishNewsletter.js'
 import { runSocialAutoPost } from './socialAutoPost.js'
+import { runBlueskyWeeklyPost } from './blueskyWeeklyPost.js'
 import { runMastodonUpdateMetrics } from './mastodonUpdateMetrics.js'
 import { runGeneratePodcast, runGenerateUpliftingPodcast } from './generatePodcast.js'
 import { runPublishPodcast, runPublishUpliftingPodcast } from './publishPodcast.js'
@@ -58,6 +59,8 @@ export const JOB_HANDLERS: Record<string, () => Promise<void>> = {
   // The Actually Uplifting podcast: the same handlers, for the other show (no-ops while it is closed)
   generate_uplifting_podcast: () => runGenerateUpliftingPodcast(),
   publish_uplifting_podcast: () => runPublishUpliftingPodcast(),
+  // Saturday morning, seeded disabled: the week's newsletter issues and episodes on Bluesky (services/blueskyWeekly.ts)
+  bluesky_weekly_post: () => runBlueskyWeeklyPost(),
   poll_plunk_activity: () => runPollPlunkActivity(),
   send_queued_confirmations: runSendQueuedConfirmations,
   // Monday morning: publishes the push digest of each ended week, once (services/noticePushDigest.ts)

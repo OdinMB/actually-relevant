@@ -15,7 +15,8 @@ const AgentCtor = vi.hoisted(() => vi.fn())
 
 vi.mock('../config.js', () => ({ config: mockConfig }))
 vi.mock('./logger.js', () => ({ createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }) }))
-vi.mock('./retry.js', () => ({ withRetry: (fn: () => Promise<unknown>) => fn() }))
+const mockWithRetry = vi.hoisted(() => vi.fn((fn: () => Promise<unknown>, _options?: { retryOn?: (err: unknown) => boolean }) => fn()))
+vi.mock('./retry.js', async importOriginal => ({ ...(await importOriginal<typeof import('./retry.js')>()), withRetry: mockWithRetry }))
 vi.mock('@atproto/api', async importOriginal => {
   const actual = await importOriginal<typeof import('@atproto/api')>()
   return {
@@ -109,6 +110,84 @@ describe('createPost', () => {
     expect(record.embed).toEqual({ $type: 'app.bsky.embed.external', external: linkCard })
     expect(record.text).toBe(text)
     expect(fetch).not.toHaveBeenCalled() // no thumbUrl
+  })
+
+  it('marks the post English and turns a hashtag into a tag facet', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+    const text = 'Hook.\nClimate | found on Pub | AI-generated\n#Climate'
+
+    await bsky.createPost(text, linkCard, 'Pub', 'https://pub.example')
+
+    const record = agent.post.mock.calls[0][0]
+    expect(record.langs).toEqual(['en'])
+    const byteStart = new TextEncoder().encode(text.slice(0, text.indexOf('#Climate'))).length
+    expect(record.facets).toContainEqual({
+      index: { byteStart, byteEnd: byteStart + '#Climate'.length },
+      features: [{ $type: 'app.bsky.richtext.facet#tag', tag: 'Climate' }],
+    })
+  })
+
+  it('links the publisher in the metadata line, never inside a hashtag of the same word', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+    const text = 'Hook.\nScience | found on Science | AI-generated\n#Science'
+
+    await bsky.createPost(text, linkCard, 'Science', 'https://science.example/a')
+
+    const record = agent.post.mock.calls[0][0]
+    const byteStart = new TextEncoder().encode(text.slice(0, text.indexOf('found on Science') + 'found on '.length)).length
+    const links = record.facets.filter((f: { features: { $type: string }[] }) => f.features[0]?.$type === 'app.bsky.richtext.facet#link')
+    expect(links).toEqual([
+      { index: { byteStart, byteEnd: byteStart + 'Science'.length }, features: [{ $type: 'app.bsky.richtext.facet#link', uri: 'https://science.example/a' }] },
+    ])
+  })
+
+  it('links the last mention above a closing hashtag line when the text has no "found on"', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+    const text = 'Edited by hand, from Science\n#Science #Climate'
+
+    await bsky.createPost(text, linkCard, 'Science', 'https://science.example/a')
+
+    const byteStart = text.indexOf('Science')
+    const links = agent.post.mock.calls[0][0].facets.filter((f: { features: { $type: string }[] }) => f.features[0]?.$type === 'app.bsky.richtext.facet#link')
+    expect(links.map((f: { index: { byteStart: number } }) => f.index.byteStart)).toEqual([byteStart])
+  })
+
+  it('posts without a publisher link when given none', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+
+    await bsky.createPost('This week: https://actuallyrelevant.news/newsletter/week-52-2026', linkCard)
+
+    // Only the detected URL is a facet: no zero-length or stray publisher link
+    expect(agent.post.mock.calls[0][0].facets).toHaveLength(1)
+  })
+
+  it('retries a post made at most once only when it certainly never reached Bluesky', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+
+    expect(await bsky.createPostAtMostOnce('Weekly', linkCard)).toEqual({ uri: 'at://did:plc:x/app.bsky.feed.post/1', cid: 'cid1' })
+
+    const retryOn = mockWithRetry.mock.calls.at(-1)?.[1]?.retryOn
+    expect(retryOn).toBeDefined()
+    const withFields = (fields: object) => Object.assign(new Error('failed'), fields)
+    // Might have come after Bluesky accepted the post: never again
+    expect(retryOn?.(new Error('Request timeout'))).toBe(false)
+    expect(retryOn?.(withFields({ status: 500 }))).toBe(false)
+    expect(retryOn?.(withFields({ code: 'ECONNRESET' }))).toBe(false)
+    // Refused before anything was made
+    expect(retryOn?.(withFields({ status: 429 }))).toBe(true)
+    expect(retryOn?.(withFields({ code: 'ECONNREFUSED' }))).toBe(true)
+    expect(retryOn?.(withFields({ cause: { code: 'ENOTFOUND' } }))).toBe(true)
+  })
+
+  it('marks a reply English too', async () => {
+    const bsky = await load()
+    await bsky.createReply('See the timeline', { uri: 'at://p', cid: 'c' })
+    expect(agent.post.mock.calls[0][0].langs).toEqual(['en'])
   })
 
   it('uploads the thumbnail and puts its blob on the card', async () => {

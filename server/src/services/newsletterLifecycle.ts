@@ -31,6 +31,7 @@ import { provedNotSent } from '../lib/retry.js'
 import { BadRequestError, ConflictError, NotFoundError, summarizeError } from '../utils/errors.js'
 import * as plunk from './plunk.js'
 import { ensureNewsletterSlug, newsletterIssueUrl } from './newsletterArchive.js'
+import { announcePage } from './indexNow.js'
 import { buildContent, pickShortlist, recentStoryIds, renderHtml } from './newsletter.js'
 import { loadInboxPreview } from './newsletterInbox.js'
 import { editionAudience, labeledTitle } from './newsletterEdition.js'
@@ -355,6 +356,7 @@ export async function publishNewsletter(id: string): Promise<Newsletter> {
   const slug = await ensureNewsletterSlug(newsletter)
   const published = await underLock(id, publishLocked)
   log.info({ newsletterId: id, slug }, 'newsletter published on the web')
+  void announcePage(newsletterIssueUrl(slug))
   return published
 }
 
@@ -455,7 +457,7 @@ export async function sendLive(id: string, scheduledFor?: string): Promise<Newsl
   if (!newsletter.html) throw new BadRequestError(NO_HTML)
   // Before the claim (and outside the lock: it writes through its own connection), so publishing
   // after Plunk accepted the send has nothing left that can fail on the slug
-  await ensureNewsletterSlug(newsletter)
+  const slug = await ensureNewsletterSlug(newsletter)
   // Before the claim too: a failed read claims nothing, and neither does a refused audience
   const { subject } = await loadInboxPreview(newsletter)
   const audience = await editionAudience(newsletter.edition)
@@ -490,6 +492,7 @@ export async function sendLive(id: string, scheduledFor?: string): Promise<Newsl
     return send
   })
   log.info({ newsletterId: id, sendId: claim.id, audienceType: audience.audienceType }, "newsletter sent to its edition's subscribers and published")
+  void announcePage(newsletterIssueUrl(slug))
   return confirmed
 }
 

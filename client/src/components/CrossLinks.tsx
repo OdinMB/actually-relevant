@@ -73,7 +73,7 @@ export function NewsletterCrossLink({ className = '' }: { className?: string }) 
   return (
     <p className={`text-sm text-neutral-600 ${className}`}>
       Prefer to read?{' '}
-      <button type="button" onClick={() => openSubscribe()} className={TEXT_LINK}>
+      <button type="button" onClick={() => openSubscribe('podcast')} className={TEXT_LINK}>
         Get the weekly newsletter
       </button>{' '}
       by email, or{' '}
@@ -101,7 +101,7 @@ export function StoryProductButtons({ className = '' }: { className?: string }) 
         Get stories like this every week
       </h2>
       <div className="flex flex-wrap justify-center gap-3">
-        <button type="button" onClick={() => openSubscribe()} className={STORY_PRODUCT_BUTTON}>
+        <button type="button" onClick={() => openSubscribe('story_end')} className={STORY_PRODUCT_BUTTON}>
           <NewsletterIcon className="h-4 w-4 shrink-0 text-brand-700" />
           Newsletter
         </button>

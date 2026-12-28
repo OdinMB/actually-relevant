@@ -216,7 +216,7 @@ function BackToArchive() {
 function GetByEmail() {
   const { openSubscribe } = useSubscribe()
   return (
-    <button type="button" onClick={() => openSubscribe()} className={LINK_CLASS}>
+    <button type="button" onClick={() => openSubscribe('newsletter_issue')} className={LINK_CLASS}>
       Get the newsletter by email
     </button>
   )
