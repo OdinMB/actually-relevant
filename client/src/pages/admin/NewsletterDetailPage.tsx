@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { useNewsletter } from '../../hooks/useNewsletters'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
 import { ErrorState } from '../../components/ui/ErrorState'
@@ -12,7 +13,7 @@ export default function NewsletterDetailPage() {
   return (
     <>
       <Helmet>
-        <title>{newsletter?.title || 'Newsletter'} — Admin — Actually Relevant</title>
+        <title>{adminTitle(newsletter?.title || 'Newsletter')}</title>
       </Helmet>
 
       {isLoading && (

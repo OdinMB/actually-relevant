@@ -84,7 +84,7 @@ describe('jobEnableRefusal', () => {
     it('refuses both while the show is closed, naming what it waits for, even with the podcast configured', () => {
       mockGuards.assertPodcastRunnable.mockImplementation(() => {})
       for (const job of UPLIFTING_PODCAST_JOBS) {
-        expect(jobEnableRefusal(job)).toMatch(/Actually Uplifting is switched off: PODCAST_UPLIFTING_ENABLED/)
+        expect(jobEnableRefusal(job)).toContain(`${config.site.upliftingEditionName} is switched off: PODCAST_UPLIFTING_ENABLED`)
       }
     })
 

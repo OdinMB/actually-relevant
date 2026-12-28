@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import request from 'supertest'
+import { config } from '../../config.js'
 import { authHeader, samplePodcast, TEST_API_KEY } from '../../test/helpers.js'
 
 vi.mock('express-rate-limit', () => ({
@@ -210,7 +211,7 @@ describe('Admin Podcasts API', () => {
     it('creates no Actually Uplifting row while the show is closed: 409 naming what it waits for', async () => {
       const res = await request(app).post('/api/admin/podcasts/weekly').set(authHeader()).send({ edition: 'uplifting' })
       expect(res.status).toBe(409)
-      expect(res.body.error).toMatch(/Actually Uplifting is switched off: PODCAST_UPLIFTING_ENABLED/)
+      expect(res.body.error).toContain(`${config.site.upliftingEditionName} is switched off: PODCAST_UPLIFTING_ENABLED`)
       expect(mockWeekly.findOrCreateWeekEpisode).not.toHaveBeenCalled()
     })
 

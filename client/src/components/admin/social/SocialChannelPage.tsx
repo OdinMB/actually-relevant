@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../../lib/adminTitle'
 import { TrashIcon, ArrowTopRightOnSquareIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import { PageHeader } from '../../ui/PageHeader'
 import { Button } from '../../ui/Button'
@@ -177,7 +178,7 @@ export function SocialChannelPage<TItem extends SocialFeedItemBase>({ channel }:
   return (
     <>
       <Helmet>
-        <title>{`${channel.name} — Admin — Actually Relevant`}</title>
+        <title>{adminTitle(channel.name)}</title>
       </Helmet>
 
       <PageHeader

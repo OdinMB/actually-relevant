@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import type { AdminOverviewListItem, OverviewScope, OverviewStatus } from '@shared/types'
 import { overviewsShown, useOverviewList, useOverviewsState, type OverviewFilters } from '../../hooks/useOverviews'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -64,7 +65,7 @@ export default function OverviewsPage() {
   return (
     <>
       <Helmet>
-        <title>Overviews — Admin — Actually Relevant</title>
+        <title>{adminTitle('Overviews')}</title>
       </Helmet>
 
       <PageHeader title="Overviews" description="Developments followed across our stories, and every decision about them." />

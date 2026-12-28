@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import type { AdminGlossaryEntry, GlossaryEntryStatus } from '@shared/types'
 import { useGlossaryAdmin, useGlossaryMatches, useGlossaryRemoval } from '../../hooks/useGlossaryAdmin'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -128,7 +129,7 @@ export default function GlossaryAdminPage() {
   return (
     <>
       <Helmet>
-        <title>Glossary — Admin — Actually Relevant</title>
+        <title>{adminTitle('Glossary')}</title>
       </Helmet>
       <PageHeader
         title="Glossary"

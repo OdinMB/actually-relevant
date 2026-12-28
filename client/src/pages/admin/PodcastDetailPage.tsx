@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { usePodcast } from '../../hooks/usePodcasts'
 import { LoadingSpinner } from '../../components/ui/LoadingSpinner'
@@ -13,7 +14,7 @@ export default function PodcastDetailPage() {
   return (
     <>
       <Helmet>
-        <title>{podcast?.title || 'Podcast'} — Admin — Actually Relevant</title>
+        <title>{adminTitle(podcast?.title || 'Podcast')}</title>
       </Helmet>
 
       <div className="flex min-h-full flex-col">

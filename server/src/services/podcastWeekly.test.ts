@@ -31,6 +31,7 @@ vi.mock('../config.js', async importOriginal => {
   return { ...actual, config: { ...actual.config, podcast: { ...actual.config.podcast, dryRun: false } } }
 })
 
+const { config } = await import('../config.js')
 const { isoWeekKey, runWeeklyEpisode, resumeEpisode, startAdminRun, findOrCreateWeekEpisode, weeklyCronAction } = await import('./podcastWeekly.js')
 const { PodcastBlockedError, PodcastStoppedError, PodcastRefusedError } = await import('./podcastGuards.js')
 
@@ -402,7 +403,7 @@ describe('startAdminRun', () => {
 
   it('refuses an Actually Uplifting episode while the show is closed, before claiming', async () => {
     mockPrisma.podcast.findUniqueOrThrow.mockResolvedValueOnce(row({ edition: 'uplifting', mode: 'interactive' }))
-    await expect(startAdminRun('pod-1', { mode: 'automated' })).rejects.toThrow(/Actually Uplifting is switched off/)
+    await expect(startAdminRun('pod-1', { mode: 'automated' })).rejects.toThrow(`${config.site.upliftingEditionName} is switched off`)
     expect(mockPipeline.claimEpisode).not.toHaveBeenCalled()
   })
 

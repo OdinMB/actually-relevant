@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { PodcastEdition, PodcastFridayRun, PodcastWeekSlot } from '@shared/types'
+import { BRAND } from '../../config'
 import { PodcastStageBadge } from './PodcastStageBadge'
 
 const LINK =
@@ -36,7 +37,7 @@ const OUTLOOK: Record<SlotOutlook, ReactNode> = {
 /** How the notice names the show's episode: the main show's is "this week's episode". */
 const EPISODE_NAME: Record<PodcastEdition, string> = {
   full: 'episode',
-  uplifting: 'Actually Uplifting episode',
+  uplifting: `${BRAND.upliftingEdition} episode`,
 }
 
 function outlookLine(slot: PodcastWeekSlot): ReactNode {

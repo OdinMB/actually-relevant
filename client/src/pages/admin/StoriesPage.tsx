@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import type { StoryStatus, StoryFilters, StorySort } from '@shared/types'
 import { useStories, useBulkUpdateStatus, useDeleteStory, invalidateStoryQueries } from '../../hooks/useStories'
 import { useFeeds } from '../../hooks/useFeeds'
@@ -182,7 +183,7 @@ function StoriesList() {
   return (
     <>
       <Helmet>
-        <title>Stories — Admin — Actually Relevant</title>
+        <title>{adminTitle('Stories')}</title>
       </Helmet>
 
       <PageHeader

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { ArrowLeftIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useIssue, useIssues, useCreateIssue, useUpdateIssue } from '../../hooks/useIssues'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -130,7 +131,7 @@ export default function IssueEditPage() {
   return (
     <>
       <Helmet>
-        <title>{isNew ? 'New Issue' : 'Edit Issue'} — Admin — Actually Relevant</title>
+        <title>{adminTitle(isNew ? 'New Issue' : 'Edit Issue')}</title>
       </Helmet>
 
       <div className="mb-4">

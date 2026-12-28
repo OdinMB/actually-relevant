@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { useNewsletters, useCreateNewsletter, useDeleteNewsletter } from '../../hooks/useNewsletters'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button } from '../../components/ui/Button'
@@ -55,7 +56,7 @@ export default function NewslettersPage() {
   return (
     <>
       <Helmet>
-        <title>Newsletters — Admin — Actually Relevant</title>
+        <title>{adminTitle('Newsletters')}</title>
       </Helmet>
 
       <PageHeader

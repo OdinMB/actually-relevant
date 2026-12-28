@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { useIssues, useDeleteIssue } from '../../hooks/useIssues'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { Button } from '../../components/ui/Button'
@@ -34,7 +35,7 @@ export default function IssuesPage() {
   return (
     <>
       <Helmet>
-        <title>Issues — Admin — Actually Relevant</title>
+        <title>{adminTitle('Issues')}</title>
       </Helmet>
 
       <PageHeader

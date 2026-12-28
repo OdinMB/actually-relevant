@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react'
 import type { User } from '@shared/types'
 import { useUsers, useCreateUser, useDeleteUser } from '../../hooks/useUsers'
@@ -121,7 +122,7 @@ export default function UsersPage() {
   return (
     <>
       <Helmet>
-        <title>Users — Admin — Actually Relevant</title>
+        <title>{adminTitle('Users')}</title>
       </Helmet>
 
       <PageHeader title="Users" description="Manage admin users and their roles." actions={<Button onClick={() => setShowCreate(true)}>Create User</Button>} />

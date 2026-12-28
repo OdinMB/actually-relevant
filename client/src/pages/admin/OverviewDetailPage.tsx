@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import type { AdminOverviewDetail } from '@shared/types'
 import charterLimits from '@shared/overviewCharterLimits.json'
@@ -38,7 +39,7 @@ export default function OverviewDetailPage() {
   return (
     <>
       <Helmet>
-        <title>{overview?.title || 'Overview'} — Admin — Actually Relevant</title>
+        <title>{adminTitle(overview?.title || 'Overview')}</title>
       </Helmet>
 
       <div className="mb-4">

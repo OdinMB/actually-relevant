@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { adminApi } from '../../lib/admin-api'
 import type { SubscriberReconciliation } from '../../lib/admin-api'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -52,7 +53,7 @@ export default function SubscribersPage() {
   return (
     <>
       <Helmet>
-        <title>Subscribers — Admin — Actually Relevant</title>
+        <title>{adminTitle('Subscribers')}</title>
       </Helmet>
 
       <PageHeader title="Subscribers" actions={data && data.rows.length > 0 ? <Button onClick={handleExport}>Export CSV</Button> : undefined} />

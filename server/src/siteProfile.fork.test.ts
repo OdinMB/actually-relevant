@@ -2,7 +2,7 @@
  * A fork's output names the fork: with a made-up fork's site profile (shared/fixtures/fork-site-profile.json)
  * in place of this site's, the outputs that carry the site's identity (crawler and analytics user
  * agents, emails, the podcast feed and show notes, RSS, the API docs, the AI labels, every prompt that
- * names the site, the topic order and colors) carry nothing of Actually Relevant's: not its name, its
+ * names the site, the topic order and colors, the admin's notices and job notes) carry nothing of Actually Relevant's: not its name, its
  * addresses, its operator or its donation page (`.context/site-profile.md`, "Leak test"). A new
  * hardcoded name in one of these paths fails here.
  */
@@ -11,7 +11,9 @@ import { describe, expect, it, vi } from 'vitest'
 
 const sent = vi.hoisted(() => {
   // The profile's values, not a developer's server/.env: these settings override the profile when set
-  for (const name of ['SITE_URL', 'API_URL', 'CLIENT_URL', 'PLUNK_FROM_NAME']) vi.stubEnv(name, '')
+  // The edition segments too, so the editions are closed and their refusals can be read without a database
+  for (const name of ['SITE_URL', 'API_URL', 'CLIENT_URL', 'PLUNK_FROM_NAME', 'PLUNK_FULL_EDITION_SEGMENT_ID', 'PLUNK_UPLIFTING_SEGMENT_ID'])
+    vi.stubEnv(name, '')
   return [] as { subject: string; body: string }[]
 })
 
@@ -23,8 +25,12 @@ vi.mock('./lib/siteProfile.js', async importOriginal => {
 vi.mock('./services/plunk.js', () => ({ sendTransactional: async (m: { subject: string; body: string }) => void sent.push(m) }))
 
 import { config } from './config.js'
+import { noStoriesNotice } from './jobs/generateNewsletter.js'
+import { NOTES } from './jobs/jobNotes.js'
+import { upliftingEditionProblem } from './jobs/publishNewsletter.js'
 import * as aiLabels from './lib/aiLabelCopy.js'
 import { CRAWLER_PRODUCT_TOKEN, CRAWLER_USER_AGENT } from './lib/crawlerIdentity.js'
+import { NOTICE_KIND_IDS, NOTICE_KINDS, pushTextOf } from './lib/noticeKinds.js'
 import { getOpenAPIDocument } from './lib/openapi.js'
 import { buildFeed } from './lib/rssFeed.js'
 import { ROBOT_UA, SERVER_USER_AGENT } from './lib/simpleAnalytics.js'
@@ -38,7 +44,8 @@ import { buildUpliftingSelectPrompt } from './prompts/uplifting-select.js'
 import { sendConfirmationEmail } from './services/confirmationEmail.js'
 import { SITE_NAME } from './services/linkPreview.js'
 import { renderHtml } from './services/newsletter.js'
-import { editionCopy } from './services/newsletterEdition.js'
+import { editionAudience, editionCopy } from './services/newsletterEdition.js'
+import { upliftingShowProblem } from './services/podcastEdition.js'
 import { buildPodcastFeedXml } from './services/podcastFeed.js'
 import { episodeDescriptionHtml, episodeDescriptionText, type PublishedEpisode } from './services/podcastShow.js'
 import { newsletterIssueSortIndex } from './services/promptInputs.js'
@@ -145,6 +152,24 @@ describe("a fork's site profile", () => {
       expect(prompt).not.toMatch(THIS_SITE)
       expect(prompt).toMatch(/Civic Signal|Civic Bright Side/)
     }
+  })
+
+  it("names the fork's edition, never this site, in the admin's notices, pushes and job notes", async () => {
+    const outputs = [
+      ...NOTICE_KIND_IDS.flatMap(kind => {
+        const entry = NOTICE_KINDS[kind]
+        // A template without a fill says the same words every time, so all of them can be read here
+        return [entry.label, entry.description, ...(entry.push.length === 0 ? Object.values(pushTextOf(kind, undefined)) : [])]
+      }),
+      ...Object.values(NOTES).map(note => note()),
+      JSON.stringify(noStoriesNotice('uplifting', '2026-W49')),
+      upliftingEditionProblem(),
+      upliftingShowProblem({ enabled: false, copyConfirmed: false, artworkUrl: '' }),
+      JSON.stringify(await editionAudience('uplifting')),
+    ]
+    for (const output of outputs) expect(output).not.toMatch(THIS_SITE)
+    // The ones that name the second edition name the fork's
+    expect(outputs.filter(output => output?.includes(config.site.upliftingEditionName)).length).toBeGreaterThan(5)
   })
 
   it("orders and colors the newsletter's topics by the fork's topics", () => {

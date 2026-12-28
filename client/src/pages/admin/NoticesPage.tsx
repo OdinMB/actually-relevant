@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { ADMIN_NOTICE_SOURCES, type AdminNotice, type AdminNoticeSource } from '../../lib/admin-api'
 import { NOTICE_PAGE_SIZE, useMarkNoticeSeen, useMarkNoticesSeen, useNotices } from '../../hooks/useNotices'
 import { useAuth } from '../../lib/auth'
@@ -72,7 +73,7 @@ export default function NoticesPage() {
   return (
     <>
       <Helmet>
-        <title>Notices — Admin — Actually Relevant</title>
+        <title>{adminTitle('Notices')}</title>
       </Helmet>
 
       <PageHeader

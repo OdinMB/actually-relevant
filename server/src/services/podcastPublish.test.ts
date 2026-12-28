@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { config } from '../config.js'
 import { samplePodcast } from '../test/helpers.js'
 
 const mockPrisma = vi.hoisted(() => ({
@@ -399,7 +400,7 @@ describe('pickAutoPublishCandidate', () => {
 describe('publishRefusal for a closed show', () => {
   it('refuses a ready Actually Uplifting episode while the show is closed, and lists it once open', () => {
     const episode = ready({ edition: 'uplifting', weekKey: '2026-W42' })
-    expect(publishRefusal(episode)).toMatch(/Actually Uplifting is switched off/)
+    expect(publishRefusal(episode)).toContain(`${config.site.upliftingEditionName} is switched off`)
     vi.mocked(edition.editionClosedReason).mockReturnValueOnce(null)
     expect(publishRefusal(episode)).toBeNull()
     expect(publishRefusal(ready())).toBeNull()

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../../lib/admin-api'
 import type { FeedbackItem } from '../../lib/admin-api'
@@ -198,7 +199,7 @@ export default function FeedbackPage() {
   return (
     <>
       <Helmet>
-        <title>Feedback — Admin — Actually Relevant</title>
+        <title>{adminTitle('Feedback')}</title>
       </Helmet>
 
       <PageHeader title="Feedback" description={unreadCount > 0 ? `${unreadCount} unread` : 'No unread feedback'} />

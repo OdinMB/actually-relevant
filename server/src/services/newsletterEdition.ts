@@ -93,14 +93,12 @@ export async function editionAudience(edition: NewsletterEdition, db: Prisma.Tra
   }
   if (edition === 'uplifting') {
     return {
-      refused:
-        'Actually Uplifting has no audience while the editions are closed (PLUNK_FULL_EDITION_SEGMENT_ID and PLUNK_UPLIFTING_SEGMENT_ID unset), so this issue was not sent.',
+      refused: `${UPLIFTING_NAME} has no audience while the editions are closed (PLUNK_FULL_EDITION_SEGMENT_ID and PLUNK_UPLIFTING_SEGMENT_ID unset), so this issue was not sent.`,
     }
   }
   if (await anyoneOnUplifting(db)) {
     return {
-      refused:
-        'Readers chose Actually Uplifting while the editions were open, and the edition segment variables (PLUNK_FULL_EDITION_SEGMENT_ID, PLUNK_UPLIFTING_SEGMENT_ID) are unset now, so a send to all subscribers would reach them too. This issue was not sent; set both variables again to send it to the full edition.',
+      refused: `Readers chose ${UPLIFTING_NAME} while the editions were open, and the edition segment variables (PLUNK_FULL_EDITION_SEGMENT_ID, PLUNK_UPLIFTING_SEGMENT_ID) are unset now, so a send to all subscribers would reach them too. This issue was not sent; set both variables again to send it to the full edition.`,
     }
   }
   return { audienceType: 'ALL' }

@@ -7,7 +7,7 @@ Who the site is, in one checked-in file: `shared/site-profile.json`. Name, claim
 | Key | What reads it |
 |-----|---------------|
 | `name`, `titleTagline`, `claim`, `claimSupport` | Page titles and meta, `index.html`'s head, the footer, newsletter and confirmation emails, RSS and OpenAPI titles, link previews, the carousel PDF, push notices, every prompt that names the site (`research.ts`, `podcast*.ts`, `bluesky.ts`, `mastodon.ts`, `uplifting-select.ts`) and research's "our outlet"; with `siteUrl`, the Simple Analytics server events' user agent (`serverUserAgent()`: the name in one word, any bot, spider, crawler or agent word dropped, since Simple Analytics leaves such events out) |
-| `upliftingEditionName` | The second edition everywhere (newsletter edition copy and slug prefix, podcast show, notices, OpenAPI) |
+| `upliftingEditionName` | The second edition everywhere (newsletter edition copy and slug prefix, podcast show, notices and their push texts, the admin's job labels, job notes and podcast slot, OpenAPI) |
 | `language` (optional, default `"en"`) | The language readers get: what the reader-facing prompts write in, `<html lang>`, the feeds' and the newsletter's declared language, JSON-LD `inLanguage`, reader-facing dates ("Language" below) |
 | `siteUrl`, `apiUrl` | Defaults of `SITE_URL`/`CLIENT_URL` and `API_URL` (the env vars still win on the server); `config.siteDomain` is `siteUrl`'s host, never the env var's |
 | `operator` | Imprint and privacy contact (`ImprintPage`, `ObfuscatedAddress`, `ObfuscatedEmail`); `founderProfile: false` hides `ProfileCard` (this site's founder card with photo and links) |
@@ -40,8 +40,8 @@ With the default profile nothing a reader, subscriber, listener, crawler or mode
 
 A fork's worst residue is this site's brand left in places nobody looks. Two tests render with a fork's profile (`shared/fixtures/fork-site-profile.json`, "Civic Signal": no support link, no Bluesky, other topics) and fail on any "Actually Relevant", "Actually Uplifting", `odinmb`, Ko-fi, the operator's name or address:
 
-- `server/src/siteProfile.fork.test.ts`: user agents (the analytics one also never reads as a robot's), config identity, confirmation email, newsletter HTML (both editions), edition copy, podcast feeds and show notes, RSS, OpenAPI (also none of this site's topics in its examples), AI label copy, every prompt.
-- `client/src/siteProfile.fork.test.tsx`: shared copy and identity, topics and colors, the filled `index.html`, the footer, the imprint, the free API page's topics, feeds and example slugs, the admin's feed prompts for an AI model.
+- `server/src/siteProfile.fork.test.ts`: user agents (the analytics one also never reads as a robot's), config identity, confirmation email, newsletter HTML (both editions), edition copy, podcast feeds and show notes, RSS, OpenAPI (also none of this site's topics in its examples), AI label copy, every prompt; the admin's side: every notice kind's label and description and each fixed push text, every job note, and the edition refusals and notices.
+- `client/src/siteProfile.fork.test.tsx`: shared copy and identity, topics and colors, the filled `index.html`, the footer, the imprint, the free API page's topics, feeds and example slugs, the admin's feed prompts for an AI model, admin tab titles (`adminTitle()`, `lib/adminTitle.ts`), job labels and the edition choice and podcast slot notice.
 
 A new place that names the site should read the profile and be added to one of these.
 
@@ -88,7 +88,6 @@ These stay outside the profile, because generating them would change this site's
 - **Taglines that play on this site's name**: the newsletter banner's "Don't miss what's actually relevant." (`NewsletterBanner.tsx`, on the homepage and other pages) and the compare page's closing heading.
 - **Topic content**: the issues themselves are database rows, with their page texts; a fork seeds its own from a starter kit (`.context/starter-kits.md`; `server/prisma/seedDatabase.ts` seeds this site's from `kits/actually-relevant/kit.json`). Their top-level slugs must match the profile's topics.
 - **Analytics**: the Simple Analytics script in `index.html` is tied to this domain's account (a build with `SIMPLE_ANALYTICS_SCRIPT=off` leaves it out, as the demo does); the footer's Simple Analytics credit and the privacy page's paragraphs on it go with it.
-- **Admin copy**: admin tab titles, job labels and some notice and job-note texts still say "Actually Relevant"/"Actually Uplifting"; only the fork's own editors see them. (The admin's feed prompts for an AI model read the profile.)
 - **Marketing copy that paraphrases this site's topics**: the free API page's meta description and API description. Its feed list, domain count, topic names and example slugs read the profile.
 - **Env and services**: a fork's own `.env` (Plunk, OpenAI, Bunny, Bluesky and Mastodon tokens, `SITE_URL` etc.); `env.example` lists them.
 - **`.github/FUNDING.yml`**, the README, `.context/` and the ADR log.
@@ -96,7 +95,7 @@ These stay outside the profile, because generating them would change this site's
 
 ## Modifying
 
-- **Naming the site somewhere new:** read `config.site.name` (server) or `SITE_NAME`/`SEO.siteName` (client), never a literal. In a Helmet `<title>`, pass one template string.
+- **Naming the site somewhere new:** read `config.site.name` (server) or `SITE_NAME`/`SEO.siteName` (client), never a literal; the second edition is `config.site.upliftingEditionName` or `BRAND.upliftingEdition`. In a Helmet `<title>`, pass one template string; an admin page's is `adminTitle('<Page>')`. Stored values (job ids, notice kinds, dedupe keys) never carry the name.
 - **A new topic color:** add its palette in `client/src/lib/category-colors.ts` (full Tailwind class strings), its pattern in `category-patterns.tsx`, its hex in `server/src/lib/topicColors.ts` and its name to `TOPIC_COLOR_NAMES` (server) and `TopicColorName` (client). This changes the built CSS.
 - **A new optional link:** make it `null`-able in both schemas and leave the element out when it is `null`; add the fork case to the leak tests.
 

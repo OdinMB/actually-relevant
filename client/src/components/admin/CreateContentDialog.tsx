@@ -3,7 +3,7 @@ import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react'
 import type { NewsletterEdition } from '@shared/types'
 import { Input } from '../ui/Input'
 import { Button } from '../ui/Button'
-import { BRAND } from '../../config'
+import { BRAND, SITE_NAME } from '../../config'
 
 interface CreateContentDialogProps {
   open: boolean
@@ -19,7 +19,7 @@ type ContentType = 'newsletter'
 const LABELS: Record<ContentType, string> = { newsletter: 'Newsletter' }
 
 const EDITIONS: { value: NewsletterEdition; label: string }[] = [
-  { value: 'full', label: 'Actually Relevant (full)' },
+  { value: 'full', label: `${SITE_NAME} (full)` },
   { value: 'uplifting', label: BRAND.upliftingEdition },
 ]
 

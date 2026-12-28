@@ -105,7 +105,7 @@ export function upliftingShowProblem(state: UpliftingShowState = currentUpliftin
     missing.push("its show description awaits the owner's confirmation (PODCAST_UPLIFTING_COPY_CONFIRMED in server/src/lib/aiLabelCopy.ts)")
   }
   if (!state.artworkUrl) missing.push('it has no show artwork (config.podcast.uplifting.artworkUrl)')
-  return missing.length === 0 ? null : `Actually Uplifting is switched off: ${missing.join('; ')}`
+  return missing.length === 0 ? null : `${config.site.upliftingEditionName} is switched off: ${missing.join('; ')}`
 }
 
 /** Why the show is closed, or null when it is open (the main show always is). */

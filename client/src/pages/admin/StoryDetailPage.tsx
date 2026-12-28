@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { useStory } from '../../hooks/useStories'
 import { useIssues } from '../../hooks/useIssues'
@@ -39,7 +40,7 @@ export default function StoryDetailPage() {
     // Fills the view, so the form's action bar sits at its bottom under a short tab too
     <div className="flex min-h-full flex-col">
       <Helmet>
-        <title>{title ? `${title} — Admin — Actually Relevant` : 'Story — Admin — Actually Relevant'}</title>
+        <title>{adminTitle(title || 'Story')}</title>
       </Helmet>
 
       <div className="mb-4">

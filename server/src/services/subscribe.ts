@@ -216,7 +216,7 @@ function alertOwner(notice: NoticeInput): void {
 /** The new-subscriber ping's line while the editions are open, when the reader chose one. */
 const CHOSEN_EDITION_LINES: Record<NewsletterEdition, string> = {
   full: 'A reader confirmed their subscription and chose the full newsletter.',
-  uplifting: 'A reader confirmed their subscription and chose Actually Uplifting.',
+  uplifting: `A reader confirmed their subscription and chose ${config.site.upliftingEditionName}.`,
 }
 
 /**

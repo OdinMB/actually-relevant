@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor, within, fireEvent } from '@testing-library/react'
 import type { SpendingOverview, SpendingRow, SpendScope } from '@shared/types'
+import { BRAND } from '../../config'
 import { renderAdminRoutes } from '../../test/admin'
 import SpendingPage from './SpendingPage'
 
@@ -76,7 +77,7 @@ describe('SpendingPage', () => {
     expect(groupsShown()).toEqual([
       ['Intake', 'Pre-assess Stories', 'Assess Stories'],
       ['Daily Edition', 'Select Stories', 'Research Stories'],
-      ['Weekly Podcast', 'Generate Podcast', 'Generate Actually Uplifting Podcast'],
+      ['Weekly Podcast', 'Generate Podcast', `Generate ${BRAND.upliftingEdition} Podcast`],
       ['Other', 'Research started by an editor', 'Social Auto-Post'],
     ])
   })
@@ -100,7 +101,7 @@ describe('SpendingPage', () => {
 
   it('shows a dash for a month with nothing spent', async () => {
     renderCard()
-    const uplifting = (await screen.findByRole('rowheader', { name: 'Generate Actually Uplifting Podcast' })).closest('tr')!
+    const uplifting = (await screen.findByRole('rowheader', { name: `Generate ${BRAND.upliftingEdition} Podcast` })).closest('tr')!
     expect(within(uplifting).getAllByText('—')).toHaveLength(4)
   })
 

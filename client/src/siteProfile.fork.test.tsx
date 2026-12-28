@@ -8,8 +8,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 /**
  * The leak test (.context/site-profile.md): with a fork's profile in place of this site's, the
- * client's shared parts name the fork, and nothing of Actually Relevant, its domain, its operator or
- * its Ko-fi page is left. The server holds the same line in server/src/siteProfile.fork.test.ts.
+ * client's shared parts and the admin's own copy name the fork, and nothing of Actually Relevant, its
+ * domain, its operator or its Ko-fi page is left. The server holds the same line in server/src/siteProfile.fork.test.ts.
  */
 vi.mock('../../shared/site-profile.json', async () => ({
   default: (await import('../../shared/fixtures/fork-site-profile.json')).default,
@@ -31,6 +31,10 @@ const { default: ImprintPage } = await import('./pages/ImprintPage')
 const { default: FreeApiPage } = await import('./pages/FreeApiPage')
 const { buildChangesetInstructions } = await import('./components/admin/feedChangesetInstructions')
 const { buildCoverageGapsPrompt, buildFixProblemFeedsPrompt } = await import('./components/admin/feedExportPrompts')
+const { adminTitle } = await import('./lib/adminTitle')
+const { JOB_DISPLAY_NAMES } = await import('./lib/constants')
+const { PodcastWeekSlotNotice } = await import('./components/admin/PodcastWeekSlotNotice')
+const { CreateContentDialog } = await import('./components/admin/CreateContentDialog')
 
 /** What a fork must not inherit: this site's name, domain, operator, address and Ko-fi page. */
 const RESIDUE = /actually ?relevant|actually ?uplifting|odinmb|ko-fi|m(ü|ue)hlenbein|odins\.website|sonnenallee/i
@@ -104,6 +108,26 @@ describe('a fork with its own site profile', () => {
       expectNoResidue(prompt)
       expect(prompt).toContain('Civic Signal')
     }
+  })
+
+  it("names the fork in the admin's tab titles, job names and edition labels", () => {
+    expectNoResidue(adminTitle('Stories'))
+    expect(adminTitle('Stories')).toContain('Civic Signal')
+    const jobNames = Object.values(JOB_DISPLAY_NAMES)
+    for (const name of jobNames) expectNoResidue(name)
+    expect(jobNames.filter(name => name.includes(BRAND.upliftingEdition))).toHaveLength(4)
+
+    const { container } = render(
+      <MemoryRouter>
+        <PodcastWeekSlotNotice edition="uplifting" failed />
+      </MemoryRouter>,
+    )
+    expectNoResidue(container.innerHTML)
+    expect(container.textContent).toContain(BRAND.upliftingEdition)
+
+    render(<CreateContentDialog open onClose={() => {}} onSubmit={async () => {}} type="newsletter" />)
+    expectNoResidue(document.body.innerHTML)
+    expect(document.body.textContent).toContain('Civic Signal (full)')
   })
 
   it("lists the fork's topics and feeds on the free API page", () => {

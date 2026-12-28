@@ -71,7 +71,10 @@ function pushTemplate(template: (fill: never) => PushText): (fill: never) => Pus
 /** A template that takes no fill: the same words every time. */
 const fixed = (title: string, message: string) => (): PushText => ({ title, message })
 
-const EDITION_LABELS: Record<NewsletterEdition | PodcastEdition, string> = { full: config.site.name, uplifting: config.site.upliftingEditionName }
+/** The second edition's name, from the site profile: the catalog's labels and pushes name it, never a literal. */
+const UPLIFTING: string = config.site.upliftingEditionName
+
+const EDITION_LABELS: Record<NewsletterEdition | PodcastEdition, string> = { full: config.site.name, uplifting: UPLIFTING }
 
 /** Every name a push may print, with its label; the weekly digest reads its stored names back through it. */
 const NAME_LABELS: ReadonlyMap<string, string> = new Map([
@@ -265,11 +268,11 @@ export const NOTICE_KINDS = {
   },
   newsletter_uplifting_no_stories: {
     group: 'newsletter',
-    label: 'No Actually Uplifting issue',
-    description: 'No uplifting story this week, so the Actually Uplifting edition skips it.',
+    label: `No ${UPLIFTING} issue`,
+    description: `No uplifting story this week, so the ${UPLIFTING} edition skips it.`,
     priority: 1,
     delivery: 'bundled',
-    push: fixed('No Actually Uplifting issue this week', 'No uplifting stories; nothing needs doing.'),
+    push: fixed(`No ${UPLIFTING} issue this week`, 'No uplifting stories; nothing needs doing.'),
   },
 
   // Podcast
@@ -299,11 +302,11 @@ export const NOTICE_KINDS = {
   },
   podcast_short_week: {
     group: 'podcast',
-    label: 'No Actually Uplifting episode',
-    description: 'Too few uplifting stories this week, so the Actually Uplifting show skips it.',
+    label: `No ${UPLIFTING} episode`,
+    description: `Too few uplifting stories this week, so the ${UPLIFTING} show skips it.`,
     priority: 1,
     delivery: 'bundled',
-    push: fixed('No Actually Uplifting episode this week', 'Too few uplifting stories; nothing needs doing.'),
+    push: fixed(`No ${UPLIFTING} episode this week`, 'Too few uplifting stories; nothing needs doing.'),
   },
   podcast_missed_week: {
     group: 'podcast',

@@ -1,4 +1,5 @@
 import type { StoryStatus, EmotionTag, JobName } from '@shared/types'
+import { BRAND } from '../config'
 
 export type BadgeVariant = 'gray' | 'blue' | 'yellow' | 'green' | 'red' | 'purple' | 'pink' | 'orange'
 
@@ -39,12 +40,12 @@ export const JOB_DISPLAY_NAMES: Record<JobName, string> = {
   mastodon_update_metrics: 'Mastodon Update Metrics',
   generate_newsletter: 'Generate Newsletter',
   publish_newsletter: 'Publish Newsletter',
-  generate_uplifting_newsletter: 'Generate Actually Uplifting Newsletter',
-  publish_uplifting_newsletter: 'Publish Actually Uplifting Newsletter',
+  generate_uplifting_newsletter: `Generate ${BRAND.upliftingEdition} Newsletter`,
+  publish_uplifting_newsletter: `Publish ${BRAND.upliftingEdition} Newsletter`,
   generate_podcast: 'Generate Podcast',
   publish_podcast: 'Publish Podcast',
-  generate_uplifting_podcast: 'Generate Actually Uplifting Podcast',
-  publish_uplifting_podcast: 'Publish Actually Uplifting Podcast',
+  generate_uplifting_podcast: `Generate ${BRAND.upliftingEdition} Podcast`,
+  publish_uplifting_podcast: `Publish ${BRAND.upliftingEdition} Podcast`,
   poll_plunk_activity: 'Plunk Complaints',
   send_queued_confirmations: 'Send Queued Confirmations',
   publish_push_digest: 'Publish Weekly Push Digest',

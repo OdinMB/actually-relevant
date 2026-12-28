@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { ADMIN_NOTICE_SOURCES, ApiError, type NoticePushKind, type NoticePushSettings, type PushDelivery, type PushPriority } from '../../lib/admin-api'
 import { useNoticePush, useSendTestPush, useUpdateNoticeKind } from '../../hooks/useNoticePush'
 import { useToast } from '../../components/ui/Toast'
@@ -181,7 +182,7 @@ export default function NoticePushPage() {
   return (
     <>
       <Helmet>
-        <title>Push settings — Admin — Actually Relevant</title>
+        <title>{adminTitle('Push settings')}</title>
       </Helmet>
 
       <PageHeader
