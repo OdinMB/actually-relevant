@@ -19,7 +19,7 @@ function paramsOf(llm: ChatOpenAI): Record<string, unknown> {
 }
 
 const TIER_ENV_VARS = ['OPENAI_MODEL_SMALL', 'OPENAI_MODEL_MEDIUM', 'OPENAI_MODEL_LARGE', 'OPENAI_EFFORT_SMALL', 'OPENAI_EFFORT_MEDIUM', 'OPENAI_EFFORT_LARGE']
-// Both the SDK and LangChain read these themselves when the code passes no base URL.
+// LangChain reads both (OPENAI_API_BASE first) and the SDK the second when the code passes no base URL.
 const BASE_URL_ENV_VARS = ['OPENAI_BASE_URL', 'OPENAI_API_BASE']
 
 describe('llm client construction', () => {
@@ -131,8 +131,11 @@ describe('llm client construction', () => {
       expect((await request('gpt-6-luna', false)).url).toBe('https://api.openai.com/v1/chat/completions')
     })
 
-    it('goes to OPENAI_BASE_URL when it is set, with the same body', async () => {
+    it('goes to OPENAI_BASE_URL when it is set, ahead of OPENAI_API_BASE, with the same body', async () => {
       const openAi = await request('gpt-6-luna', true)
+      // LangChain on its own reads OPENAI_API_BASE first, so only the address createChatModel passes
+      // (config.llm.baseUrl) sends this request to OPENAI_BASE_URL.
+      vi.stubEnv('OPENAI_API_BASE', 'https://elsewhere.example.org/v1')
       vi.stubEnv('OPENAI_BASE_URL', 'http://localhost:11434/v1')
       const other = await request('gpt-6-luna', true)
       expect(other.url).toBe('http://localhost:11434/v1/chat/completions')

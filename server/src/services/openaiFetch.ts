@@ -8,8 +8,8 @@
  *   a model request (Chat Completions or Responses, not streamed) is sent with `service_tier: "flex"`.
  *   A 429 to a flex request (OpenAI busy, not charged) is tried again at flex after a pause, up to
  *   `config.llm.flex.attempts` tries in all, then sent unchanged, at standard price, so a busy period
- *   costs more but never fails a run. Embeddings always go at standard price. With OPENAI_BASE_URL
- *   set (another provider, `config.llm.flex.offered` false) nothing asks for flex.
+ *   costs more but never fails a run. Embeddings always go at standard price. With the chat models
+ *   at another provider than api.openai.com (`config.llm.flex.offered` false) nothing asks for flex.
  * - **Usage**: the tokens of each answered request are read from a copy of the response and recorded
  *   in the run, at the tier OpenAI says it answered at.
  *

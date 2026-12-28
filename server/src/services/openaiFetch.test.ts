@@ -72,6 +72,7 @@ describe('openAiFetch', () => {
   })
 
   it('never asks for flex from another provider (OPENAI_BASE_URL set), and counts a model it has no price for as unpriced', async () => {
+    const offered = config.llm.flex.offered
     config.llm.flex.offered = false
     try {
       mockFetch.mockResolvedValue(answer('default'))
@@ -81,7 +82,7 @@ describe('openAiFetch', () => {
       expect(sentBodies()[0]).not.toHaveProperty('service_tier')
       expect(usage).toMatchObject({ calls: 1, flexCalls: 0, unpricedCalls: 1, costUsd: 0 })
     } finally {
-      config.llm.flex.offered = true
+      config.llm.flex.offered = offered
     }
   })
 

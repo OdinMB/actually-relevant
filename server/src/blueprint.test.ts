@@ -143,7 +143,10 @@ const RUNS_ON_ITS_CODE_DEFAULT: Record<string, string> = {
  * named there as `sync: false`, they would be prompted for on blueprint creation and could
  * be created empty. Each read treats "" and unset alike (`||` or a truthiness check), and
  * production runs on the code default or with the feature off. If production ever sets
- * one, move it into render.yaml.
+ * one, move it into render.yaml. The base URLs are for forks of the engine: production is
+ * assumed to set none (whether it sets OPENAI_BASE_URL is open question q5 in
+ * .context/ai-transparency.md; one naming api.openai.com changes nothing), and a value set in
+ * the dashboard stays there whether or not the blueprint names it.
  */
 const NOT_SET_IN_PRODUCTION: Record<string, string> = {
   ...tunables('not set in production as of 2026-10-13 (Render export); runs on its code default', [
@@ -155,6 +158,12 @@ const NOT_SET_IN_PRODUCTION: Record<string, string> = {
     'LOG_LEVEL',
   ]),
   ...tunables('not set in production as of 2026-10-13 (Render export); feature off', ['PUBLIC_API_KEY', 'WEBHOOK_URL']),
+  ...tunables('for forks: another OpenAI-compatible server (.context/llm-analysis.md, "Using another provider"); assumed unset in production (q5)', [
+    'OPENAI_BASE_URL',
+    'OPENAI_API_BASE',
+    'OPENAI_EMBEDDINGS_BASE_URL',
+    'OPENAI_EMBEDDINGS_API_KEY',
+  ]),
 }
 
 const LEFT_OUT_OF_BLUEPRINT = (name: string) => name in NOT_IN_BLUEPRINT || name in RUNS_ON_ITS_CODE_DEFAULT || name in NOT_SET_IN_PRODUCTION

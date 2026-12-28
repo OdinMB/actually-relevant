@@ -73,7 +73,7 @@ describe('OpenAI embeddings client retries', () => {
 
     /** The options the client is built with when embedding.ts loads under `env`. */
     async function clientOptionsUnder(env: Record<string, string>): Promise<unknown> {
-      for (const name of ['OPENAI_BASE_URL', 'OPENAI_EMBEDDINGS_BASE_URL', 'OPENAI_EMBEDDINGS_API_KEY']) vi.stubEnv(name, env[name] ?? '')
+      for (const name of ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'OPENAI_EMBEDDINGS_BASE_URL', 'OPENAI_EMBEDDINGS_API_KEY']) vi.stubEnv(name, env[name] ?? '')
       vi.resetModules()
       const fresh = await import('openai')
       await import('./embedding.js')

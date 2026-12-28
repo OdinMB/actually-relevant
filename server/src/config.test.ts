@@ -1,15 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'fs'
-import {
-  parseBaseUrl,
-  parseEditionSegments,
-  parseFraction,
-  parseJobLeaseTiming,
-  parseOneOf,
-  parseSameSite,
-  parseTrustProxyHops,
-  parseWholeNumber,
-} from './config.js'
+import { parseEditionSegments, parseFraction, parseJobLeaseTiming, parseOneOf, parseSameSite, parseTrustProxyHops, parseWholeNumber } from './config.js'
 
 describe('parseEditionSegments', () => {
   it('leaves the editions closed when neither segment is set', () => {
@@ -75,35 +66,15 @@ describe('parseOneOf', () => {
   })
 })
 
-describe('parseBaseUrl', () => {
-  it("is unset when the variable is unset or empty: OpenAI's own API", () => {
-    expect(parseBaseUrl(undefined, 'OPENAI_BASE_URL')).toBeUndefined()
-    expect(parseBaseUrl('', 'OPENAI_BASE_URL')).toBeUndefined()
-    expect(parseBaseUrl('  ', 'OPENAI_BASE_URL')).toBeUndefined()
-  })
-
-  it('takes an absolute http or https URL, trimmed', () => {
-    expect(parseBaseUrl('http://localhost:11434/v1', 'X')).toBe('http://localhost:11434/v1')
-    expect(parseBaseUrl(' https://openrouter.ai/api/v1 ', 'X')).toBe('https://openrouter.ai/api/v1')
-  })
-
-  it.each(['localhost:11434/v1', 'openrouter.ai/api/v1', 'ftp://example.org/v1', 'not a url', '/v1'])('refuses %j at startup, naming the variable', value => {
-    expect(() => parseBaseUrl(value, 'OPENAI_EMBEDDINGS_BASE_URL')).toThrow(/OPENAI_EMBEDDINGS_BASE_URL/)
-  })
-
-  it('refuses a URL carrying credentials, which belong in the key variable', () => {
-    expect(() => parseBaseUrl('https://user:secret@example.org/v1', 'OPENAI_BASE_URL')).toThrow(/OPENAI_BASE_URL/)
-  })
-})
-
 describe('OpenAI-compatible endpoints', () => {
+  // The rules themselves are tested in lib/openaiEndpoints.test.ts; these check the wiring.
   afterEach(() => {
     vi.unstubAllEnvs()
     vi.resetModules()
   })
 
   const load = async (env: Record<string, string>) => {
-    for (const name of ['OPENAI_BASE_URL', 'OPENAI_EMBEDDINGS_BASE_URL', 'OPENAI_EMBEDDINGS_API_KEY']) vi.stubEnv(name, env[name] ?? '')
+    for (const name of ['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'OPENAI_EMBEDDINGS_BASE_URL', 'OPENAI_EMBEDDINGS_API_KEY']) vi.stubEnv(name, env[name] ?? '')
     vi.resetModules()
     return (await import('./config.js')).config
   }
@@ -120,17 +91,35 @@ describe('OpenAI-compatible endpoints', () => {
     const chatOnly = await load({ OPENAI_BASE_URL: 'http://localhost:11434/v1' })
     expect(chatOnly.embedding.baseUrl).toBe('http://localhost:11434/v1')
     expect(chatOnly.llm.flex.offered).toBe(false)
-    const split = await load({ OPENAI_BASE_URL: 'https://openrouter.ai/api/v1', OPENAI_EMBEDDINGS_BASE_URL: 'https://api.openai.com/v1' })
+    const split = await load({
+      OPENAI_BASE_URL: 'https://openrouter.ai/api/v1',
+      OPENAI_EMBEDDINGS_BASE_URL: 'https://api.openai.com/v1',
+      OPENAI_EMBEDDINGS_API_KEY: 'sk-embeddings-test',
+    })
     expect(split.llm.baseUrl).toBe('https://openrouter.ai/api/v1')
     expect(split.embedding.baseUrl).toBe('https://api.openai.com/v1')
+    expect(split.embedding.apiKey).toBe('sk-embeddings-test')
+  })
+
+  it("keeps flex offered at OpenAI's own address, named in either variable a library reads", async () => {
+    for (const name of ['OPENAI_BASE_URL', 'OPENAI_API_BASE']) {
+      const config = await load({ [name]: 'https://api.openai.com/v1/' })
+      expect(config.llm.baseUrl).toBe('https://api.openai.com/v1')
+      expect(config.llm.flex.offered).toBe(true)
+    }
+    expect((await load({ OPENAI_API_BASE: 'https://openrouter.ai/api/v1' })).llm.flex.offered).toBe(false)
   })
 
   it('keeps flex offered when only embeddings go elsewhere', async () => {
-    expect((await load({ OPENAI_EMBEDDINGS_BASE_URL: 'http://localhost:8000/v1' })).llm.flex.offered).toBe(true)
+    expect((await load({ OPENAI_EMBEDDINGS_BASE_URL: 'http://localhost:8000/v1', OPENAI_EMBEDDINGS_API_KEY: 'local' })).llm.flex.offered).toBe(true)
   })
 
-  it.each(['OPENAI_BASE_URL', 'OPENAI_EMBEDDINGS_BASE_URL'])('refuses to load with a malformed %s', async name => {
+  it.each(['OPENAI_BASE_URL', 'OPENAI_API_BASE', 'OPENAI_EMBEDDINGS_BASE_URL'])('refuses to load with a malformed %s', async name => {
     await expect(load({ [name]: 'localhost:11434' })).rejects.toThrow(name)
+  })
+
+  it("refuses to load with embeddings on another host than the chat models' and no key of their own", async () => {
+    await expect(load({ OPENAI_EMBEDDINGS_BASE_URL: 'http://localhost:8000/v1' })).rejects.toThrow('OPENAI_EMBEDDINGS_API_KEY')
   })
 })
 

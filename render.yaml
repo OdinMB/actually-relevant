@@ -83,15 +83,6 @@ services:
       # URLs
       - key: API_URL
         sync: false
-      # Another OpenAI-compatible server for the chat models, and one of embeddings' own with its key
-      # (.context/llm-analysis.md, "Using another provider"). Unset in production, which talks to
-      # OpenAI; for forks of the engine. Empty counts as unset
-      - key: OPENAI_BASE_URL
-        sync: false
-      - key: OPENAI_EMBEDDINGS_BASE_URL
-        sync: false
-      - key: OPENAI_EMBEDDINGS_API_KEY
-        sync: false
       # Set to strict once VITE_API_URL points at api.actuallyrelevant.news (ADR-0019)
       - key: AUTH_COOKIE_SAMESITE
         sync: false
