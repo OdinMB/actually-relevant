@@ -75,6 +75,8 @@ Set the site profile's `topics` to the kit's top-level slugs now (see "Before yo
 
 Then, in the admin: on the Feeds page click "Fetch All Favicons", and on the Jobs page switch the jobs on in pipeline order, checking each stage's output before turning on the next (README, [Fresh Install](../README.md#fresh-install), steps 4 and 5).
 
+<img src="images/admin-jobs.webp" alt="The admin's Jobs page: the intake, daily edition and newsletter chains, each step with its own switch, all off on a new site" width="70%">
+
 ## 4. Deploy
 
 The site runs on [Render](https://render.com) as three services: a PostgreSQL database with pgvector, the API and the static website. Follow the README's [Deploying to Render.com](../README.md#deploying-to-rendercom), which covers the blueprint (`render.yaml`), every environment variable and the first admin account. For a new site, "Fresh Install" applies; seed your kit in place of its steps 1 to 3, from the API service's shell (in `server/`):

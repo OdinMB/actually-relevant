@@ -21,6 +21,11 @@ It runs [actuallyrelevant.news](https://actuallyrelevant.news), which rates abou
 - **Any OpenAI-compatible model server.** OpenAI by default; OpenRouter, Azure, Ollama, vLLM and others by setting a base URL ([`.context/llm-analysis.md`](.context/llm-analysis.md), "Using another provider").
 - **One file for who the site is.** Name, operator, crawler identity, links, podcast identity and homepage topics live in [`shared/site-profile.json`](shared/site-profile.json) ([`.context/site-profile.md`](.context/site-profile.md)).
 
+<p>
+  <img src="docs/images/admin-criteria.webp" alt="The admin's topic editor: relevance factors, limiting factors and a rating scale for climate adaptation, written in plain language" width="49%">
+  <img src="docs/images/admin-story.webp" alt="A story's assessment in the admin: the model's rating, its reasons, the limiting factor it applied and how it got to the final rating" width="49%">
+</p>
+
 How it was built: by one person with extensive AI coding assistance. Every change goes through CI (types, lint, about 8,500 tests, builds) and review before it deploys.
 
 ## Run Your Own

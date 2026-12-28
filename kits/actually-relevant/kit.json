@@ -47,7 +47,7 @@
         {
           "id": "91c62c33-6c51-42cf-9528-bbc2c441b3b2",
           "slug": "artificial-intelligence",
-          "name": "Artifical Intelligence",
+          "name": "Artificial Intelligence",
           "description": "The development of artificial general intelligence (AGI) with misaligned goals or lack of safety measures could lead to unpredictable and potentially harmful consequences for humanity.",
           "promptFactors": [
             "a) The scale of the AI-related event or development, and the number of people significantly affected (job displacement, social impact, etc.).",
