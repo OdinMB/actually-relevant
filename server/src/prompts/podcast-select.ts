@@ -24,20 +24,20 @@ const PREFER_VARIETY = '- Prefer variety across issues when the articles span se
  */
 const KIND_WORDING: Record<PodcastSelectKind, { show: string; role: string; goal: string; issueRule: string }> = {
   weekly: {
-    show: config.site.name,
+    show: config.podcast.showTitle,
     role: 'a weekly five-minute spoken news briefing',
     goal: "this week's episode",
     issueRule:
       '- Normally at most one story per issue. A second story from the same issue is allowed only when that issue has two clearly outstanding stories, or when another issue has no suitable article. Select the larger number <REQUEST> gives only in the first case; otherwise select the smaller.',
   },
   standalone: {
-    show: config.site.name,
+    show: config.podcast.showTitle,
     role: 'a five-minute spoken news briefing',
     goal: 'this episode',
     issueRule: PREFER_VARIETY,
   },
   uplifting: {
-    show: config.site.upliftingEditionName,
+    show: config.podcast.uplifting.showTitle,
     role: "a weekly five-minute spoken briefing on the week's uplifting news",
     goal: "this week's episode",
     issueRule: PREFER_VARIETY,

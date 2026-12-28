@@ -38,6 +38,8 @@ describe('site profile', () => {
   it('refuses an address that ends in a slash, since paths are appended to it', () => {
     expect(() => parseSiteProfile({ ...raw(), siteUrl: 'https://example.org/' })).toThrow(/slash/)
     expect(() => parseSiteProfile({ ...raw(), apiUrl: 'https://api.example.org/' })).toThrow(/slash/)
+    const crawler = raw().crawler as Record<string, unknown>
+    expect(() => parseSiteProfile({ ...raw(), crawler: { ...crawler, infoUrl: 'https://example.org/bot/' } })).toThrow(/slash/)
   })
 
   it('refuses a misspelled field rather than ignore it', () => {

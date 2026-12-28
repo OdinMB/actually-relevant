@@ -70,14 +70,14 @@ export type PodcastPromptKind = 'weekly' | 'standalone' | 'uplifting'
  */
 const KIND_WORDING: Record<PodcastPromptKind, { show: string; role: string; goal: string; introCovers: string; extraConstraints: string }> = {
   weekly: {
-    show: SITE_NAME,
+    show: config.podcast.showTitle,
     role: 'a weekly five-minute news briefing',
     goal: "this week's episode",
     introCovers: 'says the episode covers the stories rated most relevant for humanity this week',
     extraConstraints: '',
   },
   standalone: {
-    show: SITE_NAME,
+    show: config.podcast.showTitle,
     role: 'a five-minute news briefing',
     goal: 'this episode',
     introCovers: 'says the episode covers a selection of stories rated relevant for humanity',
@@ -85,7 +85,7 @@ const KIND_WORDING: Record<PodcastPromptKind, { show: string; role: string; goal
       "\n- The stories may come from different weeks or months. Never date a story relative to now ('this week', 'last month', 'yesterday'); when the material uses such words, paraphrase them or give the date only if the material states it.",
   },
   uplifting: {
-    show: config.site.upliftingEditionName,
+    show: config.podcast.uplifting.showTitle,
     role: "a weekly five-minute briefing on the week's uplifting news",
     goal: "this week's episode",
     introCovers: "says the episode covers this week's uplifting stories",

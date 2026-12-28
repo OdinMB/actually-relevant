@@ -13,12 +13,16 @@ Who the site is, in one checked-in file: `shared/site-profile.json`. Name, claim
 | `crawler.productToken`, `crawler.infoUrl` | The crawler's user agent and the robots.txt token it is matched by (`.context/content-extraction.md`, "Crawler identity"); the Simple Analytics server events' user agent |
 | `support` (or `null`) | Ko-fi button, banner, menu and footer links, the newsletter's donation block, the podcast's `podcast:funding` tag and show-note line, `/no-ads-no-tracking`'s "How We Stay Free". `null` leaves every one of them out |
 | `social.githubRepo` (required: AGPL source offer), `bluesky`, `mastodon`, `applePodcasts` (each may be `null`) | Footer, newsletter footer, `fediverse:creator`, listen options. A `null` link is left out wherever it shows |
-| `podcast` | Show titles, author, owner email, audio host, artwork, categories, feed GUIDs and listen links of both shows (`config.podcast`). **Never change a `feedGuid` once a feed is published**; a fork makes its own (UUIDv5, as the file's `$comment` says) |
+| `podcast` (server only) | Show titles (also the show the podcast prompts name), author, owner email, audio host, artwork, categories, feed GUIDs and listen links of both shows (`config.podcast`). **Never change a `feedGuid` once a feed is published**; a fork makes its own (UUIDv5, as the file's `$comment` says) |
 | `topics` | Slug, name and color (`amber`, `teal`, `red` or `indigo`) of each top-level topic, in display order: menu, homepage and `/issues` order, color strips (site and newsletter), category colors and patterns, prompts' issue order, the widget generator |
 
-The server validates the file at startup (`server/src/lib/siteProfile.ts`, zod, strict objects: a misspelled key, a trailing slash on a URL, an unknown color, a duplicate slug or no topics stops the server). The client imports it at build time (`client/src/siteProfile.ts`), so a change needs a new build. Server code reads it as `config.site`; client code through `config.ts` (`BRAND`, `SITE_NAME`, `SITE_URL`, the links) and `lib/seo.tsx`.
+The server validates the file at startup (`server/src/lib/siteProfile.ts`, zod, strict objects: a misspelled key, a trailing slash on `siteUrl`, `apiUrl` or `crawler.infoUrl`, an unknown color, a duplicate slug or no topics stops the server). The client imports it at build time (`client/src/siteProfile.ts`), so a change needs a new build. Server code reads it as `config.site`; client code through `config.ts` (`BRAND`, `SITE_NAME`, `SITE_URL`, the links) and `lib/seo.tsx`.
 
-`index.html` carries placeholders that `fillSiteHtml()` (`client/src/lib/siteHtml.ts`) fills at build time (`.context/seo.md`).
+`index.html` carries placeholders that `fillSiteHtml()` (`client/src/lib/siteHtml.ts`) fills at build time, HTML-escaped (`.context/seo.md`).
+
+## The operator's details in the bundle
+
+The operator's name, postal address and email are a person's home address on this site, so no built JS or HTML file carries them as readable text, as `ObfuscatedAddress` and `ObfuscatedEmail` arranged before the profile existed. Vite would inline the whole JSON file, so the production build takes it through `siteProfilePlugin()` (`client/src/lib/siteProfileModule.ts`, first in `vite.config.ts`'s plugins): every `operator` string becomes a call that builds it from character codes at run time, every `$comment` is left out, and so is `podcast`, which only the server reads (its owner email is the operator's). The values the code sees are unchanged; the imprint still assembles them in the browser after load. Builds only: tests and the dev server read the file as it is. `siteProfileModule.test.ts` builds `siteProfile.ts` with and without the plugin and fails if any operator string or note text is readable with it (and checks that it is without, so the check can fail). Pages in the founder's own voice (`/about`, `/stewardship`, `ProfileCard`) name him in plain text, as they always did.
 
 ## The identical-output guarantee
 
@@ -26,7 +30,7 @@ With the default profile nothing a reader, subscriber, listener, crawler or mode
 
 - `server/src/prompts/siteProfile.test.ts`: snapshots of every prompt that reads the name, recorded on the code before the profile existed. A changed snapshot means a prompt changed; never update it to make a profile change pass.
 - The existing snapshots and exact-string tests: the newsletter HTML, `promptInputs`, the public API contract (`api:snapshot`), the AI label tests.
-- `client/src/lib/siteHtml.test.ts`: the filled `index.html`.
+- `client/src/lib/siteHtml.test.ts`: the filled `index.html`, its head lines pinned as they were before the profile.
 - When the profile code was introduced (2026-12-28), the client was built before and after: all 234 prerendered pages and public files identical (HTML compared with asset hashes normalized) but `version.json`, which carries the build time; CSS byte-identical. Only JS chunks differ, as they now read the profile.
 
 ## The leak tests
@@ -34,7 +38,7 @@ With the default profile nothing a reader, subscriber, listener, crawler or mode
 A fork's worst residue is this site's brand left in places nobody looks. Two tests render with a fork's profile (`shared/fixtures/fork-site-profile.json`, "Civic Signal": no support link, no Bluesky, other topics) and fail on any "Actually Relevant", "Actually Uplifting", `odinmb`, Ko-fi, the operator's name or address:
 
 - `server/src/siteProfile.fork.test.ts`: user agents, config identity, confirmation email, newsletter HTML (both editions), edition copy, podcast feeds and show notes, RSS, OpenAPI, AI label copy, every prompt.
-- `client/src/siteProfile.fork.test.tsx`: shared copy and identity, topics and colors, the filled `index.html`, the footer, the imprint.
+- `client/src/siteProfile.fork.test.tsx`: shared copy and identity, topics and colors, the filled `index.html`, the footer, the imprint, the free API page's topics and feeds, the admin's feed prompts for an AI model.
 
 A new place that names the site should read the profile and be added to one of these.
 
@@ -49,7 +53,8 @@ These stay outside the profile, because generating them would change this site's
 - **Pages in this site's founder's own voice**: `/about`, `/stewardship`, `/compare`, `/news-fatigue`, `/no-ads-no-tracking` (body text), `/methodology`, `/thank-you`, and the `ProfileCard` photo and links (or `founderProfile: false`). Rewrite or remove them.
 - **Topic content**: the issues themselves are database rows, with their page texts; a fork seeds its own from a starter kit (`.context/starter-kits.md`; `server/prisma/seedDatabase.ts` seeds this site's from `kits/actually-relevant/kit.json`). Their top-level slugs must match the profile's topics.
 - **Analytics**: the Simple Analytics script in `index.html` is tied to this domain's account.
-- **Admin copy**: admin tab titles, job labels and some notice and job-note texts still say "Actually Relevant"/"Actually Uplifting"; only the fork's own editors see them.
+- **Admin copy**: admin tab titles, job labels and some notice and job-note texts still say "Actually Relevant"/"Actually Uplifting"; only the fork's own editors see them. (The admin's feed prompts for an AI model read the profile.)
+- **Marketing copy that paraphrases this site's topics**: the free API page's meta description and API description, and its example slugs (`planet-climate`, `human-development`). Its feed list, domain count and topic names read the profile.
 - **Env and services**: a fork's own `.env` (Plunk, OpenAI, Bunny, Bluesky and Mastodon tokens, `SITE_URL` etc.); `env.example` lists them.
 - **`.github/FUNDING.yml`**, the README, `.context/` and the ADR log.
 

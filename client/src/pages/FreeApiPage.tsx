@@ -8,6 +8,9 @@ import ComparisonTable from '../components/ComparisonTable'
 import ChevronIcon from '../components/icons/ChevronIcon'
 import { API_BASE } from '../lib/api'
 import { useSources } from '../hooks/useSources'
+import { BRAND, SITE_NAME } from '../config'
+import { countInWords, listInWords } from '../lib/wordList'
+import { SITE_PROFILE } from '../siteProfile'
 
 const META = {
   title: `Free Curated News API \u2014 No Key Required | ${SEO.siteName}`,
@@ -41,7 +44,10 @@ const breadcrumb = buildBreadcrumbSchema([
   { name: 'Free API', url: META.url },
 ])
 
-const COMPARISON_HEADERS = ['', 'Actually Relevant', 'Typical news API (NewsAPI, GNews, etc.)']
+/** The site profile's topics: the feeds listed and the domains named below. */
+const TOPICS = SITE_PROFILE.topics
+
+const COMPARISON_HEADERS = ['', SITE_NAME, 'Typical news API (NewsAPI, GNews, etc.)']
 
 const COMPARISON_ROWS = [
   {
@@ -58,7 +64,7 @@ const COMPARISON_ROWS = [
   },
   {
     feature: 'Focus',
-    cells: [{ text: 'Global issues (4 domains)', check: true }, 'General (everything)'],
+    cells: [{ text: `Global issues (${TOPICS.length} domains)`, check: true }, 'General (everything)'],
   },
   {
     feature: 'Cost',
@@ -155,9 +161,8 @@ export default function FreeApiPage() {
         <h1 className="page-title">A Free API for News That Matters</h1>
         <div className="prose max-w-none">
           <p className="text-lg text-neutral-600 leading-relaxed">
-            Most news APIs give you a firehose — millions of raw articles you have to filter yourself. Actually Relevant gives you the signal: a curated
-            selection of stories per day, selected by AI for real-world significance from{sources ? ` ${sources.totalCount}` : ''} curated sources across
-            multiple languages.
+            Most news APIs give you a firehose — millions of raw articles you have to filter yourself. {SITE_NAME} gives you the signal: a curated selection of
+            stories per day, selected by AI for real-world significance from{sources ? ` ${sources.totalCount}` : ''} curated sources across multiple languages.
           </p>
           <p>No API key. No ads in the response.</p>
 
@@ -242,7 +247,7 @@ curl "${API_BASE}/stories?publishedSince=2026-10-01T00:00:00Z&minRelevance=7"`}<
                 </svg>
               ),
               title: 'Global Issues Focus',
-              description: 'Four domains: Human Development, Planet & Climate, Existential Threats, and Science & Technology.',
+              description: `${countInWords(TOPICS.length)} domains: ${listInWords(TOPICS.map(topic => topic.name))}.`,
               border: 'border-l-indigo-400',
             },
           ].map(card => (
@@ -316,25 +321,18 @@ curl "${API_BASE}/stories?publishedSince=2026-10-01T00:00:00Z&minRelevance=7"`}<
             integration.
           </p>
           <ul className="list-disc pl-6 space-y-1 mt-3 font-mono text-sm">
-            <li>
-              Human Development: <span className="text-brand-700">{API_BASE}/feed/human-development</span>
-            </li>
-            <li>
-              Planet & Climate: <span className="text-brand-700">{API_BASE}/feed/planet-climate</span>
-            </li>
-            <li>
-              Existential Threats: <span className="text-brand-700">{API_BASE}/feed/existential-threats</span>
-            </li>
-            <li>
-              Science & Technology: <span className="text-brand-700">{API_BASE}/feed/science-technology</span>
-            </li>
+            {TOPICS.map(topic => (
+              <li key={topic.slug}>
+                {topic.name}: <span className="text-brand-700">{`${API_BASE}/feed/${topic.slug}`}</span>
+              </li>
+            ))}
           </ul>
           <p className="mt-3">
             Only want the most significant stories? Add <code>?minRelevance=7</code> to any feed, for example{' '}
             <span className="font-mono text-sm text-brand-700">{API_BASE}/feed/planet-climate?minRelevance=7</span>.
           </p>
           <p className="mt-3">
-            Only want good news? Add <code>?mix=uplifting</code> for the Actually Uplifting stories, for example{' '}
+            Only want good news? Add <code>?mix=uplifting</code> for the {BRAND.upliftingEdition} stories, for example{' '}
             <span className="font-mono text-sm text-brand-700">{API_BASE}/feed?mix=uplifting</span>. The other Mood Dial settings work too: <code>heavy</code>,{' '}
             <code>mostly-heavy</code>, <code>balanced</code> and <code>mostly-uplifting</code>.
           </p>

@@ -43,7 +43,7 @@ const siteProfileSchema = commented({
     editoriallyResponsible: person,
     founderProfile: z.boolean(),
   }),
-  crawler: commented({ productToken: z.string().regex(/^[A-Za-z0-9_-]+$/, 'a robots.txt product token: letters, digits, _ and -'), infoUrl: link }),
+  crawler: commented({ productToken: z.string().regex(/^[A-Za-z0-9_-]+$/, 'a robots.txt product token: letters, digits, _ and -'), infoUrl: baseUrl }),
   support: commented({ url: link, cta: text, pitch: text }).nullable(),
   social: commented({ githubRepo: link, bluesky: link.nullable(), mastodon: link.nullable(), applePodcasts: link.nullable() }),
   podcast: commented({

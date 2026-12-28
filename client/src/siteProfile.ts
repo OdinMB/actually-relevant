@@ -1,8 +1,9 @@
 /**
  * Who this site is, from shared/site-profile.json: the one file a fork edits (`.context/site-profile.md`).
- * The server reads and validates the same file at startup (server/src/lib/siteProfile.ts, whose
- * tests check every field); the client takes it in at build time, so a change needs a new build.
- * Read it through `config.ts` and `lib/seo.tsx`, not here.
+ * The server reads and validates the same file at startup (server/src/lib/siteProfile.ts); the client
+ * takes it in at build time, so a change needs a new build, and the build ships the operator's
+ * details as character codes and none of the file's notes (lib/siteProfileModule.ts). The name, brand
+ * and links are read through `config.ts` and `lib/seo.tsx`; topics, the crawler and the operator here.
  */
 import profileJson from '../../shared/site-profile.json'
 

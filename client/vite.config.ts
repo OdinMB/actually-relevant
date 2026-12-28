@@ -5,7 +5,8 @@ import prerender from '@prerenderer/rollup-plugin'
 import { routePaths } from './src/routes'
 import { BRAND } from './src/config'
 import { PRERENDER_FLAG } from './src/lib/prerenderFlag'
-import { fillSiteHtml, withoutAnalyticsScript } from './src/lib/siteHtml'
+import { escapeHtml, fillSiteHtml, withoutAnalyticsScript } from './src/lib/siteHtml'
+import { siteProfilePlugin } from './src/lib/siteProfileModule'
 import { SITE_PROFILE } from './src/siteProfile'
 import path from 'path'
 
@@ -17,7 +18,7 @@ function htmlTransformPlugin(): Plugin {
       // The site profile's name, title, address and Mastodon byline (shared/site-profile.json)
       html = fillSiteHtml(html, SITE_PROFILE)
       // Inject brand description (meta description and og:description)
-      html = html.replaceAll('__BRAND_DESCRIPTION__', `${BRAND.claim} ${BRAND.claimSupport}`)
+      html = html.replaceAll('__BRAND_DESCRIPTION__', escapeHtml(`${BRAND.claim} ${BRAND.claimSupport}`))
       // The demo (demo/start.sh) loads no analytics; unset, as in every build, index.html keeps the script
       if (process.env.SIMPLE_ANALYTICS_SCRIPT === 'off') html = withoutAnalyticsScript(html)
 
@@ -60,6 +61,8 @@ export default defineConfig({
     },
   },
   plugins: [
+    // The operator's details ship as character codes, the profile's notes not at all (siteProfileModule.ts)
+    siteProfilePlugin(),
     htmlTransformPlugin(),
     buildVersionPlugin(),
     react(),

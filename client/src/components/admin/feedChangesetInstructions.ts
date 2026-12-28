@@ -57,7 +57,7 @@ export function buildChangesetInstructions(issues: IssueNode[]): string {
   const issueList = issueLines(issues)
   const exampleSlug = issues.find(issue => issue.parentId)?.slug ?? issues[0]?.slug ?? 'issue-slug'
   return [
-    'You are preparing a feed changeset for Actually Relevant, a news site that crawls RSS feeds and uses AI to rate how relevant each article is to humanity. A changeset is one JSON file of feed changes (add, change or remove feeds) that the site owner uploads in the admin, previews and applies in one step. Research every change, verify it as described below, and write the file exactly in this format.',
+    `You are preparing a feed changeset for ${SITE_PROFILE.name}, a news site that crawls RSS feeds and uses AI to rate how relevant each article is to humanity. A changeset is one JSON file of feed changes (add, change or remove feeds) that the site owner uploads in the admin, previews and applies in one step. Research every change, verify it as described below, and write the file exactly in this format.`,
     '',
     'FILE FORMAT',
     '{',
@@ -104,7 +104,7 @@ export function buildChangesetInstructions(issues: IssueNode[]): string {
     'Leave a source out, or delete it, when its publisher has reserved its content in a way that applies to us:',
     '- TDMRep: /.well-known/tdmrep.json, a "tdm-reservation: 1" HTTP header or the matching meta tag reserves text and data mining.',
     '- A Content-Signal (in robots.txt or an HTTP header) says ai-input=no.',
-    '- robots.txt disallows all user agents (*), or ours (ActuallyRelevant), for the article pages.',
+    `- robots.txt disallows all user agents (*), or ours (${SITE_PROFILE.crawler.productToken}), for the article pages.`,
     '- The terms of use forbid AI processing, summarizing, or text and data mining of the content.',
     "These do not apply to us: robots.txt rules that block only named AI companies' crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended and the like), and terms that forbid only AI training. We do not train models, our crawler identifies itself and fetches one page per article, and every story links to the original.",
     '',

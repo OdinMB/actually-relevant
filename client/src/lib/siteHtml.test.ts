@@ -14,6 +14,30 @@ describe('fillSiteHtml', () => {
     expect(html).toContain(`<meta data-rh="true" property="og:url" content="${SITE_PROFILE.siteUrl}/" />`)
   })
 
+  it("writes this site's head lines exactly as index.html had them before the profile", () => {
+    const lines = fillSiteHtml(indexHtml, SITE_PROFILE)
+      .split('\n')
+      .map(line => line.trim())
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        '<meta name="author" content="Actually Relevant" />',
+        '<meta name="fediverse:creator" content="@actuallyrelevant@mastodon.social" />',
+        '<title>Actually Relevant - News That Matters to Humanity</title>',
+        '<meta data-rh="true" property="og:site_name" content="Actually Relevant" />',
+        '<meta data-rh="true" property="og:title" content="Actually Relevant - News That Matters to Humanity" />',
+        '<meta data-rh="true" property="og:url" content="https://actuallyrelevant.news/" />',
+        '<meta data-rh="true" property="og:image" content="https://actuallyrelevant.news/images/og-image.png" />',
+        '<meta data-rh="true" name="twitter:image" content="https://actuallyrelevant.news/images/og-image.png" />',
+      ]),
+    )
+  })
+
+  it('escapes profile values for HTML', () => {
+    const html = fillSiteHtml(indexHtml, { ...fork, name: 'Signal & "Noise" <Local>' })
+    expect(html).toContain('<meta name="author" content="Signal &amp; &quot;Noise&quot; &lt;Local&gt;" />')
+    expect(html).not.toContain('"Noise"')
+  })
+
   it("gives a fork's head tags the fork's name, address and Mastodon byline", () => {
     const html = fillSiteHtml(indexHtml, fork)
     expect(html).toContain('<title>Civic Signal - Local News That Matters</title>')

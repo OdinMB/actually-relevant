@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 /**
  * The leak test (.context/site-profile.md): with a fork's profile in place of this site's, the
@@ -27,6 +28,9 @@ const { storyOgImageUrl } = await import('./lib/api')
 const { fillSiteHtml } = await import('./lib/siteHtml')
 const { default: SiteFooter } = await import('./layouts/public/SiteFooter')
 const { default: ImprintPage } = await import('./pages/ImprintPage')
+const { default: FreeApiPage } = await import('./pages/FreeApiPage')
+const { buildChangesetInstructions } = await import('./components/admin/feedChangesetInstructions')
+const { buildCoverageGapsPrompt, buildFixProblemFeedsPrompt } = await import('./components/admin/feedExportPrompts')
 
 /** What a fork must not inherit: this site's name, domain, operator, address and Ko-fi page. */
 const RESIDUE = /actually ?relevant|actually ?uplifting|odinmb|ko-fi|m(ü|ue)hlenbein|odins\.website|sonnenallee/i
@@ -92,6 +96,32 @@ describe('a fork with its own site profile', () => {
     )
     expectNoResidue(container.innerHTML)
     expect(container.textContent).toContain('Civic Signal')
+  })
+
+  it("names the fork in the admin's feed prompts for an AI model", () => {
+    const input = { feeds: [], issues: [], quality: undefined, now: new Date('2026-12-28T12:00:00Z') }
+    for (const prompt of [buildChangesetInstructions([]), buildFixProblemFeedsPrompt(input), buildCoverageGapsPrompt(input)]) {
+      expectNoResidue(prompt)
+      expect(prompt).toContain('Civic Signal')
+    }
+  })
+
+  it("lists the fork's topics and feeds on the free API page", () => {
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HelmetProvider>
+          <MemoryRouter>
+            <FreeApiPage />
+          </MemoryRouter>
+        </HelmetProvider>
+      </QueryClientProvider>,
+    )
+    expectNoResidue(container.innerHTML)
+    for (const topic of SITE_PROFILE.topics) {
+      expect(container.textContent).toContain(`${topic.name}: `)
+      expect(container.textContent).toContain(`/feed/${topic.slug}`)
+    }
+    expect(container.textContent).toContain(`Three domains: Housing, Local Politics, and Schools.`)
   })
 
   it("renders the legal notice with the fork's operator and no founder card", () => {

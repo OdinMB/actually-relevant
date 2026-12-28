@@ -15,6 +15,11 @@ export function fillSiteHtml(html: string, profile: SiteProfile): string {
   return fill(fill(titled, '__SITE_NAME__', profile.name), '__SITE_URL__', profile.siteUrl)
 }
 
+/** Text safe in an HTML text node or a quoted attribute. */
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
 /** The analytics script at the end of index.html's body, with its comment line. */
 const ANALYTICS_LINES =
   /\n[ \t]*<!-- 100% privacy-first analytics -->\n[ \t]*<script\s+async\s+src="https:\/\/scripts\.simpleanalyticscdn\.com\/[^"]*"\s*><\/script>/
@@ -27,7 +32,7 @@ export function withoutAnalyticsScript(html: string): string {
   return html.replace(ANALYTICS_LINES, '')
 }
 
-/** Every occurrence of the placeholder replaced (the client's lib target predates replaceAll). */
+/** Every occurrence of the placeholder replaced, HTML-escaped (the client's lib target predates replaceAll). */
 function fill(html: string, placeholder: string, value: string): string {
-  return html.split(placeholder).join(value)
+  return html.split(placeholder).join(escapeHtml(value))
 }

@@ -9,7 +9,11 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it, vi } from 'vitest'
 
-const sent = vi.hoisted(() => [] as { subject: string; body: string }[])
+const sent = vi.hoisted(() => {
+  // The profile's values, not a developer's server/.env: these settings override the profile when set
+  for (const name of ['SITE_URL', 'API_URL', 'CLIENT_URL', 'PLUNK_FROM_NAME']) vi.stubEnv(name, '')
+  return [] as { subject: string; body: string }[]
+})
 
 vi.mock('./lib/siteProfile.js', async importOriginal => {
   const actual = await importOriginal<typeof import('./lib/siteProfile.js')>()
@@ -88,9 +92,10 @@ describe("a fork's site profile", () => {
 
   it('puts nothing of this site in the emails, the feeds, the API docs or the AI labels', async () => {
     await sendConfirmationEmail('reader@example.org', 'token')
+    const fullNewsletter = renderHtml({ title: 'Week 1', content: '', edition: 'full' }, 'https://civicsignal.example/newsletter/week-1')
     const outputs = [
       ...sent.flatMap(m => [m.subject, m.body]),
-      renderHtml({ title: 'Week 1', content: '', edition: 'full' }, 'https://civicsignal.example/newsletter/week-1'),
+      fullNewsletter,
       renderHtml({ title: 'Week 1', content: '', edition: 'uplifting' }, 'https://civicsignal.example/newsletter/week-1'),
       JSON.stringify([editionCopy('full'), editionCopy('uplifting')]),
       ...(['full', 'uplifting'] as const).flatMap(edition => [
@@ -107,7 +112,7 @@ describe("a fork's site profile", () => {
     for (const output of outputs) expect(output).not.toMatch(THIS_SITE)
     // No donation page: no ask in the email, no funding tag in the feed
     expect(outputs.join('\n')).not.toContain('podcast:funding')
-    expect(outputs[2]).not.toContain('<!-- Support -->')
+    expect(fullNewsletter).not.toContain('<!-- Support -->')
   })
 
   it('names the fork, never this site, in every prompt that names the site', () => {

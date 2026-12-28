@@ -1,4 +1,5 @@
 import { FEED_CHANGESET } from '@shared/constants'
+import { SITE_NAME } from '../../config'
 import type { IssueNode } from '../../lib/issues'
 import { buildChangesetInstructions, CRAWLER_USER_AGENT } from './feedChangesetInstructions'
 import { buildFeedExport, type FeedExport, type FeedExportInput } from './feedExport'
@@ -10,7 +11,7 @@ import { buildFeedExport, type FeedExport, type FeedExportInput } from './feedEx
  * which the owner uploads with "Import changes" (`.context/feed-management.md`, "Export").
  */
 
-const SITE = 'Actually Relevant is a news site that crawls RSS feeds and uses AI to rate how relevant each article is to humanity.'
+const SITE = `${SITE_NAME} is a news site that crawls RSS feeds and uses AI to rate how relevant each article is to humanity.`
 
 const UPLOAD = 'The owner uploads a changeset file on the admin Feeds page with "Import changes", checks the preview and applies it in one step.'
 
@@ -45,7 +46,7 @@ function closingSections(data: FeedExport, issues: IssueNode[]): string[] {
 export function buildFixProblemFeedsPrompt(input: FeedExportInput): string {
   const data = buildFeedExport(input, 'problems')
   return [
-    `You are fixing the problem feeds of Actually Relevant. ${SITE} The site owner exported the active feeds in which the site detected a problem, ${data.feeds.length} of them. For each one, find out why it fails and how to fix it, then write a feed changeset: one JSON file of feed changes. ${UPLOAD}`,
+    `You are fixing the problem feeds of ${SITE_NAME}. ${SITE} The site owner exported the active feeds in which the site detected a problem, ${data.feeds.length} of them. For each one, find out why it fails and how to fix it, then write a feed changeset: one JSON file of feed changes. ${UPLOAD}`,
     '',
     ...READING_THE_EXPORT,
     '',
@@ -77,7 +78,7 @@ export function buildCoverageGapsPrompt(input: FeedExportInput): string {
   const data = buildFeedExport(input, 'all')
   const withProblems = data.feeds.filter(feed => feed.problems.length > 0).length
   return [
-    `You are analyzing the source coverage of Actually Relevant. ${SITE} The site owner exported every feed, ${data.feeds.length} of them, ${withProblems} with a detected problem. Find where coverage is thin, propose replacement and additional sources, verify each one, and write feed changesets: JSON files of feed changes. ${UPLOAD}`,
+    `You are analyzing the source coverage of ${SITE_NAME}. ${SITE} The site owner exported every feed, ${data.feeds.length} of them, ${withProblems} with a detected problem. Find where coverage is thin, propose replacement and additional sources, verify each one, and write feed changesets: JSON files of feed changes. ${UPLOAD}`,
     '',
     ...READING_THE_EXPORT,
     '',
