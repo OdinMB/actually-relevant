@@ -51,7 +51,7 @@ The engine works on any subject. Try it in five minutes with made-up content and
 
 ### Setup
 
-1. Clone the repository:
+1. Clone the repository (to run a site of your own, fork it on GitHub and clone your fork instead: [docs/run-your-own.md](docs/run-your-own.md)):
    ```bash
    git clone https://github.com/OdinMB/actually-relevant.git
    cd actually-relevant

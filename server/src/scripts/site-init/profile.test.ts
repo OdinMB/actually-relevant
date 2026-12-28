@@ -7,7 +7,11 @@ import type { SiteInitOptions } from './args.js'
 import { podcastFeedGuid } from './identity.js'
 import { buildSiteProfile, formatJson } from './profile.js'
 
-const base = (): Record<string, unknown> => JSON.parse(readFileSync(SITE_PROFILE_FILE, 'utf8'))
+/**
+ * The profile replaced, as this site's: the file's notes with this site's name and address, so that the
+ * results do not hang on whose profile is on disk (after `site:init` it is a fork's, whose GUIDs are kept).
+ */
+const base = (): Record<string, unknown> => ({ ...JSON.parse(readFileSync(SITE_PROFILE_FILE, 'utf8')), ...UPSTREAM_IDENTITY })
 
 const issue = (slug: string, parentSlug: string | null = null): KitIssue => ({
   slug,
@@ -95,6 +99,32 @@ describe('buildSiteProfile', () => {
       $comment: (base().operator as { $comment: string }).$comment,
     })
     expect(parseSiteProfile(filled.profile).podcast.ownerEmail).toBe('hello@climatedesk.example')
+  })
+
+  it('writes English defaults for the texts no flag gave, names them for checking, and takes each flag that gives one', () => {
+    const defaults = buildSiteProfile(options, kit, base())
+    expect(parseSiteProfile(defaults.profile)).toMatchObject({
+      titleTagline: 'Climate Solutions',
+      claim: 'News on Climate Solutions.',
+      claimSupport: 'Curated by AI.',
+      upliftingEditionName: 'Climate Desk Good News',
+      podcast: { uplifting: { showTitle: 'Climate Desk Good News' } },
+    })
+    expect(defaults.derived).toEqual(expect.arrayContaining(['titleTagline', 'claim', 'claimSupport', 'upliftingEditionName']))
+
+    const given = buildSiteProfile(
+      { ...options, tagline: 'Clima', claim: 'Noticias del clima.', claimSupport: 'Elegidas por IA.', upliftingName: 'Buenas noticias' },
+      kit,
+      base(),
+    )
+    expect(parseSiteProfile(given.profile)).toMatchObject({
+      titleTagline: 'Clima',
+      claim: 'Noticias del clima.',
+      claimSupport: 'Elegidas por IA.',
+      upliftingEditionName: 'Buenas noticias',
+      podcast: { uplifting: { showTitle: 'Buenas noticias' } },
+    })
+    for (const field of ['titleTagline', 'claim', 'claimSupport', 'upliftingEditionName']) expect(given.derived).not.toContain(field)
   })
 
   it('takes a crawler token from its flag, and asks for one when the name gives none', () => {

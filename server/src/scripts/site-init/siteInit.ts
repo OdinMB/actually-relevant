@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { blueprintProblems } from '../../lib/renderBlueprint.js'
+import { isEnglish, languageName } from '../../lib/siteLanguage.js'
 import { parseSiteProfile, type SiteProfile } from '../../lib/siteProfile.js'
 import { isUpstreamProfile, UPSTREAM_REPOSITORY } from '../../lib/upstreamSite.js'
 import { kitFolderOf } from '../kits/args.js'
@@ -16,7 +17,7 @@ import { parseSiteInitArgs, USAGE, type SiteInitOptions } from './args.js'
 import { rewriteRobotsTxt, rewriteRoutesJson, rewriteWebmanifest, rewriteWidgetJs } from './handEdits.js'
 import { serviceName, siteDomains } from './identity.js'
 import { addressProblems, nameProblems } from './inputs.js'
-import { buildSiteProfile, formatJson, type BuiltProfile } from './profile.js'
+import { buildSiteProfile, formatJson, TEXT_FLAGS, type BuiltProfile } from './profile.js'
 import { rewriteRenderYaml } from './renderYaml.js'
 
 /** The files the script writes, relative to the repository's root. */
@@ -84,9 +85,10 @@ function byHand(root: string, site: SiteProfile): string[] {
     ...(missing.length > 0 ? [`  - the homepage's topic illustrations, missing: ${missing.join(', ')} (a topic without one shows none)`] : []),
     "  - the pages in this site's founder's own voice: /about, /stewardship, /compare, /news-fatigue, /no-ads-no-tracking, /methodology, /thank-you (rewrite or remove)",
     "  - the newsletter banner's tagline (client/src/components/NewsletterBanner.tsx)",
+    "  - the legal notice and privacy page, written for an operator in Germany under the GDPR with this site's services (client/src/pages/ImprintPage.tsx, PrivacyPage.tsx): rewrite them for yours",
     '  - the Simple Analytics script in client/index.html (or build with SIMPLE_ANALYTICS_SCRIPT=off), the footer credit and the privacy page on it',
     "  - render.yaml's region and plan; the Render deploy hooks as CI secrets; .github/FUNDING.yml and the README",
-    ...(site.language.startsWith('en')
+    ...(isEnglish(site.language)
       ? []
       : ['  - the interface text, AI labels and fixed copy, which stay English (.context/site-profile.md, "What stays English")']),
   ]
@@ -109,6 +111,12 @@ function report(say: (line: string) => void, kit: Kit, built: BuiltProfile, site
       `TODO placeholders in shared/site-profile.json, shown on the legal notice: ${built.placeholders.join(', ')} (--operator-name, --operator-address, --operator-email)`,
     )
   say(`defaults to check in shared/site-profile.json: ${built.derived.map(field => `${field} ${JSON.stringify(valueAt(built.profile, field))}`).join(', ')}`)
+  const english = isEnglish(site.language) ? [] : built.derived.filter((field): field is keyof typeof TEXT_FLAGS => field in TEXT_FLAGS)
+  if (english.length > 0) {
+    const language = `${languageName(site.language)} (${site.language})`
+    const texts = english.map(field => `${field} ${JSON.stringify(valueAt(built.profile, field))} (${TEXT_FLAGS[field]})`).join(', ')
+    say(`written in English, though readers read ${language}: ${texts}; give each in ${languageName(site.language)} with its flag, or edit the profile`)
+  }
 }
 
 /** Runs the command; returns the exit code. */

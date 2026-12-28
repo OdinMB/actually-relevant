@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SITE_PROFILE, type SiteProfile } from '../siteProfile'
+import { SITE_LANGUAGE, SITE_PROFILE, type SiteProfile } from '../siteProfile'
 import { fillSiteHtml, withoutAnalyticsScript } from './siteHtml'
+import { escapeRegExp } from '../test/regex'
 import { isUpstreamProfile } from '../test/upstreamProfile'
 
 const indexHtml = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
@@ -35,7 +36,8 @@ describe('fillSiteHtml', () => {
   })
 
   it("declares the profile's language on <html>, English when it names none, as index.html did before", () => {
-    expect(fillSiteHtml(indexHtml, SITE_PROFILE)).toMatch(/^<!doctype html>\n<html lang="en">\n/i)
+    // The profile's own: "en" on this site
+    expect(fillSiteHtml(indexHtml, SITE_PROFILE)).toMatch(new RegExp(`^<!doctype html>\\n<html lang="${escapeRegExp(SITE_LANGUAGE)}">\\n`, 'i'))
     expect(fillSiteHtml(indexHtml, fork)).toContain('<html lang="en">')
     expect(fillSiteHtml(indexHtml, { ...fork, language: 'es-CL' })).toContain('<html lang="es-CL">')
   })

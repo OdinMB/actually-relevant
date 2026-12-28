@@ -7,6 +7,8 @@ import { activityAt } from '../test/overviews'
 import { focusRingProblems, phoneAfterReach } from '../test/classes'
 import { exampleTopic } from '../siteProfile'
 import { getCategoryColor } from '../lib/category-colors'
+import { SHORT_DAY, siteDate } from '../test/siteDates'
+import { escapeRegExp } from '../test/regex'
 
 /** A sub-area of one of the site's topics, as a story names it, and the topic's color classes. */
 const PARENT = exampleTopic(2)
@@ -159,7 +161,7 @@ describe('StoryCard result line', () => {
     const { unmount } = renderCard('result', makeStory({ datePublished: '2025-03-04T12:00:00Z' }))
     const day = document.querySelector('time')!
     expect(day).toHaveAttribute('dateTime', '2025-03-04T12:00:00Z')
-    expect(day).toHaveTextContent(/^Mar 42025$/)
+    expect(day).toHaveTextContent(new RegExp(`^${escapeRegExp(siteDate('2025-03-04', SHORT_DAY))}2025$`))
     expect(screen.getByRole('link', { name: /opens in new tab/ }).parentElement!.parentElement).not.toHaveTextContent(/2025/)
     unmount()
     const now = new Date().toISOString()

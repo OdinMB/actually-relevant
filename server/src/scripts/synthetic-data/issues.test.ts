@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { loadSiteProfile, siteProfile } from '../../lib/siteProfile.js'
+import { isUpstreamProfile, UPSTREAM_IDENTITY } from '../../test/upstreamProfile.js'
 import { buildSyntheticDataset } from './dataset.js'
 import { syntheticIssues, topicsBySlot } from './issues.js'
-import { isUpstreamProfile } from '../../test/upstreamProfile.js'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const SLOTS = ['a', 'b', 'c', 'd']
@@ -65,20 +65,31 @@ function publishedByTopic(topics: { slug: string; name: string }[]) {
   return { data, issueIds: new Set(issues.map(i => i.id)), emotions }
 }
 
+/** This site's topics (shared/site-profile.json here), which the data set was written for, whatever profile the tests run under. */
+const THIS_SITE_TOPICS = [
+  { slug: 'human-development', name: 'Human Development' },
+  { slug: 'planet-climate', name: 'Planet & Climate' },
+  { slug: 'existential-threats', name: 'Existential Threats' },
+  { slug: 'science-technology', name: 'Science & Technology' },
+]
+
 describe('the synthetic data set under a site profile', () => {
   const fork = loadSiteProfile(new URL('../../../../shared/fixtures/fork-site-profile.json', import.meta.url))
 
-  // The set's sub-issues sit under this site's topics, so these two read them only under this site's profile
-  it.runIf(isUpstreamProfile())("files everything as before under this site's profile: every item returned as it is, all six sub-issues written", () => {
-    const issues = syntheticIssues(siteProfile.topics)
+  it.runIf(isUpstreamProfile())("knows this site's topics as the profile has them", () => {
+    expect(siteProfile.topics.map(({ slug, name }) => ({ slug, name }))).toEqual(THIS_SITE_TOPICS)
+  })
+
+  it("files everything as before under this site's topics: every item returned as it is, all six sub-issues written", () => {
+    const issues = syntheticIssues(THIS_SITE_TOPICS)
     expect(issues.children).toHaveLength(6)
     const items = [...issues.topLevel, ...issues.children].flatMap(issue => [{ issue: issue.slug }, { issue: issue.slug }, { issue: issue.slug }])
     const refiled = issues.refile(items)
     refiled.forEach((item, i) => expect(item).toBe(items[i]))
   })
 
-  it.runIf(isUpstreamProfile())("leaves out a sub-issue whose slug is one of the profile's topics, so no issue is written twice", () => {
-    const child = syntheticIssues(siteProfile.topics).children[0]!
+  it("leaves out a sub-issue whose slug is one of the profile's topics, so no issue is written twice", () => {
+    const child = syntheticIssues(THIS_SITE_TOPICS).children[0]!
     const topics = [
       { slug: child.parent, name: 'Parent' },
       { slug: child.slug, name: 'Own topic' },
@@ -95,7 +106,7 @@ describe('the synthetic data set under a site profile', () => {
     const text = JSON.stringify(data.podcasts)
     expect(text).toContain('a made-up week of Civic Signal')
     expect(data.podcasts.some(p => p.title === `Civic Signal, ${p.weekKey}`)).toBe(true)
-    expect(text).not.toContain(siteProfile.name)
+    expect(text).not.toContain(UPSTREAM_IDENTITY.name)
   })
 
   it("files every feed and screened story under a written issue, and a fork's topics are its top-level issues", () => {

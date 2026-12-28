@@ -13,6 +13,8 @@ A starter kit is a new site's subject in one folder: the topics it covers, the g
 
 Every feed in the example kits was checked on 2026-12-28 with the crawler's own parser and publisher opt-out check (robots.txt, `Content-Signal`, TDMRep): each returned a valid RSS or Atom feed with recent items, and none reserves its articles against our use. Feeds die and move; the admin's Feeds page shows each one's crawl health once it runs.
 
+Every kit is in English: its sources, topic names and topic page texts. For a site in another language (the site profile's `language`, [`docs/run-your-own.md`](../docs/run-your-own.md), "A site in another language"), copy the kit, translate each issue's `name`, `description` and page texts (`intro`, `evaluationIntro`, `evaluationCriteria`, `makeADifference`), keep the slugs, and choose sources in that language with each feed's `language` set. The rating guidelines may stay English: the model reads them, not the readers, and the prompts were tuned in English.
+
 ## Seeding
 
 ```bash

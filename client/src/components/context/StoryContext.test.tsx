@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { axe } from 'vitest-axe'
 import { getCategoryColor } from '../../lib/category-colors'
 import { contextBox, contextSourcesById, noteButtonName } from '../../test/context'
+import { DAY_YEAR, MONTH_YEAR, siteDate } from '../../test/siteDates'
 import { slotKicker } from './contextText'
 import { StoryContext } from './StoryContext'
 
@@ -36,9 +37,9 @@ describe('StoryContext', () => {
     expect(cards[0]).toHaveTextContent(slotKicker('next'))
     expect(cards[0]).toHaveTextContent('Sentence of a.')
     expect(within(cards[0]!).getByRole('button', { name: 'Source: Budget Office' })).toBeInTheDocument()
-    expect(cards[0]).toHaveTextContent('Budget Office · As of Nov 12, 2026')
+    expect(cards[0]).toHaveTextContent(`Budget Office · As of ${siteDate('2026-11-12', DAY_YEAR)}`)
     expect(within(cards[1]!).getByRole('heading', { level: 3, name: 'Heading b' })).toBeInTheDocument()
-    expect(cards[1]).toHaveTextContent('Budget Office · Plains Ledger · As of October 2026')
+    expect(cards[1]).toHaveTextContent(`Budget Office · Plains Ledger · As of ${siteDate('2026-10-01', MONTH_YEAR)}`)
   })
 
   it('opens a card from a one-line button on phones, and shows a short one in full with the heading the cards have', () => {
@@ -49,7 +50,7 @@ describe('StoryContext', () => {
     expect(within(shown!).queryByRole('button', { name: noteButtonName(slotKicker('key_term'), 'Teaser b') })).toBeNull()
     expect(within(shown!).getByRole('heading', { level: 3, name: 'Heading b' })).toBeInTheDocument()
     expect(shown).toHaveTextContent('Sentence of b.')
-    expect(shown).toHaveTextContent('Budget Office · As of Nov 12, 2026')
+    expect(shown).toHaveTextContent(`Budget Office · As of ${siteDate('2026-11-12', DAY_YEAR)}`)
   })
 
   it('marks the section as AI-generated context, with no AI badge of its own, and passes axe', async () => {

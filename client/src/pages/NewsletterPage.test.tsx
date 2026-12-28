@@ -8,6 +8,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import { BRAND, NEWSLETTER_PROMISE, SITE_NAME } from '../config'
 import { literally } from '../test/regex'
+import { LONG_DAY_YEAR, siteDate } from '../test/siteDates'
 import { inPrerenderer } from '../test/prerenderer'
 import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
 
@@ -102,7 +103,7 @@ describe('NewsletterPage', () => {
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
     const link = await screen.findByRole('link', { name: 'Week 42, 2026' })
     expect(link.getAttribute('href')).toBe('/newsletter/week-42-2026')
-    expect(screen.getByText('October 18, 2026')).toBeInTheDocument()
+    expect(screen.getByText(siteDate('2026-10-18', LONG_DAY_YEAR))).toBeInTheDocument()
     expect(screen.getByText(/8 stories/)).toBeInTheDocument()
     expect(screen.getByText(/1 story$/)).toBeInTheDocument()
     expect(mockApi.newsletterArchive).toHaveBeenCalledWith(1, undefined)
@@ -117,7 +118,7 @@ describe('NewsletterPage', () => {
     expect(headlines).toHaveAttribute('data-ai-generated', 'topHeadlines')
     expect(within(issue).getAllByRole('link')).toEqual([title])
     expect(title.compareDocumentPosition(headlines) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(headlines.compareDocumentPosition(within(issue).getByText('October 18, 2026')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(headlines.compareDocumentPosition(within(issue).getByText(siteDate('2026-10-18', LONG_DAY_YEAR))) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText('Rivers run clean')).toHaveAttribute('data-ai-generated', 'topHeadlines')
   })
 

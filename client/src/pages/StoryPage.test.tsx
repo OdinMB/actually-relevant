@@ -19,6 +19,7 @@ import { signUpIn } from '../test/signup'
 import { contextBox, contextSource, storyContext } from '../test/context'
 import { updatedLinkText } from '../components/research/StoryUpdates'
 import { SITE_NAME, SITE_URL } from '../config'
+import { DAY_YEAR, LONG_DAY_YEAR, SHORT_MONTH_YEAR, siteDate } from '../test/siteDates'
 
 const mockApi = vi.hoisted(() => ({ submitFeedback: vi.fn(), getFeedbackToken: vi.fn(), getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -690,7 +691,7 @@ describe('StoryPage researched format', () => {
   it('opens the header with where the story was found and its sources, linking the list', () => {
     renderStory(researched)
     const row = screen.getByRole('heading', { level: 1 }).nextElementSibling!
-    expect(announcedText(row)).toContain('Found on Example Feed (opens in new tab), Nov 10, 2026')
+    expect(announcedText(row)).toContain(`Found on Example Feed (opens in new tab), ${siteDate('2026-11-10', DAY_YEAR)}`)
     expect(announcedText(row)).not.toContain('Initially')
     expect(row.querySelector('time')).toHaveAttribute('dateTime', '2026-11-10')
     expect(within(row as HTMLElement).getByRole('link', { name: 'Example Feed (opens in new tab)' })).toHaveAttribute('href', 'https://example.com/article')
@@ -807,9 +808,9 @@ describe('StoryPage researched format', () => {
     renderStory(researched)
     const items = within(sourcesSection()).getAllByRole('listitem')
     expect(items.map(item => [...item.querySelectorAll('p')].map(announcedText))).toEqual([
-      ['Example Feed · Pakistan · Nov 10, 2026 · initially found here', 'Headline of S0 (opens in new tab)'],
-      ['Coverage Outlet · Switzerland · analysis · Nov 10, 2026', 'Headline of S1 (opens in new tab)'],
-      [`Earlier on ${SITE_NAME} · Mar 2026`, 'AI-generated Our earlier headline'],
+      [`Example Feed · Pakistan · ${siteDate('2026-11-10', DAY_YEAR)} · initially found here`, 'Headline of S0 (opens in new tab)'],
+      [`Coverage Outlet · Switzerland · analysis · ${siteDate('2026-11-10', DAY_YEAR)}`, 'Headline of S1 (opens in new tab)'],
+      [`Earlier on ${SITE_NAME} · ${siteDate('2026-03-01', SHORT_MONTH_YEAR)}`, 'AI-generated Our earlier headline'],
     ])
     expect(within(items[2]!).getByRole('link', { name: 'Our earlier headline' })).toHaveAttribute('href', '/stories/earlier-story')
   })
@@ -959,13 +960,13 @@ describe('StoryPage researched format', () => {
 
     it('links "Updated <date>" in the header to the Updates section, which follows Caveats, the newest first', () => {
       renderStory(updated)
-      const link = within(row()).getByRole('link', { name: 'Updated Nov 18, 2026' })
+      const link = within(row()).getByRole('link', { name: `Updated ${siteDate('2026-11-18', DAY_YEAR)}` })
       expect(link).toHaveAttribute('href', '#updates')
       const section = screen.getByRole('region', { name: 'Updates' })
       const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
       expect(follows(screen.getByRole('heading', { name: 'Caveats' }), section)).toBe(true)
       expect(follows(section, screen.getByRole('heading', { name: 'Sources' }))).toBe(true)
-      expect(within(section).getAllByRole('listitem')[0]).toHaveTextContent('November 18, 2026')
+      expect(within(section).getAllByRole('listitem')[0]).toHaveTextContent(siteDate('2026-11-18', LONG_DAY_YEAR))
     })
 
     it('marks each rewritten paragraph and point with an "Updated" link to the section', () => {
@@ -1035,7 +1036,7 @@ describe('StoryPage glossary', () => {
     expect(announcedText(within(card).getByText(/^Researched and written by/))).toBe('Researched and written by AI.')
     expect(card.querySelector('[data-ai-generated="sentences"]')!.textContent).toBe('El Niño is a warming of the central Pacific.1 It recurs every few years.2')
     expect(within(card).getByRole('link', { name: 'What is ENSO?' })).toHaveAttribute('href', 'https://noaa.example/enso')
-    expect(within(card).getByText('Checked Oct 2026 · Explains 3 stories')).toBeInTheDocument()
+    expect(within(card).getByText(`Checked ${siteDate('2026-10-02', SHORT_MONTH_YEAR)} · Explains 3 stories`)).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'AI-generated The 2026 El Niño' })).toHaveAttribute('href', '/ongoing/el-nino-2026')
     expect(within(card).getByRole('link', { name: /The stories it explains/ })).toHaveAttribute('href', '/glossary/el-nino')
     expect(await axe(container)).toHaveNoViolations()

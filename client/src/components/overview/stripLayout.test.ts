@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { HOME_STRIP_DAYS, monthAxis, STRIP_DAYS, stripLayout } from './stripLayout'
 import { activityAt, daysBefore } from '../../test/overviews'
+import { SHORT_MONTH, siteDate } from '../../test/siteDates'
 
 const NOW = new Date('2026-12-03T12:00:00Z')
 
@@ -53,8 +54,8 @@ describe('stripLayout', () => {
     // Jun 3 to Dec 3: Jul 1 … Dec 1
     expect(layout.ticks).toHaveLength(6)
     expect(layout.ticks.every((t, i) => t > 0 && t < 100 && (i === 0 || t > layout.ticks[i - 1]!))).toBe(true)
-    expect(layout.startMonth).toBe('Jun')
-    expect(stripLayout(activityAt(NOW, []), { now: NOW, days: HOME_STRIP_DAYS }).startMonth).toBe('Sep')
+    expect(layout.startMonth).toBe(siteDate('2026-06-01', SHORT_MONTH))
+    expect(stripLayout(activityAt(NOW, []), { now: NOW, days: HOME_STRIP_DAYS }).startMonth).toBe(siteDate('2026-09-01', SHORT_MONTH))
   })
 })
 
@@ -62,7 +63,7 @@ describe('monthAxis', () => {
   it('labels the month ticks clear of the ends, at the ticks themselves', () => {
     const axis = monthAxis(STRIP_DAYS, NOW)
     // Dec 1 is too close to "Now"
-    expect(axis.map(a => a.label)).toEqual(['Jul', 'Aug', 'Sep', 'Oct', 'Nov'])
+    expect(axis.map(a => a.label)).toEqual(['07', '08', '09', '10', '11'].map(month => siteDate(`2026-${month}-01`, SHORT_MONTH)))
     expect(axis.map(a => a.left)).toEqual(stripLayout(activityAt(NOW, []), { now: NOW }).ticks.slice(0, 5))
   })
 })

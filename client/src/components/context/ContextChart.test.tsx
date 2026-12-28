@@ -3,6 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import type { ContextChartPointView, ContextChartView } from '@shared/types'
 import { getCategoryColor } from '../../lib/category-colors'
 import { contextSourcesById } from '../../test/context'
+import { escapeRegExp } from '../../test/regex'
+import { MONTH_YEAR, siteDate } from '../../test/siteDates'
 import { ContextChart } from './ContextChart'
 
 const point = (label: string, value: number, extra: Partial<ContextChartPointView> = {}): ContextChartPointView => ({
@@ -50,9 +52,11 @@ describe('ContextChart', () => {
     const text = rows.map(r => r.textContent)
     expect(text).toContainEqual(expect.stringContaining('Pilot, year 1'))
     expect(text.find(t => t?.includes('Pilot, year 1'))).toMatch(/180,000.*2024.*Budget Office/)
-    expect(text.find(t => t?.includes('Every school'))).toMatch(/600,000.*estimate.*November 2026.*Plains Ledger/)
+    expect(text.find(t => t?.includes('Every school'))).toMatch(
+      new RegExp(`600,000.*estimate.*${escapeRegExp(siteDate('2026-11-01', MONTH_YEAR))}.*Plains Ledger`),
+    )
     // The different measure is in the table too, marked as one
-    expect(text.find(t => t?.includes('Waiting'))).toMatch(/20,000.*October 2026.*Budget Office/)
+    expect(text.find(t => t?.includes('Waiting'))).toMatch(new RegExp(`20,000.*${escapeRegExp(siteDate('2026-10-01', MONTH_YEAR))}.*Budget Office`))
     expect(screen.getByRole('table')).toHaveTextContent('A different measure: shown, not compared')
   })
 

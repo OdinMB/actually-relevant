@@ -39,9 +39,12 @@ const { createStoryCardImage, fitHeadline, sourceLine, HEADLINE_SIZES } = await 
 const { OG_IMAGE_SIZE } = await import('./previewImageParts.js')
 const { IPTC_TRAINED_ALGORITHMIC_MEDIA } = await import('../lib/aiProvenance.js')
 const { siteDomain, siteProfile } = await import('../lib/siteProfile.js')
+const { SITE_LOCALE } = await import('../lib/siteLanguage.js')
 type StoryCard = import('./storyCardImage.js').StoryCard
 
 const FOOTER = `${siteDomain(siteProfile)} · AI-generated`
+/** The card's day in the profile's locale ("Oct 11" on this site). */
+const OCT_11 = new Date('2026-10-11T00:00:00Z').toLocaleDateString(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
 const LONG_HEADLINE = 'Malaria vaccine rollout reaches twelve more countries as two manufacturers double their yearly supply of doses'
 
 const card: StoryCard = {
@@ -101,13 +104,17 @@ describe('fitHeadline', () => {
 
 describe('sourceLine', () => {
   it('names the source and the day it published the story', () => {
-    expect(sourceLine('Nation', '2026-10-11T07:30:00Z')).toBe('Nation, Oct 11')
+    expect(sourceLine('Nation', '2026-10-11T07:30:00Z')).toBe(`Nation, ${OCT_11}`)
+  })
+
+  it.runIf(SITE_LOCALE === 'en-US')('writes the day as this site always did', () => {
+    expect(OCT_11).toBe('Oct 11')
   })
 
   it('leaves out whatever is missing', () => {
     expect(sourceLine('Nation', null)).toBe('Nation')
     expect(sourceLine('Nation', 'not a date')).toBe('Nation')
-    expect(sourceLine('', '2026-10-11T07:30:00Z')).toBe('Oct 11')
+    expect(sourceLine('', '2026-10-11T07:30:00Z')).toBe(OCT_11)
     expect(sourceLine('', null)).toBe('')
   })
 })
@@ -169,7 +176,7 @@ describe('createStoryCardImage', () => {
   it('draws the source and date at the bottom left, and nothing there without them', async () => {
     reset()
     await createStoryCardImage(card)
-    const source = drawn.text.find(d => d.text === 'Nation, Oct 11')
+    const source = drawn.text.find(d => d.text === `Nation, ${OCT_11}`)
     expect(source).toBeDefined()
     expect(source!.align).toBe('left')
     expect(source!.y).toBe(drawn.text.find(d => d.text === FOOTER)!.y)

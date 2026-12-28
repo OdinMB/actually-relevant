@@ -8,6 +8,7 @@ import { ApiError } from '../lib/api'
 import { announcedText } from '../test/stories'
 import { SITE_NAME, SITE_URL } from '../config'
 import { signUpIn } from '../test/signup'
+import { SHORT_MONTH_YEAR, siteDate } from '../test/siteDates'
 
 const mockApi = vi.hoisted(() => ({ glossary: { list: vi.fn(), get: vi.fn() }, getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -70,7 +71,7 @@ describe('GlossaryPage', () => {
       'El Niño is a warming of the central Pacific.1 It recurs every few years.1,2',
     )
     expect(screen.getByRole('link', { name: 'El Niño explained' })).toHaveAttribute('href', 'https://met.example/el-nino')
-    expect(screen.getByText('Checked Dec 2026 · Explains 2 stories')).toBeInTheDocument()
+    expect(screen.getByText(`Checked ${siteDate('2026-12-01', SHORT_MONTH_YEAR)} · Explains 2 stories`)).toBeInTheDocument()
     const stories = screen.getByRole('region', { name: 'Stories it explains' })
     expect(within(stories).getByRole('link', { name: 'AI-generated Colombia: Coffee harvest falls' })).toHaveAttribute('href', '/stories/coffee')
     await waitFor(() => expect(document.title).toBe(`El Niño: glossary - ${SITE_NAME}`))

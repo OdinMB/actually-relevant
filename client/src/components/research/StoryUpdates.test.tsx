@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import type { PublicStoryUpdate, ResearchedSource } from '@shared/types'
+import { DAY_YEAR, LONG_DAY_YEAR, siteDate } from '../../test/siteDates'
 import { sectionName, StoryUpdates, updateDay, UpdatedMark, updatedLinkText } from './StoryUpdates'
 
 const source = (id: string, outlet: string): ResearchedSource => ({
@@ -48,7 +49,7 @@ describe('StoryUpdates', () => {
     expect(section).toHaveAttribute('data-ai-generated', 'updates')
     const items = within(section).getAllByRole('listitem')
     expect(items.map(i => i.querySelector('time')?.getAttribute('dateTime'))).toEqual(['2026-11-18', '2026-11-16'])
-    expect(items[0]).toHaveTextContent('November 18, 2026')
+    expect(items[0]).toHaveTextContent(siteDate('2026-11-18', LONG_DAY_YEAR))
     expect(within(items[0]!).getByText(/The death toll was revised/)).toBeInTheDocument()
     expect(within(items[0]!).getByRole('button', { name: 'Source: WHO' })).toBeInTheDocument()
   })
@@ -96,8 +97,8 @@ describe('sectionName', () => {
 
 describe('updateDay', () => {
   it('gives the day in UTC as readers read it, and an unreadable day as it came', () => {
-    expect(updateDay('2026-11-18')).toBe('November 18, 2026')
-    expect(updateDay('2026-11-18', { month: 'short', day: 'numeric', year: 'numeric' })).toBe('Nov 18, 2026')
+    expect(updateDay('2026-11-18')).toBe(siteDate('2026-11-18', LONG_DAY_YEAR))
+    expect(updateDay('2026-11-18', DAY_YEAR)).toBe(siteDate('2026-11-18', DAY_YEAR))
     expect(updateDay('soon')).toBe('soon')
   })
 })

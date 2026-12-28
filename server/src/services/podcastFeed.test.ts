@@ -3,6 +3,7 @@ import Parser from 'rss-parser'
 import { buildPodcastFeedXml, formatItunesDuration, getFeed, invalidateFeedCache } from './podcastFeed.js'
 import type { PublishedEpisode } from './podcastShow.js'
 import { config } from '../config.js'
+import { SITE_LANGUAGE } from '../lib/siteLanguage.js'
 import { PODCAST_EPISODE_AI_LINE, PODCAST_EPISODE_AI_LINE_EDITED, PODCAST_SHOW_DESCRIPTION, PODCAST_UPLIFTING_SHOW_DESCRIPTION } from '../lib/aiLabelCopy.js'
 import { podcastEditionInfo } from './podcastEdition.js'
 import { renderNote } from '../lib/noteText.js'
@@ -158,7 +159,10 @@ describe('buildPodcastFeedXml', () => {
 
   it('carries the transcript and duration when known, and leaves them out otherwise', () => {
     const [withBoth, without] = items(buildPodcastFeedXml([episode(), episode({ id: 'e2', transcriptUrl: null, durationSec: null })], 'full', NOW))
-    expect(withBoth).toContain('<podcast:transcript url="https://audio.actuallyrelevant.news/episodes/2026-W42-1a2b3c4d.vtt" type="text/vtt" language="en"/>')
+    // In the profile's language: "en" on this site
+    expect(withBoth).toContain(
+      `<podcast:transcript url="https://audio.actuallyrelevant.news/episodes/2026-W42-1a2b3c4d.vtt" type="text/vtt" language="${SITE_LANGUAGE}"/>`,
+    )
     expect(withBoth).toContain('<itunes:duration>00:06:12</itunes:duration>')
     expect(without).not.toContain('podcast:transcript')
     expect(without).not.toContain('itunes:duration')

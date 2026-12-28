@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event'
 import { getCategoryColor } from '../../lib/category-colors'
 import { makeStory } from '../../test/stories'
 import { contextBox, contextSourcesById, noteButtonName } from '../../test/context'
+import { escapeRegExp } from '../../test/regex'
+import { DAY_YEAR, siteDate } from '../../test/siteDates'
 import { StoryBody } from '../story/StoryBody'
 import { slotKicker } from './contextText'
 import { ContextNote } from './ContextNote'
@@ -87,7 +89,7 @@ describe('ContextNote', () => {
     expect(notes[0]).toHaveAccessibleName(`${slotKicker('who_affected')}: Heading n`)
     // Below md a card's note is hidden for the one-line button; a short card's is not
     expect(notes[0]).not.toHaveClass('hidden')
-    expect(notes[0]).toHaveTextContent(/Heading n600,000Budget Office · As of Nov 12, 2026$/)
+    expect(notes[0]).toHaveTextContent(new RegExp(`Heading n600,000Budget Office · As of ${escapeRegExp(siteDate('2026-11-12', DAY_YEAR))}$`))
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('heading')).toBeNull()
   })
