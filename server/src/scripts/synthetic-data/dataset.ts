@@ -5,8 +5,10 @@
  * (context.ts), newsletter issues and podcast episodes. Every place, organization and event is invented, every URL
  * is on synthetic.example.org (apart from the newsletters' links to story pages, which use `siteUrl`)
  * and every email address on example.org. Ids and text are fixed. The dates count back from `now` so
- * the site looks current, and the newsletter titles and slugs and the podcast week keys follow them:
- * the same `now` and `siteUrl` give the same rows.
+ * the site looks current, and the newsletter titles and slugs and the podcast week keys follow them.
+ * The issues follow the site profile's topics (issues.ts): under this site's profile the set is
+ * filed as written below, under a fork's its feeds and stories are dealt out over the fork's topics.
+ * The same `now`, `siteUrl` and topics give the same rows.
  */
 import { createHash } from 'node:crypto'
 import type { EmotionTag, FeedRegion, Prisma, RejectionReason, StoryStatus } from '@prisma/client'
@@ -14,6 +16,7 @@ import { slugify } from '../../utils/slugify.js'
 import { storyHeading } from '../../services/newsletterContent.js'
 import { newsletterSlugBase } from '../../services/newsletterArchive.js'
 import { contextRows, type SyntheticContext } from './context.js'
+import { syntheticIssues, type ChildIssueSeed, type IssueSeed, type SiteTopic, type SyntheticIssues } from './issues.js'
 import { researchSources, researchedRow, type ResearchedSeed } from './research.js'
 
 export const SYNTHETIC_ORIGIN = 'https://synthetic.example.org'
@@ -48,38 +51,8 @@ export function isoWeek(date: Date): { year: number; week: number; key: string }
 
 // ──── Issues ──────────────────────────────────────────────────────────────
 
-interface IssueSeed {
-  slug: string
-  name: string
-  description: string
-}
-
-/** The live site's issue slugs and names (the client keys colors, routes and the homepage on them), with made-up text. */
-const TOP_LEVEL_ISSUES: IssueSeed[] = [
-  { slug: 'human-development', name: 'Human Development', description: "People's access to health, education, income and basic rights." },
-  { slug: 'planet-climate', name: 'Planet & Climate', description: 'Climate change, ecosystems and the natural systems everyone depends on.' },
-  { slug: 'existential-threats', name: 'Existential Threats', description: 'Risks that could end or permanently cripple human civilization.' },
-  { slug: 'science-technology', name: 'Science & Technology', description: 'Discoveries and inventions that change what humanity can do.' },
-  { slug: 'general-news', name: 'General News', description: "Stories that don't fit into any other category." },
-]
-
-const CHILD_ISSUES: (IssueSeed & { parent: string })[] = [
-  { slug: 'artificial-intelligence', name: 'Artificial Intelligence', parent: 'existential-threats', description: 'Risks from advanced AI systems.' },
-  { slug: 'nuclear-war', name: '(Nuclear) War', parent: 'existential-threats', description: 'Nuclear weapons and large-scale war.' },
-  { slug: 'pandemics', name: 'Pandemics', parent: 'existential-threats', description: 'Natural and accidental pandemics.' },
-  { slug: 'bioterrorism-and-bioweapons', name: 'Bioterrorism and Bioweapons', parent: 'existential-threats', description: 'Deliberate biological threats.' },
-  { slug: 'natural-catastrophes', name: 'Natural Catastrophes', parent: 'existential-threats', description: 'Asteroids, supervolcanoes and solar storms.' },
-  {
-    slug: 'global-governance-failure',
-    name: 'Global Governance Failure',
-    parent: 'existential-threats',
-    description: 'Breakdowns in international cooperation.',
-  },
-]
-
-const PARENT_OF = new Map(CHILD_ISSUES.map(issue => [issue.slug, issue.parent]))
-const topLevelOf = (slug: string) => PARENT_OF.get(slug) ?? slug
-const ISSUE_NAME = new Map([...TOP_LEVEL_ISSUES, ...CHILD_ISSUES].map(issue => [issue.slug, issue.name]))
+// Which issues are written, and what each feed and story below is filed under, follows the site
+// profile's topics (issues.ts); the `issue` fields below name this site's issues.
 
 function topLevelIssueRow(issue: IssueSeed): Prisma.IssueCreateManyInput {
   return {
@@ -98,7 +71,7 @@ function topLevelIssueRow(issue: IssueSeed): Prisma.IssueCreateManyInput {
   }
 }
 
-function childIssueRow(issue: IssueSeed & { parent: string }): Prisma.IssueCreateManyInput {
+function childIssueRow(issue: ChildIssueSeed): Prisma.IssueCreateManyInput {
   return { id: issueId(issue.slug), name: issue.name, slug: issue.slug, description: issue.description, parentId: issueId(issue.parent) }
 }
 
@@ -853,8 +826,9 @@ function newsletterStoryBlock(story: SyntheticStory, siteUrl: string): string {
 }
 
 /** The stored markdown of an issue, in the generator's format (`newsletterContent.ts`): sections per top-level issue. */
-function newsletterContent(stories: SyntheticStory[], siteUrl: string): string {
-  const sections = TOP_LEVEL_ISSUES.map(issue => ({ issue, stories: stories.filter(s => topLevelOf(s.seed.issue) === issue.slug) }))
+function newsletterContent(stories: SyntheticStory[], siteUrl: string, issues: SyntheticIssues): string {
+  const sections = issues.topLevel
+    .map(issue => ({ issue, stories: stories.filter(s => issues.topLevelOf(s.seed.issue) === issue.slug) }))
     .filter(section => section.stories.length > 0)
     .map(({ issue, stories }) => [`# ${issue.name} {${issue.slug}}`, ...stories.map(s => newsletterStoryBlock(s, siteUrl))].join('\n\n'))
   return [NEWSLETTER_INTRO, ...sections].join('\n\n---\n\n')
@@ -863,13 +837,19 @@ function newsletterContent(stories: SyntheticStory[], siteUrl: string): string {
 const weekTitle = (date: Date) => `Week ${isoWeek(date).week}, ${isoWeek(date).year}`
 
 /** `slot` names the issue's place in the data set ("last-week"), so its id stays the same whatever week the seed runs in. */
-function publishedNewsletter(slot: string, stories: SyntheticStory[], publishedAt: Date, siteUrl: string): Prisma.NewsletterCreateManyInput {
+function publishedNewsletter(
+  slot: string,
+  stories: SyntheticStory[],
+  publishedAt: Date,
+  siteUrl: string,
+  issues: SyntheticIssues,
+): Prisma.NewsletterCreateManyInput {
   const title = weekTitle(publishedAt)
   const ids = stories.map(s => s.row.id)
   return {
     id: syntheticId(`newsletter:${slot}`),
     title,
-    content: newsletterContent(stories, siteUrl),
+    content: newsletterContent(stories, siteUrl, issues),
     storyIds: ids,
     selectedStoryIds: ids,
     status: 'published',
@@ -879,7 +859,7 @@ function publishedNewsletter(slot: string, stories: SyntheticStory[], publishedA
   }
 }
 
-function episodeSnapshot(story: SyntheticStory, ref: number) {
+function episodeSnapshot(story: SyntheticStory, ref: number, issues: SyntheticIssues) {
   return {
     ref,
     id: story.row.id,
@@ -887,7 +867,7 @@ function episodeSnapshot(story: SyntheticStory, ref: number) {
     publisher: feedTitle(story.seed.feed),
     sourceUrl: story.row.sourceUrl,
     slug: story.row.slug,
-    issue: ISSUE_NAME.get(story.seed.issue)!,
+    issue: issues.nameOf(story.seed.issue),
   }
 }
 
@@ -916,25 +896,25 @@ function episodeDialogue(stories: SyntheticStory[], title: string) {
 }
 
 /** `slot` as for newsletters: the episode's id does not follow the week. */
-function episodeBase(slot: string, stories: SyntheticStory[], weekKey: string, selectedAt: Date) {
+function episodeBase(slot: string, stories: SyntheticStory[], weekKey: string, selectedAt: Date, issues: SyntheticIssues) {
   return {
     id: syntheticId(`podcast:${slot}`),
     storyIds: stories.map(s => s.row.id),
     weekKey,
     kind: 'weekly' as const,
-    episodeStories: stories.map((s, i) => episodeSnapshot(s, i + 1)),
+    episodeStories: stories.map((s, i) => episodeSnapshot(s, i + 1, issues)),
     storiesSelectedAt: selectedAt,
     createdAt: selectedAt,
   }
 }
 
-function publishedEpisode(slot: string, stories: SyntheticStory[], publishedAt: Date): Prisma.PodcastCreateManyInput {
+function publishedEpisode(slot: string, stories: SyntheticStory[], publishedAt: Date, issues: SyntheticIssues): Prisma.PodcastCreateManyInput {
   const { key: weekKey } = isoWeek(publishedAt)
   const title = `${stories.map(s => s.seed.label).join(', ')} (synthetic)`
   const dialogue = episodeDialogue(stories, title)
   const turns = dialogue.segments.flatMap(segment => segment.turns)
   return {
-    ...episodeBase(slot, stories, weekKey, new Date(publishedAt.getTime() - DAY_MS)),
+    ...episodeBase(slot, stories, weekKey, new Date(publishedAt.getTime() - DAY_MS), issues),
     title,
     script: turns.map(t => `${t.speaker.replace('_', ' ')}: ${t.text}`).join('\n\n'),
     status: 'published',
@@ -1021,9 +1001,13 @@ function storyContext(stories: SyntheticStory[], seeds: Map<string, ResearchedSe
   )
 }
 
-/** Every row of the data set, dated back from `now`; `siteUrl` is the site the newsletter links point at. */
-export function buildSyntheticDataset(now: Date, siteUrl: string): SyntheticDataset {
-  const built = STORIES.map((story, index) => buildStory(story, index, now))
+/**
+ * Every row of the data set, dated back from `now`; `siteUrl` is the site the newsletter links point
+ * at, and `topics` (the site profile's) the top-level issues the feeds and stories are filed under.
+ */
+export function buildSyntheticDataset(now: Date, siteUrl: string, topics: readonly SiteTopic[]): SyntheticDataset {
+  const issues = syntheticIssues(topics)
+  const built = issues.refile(STORIES).map((story, index) => buildStory(story, index, now))
   const seeds = researchSeeds(built)
   const stories = withResearch(built, seeds)
   const published = stories.filter(s => s.publishedHoursAgo !== null)
@@ -1034,15 +1018,15 @@ export function buildSyntheticDataset(now: Date, siteUrl: string): SyntheticData
   const thisWeek = isoWeek(now).key
 
   return {
-    issues: TOP_LEVEL_ISSUES.map(topLevelIssueRow),
-    childIssues: CHILD_ISSUES.map(childIssueRow),
-    feeds: FEEDS.map(feed => feedRow(feed, now)),
+    issues: issues.topLevel.map(topLevelIssueRow),
+    childIssues: issues.children.map(childIssueRow),
+    feeds: issues.refile(FEEDS).map(feed => feedRow(feed, now)),
     stories,
     cluster: { id: syntheticId('cluster:wendrake-tidal-barrier'), primaryStoryId: storyId(CLUSTER.primary), memberIds: CLUSTER.members.map(storyId) },
     context: storyContext(stories, seeds),
     newsletters: [
-      publishedNewsletter('two-weeks-ago', weekBefore, hoursBefore(now, 2 * WEEK_HOURS), siteUrl),
-      publishedNewsletter('last-week', lastWeek, hoursBefore(now, WEEK_HOURS), siteUrl),
+      publishedNewsletter('two-weeks-ago', weekBefore, hoursBefore(now, 2 * WEEK_HOURS), siteUrl, issues),
+      publishedNewsletter('last-week', lastWeek, hoursBefore(now, WEEK_HOURS), siteUrl, issues),
       // This week's issue, assigned and shortlisted but not generated yet
       {
         id: syntheticId('newsletter:this-week'),
@@ -1053,12 +1037,12 @@ export function buildSyntheticDataset(now: Date, siteUrl: string): SyntheticData
       },
     ],
     podcasts: [
-      publishedEpisode('two-weeks-ago', weekBefore.slice(0, 4), hoursBefore(now, 2 * WEEK_HOURS)),
-      publishedEpisode('last-week', lastWeek.slice(0, 4), hoursBefore(now, WEEK_HOURS)),
+      publishedEpisode('two-weeks-ago', weekBefore.slice(0, 4), hoursBefore(now, 2 * WEEK_HOURS), issues),
+      publishedEpisode('last-week', lastWeek.slice(0, 4), hoursBefore(now, WEEK_HOURS), issues),
       // This week's episode, stopped for review after its stories were selected. A dry run, as a
       // development server makes its episodes: continuing it uses the silent stub voice, never ElevenLabs
       {
-        ...episodeBase('this-week', newest.slice(0, 4), thisWeek, hoursBefore(now, 1)),
+        ...episodeBase('this-week', newest.slice(0, 4), thisWeek, hoursBefore(now, 1), issues),
         title: `Actually Relevant, ${thisWeek}`,
         stage: 'selected',
         mode: 'interactive',

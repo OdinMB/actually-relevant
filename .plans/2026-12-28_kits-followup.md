@@ -47,6 +47,4 @@ none
 ## From the demo screenshots (2026-12-28)
 
 - `kits/actually-relevant/kit.json` names a subtopic "Artifical Intelligence". The seed digest in `kits.test.ts` pins the old rows, so fixing it means updating that digest on purpose (and checking whether production's row carries the same spelling).
-- The synthetic data set has no intake, select, publish or newsletter job rows, so the demo's Jobs page shows incomplete chains.
-- The demo's synthetic feeds have no icons and show 404s for them.
 - The demo blank page seen earlier came from a stray `client/node_modules/node_modules` symlink in one checkout, not from the code.

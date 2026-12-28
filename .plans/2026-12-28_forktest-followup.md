@@ -27,7 +27,6 @@ Branch `claude/n5tsjs-forktest`, commit 72ec76e. Report: /mnt/project-files/2026
 ## Suggested Follow-Up Work
 
 - A fork's CI goes red: with the Climate Desk profile, 75 server and 127 client tests fail on pinned strings (prompt snapshots, titles, sitemap URLs, topic colors). Documented in the guide now; a real fix is tests that read expected values from the profile, or a test helper that skips the identity pins when `SITE_PROFILE.name` is not this site's. That would let a fork keep CI green without editing ~40 test files.
-- The synthetic demo data set is tied to this site's four topics; a demo seeded under a fork's profile shows no homepage sections. Could pick its topics from the profile or a kit.
 - Admin copy (tab titles "— Admin — Actually Relevant", job labels, "Actually Relevant (full)") could read `SITE_NAME`/`BRAND.upliftingEdition`; byte-identical for this site.
 - `client/public/images/feeds` (148 favicons of this site's feeds) and `images/optimized/odin-profile-*` ship with every fork's build.
 

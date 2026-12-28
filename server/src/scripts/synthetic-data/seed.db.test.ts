@@ -32,10 +32,12 @@ const { getPublishedIssue, listPublishedIssues } = await import('../../services/
 const { getPublishedEpisode, getPublishedEpisodes } = await import('../../services/podcastPublish.js')
 const { toPublicEpisodeDetail } = await import('../../services/podcastShow.js')
 const { verifyPassword } = await import('../../services/auth.js')
+const { JOB_ROWS, SPEND_WARNINGS } = await import('../jobRows.js')
+const { config } = await import('../../config.js')
 
 // A Wednesday: the issues and episodes fall in ISO weeks 41 and 42, this week is 43
 const NOW = new Date('2026-10-21T12:00:00Z')
-const HOMEPAGE_ISSUES = ['human-development', 'planet-climate', 'existential-threats', 'science-technology']
+const HOMEPAGE_ISSUES = config.site.topics.map(topic => topic.slug)
 const SLOW = 30_000 // bcrypt at the production cost, once per seed
 
 const seed = (reset = false) => seedSyntheticData(prisma, { now: NOW, reset })
@@ -65,10 +67,11 @@ describeDb('synthetic data set (PostgreSQL)', () => {
 
       const summary = await seed()
 
-      expect(await prisma.issue.count()).toBe(11)
-      const feedsPerIssue = await prisma.feed.groupBy({ by: ['issueId'], _count: true })
-      expect(feedsPerIssue).toHaveLength(5)
-      expect(feedsPerIssue.every(f => f._count === 3)).toBe(true)
+      // The profile's topics are top-level issues with feeds of their own (this site's: 5 top-level issues, 11 in all, 3 feeds each)
+      expect(await prisma.issue.count()).toBe(summary.issues)
+      const topLevel = await prisma.issue.findMany({ where: { parentId: null }, select: { slug: true, _count: { select: { feeds: true } } } })
+      for (const slug of HOMEPAGE_ISSUES) expect(topLevel.find(i => i.slug === slug)?._count.feeds, slug).toBeGreaterThan(0)
+      expect(await prisma.feed.count()).toBe(15)
 
       const byStatus = Object.fromEntries((await prisma.story.groupBy({ by: ['status'], _count: true })).map(g => [g.status, g._count]))
       expect(Object.keys(byStatus).sort()).toEqual(Object.values(StoryStatus).sort())
@@ -93,7 +96,18 @@ describeDb('synthetic data set (PostgreSQL)', () => {
       expect(embedded).toEqual([{ n: 0 }])
 
       expect(await foreignRows(prisma)).toEqual({ feeds: 0, stories: 0, users: 0 })
-      expect(await prisma.jobRun.findMany({ select: { jobName: true, enabled: true } })).toEqual([{ jobName: 'crawl_feeds', enabled: false }])
+      // Every job a new database gets, so the Jobs page shows whole chains, and none switched on;
+      // a row that was there keeps its schedule
+      const jobs = await prisma.jobRun.findMany({ select: { jobName: true, enabled: true, cronExpression: true } })
+      expect(jobs.map(j => j.jobName).sort()).toEqual(JOB_ROWS.map(j => j.jobName).sort())
+      expect(jobs.filter(j => j.enabled)).toEqual([])
+      expect(jobs.find(j => j.jobName === 'crawl_feeds')?.cronExpression).toBe('0 */6 * * *')
+      expect(await prisma.spendWarning.count()).toBe(SPEND_WARNINGS.length)
+
+      // Each made-up feed has a stored placeholder icon, so no page asks for one that is not there
+      const favicons = await prisma.feedFavicon.findMany({ select: { feedId: true, png: true } })
+      expect(favicons.map(f => f.feedId).sort()).toEqual((await prisma.feed.findMany({ select: { id: true } })).map(f => f.id).sort())
+      for (const { png } of favicons) expect(Buffer.from(png).subarray(1, 4).toString()).toBe('PNG')
 
       const admin = await prisma.user.findUniqueOrThrow({ where: { email: SYNTHETIC_ADMIN.email } })
       expect(admin.role).toBe('admin')

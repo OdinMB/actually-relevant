@@ -1,14 +1,17 @@
 /**
- * Writes the synthetic data set (`dataset.ts`) into a database: empties every table but Prisma's
- * migration history and `job_runs`, inserts the set and the admin login in one transaction, and
- * switches every scheduled job off, so a server started against the database calls no paid API on
- * its own. A database holding feeds, stories or users the set did not write is refused unless the
+ * Writes the synthetic data set (`dataset.ts`, filed under the site profile's topics) into a
+ * database: empties every table but Prisma's migration history and `job_runs`, inserts the set, a
+ * placeholder icon per feed (`favicons.ts`) and the admin login in one transaction, adds the job rows
+ * a new database gets (`jobRows.ts`), and switches every scheduled job off, so a server started
+ * against the database calls no paid API on its own. A database holding feeds, stories or users the set did not write is refused unless the
  * caller asks for a reset. Which databases it may touch at all is `guard.ts`; the command is `index.ts`.
  */
 import type { Prisma, PrismaClient, StoryStatus } from '@prisma/client'
 import { config } from '../../config.js'
 import { hashPassword } from '../../services/auth.js'
+import { seedJobRows } from '../jobRows.js'
 import { SYNTHETIC_ADMIN, SYNTHETIC_EMAIL_DOMAIN, SYNTHETIC_ORIGIN, buildSyntheticDataset, syntheticId } from './dataset.js'
+import { PLACEHOLDER_FAVICON_SOURCE, placeholderFaviconPng } from './favicons.js'
 
 /** The database holds data the synthetic set did not write, and no reset was asked for. */
 export class SyntheticSeedRefusal extends Error {}
@@ -57,14 +60,16 @@ export async function seedSyntheticData(db: PrismaClient, options: { now: Date; 
     )
   }
 
-  const data = buildSyntheticDataset(options.now, config.siteUrl)
+  const data = buildSyntheticDataset(options.now, config.siteUrl, config.site.topics)
   const passwordHash = await hashPassword(SYNTHETIC_ADMIN.password)
+  const favicon = new Uint8Array(await placeholderFaviconPng())
   await db.$transaction(
     async tx => {
       await emptyTables(tx)
       await tx.issue.createMany({ data: data.issues })
       await tx.issue.createMany({ data: data.childIssues })
       await tx.feed.createMany({ data: data.feeds })
+      await tx.feedFavicon.createMany({ data: data.feeds.map(feed => ({ feedId: feed.id!, png: favicon, sourceUrl: PLACEHOLDER_FAVICON_SOURCE })) })
       await tx.story.createMany({ data: data.stories.map(s => s.row) })
       await tx.storyCluster.create({ data: { id: data.cluster.id, primaryStoryId: data.cluster.primaryStoryId } })
       await tx.story.updateMany({ where: { id: { in: data.cluster.memberIds } }, data: { clusterId: data.cluster.id } })
@@ -74,7 +79,9 @@ export async function seedSyntheticData(db: PrismaClient, options: { now: Date; 
       await tx.contextFact.createMany({ data: data.context.facts })
       await tx.contextBox.createMany({ data: data.context.boxes })
       await tx.user.create({ data: { id: syntheticId('user:admin'), email: SYNTHETIC_ADMIN.email, name: SYNTHETIC_ADMIN.name, passwordHash, role: 'admin' } })
-      // Nothing runs on a schedule against this database: no crawl, no model call, no send
+      // The job rows a new database gets (a row already there is kept), so the Jobs page shows whole
+      // chains; then nothing runs on a schedule against this database: no crawl, no model call, no send
+      await seedJobRows(tx)
       await tx.jobRun.updateMany({ data: { enabled: false } })
     },
     { timeout: 60_000 },
