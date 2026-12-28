@@ -101,7 +101,23 @@ async function fetchShell(previous: Shell | null): Promise<Shell> {
   if (!res.ok) throw new ShellFetchError(res)
   const html = await res.text()
   if (!/<\/head>/i.test(html) || !/<div id="root"/.test(html)) throw new Error('shell is not the client index.html')
+  const problems = shellProblems(html)
+  // Once per shell, not on each revalidation: until a client build has written the file, the static site answers with the homepage
+  if (problems.length > 0 && previous?.html !== html) {
+    log.warn(
+      { url: config.storyPreview.shellUrl, problems },
+      'the fetched shell is not the empty app shell: link-preview pages carry its content until their script runs',
+    )
+  }
   return { html, parts: splitShell(html), etag: res.headers.get('etag'), lastModified: res.headers.get('last-modified'), fetchedAt: Date.now() }
+}
+
+/** What makes a fetched shell more than the build's empty app shell (ADR-0091); served anyway, since it still boots the app. */
+function shellProblems(html: string): string[] {
+  return [
+    ...(/<div id="root"[^>]*>\s*<\/div>/.test(html) ? [] : ['its #root is not empty']),
+    ...(html.includes('api/homepage') ? ['it preloads /api/homepage'] : []),
+  ]
 }
 
 /**

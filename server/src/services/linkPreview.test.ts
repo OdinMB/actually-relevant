@@ -1,8 +1,13 @@
 import { readFileSync } from 'fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { config } from '../config.js'
-import { clearPublicCaches } from '../lib/publicCaches.js'
-import { _resetLinkPreviewCaches, renderPreviewPage, type LinkPreview } from './linkPreview.js'
+
+const log = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }))
+vi.mock('../lib/logger.js', () => ({ createLogger: () => log }))
+
+const { config } = await import('../config.js')
+const { clearPublicCaches } = await import('../lib/publicCaches.js')
+const { _resetLinkPreviewCaches, getShell, renderPreviewPage } = await import('./linkPreview.js')
+type LinkPreview = import('./linkPreview.js').LinkPreview
 
 const shellOf = (body: string) =>
   `<!DOCTYPE html><html><head>\n  <title>Home</title>\n  <meta data-rh="true" name="description" content="home" />\n</head><body><div id="root">${body}</div></body></html>`
@@ -21,6 +26,7 @@ const fetchMock = vi.fn()
 beforeEach(() => {
   _resetLinkPreviewCaches()
   fetchMock.mockReset()
+  vi.clearAllMocks()
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -35,6 +41,37 @@ describe('the shell', () => {
     const suffix = /\bfallback:\s*'([^']+)'/.exec(viteConfig)?.[1]
     expect(suffix, 'client/vite.config.ts no longer writes the unprerendered shell (the prerender plugin\'s "fallback")').toBeDefined()
     expect(new URL(config.storyPreview.shellUrl).pathname).toBe(`/index${suffix}.html`)
+  })
+
+  const shellWarnings = () => log.warn.mock.calls.filter(([, message]) => typeof message === 'string' && message.includes('not the empty app shell'))
+
+  it('warns, and still serves it, when the fetched shell carries a page: content in its root or the homepage preload', async () => {
+    const withPreload = shellOf('').replace('</head>', '<link rel="preload" href="https://api.example/api/homepage" as="fetch" crossorigin />\n</head>')
+    for (const shell of [shellOf('<main>Homepage</main>'), withPreload]) {
+      _resetLinkPreviewCaches()
+      log.warn.mockClear()
+      fetchMock.mockResolvedValueOnce(new Response(shell, { status: 200 }))
+      expect(await getShell()).toBe(shell)
+      expect(shellWarnings()).toHaveLength(1)
+      expect(shellWarnings()[0]?.[0]).toMatchObject({ url: config.storyPreview.shellUrl })
+    }
+  })
+
+  it('stays quiet for the empty app shell, and warns once per shell, not on each revalidation', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(shellOf(''), { status: 200, headers: { etag: '"empty"' } }))
+    await getShell()
+    expect(shellWarnings()).toEqual([])
+
+    _resetLinkPreviewCaches()
+    fetchMock.mockResolvedValueOnce(new Response(shellOf('<main>Homepage</main>'), { status: 200, headers: { etag: '"home"' } }))
+    await getShell()
+    clearPublicCaches(['client-shell'])
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 304 }))
+    await getShell()
+    clearPublicCaches(['client-shell'])
+    fetchMock.mockResolvedValueOnce(new Response(shellOf('<main>Homepage</main>'), { status: 200, headers: { etag: '"home2"' } }))
+    await getShell()
+    expect(shellWarnings()).toHaveLength(1)
   })
 })
 
