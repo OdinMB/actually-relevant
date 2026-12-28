@@ -9,7 +9,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import type { PublicNewsletterIssue } from '@shared/types'
 import { ApiError } from '../lib/api'
 
-const mockApi = vi.hoisted(() => ({ newsletterIssue: vi.fn(), issues: { list: vi.fn() } }))
+const mockApi = vi.hoisted(() => ({ newsletterIssue: vi.fn(), issues: { list: vi.fn() }, getSubscribeToken: vi.fn(), subscribe: vi.fn(), podcast: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
@@ -83,6 +83,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockApi.newsletterIssue.mockResolvedValue(ISSUE)
   mockApi.issues.list.mockResolvedValue([])
+  mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token', editionChoice: true })
+  mockApi.podcast.mockRejectedValue(new Error('not asked for in this test'))
 })
 
 /** The colored dot in a section heading. */
@@ -110,15 +112,17 @@ describe('NewsletterIssuePage', () => {
     mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, slug: 'actually-uplifting-week-42-2026', edition: 'uplifting' })
     const { unmount } = renderPage('actually-uplifting-week-42-2026')
     const heading = await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
-    const tag = screen.getByText('Actually Uplifting')
-    expect(tag.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The signup's edition choice names the edition too; the tag is the name outside it
+    const tags = () => screen.queryAllByText('Actually Uplifting').filter(el => !el.closest('section[aria-labelledby="issue-signup-heading"]'))
+    expect(tags()).toHaveLength(1)
+    expect(tags()[0]!.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await waitFor(() => expect(document.title).toBe('Actually Uplifting · Week 42, 2026 - Actually Relevant Newsletter'))
     unmount()
 
     mockApi.newsletterIssue.mockResolvedValue(ISSUE)
     renderPage()
     await screen.findByRole('heading', { level: 1, name: 'Week 42, 2026' })
-    expect(screen.queryByText('Actually Uplifting')).toBeNull()
+    expect(tags()).toHaveLength(0)
   })
 
   it("shows the issue's AI label before any AI-written text", async () => {
@@ -209,6 +213,44 @@ describe('NewsletterIssuePage', () => {
     expect(openSubscribe).toHaveBeenCalledWith({ edition: 'full' })
     // "All issues" still leads to the archive
     expect(screen.getByRole('link', { name: '← All issues' })).toHaveAttribute('href', '/newsletter')
+  })
+
+  describe('the signup under the label', () => {
+    const topSignup = () => screen.getByRole('region', { name: 'Get this in your inbox every week' })
+
+    it('sits after the AI label and before the issue text, outside the AI-written content', async () => {
+      renderPage()
+      const block = await screen.findByRole('region', { name: 'Get this in your inbox every week' })
+      const label = document.querySelector('[data-newsletter-ai-label]')!
+      const content = document.querySelector('[data-ai-generated="content"]')!
+      expect(label.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(block.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(block.closest('[data-ai-generated]')).toBeNull()
+      expect(within(block).getByRole('textbox', { name: 'Email address' })).toBeInTheDocument()
+    })
+
+    it.each([
+      ['full', 'week-42-2026', 'Actually Relevant'],
+      ['uplifting', 'actually-uplifting-week-42-2026', 'Actually Uplifting'],
+    ] as const)("preselects the issue's own edition (%s)", async (edition, slug, optionName) => {
+      mockApi.newsletterIssue.mockResolvedValue({ ...ISSUE, slug, edition })
+      renderPage(slug)
+      await screen.findByRole('heading', { level: 1 })
+      const group = await within(topSignup()).findByRole('group', { name: 'Which edition?' })
+      expect(within(group).getByRole('radio', { name: optionName })).toBeChecked()
+    })
+
+    it("keeps the edition row's place while the form loads, so the issue under it does not move", async () => {
+      let answer: (value: { token: string; editionChoice: boolean }) => void = () => {}
+      mockApi.getSubscribeToken.mockReturnValue(new Promise(resolve => (answer = resolve)))
+      renderPage()
+      await screen.findByRole('heading', { level: 1 })
+      expect(topSignup().querySelector('[data-edition-placeholder]')).not.toBeNull()
+
+      answer({ token: 'form-token', editionChoice: true })
+      await within(topSignup()).findByRole('group', { name: 'Which edition?' })
+      expect(topSignup().querySelector('[data-edition-placeholder]')).toBeNull()
+    })
   })
 
   it('opens the signup dialog on Actually Uplifting from an Actually Uplifting issue, wherever the dial is', async () => {

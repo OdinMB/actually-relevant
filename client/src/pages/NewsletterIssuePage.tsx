@@ -23,6 +23,7 @@ import { getCategoryColor } from '../lib/category-colors'
 import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../lib/newsletter-issue'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
+import SubscribeForm from '../components/SubscribeForm'
 import { useCopyWithStatus } from '../hooks/useCopyWithStatus'
 import { BRAND } from '../config'
 
@@ -225,6 +226,22 @@ function GetByEmail({ edition }: { edition: NewsletterEdition }) {
   )
 }
 
+/**
+ * Under the title and the AI label, before the issue's text: a short signup for readers who came to
+ * this issue first (forwarded, from the archive or the feed), with the issue's own edition
+ * preselected. Mounted at once, since it sits on the first screen.
+ */
+function IssueSignup({ edition }: { edition: NewsletterEdition }) {
+  return (
+    <section aria-labelledby="issue-signup-heading" className="mx-auto mt-6 max-w-md rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-left">
+      <h2 id="issue-signup-heading" className="mb-3 text-sm font-semibold text-neutral-900">
+        Get this in your inbox every week
+      </h2>
+      <SubscribeForm compact hideHeading idPrefix="issue-signup" edition={edition} />
+    </section>
+  )
+}
+
 const COPY_ISSUE_LINK = { copied: 'Copied', failed: 'Could not copy. Please copy the address from your browser.', copiedVisibleMs: 2000 }
 
 /**
@@ -305,6 +322,7 @@ export default function NewsletterIssuePage() {
               {/* The badge is the sentence's subject and its only "AI": "[AI] selected the stories …" */}
               <AiBadge accessibleName={issue.aiLabel.lead} className="align-middle" /> {issue.aiLabel.text}
             </p>
+            <IssueSignup edition={issue.edition} />
           </div>
 
           {/* A person's one-off note, as in the email: after the AI label, outside the AI-generated content */}

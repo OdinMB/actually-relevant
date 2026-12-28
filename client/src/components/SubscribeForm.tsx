@@ -30,6 +30,11 @@ interface SubscribeFormProps {
    * the dial is. Without it the form follows the dial.
    */
   edition?: NewsletterEdition
+  /**
+   * The short form near the top of a page: Subscribe beside the email field, the edition choice
+   * under them by name alone, its place kept while the form loads so the page under it never moves.
+   */
+  compact?: boolean
 }
 
 /**
@@ -68,6 +73,25 @@ function submitLabel(status: SubmitStatus, availability: Availability): string {
   return availability === 'checking' ? 'Loading...' : 'Subscribe'
 }
 
+/**
+ * Where the form's parts sit. Full: one column, the button across it. Compact: a grid with the
+ * button beside the email field (wide enough for "Subscribing...", so the field never changes width)
+ * and the edition choice and any message across both columns under them; the edition choice still
+ * comes before the button in the order a keyboard reaches them.
+ */
+const LAYOUTS = {
+  full: { form: 'space-y-4', email: '', input: 'px-4', edition: '', message: '', button: 'w-full' },
+  compact: {
+    form: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-3',
+    email: 'col-start-1 row-start-1',
+    // A little less inset, so the placeholder shows whole beside the button on a phone
+    input: 'px-3',
+    edition: 'col-span-2 row-start-2',
+    message: 'col-span-2',
+    button: 'col-start-2 row-start-1 w-32',
+  },
+} as const
+
 /** A plausible address: something@domain.suffix, no spaces. The server validates fully. */
 function isPlausibleEmail(address: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
@@ -102,6 +126,7 @@ export default function SubscribeForm({
   hideHeading = false,
   onPastIssuesClick,
   edition: pageEdition,
+  compact = false,
 }: SubscribeFormProps) {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<SubmitStatus>('idle')
@@ -151,6 +176,7 @@ export default function SubscribeForm({
   const canSubmit = !busy && availability === 'open'
   // Notes under the form: centered under its own heading (the modal), left-aligned in a parent's column (/newsletter).
   const noteAlign = hideHeading ? 'text-left' : 'text-center'
+  const layout = LAYOUTS[compact ? 'compact' : 'full']
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -277,8 +303,8 @@ export default function SubscribeForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
+      <form onSubmit={handleSubmit} className={layout.form}>
+        <div className={layout.email}>
           <label htmlFor={`${idPrefix}-email`} className="sr-only">
             Email address
           </label>
@@ -291,14 +317,16 @@ export default function SubscribeForm({
             placeholder="you@example.com"
             required
             autoComplete="email"
-            className={`w-full px-4 py-3 text-base border border-neutral-500 rounded-lg bg-neutral-50 focus:bg-white ${FIELD_FOCUS} transition-colors`}
+            className={`w-full ${layout.input} py-3 text-base border border-neutral-500 rounded-lg bg-neutral-50 focus:bg-white ${FIELD_FOCUS} transition-colors`}
             aria-describedby={[availability === 'unavailable' && `${idPrefix}-unavailable`, errorMessage && `${idPrefix}-error`, `${idPrefix}-promise`]
               .filter(Boolean)
               .join(' ')}
           />
         </div>
 
-        {editionChoice && <NewsletterEditionChoice idPrefix={idPrefix} value={edition} onChange={setEdition} />}
+        {editionChoice && <NewsletterEditionChoice idPrefix={idPrefix} value={edition} onChange={setEdition} compact={compact} className={layout.edition} />}
+        {/* The compact form sits above the page's content: until the token says whether the choice is offered, keep its place */}
+        {compact && availability === 'checking' && <div data-edition-placeholder className={`${layout.edition} h-12`} aria-hidden="true" />}
 
         {/* Honeypot — hidden from humans */}
         <div aria-hidden="true" className="absolute -left-[9999px] -top-[9999px]">
@@ -307,16 +335,16 @@ export default function SubscribeForm({
         </div>
 
         {/* Stays empty unless Cloudflare needs the visitor to interact during a submit. */}
-        {siteKey && <div ref={turnstileContainerRef} className="empty:hidden" />}
+        {siteKey && <div ref={turnstileContainerRef} className={`empty:hidden ${layout.message}`} />}
 
         {turnstileFailed && (
-          <p className="text-sm text-red-600" role="alert">
+          <p className={`text-sm text-red-600 ${layout.message}`} role="alert">
             The human check couldn't load. Please press Subscribe to try again.
           </p>
         )}
 
         {status === 'error' && (
-          <p id={`${idPrefix}-error`} className="text-sm text-red-600" role="alert">
+          <p id={`${idPrefix}-error`} className={`text-sm text-red-600 ${layout.message}`} role="alert">
             {errorMessage}
           </p>
         )}
@@ -324,7 +352,7 @@ export default function SubscribeForm({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="w-full py-3 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          className={`${layout.button} py-3 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed`}
         >
           {submitLabel(status, availability)}
         </button>
