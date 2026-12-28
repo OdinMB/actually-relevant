@@ -32,6 +32,18 @@ describe('countSignup', () => {
     expect(() => countSignup('home_button')).not.toThrow()
   })
 
+  it.each([
+    ['story_inline', 'newsletter_signup_story_inline'],
+    ['issue_top', 'newsletter_signup_issue_top'],
+    ['ongoing_inline', 'newsletter_signup_ongoing_inline'],
+    ['glossary_inline', 'newsletter_signup_glossary_inline'],
+  ] as const)('counts the signup boxes inside page content apart: %s', (source, eventName) => {
+    const saEvent = vi.fn()
+    Object.defineProperty(window, 'sa_event', { value: saEvent, configurable: true })
+    countSignup(source)
+    expect(saEvent).toHaveBeenCalledWith(eventName)
+  })
+
   it('gives every source an event name Simple Analytics accepts', () => {
     for (const source of SIGNUP_SOURCES) expect(signupEventName(source)).toMatch(/^[a-z0-9_]{1,200}$/)
   })

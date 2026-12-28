@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { ReactNode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NewsletterCrossLink, PodcastCrossLink, PodcastShowCrossLink, StoryProductButtons } from './CrossLinks'
 import { PositivityProvider } from '../contexts/PositivityContext'
 import { TEXT_LINK } from '../lib/control-classes'
 import { focusRingProblems } from '../test/classes'
+import { stubIntersectionObserver } from '../test/intersectionObserver'
+import { APPLE_PODCASTS_URL } from '../config'
 
 const mockApi = vi.hoisted(() => ({ podcast: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -91,6 +93,63 @@ describe('PodcastCrossLink and the Actually Uplifting podcast', () => {
     withProviders(<PodcastCrossLink />, '/newsletter?mix=uplifting')
     await vi.waitFor(() => expect(mockApi.podcast).toHaveBeenCalledWith('full'))
     expect(screen.getByRole('link', { name: 'Try the weekly podcast' })).toHaveAttribute('href', '/podcast')
+  })
+})
+
+describe('the listen-on links', () => {
+  const LINKS = [
+    { name: 'Apple Podcasts', url: 'https://podcasts.apple.com/us/podcast/x/id1' },
+    { name: 'Spotify', url: 'https://open.spotify.com/show/x' },
+    { name: 'Pocket Casts', url: 'https://pca.st/x' },
+  ]
+  const listenLinks = () => screen.queryAllByRole('link', { name: /^Listen on / })
+
+  beforeEach(() => {
+    mockApi.podcast.mockResolvedValue({ show: { listenLinks: LINKS }, episodes: [], upliftingShowOpen: false })
+  })
+
+  it.each([
+    ['under the podcast offer, when asked for', <PodcastCrossLink withListenLinks />],
+    ["under the story page's two buttons", <StoryProductButtons />],
+  ])('lists every listing the show has, in its order, each opening in a new tab: %s', async (_, element) => {
+    withProviders(element)
+    await vi.waitFor(() => expect(listenLinks()).toHaveLength(3))
+    expect(listenLinks().map(link => link.getAttribute('href'))).toEqual(LINKS.map(link => link.url))
+    for (const [i, link] of listenLinks().entries()) {
+      expect(link).toHaveAccessibleName(`Listen on ${LINKS[i]!.name} (opens in new tab)`)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      expect(focusRingProblems(link)).toEqual([])
+    }
+  })
+
+  it('shows the Apple Podcasts listing until the show data arrives, and keeps it if that fails', async () => {
+    mockApi.podcast.mockRejectedValue(new Error('offline'))
+    withProviders(<PodcastCrossLink withListenLinks />)
+    expect(listenLinks().map(link => link.textContent)).toEqual(['Listen on Apple Podcasts (opens in new tab)'])
+    await vi.waitFor(() => expect(mockApi.podcast).toHaveBeenCalled())
+    expect(listenLinks()).toHaveLength(1)
+  })
+
+  it("asks for the show's listings in the story band only once it comes near the screen, showing Apple Podcasts meanwhile", async () => {
+    const { scrollNear } = stubIntersectionObserver()
+    try {
+      withProviders(<StoryProductButtons />)
+      await act(async () => {})
+      expect(mockApi.podcast).not.toHaveBeenCalled()
+      expect(listenLinks().map(link => link.getAttribute('href'))).toEqual([APPLE_PODCASTS_URL])
+
+      scrollNear(true)
+      await vi.waitFor(() => expect(listenLinks()).toHaveLength(3))
+      expect(mockApi.podcast).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('is not on the podcast offer unless asked for', () => {
+    withProviders(<PodcastCrossLink />)
+    expect(listenLinks()).toEqual([])
   })
 })
 

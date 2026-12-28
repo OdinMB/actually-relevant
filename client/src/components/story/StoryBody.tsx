@@ -116,7 +116,8 @@ function analysisOf(
  * a paragraph (the single-source summary counts as one) or inside a Why This Matters point, by index,
  * and the More context section (`context`) after Caveats. A researched story's Updates (ADR-0068)
  * follow Caveats, before the context, and every paragraph and point an Update rewrote ends with an
- * "Updated" mark linking them.
+ * "Updated" mark linking them. `afterReasons` (the page's newsletter signup) sits between Why This
+ * Matters and Caveats, outside both marked sections, and only when there are reasons to follow.
  */
 export function StoryBody({
   story,
@@ -125,6 +126,7 @@ export function StoryBody({
   paragraphNotes = [],
   pointNotes = [],
   context,
+  afterReasons,
   updates = [],
 }: {
   story: PublicStoryDetail
@@ -133,6 +135,8 @@ export function StoryBody({
   paragraphNotes?: ReactNode[]
   pointNotes?: ReactNode[]
   context?: ReactNode
+  /** Shown right after Why This Matters, and only with it */
+  afterReasons?: ReactNode
   /** The story's Updates, newest first; shown only with the researched version they changed */
   updates?: PublicStoryUpdate[]
 }) {
@@ -194,16 +198,19 @@ export function StoryBody({
       {/* Background: a researched article's short explanations, inside the article and under its AI label */}
       {research?.background && <StoryBackground items={research.background} sources={sources} accentColor={shiftHex(colors.hex, 0.25)} />}
 
-      {/* Why This Matters */}
+      {/* Why This Matters, then what the page puts after it */}
       {reasons.points.length > 0 && (
-        <AnalysisSection
-          title="Why This Matters"
-          points={reasons.points}
-          accentColor={colors.hex}
-          numberColor={colors.textHex}
-          aiField={reasons.aiField}
-          notes={pointNotes}
-        />
+        <>
+          <AnalysisSection
+            title="Why This Matters"
+            points={reasons.points}
+            accentColor={colors.hex}
+            numberColor={colors.textHex}
+            aiField={reasons.aiField}
+            notes={pointNotes}
+          />
+          {afterReasons}
+        </>
       )}
 
       {/* Caveats: a shade darker than "Why This Matters" */}

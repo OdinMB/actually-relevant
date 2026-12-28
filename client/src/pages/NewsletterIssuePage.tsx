@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import Markdown, { type Components } from 'react-markdown'
-import type { PublicNewsletterIssue } from '@shared/types'
+import type { NewsletterEdition, PublicNewsletterIssue } from '@shared/types'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildBreadcrumbSchema } from '../lib/structured-data'
 import { formatEpisodeDate } from '../lib/podcast'
@@ -24,6 +24,7 @@ import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS, parseQuote, sectionSlug } from '../
 import { FOCUS_RING } from '../lib/control-classes'
 import { useSubscribe } from '../components/SubscribeProvider'
 import PassItOn from '../components/PassItOn'
+import SubscribeForm, { type SignupOffer } from '../components/SubscribeForm'
 import { BRAND } from '../config'
 
 const LINK_CLASS = `text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
@@ -212,13 +213,38 @@ function BackToArchive() {
   )
 }
 
-/** Opens the site's signup dialog in place, so a reader subscribes without leaving the issue. */
-function GetByEmail() {
+/**
+ * Opens the site's signup dialog in place, so a reader subscribes without leaving the issue, with
+ * the issue's edition preselected (an Actually Uplifting issue offers that edition, wherever the dial is).
+ */
+function GetByEmail({ edition }: { edition: NewsletterEdition }) {
   const { openSubscribe } = useSubscribe()
   return (
-    <button type="button" onClick={() => openSubscribe('newsletter_issue')} className={LINK_CLASS}>
+    <button type="button" onClick={() => openSubscribe({ source: 'newsletter_issue', edition })} className={LINK_CLASS}>
       Get the newsletter by email
     </button>
+  )
+}
+
+/**
+ * Under the title and the AI label, before the issue's text: a short signup for readers who came to
+ * this issue first (forwarded, from the archive or the feed), with the issue's own edition
+ * preselected. Mounted at once, since it sits on the first screen; one height whatever the token
+ * answers (the skeleton keeps its place), and left out while signups are paused. An Actually
+ * Uplifting issue promises "this" only while a signup can choose that edition; otherwise a signup
+ * gets the full newsletter, and the heading says only "the newsletter".
+ */
+function IssueSignup({ edition }: { edition: NewsletterEdition }) {
+  const [offer, setOffer] = useState<SignupOffer>('checking')
+  if (offer === 'paused') return null
+  const heading = edition === 'full' || offer === 'editions' ? 'Get this in your inbox every week' : 'Get the newsletter in your inbox every week'
+  return (
+    <section aria-labelledby="issue-signup-heading" className="mx-auto mt-6 max-w-md rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-left">
+      <h2 id="issue-signup-heading" className="mb-3 text-sm font-semibold text-neutral-900">
+        {heading}
+      </h2>
+      <SubscribeForm compact hideHeading idPrefix="issue-signup" source="issue_top" edition={edition} statusHeadingLevel="h3" onOffer={setOffer} />
+    </section>
   )
 }
 
@@ -277,6 +303,7 @@ export default function NewsletterIssuePage() {
               {/* The badge is the sentence's subject and its only "AI": "[AI] selected the stories …" */}
               <AiBadge accessibleName={issue.aiLabel.lead} className="align-middle" /> {issue.aiLabel.text}
             </p>
+            <IssueSignup edition={issue.edition} />
           </div>
 
           {/* A person's one-off note, as in the email: after the AI label, outside the AI-generated content */}
@@ -294,9 +321,9 @@ export default function NewsletterIssuePage() {
             <PassItOn url={issueUrl(issue.slug)} subject="this issue" />
             <div className="mt-4 flex flex-wrap justify-between gap-4">
               <BackToArchive />
-              <GetByEmail />
+              <GetByEmail edition={issue.edition} />
             </div>
-            <PodcastCrossLink className="mt-4" />
+            <PodcastCrossLink className="mt-4" withListenLinks />
           </footer>
         </article>
       </div>

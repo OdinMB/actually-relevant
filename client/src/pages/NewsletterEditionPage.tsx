@@ -152,7 +152,7 @@ export default function NewsletterEditionPage() {
             <p className="text-neutral-800 mb-6 max-w-md mx-auto">{REFUSALS[state.code]}</p>
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
               {SUBSCRIBE_AGAIN.has(state.code) && (
-                <button type="button" onClick={() => openSubscribe('edition_page')} className={PRIMARY_BUTTON}>
+                <button type="button" onClick={() => openSubscribe({ source: 'edition_page' })} className={PRIMARY_BUTTON}>
                   Subscribe again
                 </button>
               )}

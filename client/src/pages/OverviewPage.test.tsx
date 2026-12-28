@@ -9,8 +9,9 @@ import type { PublicOverview, PublicOverviewEntry } from '@shared/types'
 import { ApiError } from '../lib/api'
 import { inPrerenderer } from '../test/prerenderer'
 import { announcedText } from '../test/stories'
+import { signUpIn } from '../test/signup'
 
-const mockApi = vi.hoisted(() => ({ overviews: { get: vi.fn(), list: vi.fn() } }))
+const mockApi = vi.hoisted(() => ({ overviews: { get: vi.fn(), list: vi.fn() }, getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
@@ -112,6 +113,7 @@ function renderPage(slug = 'ebola-in-ituri') {
 beforeEach(() => {
   vi.clearAllMocks()
   mockApi.overviews.get.mockResolvedValue(OVERVIEW)
+  mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token', editionChoice: true })
 })
 
 describe('OverviewPage', () => {
@@ -251,6 +253,30 @@ describe('OverviewPage', () => {
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Report an error' }))
     expect(openFeedback).toHaveBeenCalledWith({ id: 'overview-1', title: 'Ebola in Ituri', kind: 'overview' })
+  })
+
+  it('asks for the newsletter after the timeline, its sources and "Report an error", outside everything AI-written', async () => {
+    renderPage()
+    const signup = await screen.findByRole('region', { name: 'Follow stories like this: one email a week' })
+    expect(await within(signup).findByRole('textbox', { name: 'Email address' })).toBeInTheDocument()
+    expect(signup.closest('[data-ai-generated]')).toBeNull()
+    expect(signup.querySelector('[data-ai-generated]')).toBeNull()
+    const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    expect(follows(screen.getByRole('button', { name: 'Report an error' }), signup)).toBe(true)
+    expect(follows(signup, screen.getByRole('link', { name: /All ongoing stories/ }))).toBe(true)
+  })
+
+  it('counts a signup from it as ongoing_inline', async () => {
+    const saEvent = vi.fn()
+    vi.stubGlobal('sa_event', saEvent)
+    mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
+    try {
+      renderPage()
+      await signUpIn(await screen.findByRole('region', { name: 'Follow stories like this: one email a week' }))
+      await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_ongoing_inline'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it("sets the head tags the server's link preview writes, with the ongoing-story image and its JSON-LD", async () => {

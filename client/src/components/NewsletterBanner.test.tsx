@@ -21,7 +21,7 @@ describe('NewsletterBanner', () => {
     await user.click(screen.getByRole('button', { name: /get the newsletter/i }))
     expect(openSubscribe).toHaveBeenCalledTimes(1)
     // Counted apart from the home page's button above the stories (lib/signupEvents)
-    expect(openSubscribe).toHaveBeenCalledWith('home_banner')
+    expect(openSubscribe).toHaveBeenCalledWith({ source: 'home_banner' })
   })
 
   it('names the Actually Uplifting newsletter inside that edition', () => {

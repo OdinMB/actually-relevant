@@ -131,7 +131,18 @@ describe('HomePage newsletter button', () => {
 
     signup.click()
     expect(openSubscribe).toHaveBeenCalledTimes(1)
-    expect(openSubscribe).toHaveBeenCalledWith('home_button')
+    expect(openSubscribe).toHaveBeenCalledWith({ source: 'home_button' })
+  })
+
+  it("says under the button what the newsletter is, as the button's description, and still links no issue", async () => {
+    renderHome()
+    const slot = await screen.findByTestId('newsletter-slot')
+    const signup = within(slot).getByRole('button', { name: 'Get the newsletter' })
+    const line = slot.querySelector('p')!
+    expect(line).toBeInTheDocument()
+    expect(signup.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(signup).toHaveAccessibleDescription(line.textContent!)
+    expect(within(slot).queryAllByRole('link')).toEqual([])
   })
 })
 

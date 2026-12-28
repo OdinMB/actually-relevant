@@ -167,7 +167,7 @@ describe('SubscribedPage', () => {
     await user.click(screen.getByRole('button', { name: 'Subscribe again' }))
 
     expect(openSubscribe).toHaveBeenCalledTimes(1)
-    expect(openSubscribe).toHaveBeenCalledWith('subscribed_page')
+    expect(openSubscribe).toHaveBeenCalledWith({ source: 'subscribed_page' })
     expect(screen.getByRole('link', { name: /back to home/i })).toHaveAttribute('href', '/')
   })
 

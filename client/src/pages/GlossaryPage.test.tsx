@@ -6,8 +6,9 @@ import { HelmetProvider } from 'react-helmet-async'
 import type { PublicGlossaryPage } from '@shared/types'
 import { ApiError } from '../lib/api'
 import { announcedText } from '../test/stories'
+import { signUpIn } from '../test/signup'
 
-const mockApi = vi.hoisted(() => ({ glossary: { list: vi.fn(), get: vi.fn() } }))
+const mockApi = vi.hoisted(() => ({ glossary: { list: vi.fn(), get: vi.fn() }, getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
@@ -53,7 +54,10 @@ function renderAt(path: string) {
   )
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token', editionChoice: true })
+})
 
 describe('GlossaryPage', () => {
   it('shows the entry: headword, AI label, cited sentences, sources and the stories it explains, with the head the backend writes too', async () => {
@@ -82,6 +86,34 @@ describe('GlossaryPage', () => {
     await screen.findByRole('heading', { level: 1, name: 'El Niño' })
     const marked = Array.from(document.querySelectorAll('[data-ai-generated]')).map(el => `${el.localName} ${el.getAttribute('data-ai-generated')}`)
     expect(marked).toEqual(['h1 headword', 'p sentences', 'section storyList'])
+  })
+
+  it.each([
+    ['after the stories it explains', page],
+    ['after its sources when it lists no stories', { ...page, storyList: [] }],
+  ])('asks for the newsletter at the end, %s, outside everything AI-written', async (_, entry) => {
+    mockApi.glossary.get.mockResolvedValue(entry)
+    renderAt('/glossary/el-nino')
+    const signup = await screen.findByRole('region', { name: 'Follow stories like this: one email a week' })
+    expect(await within(signup).findByRole('textbox', { name: 'Email address' })).toBeInTheDocument()
+    expect(signup.closest('[data-ai-generated]')).toBeNull()
+    expect(signup.querySelector('[data-ai-generated]')).toBeNull()
+    const last = screen.queryByRole('region', { name: 'Stories it explains' }) ?? screen.getByText(/^Checked /)
+    expect(last.compareDocumentPosition(signup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('counts a signup from it as glossary_inline', async () => {
+    const saEvent = vi.fn()
+    vi.stubGlobal('sa_event', saEvent)
+    mockApi.glossary.get.mockResolvedValue(page)
+    mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
+    try {
+      renderAt('/glossary/el-nino')
+      await signUpIn(await screen.findByRole('region', { name: 'Follow stories like this: one email a week' }))
+      await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_glossary_inline'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('is not found, with noindex, for an entry not shown or while the glossary is off', async () => {

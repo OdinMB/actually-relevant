@@ -2,7 +2,8 @@ import { ISSUE_CARD_CLASS, ISSUE_PAGE_CLASS } from '../../lib/newsletter-issue'
 
 /**
  * Skeleton placeholder for a newsletter issue's web edition.
- * Matches the card, masthead, strip, title, date, AI label, section heading and story blocks to prevent CLS.
+ * Matches the card, masthead, strip, title, date, AI label, the signup under it, section heading and
+ * story blocks to prevent CLS.
  */
 export default function NewsletterIssueSkeleton() {
   return (
@@ -19,6 +20,8 @@ export default function NewsletterIssueSkeleton() {
           <div className="mx-auto h-6 w-48 rounded bg-neutral-300 md:h-7" />
           <div className="mx-auto mt-1 h-5 w-32 rounded bg-neutral-200" />
           <div className="mx-auto mt-4 h-10 w-full max-w-md rounded bg-neutral-100" />
+          {/* The signup under the label: 208px in the browser, editions open or closed (its edition row is kept) */}
+          <div className="mx-auto mt-6 h-52 w-full max-w-md rounded-lg border border-neutral-200 bg-neutral-50" />
         </div>
         <div className="px-5 pt-2 pb-10 sm:px-10">
           <div className="mx-auto mt-12 mb-1 h-5 w-56 rounded bg-neutral-200" />

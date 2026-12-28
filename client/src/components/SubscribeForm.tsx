@@ -28,7 +28,33 @@ interface SubscribeFormProps {
   onPastIssuesClick?: () => void
   /** The surface the form sits on or was opened from, counted once the signup is accepted (lib/signupEvents). */
   source?: SignupSource
+  /**
+   * The edition to preselect when the page is about one (an Actually Uplifting issue), over where
+   * the dial is. Without it the form follows the dial.
+   */
+  edition?: NewsletterEdition
+  /**
+   * The short form near the top of a page: Subscribe beside the email field, the edition choice
+   * under them by name alone, its place kept while the form loads so the page under it never moves.
+   */
+  compact?: boolean
+  /**
+   * Keep the edition choice's place whenever it isn't offered, so the form's height never depends
+   * on the token's answer: a form inside a page's content. The compact form always keeps it.
+   */
+  reserveEditionRow?: boolean
+  /** The level of the paused and "Check your email" headings: h3 under a box's own h2. */
+  statusHeadingLevel?: 'h2' | 'h3'
+  /**
+   * Told what the first token's answer offers, each time that changes, so a box around the form can
+   * leave itself out while signups are paused or word itself for the editions. A signup refused as
+   * paused is not reported: the reader who pressed Subscribe sees the notice in place.
+   */
+  onOffer?: (offer: SignupOffer) => void
 }
+
+/** What the first token's answer says the form offers. */
+export type SignupOffer = 'checking' | 'paused' | 'unavailable' | 'one-edition' | 'editions'
 
 /**
  * Whether the API takes signups: it answers the token request with SIGNUPS_PAUSED when not.
@@ -66,6 +92,27 @@ function submitLabel(status: SubmitStatus, availability: Availability): string {
   return availability === 'checking' ? 'Loading...' : 'Subscribe'
 }
 
+/**
+ * Where the form's parts sit. Full: one column, the button across it. Compact: a grid with the
+ * button beside the email field (wide enough for "Subscribing...", so the field never changes width)
+ * and the edition choice and any message across both columns under them; the edition choice still
+ * comes before the button in the order a keyboard reaches them. `editionRow`: the height the edition
+ * choice takes (measured in the browser: 92px full, 48px compact), kept when it isn't offered.
+ */
+const LAYOUTS = {
+  full: { form: 'space-y-4', email: '', input: 'px-4', edition: '', editionRow: 'h-[5.75rem]', message: '', button: 'w-full' },
+  compact: {
+    form: 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-3',
+    email: 'col-start-1 row-start-1',
+    // A little less inset, so the placeholder shows whole beside the button on a phone
+    input: 'px-3',
+    edition: 'col-span-2 row-start-2',
+    editionRow: 'h-12',
+    message: 'col-span-2',
+    button: 'col-start-2 row-start-1 w-32',
+  },
+} as const
+
 /** A plausible address: something@domain.suffix, no spaces. The server validates fully. */
 function isPlausibleEmail(address: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)
@@ -100,22 +147,28 @@ export default function SubscribeForm({
   hideHeading = false,
   onPastIssuesClick,
   source = 'other',
+  edition: pageEdition,
+  compact = false,
+  reserveEditionRow = false,
+  statusHeadingLevel: StatusHeading = 'h2',
+  onOffer,
 }: SubscribeFormProps) {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<SubmitStatus>('idle')
   const [errorMessage, setErrorMessage] = useState('')
   const [website, setWebsite] = useState('') // honeypot — humans never fill this
-  // Offered only when the token's answer says so; preselected to where the reader is (inside the
-  // Actually Uplifting edition, that edition).
+  // Offered only when the token's answer says so; preselected to the edition the page names, else
+  // to where the reader is (inside the Actually Uplifting edition, that edition).
   const [editionChoice, setEditionChoice] = useState(false)
   const inUpliftingEdition = useUpliftingEdition()
-  const [edition, setEdition] = useState<NewsletterEdition>(inUpliftingEdition ? 'uplifting' : 'full')
-  // Moving the dial into or out of the edition moves the preselection with it (the form on /newsletter
-  // stays mounted while the dial moves)
-  const [preselectedFor, setPreselectedFor] = useState(inUpliftingEdition)
-  if (preselectedFor !== inUpliftingEdition) {
-    setPreselectedFor(inUpliftingEdition)
-    setEdition(inUpliftingEdition ? 'uplifting' : 'full')
+  const preselected: NewsletterEdition = pageEdition ?? (inUpliftingEdition ? 'uplifting' : 'full')
+  const [edition, setEdition] = useState<NewsletterEdition>(preselected)
+  // A change of what to preselect moves the choice with it: the dial moving into or out of the
+  // edition while the form on /newsletter stays mounted, or the page naming another edition
+  const [preselectedFor, setPreselectedFor] = useState(preselected)
+  if (preselectedFor !== preselected) {
+    setPreselectedFor(preselected)
+    setEdition(preselected)
   }
   // The anti-bot form token, fetched on mount; its answer also says whether signups are open.
   // If both attempts fail, submit stays disabled (the API is unreachable anyway) and the
@@ -123,7 +176,12 @@ export default function SubscribeForm({
   const signupToken = useFormToken(signupTokenFetcher(setEditionChoice), { isFinal: isSignupsPaused })
   // The signup itself can be refused as paused too.
   const [pausedAtSubmit, setPausedAtSubmit] = useState(false)
-  const availability = pausedAtSubmit ? 'paused' : availabilityOf(signupToken)
+  const firstAnswer = availabilityOf(signupToken)
+  const availability = pausedAtSubmit ? 'paused' : firstAnswer
+  const offer: SignupOffer = firstAnswer === 'open' ? (editionChoice ? 'editions' : 'one-edition') : firstAnswer
+  useEffect(() => {
+    onOffer?.(offer)
+  }, [offer, onOffer])
   const unavailableReason: UnavailableReason = signupToken.status === 'failed' && isRateLimited(signupToken.error) ? 'rate-limited' : 'unreachable'
   // Turnstile loads only on submit, so visitors who never sign up never contact Cloudflare.
   const [turnstileFailed, setTurnstileFailed] = useState(false)
@@ -148,6 +206,7 @@ export default function SubscribeForm({
   const canSubmit = !busy && availability === 'open'
   // Notes under the form: centered under its own heading (the modal), left-aligned in a parent's column (/newsletter).
   const noteAlign = hideHeading ? 'text-left' : 'text-center'
+  const layout = LAYOUTS[compact ? 'compact' : 'full']
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -211,9 +270,9 @@ export default function SubscribeForm({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 id={`${idPrefix}-title`} className="text-xl font-bold text-neutral-900 mb-2">
+        <StatusHeading id={`${idPrefix}-title`} className="text-xl font-bold text-neutral-900 mb-2">
           Signups are paused
-        </h2>
+        </StatusHeading>
         <p className="text-neutral-600 text-sm mb-6">
           New newsletter registrations are temporarily disabled. We expect to have them back up again soon — thanks for your patience.
         </p>
@@ -237,9 +296,9 @@ export default function SubscribeForm({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 ref={successHeadingRef} tabIndex={-1} className="text-xl font-bold text-neutral-900 mb-2 focus:outline-none">
+        <StatusHeading ref={successHeadingRef} tabIndex={-1} className="text-xl font-bold text-neutral-900 mb-2 focus:outline-none">
           Check your email
-        </h2>
+        </StatusHeading>
         {/* The server answers alike when it sends nothing (an address already subscribed, or one sent a
             link recently), so these words must hold then too (.context/subscription.md, "Client Behavior"). */}
         <p className="text-neutral-600 text-sm mb-3">
@@ -275,8 +334,8 @@ export default function SubscribeForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
+      <form onSubmit={handleSubmit} className={layout.form}>
+        <div className={layout.email}>
           <label htmlFor={`${idPrefix}-email`} className="sr-only">
             Email address
           </label>
@@ -289,14 +348,19 @@ export default function SubscribeForm({
             placeholder="you@example.com"
             required
             autoComplete="email"
-            className={`w-full px-4 py-3 text-base border border-neutral-500 rounded-lg bg-neutral-50 focus:bg-white ${FIELD_FOCUS} transition-colors`}
+            className={`w-full ${layout.input} py-3 text-base border border-neutral-500 rounded-lg bg-neutral-50 focus:bg-white ${FIELD_FOCUS} transition-colors`}
             aria-describedby={[availability === 'unavailable' && `${idPrefix}-unavailable`, errorMessage && `${idPrefix}-error`, `${idPrefix}-promise`]
               .filter(Boolean)
               .join(' ')}
           />
         </div>
 
-        {editionChoice && <NewsletterEditionChoice idPrefix={idPrefix} value={edition} onChange={setEdition} />}
+        {editionChoice ? (
+          <NewsletterEditionChoice idPrefix={idPrefix} value={edition} onChange={setEdition} compact={compact} className={layout.edition} />
+        ) : (
+          // Inside a page's content, the text under the form never moves for the token's answer
+          (compact || reserveEditionRow) && <div data-edition-placeholder className={`${layout.edition} ${layout.editionRow}`} aria-hidden="true" />
+        )}
 
         {/* Honeypot — hidden from humans */}
         <div aria-hidden="true" className="absolute -left-[9999px] -top-[9999px]">
@@ -305,16 +369,16 @@ export default function SubscribeForm({
         </div>
 
         {/* Stays empty unless Cloudflare needs the visitor to interact during a submit. */}
-        {siteKey && <div ref={turnstileContainerRef} className="empty:hidden" />}
+        {siteKey && <div ref={turnstileContainerRef} className={`empty:hidden ${layout.message}`} />}
 
         {turnstileFailed && (
-          <p className="text-sm text-red-600" role="alert">
+          <p className={`text-sm text-red-600 ${layout.message}`} role="alert">
             The human check couldn't load. Please press Subscribe to try again.
           </p>
         )}
 
         {status === 'error' && (
-          <p id={`${idPrefix}-error`} className="text-sm text-red-600" role="alert">
+          <p id={`${idPrefix}-error`} className={`text-sm text-red-600 ${layout.message}`} role="alert">
             {errorMessage}
           </p>
         )}
@@ -322,7 +386,7 @@ export default function SubscribeForm({
         <button
           type="submit"
           disabled={!canSubmit}
-          className="w-full py-3 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          className={`${layout.button} py-3 bg-brand-600 text-white text-sm font-semibold rounded-lg hover:bg-brand-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed`}
         >
           {submitLabel(status, availability)}
         </button>

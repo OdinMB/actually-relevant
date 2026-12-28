@@ -23,13 +23,14 @@ function MailIcon({ className }: { className?: string }) {
 }
 
 /** The dark "Get the newsletter" button with the mail icon, opening the signup dialog: the home page's under the hero and the banner's. */
-export function NewsletterButton({ source = 'home_button' }: { source?: SignupSource }) {
+export function NewsletterButton({ source = 'home_button', describedBy }: { source?: SignupSource; describedBy?: string }) {
   const { openSubscribe } = useSubscribe()
 
   return (
     <button
       type="button"
-      onClick={() => openSubscribe(source)}
+      onClick={() => openSubscribe({ source })}
+      aria-describedby={describedBy}
       className={`inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors ${FOCUS_RING} focus-visible:ring-offset-2`}
     >
       <MailIcon className="w-4 h-4" />

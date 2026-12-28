@@ -96,7 +96,7 @@ describe('NewsletterEditionPage', () => {
     if (subscribeAgain) {
       await user.click(screen.getByRole('button', { name: 'Subscribe again' }))
       expect(openSubscribe).toHaveBeenCalledTimes(1)
-      expect(openSubscribe).toHaveBeenCalledWith('edition_page')
+      expect(openSubscribe).toHaveBeenCalledWith({ source: 'edition_page' })
     }
   })
 

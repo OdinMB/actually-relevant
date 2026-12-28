@@ -121,7 +121,7 @@ describe('SubscribeProvider', () => {
   function Opener() {
     const { openSubscribe } = useSubscribe()
     return (
-      <button type="button" onClick={() => openSubscribe('story_end')}>
+      <button type="button" onClick={() => openSubscribe({ source: 'story_end' })}>
         Open signup
       </button>
     )
