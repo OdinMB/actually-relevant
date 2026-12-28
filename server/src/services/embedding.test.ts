@@ -1,4 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+/** A vector of the length the `story_embeddings` column holds (`config.embedding.dimensions`). */
+const vec = (x: number) => Array<number>(1536).fill(x)
 
 vi.mock('openai', () => {
   const mockCreate = vi.fn()
@@ -61,6 +64,46 @@ const openaiConstructorOptions = (openaiModule as any).__constructorOptions as u
 describe('OpenAI embeddings client retries', () => {
   it("lets the SDK retry, with the chat models' 3 retries", () => {
     expect(openaiConstructorOptions).toEqual([{ maxRetries: 3, fetch: openAiFetch }])
+  })
+
+  describe('at another OpenAI-compatible server', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    /** The options the client is built with when embedding.ts loads under `env`. */
+    async function clientOptionsUnder(env: Record<string, string>): Promise<unknown> {
+      for (const name of ['OPENAI_BASE_URL', 'OPENAI_EMBEDDINGS_BASE_URL', 'OPENAI_EMBEDDINGS_API_KEY']) vi.stubEnv(name, env[name] ?? '')
+      vi.resetModules()
+      const fresh = await import('openai')
+      await import('./embedding.js')
+      const { openAiFetch: freshFetch } = await import('./openaiFetch.js')
+      const options = (fresh as unknown as { __constructorOptions: Record<string, unknown>[] }).__constructorOptions.at(-1) ?? {}
+      expect(options.fetch).toBe(freshFetch)
+      return { ...options, fetch: 'openAiFetch' }
+    }
+
+    it('builds the client exactly as before when nothing is set', async () => {
+      expect(await clientOptionsUnder({})).toStrictEqual({ maxRetries: 3, fetch: 'openAiFetch' })
+    })
+
+    it('follows OPENAI_BASE_URL, with the chat key', async () => {
+      expect(await clientOptionsUnder({ OPENAI_BASE_URL: 'http://localhost:11434/v1' })).toEqual({
+        maxRetries: 3,
+        fetch: 'openAiFetch',
+        baseURL: 'http://localhost:11434/v1',
+      })
+    })
+
+    it('prefers a base URL and a key of its own', async () => {
+      expect(
+        await clientOptionsUnder({
+          OPENAI_BASE_URL: 'https://openrouter.ai/api/v1',
+          OPENAI_EMBEDDINGS_BASE_URL: 'https://api.openai.com/v1',
+          OPENAI_EMBEDDINGS_API_KEY: 'sk-embeddings-test',
+        }),
+      ).toEqual({ maxRetries: 3, fetch: 'openAiFetch', baseURL: 'https://api.openai.com/v1', apiKey: 'sk-embeddings-test' })
+    })
   })
 
   it('does not retry on top of the SDK: a failed request is made once', async () => {
@@ -173,7 +216,7 @@ describe('generateEmbedding', () => {
   })
 
   it('returns embedding vector from OpenAI', async () => {
-    const mockEmbedding = [0.1, 0.2, 0.3]
+    const mockEmbedding = vec(0.1)
     mockCreate.mockResolvedValue({
       data: [{ embedding: mockEmbedding, index: 0 }],
     })
@@ -186,6 +229,11 @@ describe('generateEmbedding', () => {
       dimensions: 1536,
     })
   })
+
+  it("refuses a vector of another length than the column's, naming EMBEDDING_MODEL", async () => {
+    mockCreate.mockResolvedValue({ data: [{ embedding: Array<number>(768).fill(0.1), index: 0 }] })
+    await expect(generateEmbedding('test text')).rejects.toThrow(/768 dimensions.*1536.*EMBEDDING_MODEL/s)
+  })
 })
 
 describe('generateEmbeddingsBatch', () => {
@@ -196,14 +244,24 @@ describe('generateEmbeddingsBatch', () => {
   it('returns embeddings in correct order', async () => {
     mockCreate.mockResolvedValue({
       data: [
-        { embedding: [0.3], index: 2 },
-        { embedding: [0.1], index: 0 },
-        { embedding: [0.2], index: 1 },
+        { embedding: vec(0.3), index: 2 },
+        { embedding: vec(0.1), index: 0 },
+        { embedding: vec(0.2), index: 1 },
       ],
     })
 
     const result = await generateEmbeddingsBatch(['a', 'b', 'c'])
-    expect(result).toEqual([[0.1], [0.2], [0.3]])
+    expect(result).toEqual([vec(0.1), vec(0.2), vec(0.3)])
+  })
+
+  it('refuses a batch with any vector of another length', async () => {
+    mockCreate.mockResolvedValue({
+      data: [
+        { embedding: vec(0.1), index: 0 },
+        { embedding: Array<number>(1024).fill(0.1), index: 1 },
+      ],
+    })
+    await expect(generateEmbeddingsBatch(['a', 'b'])).rejects.toThrow(/1024 dimensions/)
   })
 })
 
@@ -214,7 +272,7 @@ describe('generateEmbeddingForContent', () => {
 
   it('returns embedding and hash when content has changed', async () => {
     mockCreate.mockResolvedValue({
-      data: [{ embedding: [0.1, 0.2], index: 0 }],
+      data: [{ embedding: vec(0.2), index: 0 }],
     })
 
     const result = await generateEmbeddingForContent({
@@ -225,7 +283,7 @@ describe('generateEmbeddingForContent', () => {
     })
 
     expect(result).not.toBeNull()
-    expect(result!.embedding).toEqual([0.1, 0.2])
+    expect(result!.embedding).toEqual(vec(0.2))
     expect(result!.hash).toHaveLength(64) // SHA-256
     expect(mockCreate).toHaveBeenCalled()
   })
@@ -287,7 +345,7 @@ describe('ensureEmbedding', () => {
       status: 'selected',
     })
     mockCreate.mockResolvedValue({
-      data: [{ embedding: [0.1, 0.2], index: 0 }],
+      data: [{ embedding: vec(0.2), index: 0 }],
     })
     mockSaveEmbedding.mockResolvedValue(undefined)
 
@@ -295,7 +353,7 @@ describe('ensureEmbedding', () => {
 
     expect(mockFetchStoryForEmbedding).toHaveBeenCalledWith('story-1')
     expect(mockCreate).toHaveBeenCalled()
-    expect(mockSaveEmbedding).toHaveBeenCalledWith('story-1', [0.1, 0.2], expect.any(String))
+    expect(mockSaveEmbedding).toHaveBeenCalledWith('story-1', vec(0.2), expect.any(String))
   })
 
   it('skips when embedding is already current', async () => {
@@ -367,14 +425,14 @@ describe('ensureEmbeddings', () => {
   it('generates and saves embeddings for stories missing them', async () => {
     mockFetchStoriesForEmbedding.mockResolvedValue([{ id: 'story-1', title: 'Story 1', titleLabel: null, summary: 'Summary 1', embeddingContentHash: null }])
     mockCreate.mockResolvedValue({
-      data: [{ embedding: [0.5], index: 0 }],
+      data: [{ embedding: vec(0.5), index: 0 }],
     })
     mockSaveEmbedding.mockResolvedValue(undefined)
 
     await ensureEmbeddings(['story-1'])
 
     expect(mockFetchStoriesForEmbedding).toHaveBeenCalledWith(['story-1'])
-    expect(mockSaveEmbedding).toHaveBeenCalledWith('story-1', [0.5], expect.any(String))
+    expect(mockSaveEmbedding).toHaveBeenCalledWith('story-1', vec(0.5), expect.any(String))
   })
 
   it('logs warning when some embeddings fail', async () => {
@@ -389,7 +447,7 @@ describe('ensureEmbeddings', () => {
   it('does not warn when all succeed', async () => {
     mockFetchStoriesForEmbedding.mockResolvedValue([{ id: 'story-1', title: 'S1', titleLabel: null, summary: 'Sum1', embeddingContentHash: null }])
     mockCreate.mockResolvedValue({
-      data: [{ embedding: [0.1], index: 0 }],
+      data: [{ embedding: vec(0.1), index: 0 }],
     })
     mockSaveEmbedding.mockResolvedValue(undefined)
 

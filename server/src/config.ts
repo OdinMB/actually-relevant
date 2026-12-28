@@ -83,6 +83,29 @@ export function parseOneOf<T extends string>(value: string | undefined, fallback
   return match
 }
 
+/**
+ * Parse the base URL of an OpenAI-compatible server (`.context/llm-analysis.md`, "Using another
+ * provider"). Unset, empty or blank → undefined: the client is built without one and talks to
+ * OpenAI's own API. Anything but an absolute http(s) URL throws at startup, as does one carrying a
+ * user name or password, which belong in the key variable, not in an address.
+ */
+export function parseBaseUrl(value: string | undefined, varName: string): string | undefined {
+  const text = value?.trim() ?? ''
+  if (text === '') return undefined
+  let url: URL
+  try {
+    url = new URL(text)
+  } catch {
+    throw new Error(`${varName}="${text}" is not an absolute URL; expected one such as http://localhost:11434/v1`)
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error(`${varName}="${text}" is not an http or https URL`)
+  if (url.username || url.password) throw new Error(`${varName} carries credentials in the URL; put the key in its key variable instead`)
+  return text
+}
+
+/** Where chat models are sent; undefined is OpenAI's own API (the SDK default). */
+const chatBaseUrl = parseBaseUrl(process.env.OPENAI_BASE_URL, 'OPENAI_BASE_URL')
+
 export interface EditionSegments {
   /** Plunk segment of the full edition's subscribers ('' while the editions are not open). */
   fullEditionSegmentId: string
@@ -287,6 +310,12 @@ export const config = {
         reasoningEffort: parseEffort(process.env.OPENAI_EFFORT_LARGE, 'medium', 'OPENAI_EFFORT_LARGE'),
       },
     },
+    /**
+     * An OpenAI-compatible server the chat models go to instead of OpenAI (OPENAI_BASE_URL: OpenRouter,
+     * Azure OpenAI's v1 endpoint, Ollama, vLLM, LM Studio, LiteLLM); undefined, as in production, is
+     * OpenAI's own API. `.context/llm-analysis.md`, "Using another provider".
+     */
+    baseUrl: chatBaseUrl,
     delayMs: parseWholeNumber(process.env.LLM_DELAY_MS, 500, 'LLM_DELAY_MS', 0),
     /**
      * USD per 1M tokens at standard pricing, from the eval's verified table (scripts/eval/models.ts).
@@ -309,6 +338,8 @@ export const config = {
      * `timeoutMs` for its answer, the 15 minutes OpenAI's flex guide uses.
      */
     flex: {
+      /** Flex is OpenAI's own service tier: asked for only while the chat models go to OpenAI (no OPENAI_BASE_URL). */
+      offered: chatBaseUrl === undefined,
       priceFactor: 0.5,
       attempts: 3,
       retryDelaysMs: [5_000, 30_000],
@@ -699,8 +730,16 @@ export const config = {
   },
   embedding: {
     model: process.env.EMBEDDING_MODEL || 'text-embedding-3-small',
-    // Changing dimensions requires a DB migration to alter the vector(1536) column and rebuild the index
+    // Changing dimensions requires a DB migration to alter the vector(1536) column and rebuild the index.
+    // Every request asks for this many and services/embedding.ts refuses a vector of any other length,
+    // so EMBEDDING_MODEL must be one that returns 1536 (or shortens to it on request).
     dimensions: 1536,
+    /** Where embeddings are sent (OPENAI_EMBEDDINGS_BASE_URL), by default where the chat models go; undefined is OpenAI. */
+    baseUrl: parseBaseUrl(process.env.OPENAI_EMBEDDINGS_BASE_URL, 'OPENAI_EMBEDDINGS_BASE_URL') ?? chatBaseUrl,
+    /** A key of their own for that server ('' = OPENAI_API_KEY, which the SDK reads itself). */
+    get apiKey(): string {
+      return process.env.OPENAI_EMBEDDINGS_API_KEY || ''
+    },
     batchSize: parseWholeNumber(process.env.EMBEDDING_BATCH_SIZE, 100, 'EMBEDDING_BATCH_SIZE'),
     concurrency: parseWholeNumber(process.env.EMBEDDING_CONCURRENCY, 5, 'EMBEDDING_CONCURRENCY'),
     delayMs: parseWholeNumber(process.env.EMBEDDING_DELAY_MS, 100, 'EMBEDDING_DELAY_MS', 0),

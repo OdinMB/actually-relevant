@@ -86,12 +86,13 @@ A new vector query either filters little (and uses `queryNearest`) or bounds its
 
 In `server/src/config.ts` under `embedding`:
 - `model` — OpenAI model name (default: `text-embedding-3-small`)
-- `dimensions` — Vector dimensions (default: `1536`)
+- `dimensions` — Vector dimensions (`1536`, fixed by the column; `services/embedding.ts` refuses a vector of any other length, naming `EMBEDDING_MODEL`)
+- `baseUrl`, `apiKey` — another OpenAI-compatible server for embeddings (`OPENAI_EMBEDDINGS_BASE_URL`, else `OPENAI_BASE_URL`; `OPENAI_EMBEDDINGS_API_KEY`), unset in production (`.context/llm-analysis.md`, "Using another provider")
 - `batchSize` — Stories per API batch call (default: `100`)
 - `concurrency` — Parallel batch limit for backfill (default: `5`)
 - `delayMs` — Rate limit delay between API calls (default: `100`)
 
-All configurable via `EMBEDDING_*` environment variables.
+`model`, `batchSize`, `concurrency` and `delayMs` are configurable via `EMBEDDING_*` environment variables.
 
 ## Backfill Script
 
