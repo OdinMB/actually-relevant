@@ -19,6 +19,16 @@ import { researchedStorySchema } from '../services/researchedStory.js'
 const SITE = config.site
 const UPLIFTING = SITE.upliftingEditionName
 
+/** The profile's topic at `index`, counting round a shorter list: the docs' example topics are the site's own. */
+function exampleTopic(index: number): { slug: string; name: string } {
+  const topic = SITE.topics[index % SITE.topics.length]
+  if (!topic) throw new Error('the site profile lists no topics')
+  return topic
+}
+const SECTION_EXAMPLE = exampleTopic(0)
+const ISSUE_EXAMPLE = exampleTopic(1)
+const PARENT_EXAMPLE = exampleTopic(2)
+
 /** Description of a field the aiGenerated marker can name: the "AI-generated." label, then the details. */
 function aiField(details: string): string {
   return `${OPENAPI_AI_FIELD_PREFIX}${details}`
@@ -28,15 +38,15 @@ function aiField(details: string): string {
 
 const parentIssueRefSchema = z
   .object({
-    name: z.string().openapi({ example: 'Existential Threats' }),
-    slug: z.string().openapi({ example: 'existential-threats' }),
+    name: z.string().openapi({ example: PARENT_EXAMPLE.name }),
+    slug: z.string().openapi({ example: PARENT_EXAMPLE.slug }),
   })
   .openapi({ ref: 'ParentIssueRef' })
 
 const issueRefSchema = z
   .object({
-    name: z.string().openapi({ example: 'Planet & Climate' }),
-    slug: z.string().openapi({ example: 'planet-climate' }),
+    name: z.string().openapi({ example: ISSUE_EXAMPLE.name }),
+    slug: z.string().openapi({ example: ISSUE_EXAMPLE.slug }),
     parent: parentIssueRefSchema.nullable().openapi({
       description: "The issue's parent: the top-level issue (homepage section) a sub-area belongs to. Null for a top-level issue.",
     }),
@@ -287,8 +297,8 @@ const makeADifferenceSchema = z.object({
 const publicIssueSchema: z.ZodType<any> = z
   .object({
     id: z.string().uuid(),
-    name: z.string().openapi({ example: 'Planet & Climate' }),
-    slug: z.string().openapi({ example: 'planet-climate' }),
+    name: z.string().openapi({ example: ISSUE_EXAMPLE.name }),
+    slug: z.string().openapi({ example: ISSUE_EXAMPLE.slug }),
     description: z.string(),
     intro: z.string(),
     evaluationIntro: z.string(),
@@ -313,7 +323,7 @@ const homepageOngoingSchema = z
       description: aiField('Title of the ongoing story, written by an AI model; a later AI review or an editor may change it.'),
       example: 'Ebola in Ituri',
     }),
-    section: z.string().openapi({ description: 'The homepage section (top-level issue slug) it belongs to.', example: 'human-development' }),
+    section: z.string().openapi({ description: 'The homepage section (top-level issue slug) it belongs to.', example: SECTION_EXAMPLE.slug }),
     stories: z.number().int().min(1).openapi({ description: 'How many published stories it holds.', example: 30 }),
     lastEntryAt: z.string().datetime().nullable().openapi({ description: 'When its newest story was published.' }),
     latestTone: z.enum(['uplifting', 'calm', 'negative']).nullable().openapi({
@@ -652,7 +662,7 @@ export function getOpenAPIDocument(): ReturnType<typeof createDocument> {
               name: 'issueSlug',
               in: 'query',
               schema: { type: 'string' },
-              description: 'Filter by issue slug (e.g., "planet-climate")',
+              description: `Filter by issue slug (e.g., "${ISSUE_EXAMPLE.slug}")`,
             },
             {
               name: 'search',
@@ -744,7 +754,7 @@ export function getOpenAPIDocument(): ReturnType<typeof createDocument> {
               in: 'path',
               required: true,
               schema: { type: 'string' },
-              description: 'Issue URL slug (e.g., "planet-climate")',
+              description: `Issue URL slug (e.g., "${ISSUE_EXAMPLE.slug}")`,
             },
           ],
           responses: {

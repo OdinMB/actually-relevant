@@ -4,7 +4,7 @@ const mockLog = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn()
 vi.mock('./logger.js', () => ({ createLogger: () => mockLog }))
 
 const { config } = await import('../config.js')
-const { sendAnalyticsEvent, SERVER_USER_AGENT, _resetAnalyticsState } = await import('./simpleAnalytics.js')
+const { sendAnalyticsEvent, ROBOT_UA, SERVER_USER_AGENT, serverUserAgent, _resetAnalyticsState } = await import('./simpleAnalytics.js')
 
 const event = { event: 'api_request', metadata: { route: '/api/stories', caller: 'news.example.org', status: 200 } }
 const HOUR_MS = 60 * 60 * 1000
@@ -54,7 +54,17 @@ describe('sendAnalyticsEvent', () => {
 
   it('identifies itself with a user agent Simple Analytics does not count as a robot', () => {
     // Simple Analytics drops events whose ua names a bot, spider, crawler or agent, or is a library default
-    expect(SERVER_USER_AGENT).not.toMatch(/bot|spider|crawl|agent|node-fetch|undici|axios|curl/i)
+    expect(SERVER_USER_AGENT).not.toMatch(ROBOT_UA)
+  })
+
+  it("names the site in one word with its address, and drops what would read as a robot's", () => {
+    expect(serverUserAgent({ name: 'Actually Relevant', siteUrl: 'https://actuallyrelevant.news' })).toBe(
+      'ActuallyRelevantServer/1.0 (+https://actuallyrelevant.news/)',
+    )
+    // A fork whose name or address holds a robot word still has its events counted
+    const fork = serverUserAgent({ name: 'Climate Desk Bot', siteUrl: 'https://crawler-agent.example' })
+    expect(fork).not.toMatch(ROBOT_UA)
+    expect(fork).toBe('ClimateDeskServer/1.0')
   })
 
   it('never throws: a network error or timeout, and a refused event, end quietly', async () => {

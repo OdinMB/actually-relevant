@@ -117,6 +117,9 @@ describe('a fork with its own site profile', () => {
       </QueryClientProvider>,
     )
     expectNoResidue(container.innerHTML)
+    // Its examples use the fork's topics, not this site's
+    expect(container.innerHTML).not.toMatch(/human-development|planet-climate|existential-threats|science-technology/)
+    expect(container.textContent).toContain('/stories?issueSlug=local-politics')
     for (const topic of SITE_PROFILE.topics) {
       expect(container.textContent).toContain(`${topic.name}: `)
       expect(container.textContent).toContain(`/feed/${topic.slug}`)

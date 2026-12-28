@@ -28,6 +28,7 @@ import NewsletterBanner, { NewsletterButton } from '../components/NewsletterBann
 import { isUpliftingPath, usePositivity, withMix } from '../contexts/PositivityContext'
 import { mixHomepageSections, pickHero } from '../lib/mix-stories'
 import { TEXT_LINK } from '../lib/control-classes'
+import { hideIfBroken, hideOnError } from '../lib/decorativeImage'
 import { TOPIC_SLUGS } from '../siteProfile'
 
 // ---------------------------------------------------------------------------
@@ -169,7 +170,7 @@ function IssueSection({
       <section className={`relative mb-6 ${flushTop ? '' : 'mt-14 md:mt-28'}`}>
         {/* Pre-rendered PNG to avoid Chromium inline-SVG compositing bug */}
         <div className="absolute -left-12 top-0 -translate-y-[40%] z-10 pointer-events-none select-none hidden md:block w-[200px] h-[200px]">
-          <img src={`/illustrations/${issue.slug}.png`} alt="" className="opacity-[0.18] w-full h-full" />
+          <img src={`/illustrations/${issue.slug}.png`} alt="" className="opacity-[0.18] w-full h-full" ref={hideIfBroken} onError={hideOnError} />
         </div>
 
         <RuledHeading issue={issue} />

@@ -10,7 +10,7 @@ import { API_BASE } from '../lib/api'
 import { useSources } from '../hooks/useSources'
 import { BRAND, SITE_NAME } from '../config'
 import { countInWords, listInWords } from '../lib/wordList'
-import { SITE_PROFILE } from '../siteProfile'
+import { SITE_PROFILE, exampleTopic } from '../siteProfile'
 
 const META = {
   title: `Free Curated News API \u2014 No Key Required | ${SEO.siteName}`,
@@ -46,6 +46,9 @@ const breadcrumb = buildBreadcrumbSchema([
 
 /** The site profile's topics: the feeds listed and the domains named below. */
 const TOPICS = SITE_PROFILE.topics
+/** The topic the examples filter by, and the ones the filter's description names (once each). */
+const EXAMPLE_SLUG = exampleTopic(1).slug
+const EXAMPLE_SLUGS = [...new Set([EXAMPLE_SLUG, exampleTopic(0).slug])].join(', ')
 
 const COMPARISON_HEADERS = ['', SITE_NAME, 'Typical news API (NewsAPI, GNews, etc.)']
 
@@ -81,7 +84,7 @@ const ENDPOINTS = [
   {
     method: 'GET',
     path: '/api/stories?issueSlug=',
-    description: 'Filter by issue area (e.g., planet-climate, human-development)',
+    description: `Filter by issue area (e.g., ${EXAMPLE_SLUGS})`,
   },
   {
     method: 'GET',
@@ -173,7 +176,7 @@ export default function FreeApiPage() {
 curl ${API_BASE}/stories
 
 # Filter by issue area
-curl "${API_BASE}/stories?issueSlug=planet-climate"
+curl "${API_BASE}/stories?issueSlug=${EXAMPLE_SLUG}"
 
 # Poll for new high-signal stories: rated 7+ and published since your last check
 curl "${API_BASE}/stories?publishedSince=2026-10-01T00:00:00Z&minRelevance=7"`}</code>
@@ -329,7 +332,10 @@ curl "${API_BASE}/stories?publishedSince=2026-10-01T00:00:00Z&minRelevance=7"`}<
           </ul>
           <p className="mt-3">
             Only want the most significant stories? Add <code>?minRelevance=7</code> to any feed, for example{' '}
-            <span className="font-mono text-sm text-brand-700">{API_BASE}/feed/planet-climate?minRelevance=7</span>.
+            <span className="font-mono text-sm text-brand-700">
+              {API_BASE}/feed/{EXAMPLE_SLUG}?minRelevance=7
+            </span>
+            .
           </p>
           <p className="mt-3">
             Only want good news? Add <code>?mix=uplifting</code> for the {BRAND.upliftingEdition} stories, for example{' '}

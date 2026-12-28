@@ -27,7 +27,7 @@ import * as aiLabels from './lib/aiLabelCopy.js'
 import { CRAWLER_PRODUCT_TOKEN, CRAWLER_USER_AGENT } from './lib/crawlerIdentity.js'
 import { getOpenAPIDocument } from './lib/openapi.js'
 import { buildFeed } from './lib/rssFeed.js'
-import { SERVER_USER_AGENT } from './lib/simpleAnalytics.js'
+import { ROBOT_UA, SERVER_USER_AGENT } from './lib/simpleAnalytics.js'
 import { TOPIC_COLORS } from './lib/topicColors.js'
 import { buildBlueskyPickBestPrompt, buildBlueskyPostPrompt } from './prompts/bluesky.js'
 import { buildMastodonPostPrompt } from './prompts/mastodon.js'
@@ -46,6 +46,8 @@ import { OUR_OUTLET } from './services/researchedStory.js'
 
 /** Anything of this site's identity: its names, domain, operator, owner's pages and donation page. */
 const THIS_SITE = /actually ?relevant|actually ?uplifting|odinmb|ko-fi|m(ü|ue)hlenbein|odins\.website|sonnenallee/i
+/** This site's topics, which a fork's examples and docs must not name either. */
+const THIS_SITES_TOPICS = /human[ -]development|planet[ -](&[ -])?climate|existential[ -]threats|science[ -](&[ -])?technology/i
 
 const episode = (edition: 'full' | 'uplifting'): PublishedEpisode => ({
   id: 'e1',
@@ -72,6 +74,8 @@ describe("a fork's site profile", () => {
     expect(CRAWLER_PRODUCT_TOKEN).toBe('CivicSignal')
     expect(CRAWLER_USER_AGENT).toBe('CivicSignal/1.0 (news curation bot; +https://civicsignal.example/bot)')
     expect(SERVER_USER_AGENT).not.toMatch(THIS_SITE)
+    // The fork's crawler page is at /bot: the analytics events must still not read as a robot's
+    expect(SERVER_USER_AGENT).not.toMatch(ROBOT_UA)
   })
 
   it("sets the server's addresses, sender name, links and podcast identity", () => {
@@ -110,6 +114,10 @@ describe("a fork's site profile", () => {
       aiLabels.rssChannelDescription(),
     ]
     for (const output of outputs) expect(output).not.toMatch(THIS_SITE)
+    // The API docs' examples use the fork's topics
+    const apiDocs = JSON.stringify(getOpenAPIDocument())
+    expect(apiDocs).not.toMatch(THIS_SITES_TOPICS)
+    expect(apiDocs).toContain('"example":"local-politics"')
     // No donation page: no ask in the email, no funding tag in the feed
     expect(outputs.join('\n')).not.toContain('podcast:funding')
     expect(fullNewsletter).not.toContain('<!-- Support -->')

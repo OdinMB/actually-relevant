@@ -23,7 +23,7 @@ The first build takes a few minutes (it installs both packages). When the log sh
 - **The site:** http://localhost:5173, with made-up stories, newsletter issues and podcast episodes.
 - **The admin:** http://localhost:5173/admin, logged in as `admin@example.org` with the password `synthetic-admin`.
 
-Everything is invented and no real account is used. The demo has placeholder keys only: the server still sends a model call to OpenAI when something needs one (assessing stories, writing newsletters), and OpenAI refuses it, so that step fails with an error; the email, podcast and extraction services likewise refuse their placeholder keys, posting and signups are switched off, and the site loads no analytics script. Stop it with Ctrl+C. A restart keeps what you did (the made-up content is written only into an empty database); `docker compose -f docker-compose.demo.yml down -v` removes it, data included. It runs beside the development database of `docker-compose.yml` without touching it.
+Everything is invented and no real account is used, and the made-up stories are filed under this site's own topics: try the demo before you change the site profile, since under yours its homepage shows no sections. The demo has placeholder keys only: the server still sends a model call to OpenAI when something needs one (assessing stories, writing newsletters), and OpenAI refuses it, so that step fails with an error; the email, podcast and extraction services likewise refuse their placeholder keys, posting and signups are switched off, and the site loads no analytics script. Stop it with Ctrl+C. A restart keeps what you did (the made-up content is written only into an empty database); `docker compose -f docker-compose.demo.yml down -v` removes it, data included. It runs beside the development database of `docker-compose.yml` without touching it.
 
 **In the browser, without installing anything:** open the repository in a GitHub Codespace with the demo configuration (Code, then Codespaces, then "New with options", then the dev container "Actually Relevant demo", `.devcontainer/demo/devcontainer.json`). It starts the same demo; once the site answers, its terminal prints the address, and the Ports tab opens it.
 
@@ -55,7 +55,13 @@ The kit test checks every kit in the folder: `npm run test --prefix server -- sr
 
 ## 3. Seed it
 
-Against the database `DATABASE_URL` names, after its migrations have run:
+Against the database `DATABASE_URL` names, after its migrations have run. On Render the deploy runs them (step 4). For a local database, enable pgvector once as a superuser (`CREATE EXTENSION IF NOT EXISTS vector;`, which an ordinary role may not run), then migrate it; `db:prepare` migrates only a database on this machine:
+
+```bash
+DATABASE_URL=postgresql://<user>:<password>@localhost:5432/<name> npm run db:prepare --prefix server
+```
+
+Then seed:
 
 ```bash
 npm run db:seed:kit --prefix server -- climate-solutions --dry-run   # what it would write
@@ -64,6 +70,8 @@ npm run db:seed:kit --prefix server -- --dir ../my-kit               # a kit fol
 ```
 
 It creates the topics, the feeds and the job rows a new database lacks, and deletes nothing; a second run writes the kit's topic texts again and leaves existing feeds alone. The jobs it creates are switched off except the research step and the owner's weekly push digest, which do nothing until `TAVILY_API_KEY` and `NTFY_TOPIC` are set; the database's migrations have already switched on a few housekeeping jobs and the four chains, which skip their switched-off steps (README, [Fresh Install](../README.md#fresh-install)). Nothing is crawled until you switch the crawl on. It refuses a database that already has stories unless you add `--force`, since it would overwrite the guidelines an editor may have tuned; `--dry-run` shows the plan there too. Details: [`kits/README.md`](../kits/README.md#seeding).
+
+Set the site profile's `topics` to the kit's top-level slugs now (see "Before you go public"): the homepage and menu show only the profile's topics, so until then they look for this site's and show no sections.
 
 Then, in the admin: on the Feeds page click "Fetch All Favicons", and on the Jobs page switch the jobs on in pipeline order, checking each stage's output before turning on the next (README, [Fresh Install](../README.md#fresh-install), steps 4 and 5).
 
@@ -90,16 +98,23 @@ Fewer sources cost less. A higher `minPreRating` sends fewer stories to the full
 
 ## Before you go public
 
-The demo and a fresh deployment still carry this site's identity. Most of it is one file, the site profile (`shared/site-profile.json`): the name and tagline, the site and API addresses, the operator named in the legal notice and privacy page, the crawler's name, the support and social links, the podcast's identity and the main topics. The homepage and menu show the topics the profile names, so set them to your kit's top-level slugs (each kit's README lists them). [`.context/site-profile.md`](../.context/site-profile.md) describes every field.
+The demo and a fresh deployment still carry this site's identity. Most of it is one file, the site profile (`shared/site-profile.json`): the name and tagline, the site and API addresses, the operator named in the legal notice and privacy page, the crawler's name, the support and social links, the podcast's identity and the main topics. The homepage and menu show the topics the profile names, so set them to your kit's top-level slugs (each kit's README lists them). [`.context/site-profile.md`](../.context/site-profile.md) describes every field. Set `operator.founderProfile` to `false`, and give each podcast show its own permanent `feedGuid`, a UUIDv5 of its feed address without the scheme in the Podcasting 2.0 namespace:
+
+```bash
+node -e "const c=require('crypto');const ns=Buffer.from('ead4c236bf5858c6a2c6a6b28d128cb6','hex');for(const n of process.argv.slice(1)){const h=c.createHash('sha1').update(Buffer.concat([ns,Buffer.from(n)])).digest();h[6]=h[6]&15|80;h[8]=h[8]&63|128;const x=h.toString('hex',0,16);console.log(n,[x.slice(0,8),x.slice(8,12),x.slice(12,16),x.slice(16,20),x.slice(20)].join('-'))}" yoursite.example/podcast.xml yoursite.example/podcast-uplifting.xml
+```
 
 The rest is edited by hand, and tests fail until several of these agree with the profile ([`.context/site-profile.md`](../.context/site-profile.md), "What a fork still edits by hand", is the full list):
 
 - `shared/routes.json`: the topic pages (`/issues/<slug>`);
-- `render.yaml`: service names, domains and the rewrites for the topic pages;
-- `client/public/robots.txt`, `site.webmanifest` and `widget.js`;
-- logos, favicons, app icons and the homepage's topic illustrations (`client/public/illustrations/<slug>.png`), and `og-image.png` (rerun `npm run images:og --prefix client` after changing the profile);
-- the pages in this site's founder's own voice (about, stewardship, methodology and others): rewrite or remove them;
-- the Simple Analytics script in `client/index.html`, which is tied to this site's account.
+- `render.yaml`: service names, domains, the rewrites for the topic pages and every rewrite that points at the API's address;
+- `client/public/robots.txt`, `site.webmanifest` (`name` and `short_name`) and `widget.js` (its addresses, header, "Powered by" line and default `data-title`);
+- logos, favicons, app icons and the homepage's topic illustrations (`client/public/illustrations/<slug>.png`; a topic without one shows none), and `og-image.png` (rerun `npm run images:og --prefix client` after changing the profile);
+- the pages in this site's founder's own voice (about, stewardship, methodology, compare, news fatigue, no ads, thank you): rewrite or remove them. The header and footer link to them, so removing one also means its route in `client/src/App.tsx`, its line in `shared/routes.json`, its rewrite in `render.yaml` and its links in `client/src/layouts/public/SiteFooter.tsx`;
+- the newsletter banner's "Don't miss what's actually relevant." (`client/src/components/NewsletterBanner.tsx`), which plays on this site's name;
+- the Simple Analytics script in `client/index.html`, which is tied to this site's account (build with `SIMPLE_ANALYTICS_SCRIPT=off` to leave it out), with the footer's Simple Analytics credit and the privacy page's paragraphs on it.
+
+**Your fork's tests.** About 200 of the repository's tests pin this site's own name, addresses and topics, so that its output never changes by accident, and they fail under your profile. CI runs them before it deploys, so update those expectations once in your fork (vitest's `-u`, as in `npm run test --prefix server -- -u`, rewrites the snapshots; the rest are plain strings) and keep the leak tests (`siteProfile.fork.test.ts` in both packages), which pass under any profile. CI's `deploy` job also needs your Render deploy hooks as repository secrets (README, "Deploying to Render.com", step 4).
 
 Also check:
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SITE_PROFILE, mastodonHandle } from './siteProfile'
+import { SITE_PROFILE, exampleTopic, mastodonHandle } from './siteProfile'
 
 /** A file under client/public, which the build copies as it is: a fork edits these by hand (.context/site-profile.md). */
 function publicFile(name: string): string {
@@ -31,5 +31,16 @@ describe('the static files a fork edits by hand agree with the site profile', ()
     expect(widget).toContain(`var SITE_URL = '${SITE_PROFILE.siteUrl}'`)
     expect(widget).toContain(`var AI_HEADER = 'AI-generated headlines from ${SITE_PROFILE.name}'`)
     expect(widget).toContain(`Powered by ${SITE_PROFILE.name}`)
+    // The widget's accessible name when the embed sets no data-title
+    expect(widget).toContain(`script.getAttribute('data-title') || '${SITE_PROFILE.name}'`)
+  })
+})
+
+describe('exampleTopic', () => {
+  it("takes the profile's topic at an index, counting round a shorter list", () => {
+    const topics = SITE_PROFILE.topics
+    expect(exampleTopic(0)).toBe(topics[0])
+    expect(exampleTopic(topics.length)).toBe(topics[0])
+    expect(exampleTopic(topics.length + 1)).toBe(topics[1 % topics.length])
   })
 })
