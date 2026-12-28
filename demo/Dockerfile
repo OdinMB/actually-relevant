@@ -1,7 +1,8 @@
 # The demo image (docker-compose.demo.yml): both packages installed, the repository copied in
 # without any .env (.dockerignore), started by demo/start.sh. Not a production image: it runs the
-# dev servers against the synthetic data set.
-FROM node:22-bookworm-slim
+# dev servers against the synthetic data set. The Node version is .node-version's
+# (server/src/demo.test.ts holds the two together).
+FROM node:22.23.4-bookworm-slim
 
 # Prisma's query engine needs OpenSSL; the client's prerender browser is never downloaded
 RUN apt-get update \

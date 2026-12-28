@@ -68,6 +68,8 @@ npm run db:migrate:create --prefix server -- --name <name>  # Write migration SQ
 npm run db:prepare --prefix server    # Apply migrations + regenerate client if schema changed (local DB only)
 npm run db:studio --prefix server     # Open Prisma Studio
 npm run db:seed:synthetic --prefix server  # Fill a local *_synthetic DB with made-up data (SYNTHETIC_DATABASE_URL; .context/database-migrations.md)
+npm run db:seed:kit --prefix server -- <kit> --dry-run  # Seed a starter kit (kits/) into DATABASE_URL, no guard (.context/starter-kits.md)
+npm run demo                          # The no-keys demo in Docker (docker-compose.demo.yml, demo/start.sh)
 npm run db:export:eval --prefix server -- --out ../DOCS/<date>_eval-db.jsonl.gz  # Stories-only, scrubbed copy of DATABASE_URL for cloud evals: six months of stories unless --months <n> or --all (read-only; never commit it)
 npm run db:import:eval --prefix server -- --in <file>  # Load that copy into a local *_eval DB (EVAL_DATABASE_URL): migrates, then replaces everything
 ```
@@ -160,6 +162,7 @@ Subsystem docs: behavioral rules and implementation reference. **Read the releva
 | `subscription.md` | Double opt-in newsletter signup: server switch (`SUBSCRIPTIONS_ENABLED`), bot gate (honeypot, form token, Turnstile), per-address and hourly send limits, Plunk, contact cleanup |
 | `admin-dashboard.md` | TanStack Query patterns, URL-persisted filters, bulk actions |
 | `site-profile.md` | `shared/site-profile.json`, who the site is (name, addresses, operator, crawler token, support and social links, podcast identity, topics) for forks of the engine: what reads each field, the identical-output guarantee and its prompt pins, the leak tests under a fork's profile, what a fork still edits by hand |
+| `starter-kits.md` | Starter kits (`kits/`, the format in `kits/README.md`) and `db:seed:kit` (plan, one transaction, nothing deleted, refused on a DB with stories, no guard); the no-keys demo (`demo/`, placeholders held to `env.example` by `demo.test.ts`, seeded only when empty, bound to this machine) |
 | `public-website.md` | Routes, positivity slider, RSS feeds, design system |
 | `dedup.md` | Cluster model, primary election, auto-reject, admin cluster operations, pipeline integration |
 | `embeddings.md` | Trigger points, hybrid RRF search, related stories and cache, backfill script |

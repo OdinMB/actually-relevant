@@ -5,7 +5,7 @@ This engine runs [actuallyrelevant.news](https://actuallyrelevant.news): it read
 What you get, and what you decide:
 
 - **The subject is data, not code.** The topics, the rating guidelines and the sources live in the database. A starter kit puts all three in place in one command.
-- **The name and look are configuration.** The site's name, domain, operator and homepage topics come from a site profile (see "Before you go public").
+- **The identity is mostly configuration.** The site's name, addresses, operator, links and homepage topics come from one site profile; logos and a few pages are edited by hand (see "Before you go public").
 - **You pay for hosting and AI calls,** roughly $26 a month for the core site (see "What it costs").
 
 ## 1. Try it in five minutes
@@ -23,11 +23,11 @@ The first build takes a few minutes (it installs both packages). When the log sh
 - **The site:** http://localhost:5173, with made-up stories, newsletter issues and podcast episodes.
 - **The admin:** http://localhost:5173/admin, logged in as `admin@example.org` with the password `synthetic-admin`.
 
-Everything is invented and nothing leaves your machine: the demo has no OpenAI key, so whatever needs a model (assessing stories, writing newsletters) fails with an error instead of calling one, and sending, posting and signups are switched off. Stop it with Ctrl+C; `docker compose -f docker-compose.demo.yml down` removes it, data included. It runs beside the development database of `docker-compose.yml` without touching it.
+Everything is invented and no real account is used. The demo has placeholder keys only: the server still sends a model call to OpenAI when something needs one (assessing stories, writing newsletters), and OpenAI refuses it, so that step fails with an error; the email, podcast and extraction services likewise refuse their placeholder keys, posting and signups are switched off, and the site loads no analytics script. Stop it with Ctrl+C. A restart keeps what you did (the made-up content is written only into an empty database); `docker compose -f docker-compose.demo.yml down -v` removes it, data included. It runs beside the development database of `docker-compose.yml` without touching it.
 
-**In the browser, without installing anything:** open the repository in a GitHub Codespace (Code, then Codespaces, then "Create codespace"). The dev container (`.devcontainer/devcontainer.json`) starts the same demo and opens the site once it is up.
+**In the browser, without installing anything:** open the repository in a GitHub Codespace with the demo configuration (Code, then Codespaces, then "New with options", then the dev container "Actually Relevant demo", `.devcontainer/demo/devcontainer.json`). It starts the same demo; once the site answers, its terminal prints the address, and the Ports tab opens it.
 
-**Without Docker:** with Node 22 and a local PostgreSQL with the pgvector extension, install both packages (`npm ci --prefix server`, `npm ci --prefix client`), create a database whose name ends in `_synthetic`, and run `DATABASE_URL=postgresql://<user>:<password>@localhost:5432/<name>_synthetic bash demo/start.sh`. The name rule is a guard: the synthetic seed empties the database it fills.
+**Without Docker:** with Node 22 and a local PostgreSQL with the pgvector extension, install both packages (`npm ci --prefix server`, `npm ci --prefix client`), create a database whose name ends in `_synthetic`, and run `DATABASE_URL=postgresql://<user>:<password>@localhost:5432/<name>_synthetic bash demo/start.sh`. The name rule is a guard: `DEMO_RESET=1` makes the synthetic seed empty the database it fills. The site listens on this machine only (`DEMO_HOST` changes that; the demo's admin password is public).
 
 ## 2. Pick or write a starter kit
 
@@ -60,10 +60,10 @@ Against the database `DATABASE_URL` names, after its migrations have run:
 ```bash
 npm run db:seed:kit --prefix server -- climate-solutions --dry-run   # what it would write
 npm run db:seed:kit --prefix server -- climate-solutions
-npm run db:seed:kit --prefix server -- --dir ../my-kit               # a kit outside the repository
+npm run db:seed:kit --prefix server -- --dir ../my-kit               # a kit folder, relative to where you run it
 ```
 
-It creates the topics, the feeds and every job's schedule (all switched off), and deletes nothing; a second run writes the kit's topic texts again and leaves existing feeds alone. It refuses a database that already has stories unless you add `--force`, since it would overwrite the guidelines an editor may have tuned. Details: [`kits/README.md`](../kits/README.md#seeding).
+It creates the topics, the feeds and the job rows a new database lacks, and deletes nothing; a second run writes the kit's topic texts again and leaves existing feeds alone. The jobs it creates are switched off except the research step and the owner's weekly push digest, which do nothing until `TAVILY_API_KEY` and `NTFY_TOPIC` are set; the database's migrations have already switched on a few housekeeping jobs and the four chains, which skip their switched-off steps (README, [Fresh Install](../README.md#fresh-install)). Nothing is crawled until you switch the crawl on. It refuses a database that already has stories unless you add `--force`, since it would overwrite the guidelines an editor may have tuned; `--dry-run` shows the plan there too. Details: [`kits/README.md`](../kits/README.md#seeding).
 
 Then, in the admin: on the Feeds page click "Fetch All Favicons", and on the Jobs page switch the jobs on in pipeline order, checking each stage's output before turning on the next (README, [Fresh Install](../README.md#fresh-install), steps 4 and 5).
 
@@ -90,7 +90,16 @@ Fewer sources cost less. A higher `minPreRating` sends fewer stories to the full
 
 ## Before you go public
 
-The demo and a fresh deployment still carry this site's identity. Its name, domain, operator and homepage topics are set in the site profile; change it before anyone else sees your site, as [`.context/site-profile.md`](../.context/site-profile.md) describes. The homepage and menu show the main topics the profile names, so set them to your kit's top-level slugs (each kit's README lists them).
+The demo and a fresh deployment still carry this site's identity. Most of it is one file, the site profile (`shared/site-profile.json`): the name and tagline, the site and API addresses, the operator named in the legal notice and privacy page, the crawler's name, the support and social links, the podcast's identity and the main topics. The homepage and menu show the topics the profile names, so set them to your kit's top-level slugs (each kit's README lists them). [`.context/site-profile.md`](../.context/site-profile.md) describes every field.
+
+The rest is edited by hand, and tests fail until several of these agree with the profile ([`.context/site-profile.md`](../.context/site-profile.md), "What a fork still edits by hand", is the full list):
+
+- `shared/routes.json`: the topic pages (`/issues/<slug>`);
+- `render.yaml`: service names, domains and the rewrites for the topic pages;
+- `client/public/robots.txt`, `site.webmanifest` and `widget.js`;
+- logos, favicons, app icons and the homepage's topic illustrations (`client/public/illustrations/<slug>.png`), and `og-image.png` (rerun `npm run images:og --prefix client` after changing the profile);
+- the pages in this site's founder's own voice (about, stewardship, methodology and others): rewrite or remove them;
+- the Simple Analytics script in `client/index.html`, which is tied to this site's account.
 
 Also check:
 

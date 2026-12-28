@@ -4,9 +4,9 @@
 
 Local development runs PostgreSQL + pgvector in Docker (`docker-compose.yml` at the repo root): image `pgvector/pgvector:pg17`, `localhost:5433`, database `actually_relevant_dev`, credentials in the compose file. Start it with `docker compose up -d`. The container's user is a superuser, so Prisma can create its temporary shadow database for `migrate dev --create-only`. It is a disposable dev database, but never reset it without the user's go-ahead: it holds their local test data.
 
-**Seed.** `npm run db:seed --prefix server` (also Prisma's `migrations.seed` in `prisma.config.ts`) upserts the issue taxonomy and five disabled job runs into whatever `DATABASE_URL` points at; it has no local-only guard, so run it only against the local database, or once against a new, empty production database (README, "Fresh Install"). A second run overwrites the seeded issues' fields and leaves existing job runs alone. The writes live in `prisma/seedDatabase.ts` (`prisma/seed.ts` is the entry), and two checks keep it in step with the schema: `npm run typecheck` checks `prisma/` against the generated client, and `src/test/db/seed.db.test.ts` runs the seed against the test database. A migration that drops or renames a column the seed writes fails both until the seed follows.
+**Seed.** `npm run db:seed --prefix server` (also Prisma's `migrations.seed` in `prisma.config.ts`) upserts the issue taxonomy, read from the `actually-relevant` starter kit (`kits/actually-relevant/kit.json`, `.context/starter-kits.md`), and five disabled job runs into whatever `DATABASE_URL` points at; it has no local-only guard, so run it only against the local database, or once against a new, empty production database (README, "Fresh Install"). A second run overwrites the seeded issues' fields and leaves existing job runs alone. The writes live in `prisma/seedDatabase.ts` (`prisma/seed.ts` is the entry), and two checks keep it in step with the schema: `npm run typecheck` checks `prisma/` against the generated client, and `src/test/db/seed.db.test.ts` runs the seed against the test database. A migration that drops or renames a column the seed writes fails both until the seed follows.
 
-**Job rows.** The scheduler runs only jobs that have a `job_runs` row, and the migrations create rows only for `social_auto_post`, `bluesky_update_metrics`, `mastodon_update_metrics`, `publish_newsletter`, `generate_podcast`, `publish_podcast` (all disabled), `poll_plunk_activity`, `cleanup_old_stories` and `send_queued_confirmations` (all three enabled); `crawl_feeds`, the four story jobs and `generate_newsletter` get theirs from a seed. `npm run db:seed:jobs --prefix server` (`src/scripts/seed-jobs.ts`) creates every job's row that does not exist yet, disabled except `research_stories` (enabled; owner decision 2026-11-14), and never changes an existing one (`update: {}`), so it is safe to rerun on any database. Like `db:seed`, it writes to whatever `DATABASE_URL` points at, with no guard.
+**Job rows.** The scheduler runs only jobs that have a `job_runs` row. The migrations create some: switched on `poll_plunk_activity`, `cleanup_old_stories`, `send_queued_confirmations`, `research_stories`, `publish_push_digest` and the four chains (`intake_chain`, `daily_edition_chain`, `newsletter_chain`, `podcast_chain`, which skip their switched-off steps), the rest of theirs switched off; `crawl_feeds`, the four story jobs and `generate_newsletter` get theirs from a seed. The rows a seed writes are one table, `JOB_ROWS` in `src/scripts/jobRows.ts`, written by `npm run db:seed:jobs --prefix server` (`src/scripts/seed-jobs.ts`) and by a starter kit's seed (`db:seed:kit`): every job's row that does not exist yet, disabled except `research_stories` (owner decision 2026-11-14) and `publish_push_digest`, and never changing an existing one (`update: {}`), so it is safe to rerun on any database. Like `db:seed`, both write to whatever `DATABASE_URL` points at, with no guard.
 
 ## How Migrations Reach the Local Database
 
@@ -43,7 +43,7 @@ Every place, organization and event is invented, and the only email address is o
 
 **No embeddings.** The stories have none, and nothing calls OpenAI to make them. Related stories stay empty and search finds stories by text only (its semantic leg finds nothing). Publishing or re-assessing a story from the admin asks OpenAI for an embedding with whatever `OPENAI_API_KEY` the server has, which the run line below makes a placeholder that OpenAI refuses.
 
-**Guarded.** `SYNTHETIC_DATABASE_URL` comes from the shell, never from `server/.env`, and must name a local database (the `db:prepare` host rule) whose name ends in `_synthetic` (`guard.ts`); anything else is refused before a connection, so neither `actually_relevant_dev`, a `*_test` database nor production qualifies. The seed replaces everything in the database except the migration history and `job_runs`, in one transaction. It refuses, and changes nothing, when the database holds a feed or story whose URL is not on `synthetic.example.org` or a user whose email is not on `example.org`, unless given `--reset`; a rerun over an unchanged data set needs no flag and writes the same rows again. It switches off every job in `job_runs`, so a server started against the database schedules no crawl, model call or send.
+**Guarded.** `SYNTHETIC_DATABASE_URL` comes from the shell, never from `server/.env`, and must name a local database (the `db:prepare` host rule) whose name ends in `_synthetic` (`guard.ts`); anything else is refused before a connection, so neither `actually_relevant_dev`, a `*_test` database nor production qualifies. The seed replaces everything in the database except the migration history and `job_runs`, in one transaction. It refuses, and changes nothing, when the database holds a feed or story whose URL is not on `synthetic.example.org` or a user whose email is not on `example.org`, unless given `--reset`; a rerun over an unchanged data set needs no flag and writes the same rows again. With `--if-empty` it seeds only a database with no issue, feed, story or user and leaves any other exactly as it is (the demo's restarts keep a visitor's edits and a kit seeded over the set); it cannot be combined with `--reset`. It switches off every job in `job_runs`, so a server started against the database schedules no crawl, model call or send.
 
 Against the Docker database: create the database once, apply the migrations (a shell value wins over `server/.env`), seed, then start the server against it:
 
@@ -57,17 +57,21 @@ DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_syn
   BLUESKY_AUTO_POST_ENABLED=false BLUESKY_SERVICE_URL=http://localhost:9 BLUESKY_HANDLE=none.invalid BLUESKY_APP_PASSWORD=none \
   MASTODON_AUTO_POST_ENABLED=false MASTODON_URL=http://localhost:9 MASTODON_TOKEN=none \
   ELEVENLABS_API_KEY=none BUNNY_STORAGE_ZONE=none BUNNY_STORAGE_PASSWORD=none TAVILY_API_KEY=none WEBHOOK_URL=http://localhost:9 \
+  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none SIMPLE_ANALYTICS_EVENTS_ENABLED=false TURNSTILE_SECRET_KEY=none \
   npm run dev --prefix server
 ```
+
+`demo/start.sh` (the no-keys demo, `.context/starter-kits.md`) does all of this in one command, the client dev server included, against a database named in `DATABASE_URL`; it seeds only an empty database (`--if-empty`).
 
 **Keep the placeholders on the server line.** The server also loads `server/.env`, so without them its Plunk, Bluesky, Mastodon, ElevenLabs, Bunny, Tavily, extraction and webhook credentials would be live, and a send, post or publish clicked in the admin of this made-up database could email real subscribers or post to the real accounts. A value set in the shell wins over `server/.env`. The placeholders are non-empty on purpose: on Windows an empty variable can be dropped on its way to the server, and the real value from `server/.env` would then load. Each one disarms its service:
 
 - the switches read `false`, so auto-posting and signups are off;
-- the Bluesky, Mastodon and webhook URLs point at `localhost:9`, where nothing listens, so those calls fail on the machine;
+- the Bluesky, Mastodon, webhook and ntfy URLs point at `localhost:9`, where nothing listens, so those calls fail on the machine (no admin notice reaches the owner's phone);
+- `TURNSTILE_SECRET_KEY=none` keeps the real Cloudflare secret from loading (signups are off anyway), and usage events to Simple Analytics stay off;
 - Plunk, ElevenLabs, Bunny, Diffbot and PipFeed have fixed hosts in the code, and each rejects its placeholder key, so a newsletter send, a subscriber listing or an upload is refused there. Under `NODE_ENV=development` the podcast episodes the server makes or rewinds are dry runs, like the seeded draft, and their silent stub voice never calls ElevenLabs;
 - `TAVILY_API_KEY=none` keeps the real Tavily key from loading. It switches story research on, but a run started there fails its queries call on `sk-none` before any search, so it ends as `fallback` and spends nothing (a failed model call counts $0; a search would get Tavily's 401).
 
-A credential added to `env.example` later belongs on this line too.
+A credential added to `env.example` later belongs on this line and in `demo/start.sh` too: `server/src/demo.test.ts` fails until it is in both, or listed there as safe to inherit with its reason.
 
 The server still sends its model calls to OpenAI, which refuses the placeholder key: what needs a model (assessing, search's semantic leg, newsletter and podcast generation, the embedding made on publish) fails or falls back instead. Without a migrated schema the seed stops with Prisma's missing-table error and the `db:prepare` line to run. `seed.db.test.ts` runs the seed against the test database (`npm run test:db`).
 
@@ -216,7 +220,7 @@ Keep `--include=dev`: the service runs with `NODE_ENV=production`, and the Prism
 |---|---|
 | `docker compose up -d` | Start the local database |
 | `npm run db:prepare --prefix server` | Apply pending migrations and regenerate the client if the schema changed (local DB only; runs automatically before `dev`) |
-| `SYNTHETIC_DATABASE_URL=… npm run db:seed:synthetic --prefix server [-- --reset]` | Fill a local `*_synthetic` database with the synthetic data set ("Run Locally with Synthetic Data") |
+| `SYNTHETIC_DATABASE_URL=… npm run db:seed:synthetic --prefix server [-- --reset \| --if-empty]` | Fill a local `*_synthetic` database with the synthetic data set ("Run Locally with Synthetic Data") |
 | `npm run db:export:eval --prefix server -- --out <file> [--months <n> \| --all]` | Write the stories-only, scrubbed copy of `DATABASE_URL` for cloud evals, six months of stories unless `--months` or `--all` says otherwise, through the read-only session ("A Stories-Only Copy for Cloud Evals") |
 | `EVAL_DATABASE_URL=… npm run db:import:eval --prefix server -- --in <file>` | Migrate a local `*_eval` database and replace everything in it with that copy |
 | `npm run db:migrate:create --prefix server -- --name <name>` | Generate migration SQL without applying |
@@ -227,7 +231,8 @@ Keep `--include=dev`: the service runs with `NODE_ENV=production`, and the Prism
 | `npm run db:migrate:deploy --prefix server` | Apply pending migrations to whatever `DATABASE_URL` points at (no local guard) |
 | `npm run db:generate --prefix server` | Regenerate the Prisma client (**dev server stopped**) |
 | `npm run db:seed --prefix server` | Upsert the issue taxonomy and five disabled job runs (local DB, or once on a new empty one; no guard) |
-| `npm run db:seed:jobs --prefix server` | Create every missing job run, disabled except `research_stories` (enabled); never changes an existing one, safe to rerun (no guard) |
+| `npm run db:seed:jobs --prefix server` | Create every missing job run (`jobRows.ts`), disabled except `research_stories` and `publish_push_digest`; never changes an existing one, safe to rerun (no guard) |
+| `npm run db:seed:kit --prefix server -- <kit> [--dry-run] [--force]` | Seed a starter kit's issues, feeds and missing job rows; refuses a database with stories without `--force` (no guard; `.context/starter-kits.md`) |
 
 **Never use:**
 

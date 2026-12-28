@@ -94,6 +94,19 @@ export async function seedSyntheticData(db: PrismaClient, options: { now: Date; 
   }
 }
 
+export type IfEmptyResult = { kind: 'seeded'; summary: SeedSummary } | { kind: 'kept'; rows: { issues: number; feeds: number; stories: number; users: number } }
+
+/**
+ * Seed only a database that holds no issue, feed, story or user (the demo's restarts, `demo/start.sh`):
+ * one that holds any, the set from an earlier start, a person's edits or a kit seeded over it, is
+ * left exactly as it is, where the plain seed would replace the set or refuse.
+ */
+export async function seedSyntheticDataIfEmpty(db: PrismaClient, options: { now: Date }): Promise<IfEmptyResult> {
+  const [issues, feeds, stories, users] = await Promise.all([db.issue.count(), db.feed.count(), db.story.count(), db.user.count()])
+  if (issues + feeds + stories + users > 0) return { kind: 'kept', rows: { issues, feeds, stories, users } }
+  return { kind: 'seeded', summary: await seedSyntheticData(db, { now: options.now, reset: false }) }
+}
+
 /** One line for the command's output. */
 export function describeSummary(s: SeedSummary): string {
   const total = Object.values(s.stories).reduce((sum, n) => sum + n, 0)

@@ -12,4 +12,4 @@
 
 **Rating stance:** binding over aspirational, frontier over narrow. Governance stories rate by who a rule binds, how enforceable it is and whether it reaches the most capable systems; safety stories by the severity of the risk and the strength of the evidence; society stories by the number of people affected and the quality of the evidence. Voluntary commitments, bills without a path to law, unreplicated studies and company claims without independent checks are named as limiting factors. Every topic sets its pre-assessment pass mark to 3, below the global 5, so that regulatory and research news reaches the full assessment.
 
-**Homepage:** the homepage's main topics come from the site profile (`.context/site-profile.md`); set them to `ai-governance`, `ai-safety` and `ai-society`.
+**Homepage:** the homepage's main topics are the site profile's `topics` (`shared/site-profile.json`, [`.context/site-profile.md`](../../.context/site-profile.md)), each with a name and one of four colors, and the topic pages in `shared/routes.json` and `render.yaml` follow them (tests fail until they do). Set them to `ai-governance`, `ai-safety` and `ai-society`.

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SITE_PROFILE, type SiteProfile } from '../siteProfile'
-import { fillSiteHtml } from './siteHtml'
+import { fillSiteHtml, withoutAnalyticsScript } from './siteHtml'
 
 const indexHtml = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
 const fork = JSON.parse(readFileSync(resolve(__dirname, '../../../shared/fixtures/fork-site-profile.json'), 'utf8')) as SiteProfile
@@ -19,6 +19,14 @@ describe('fillSiteHtml', () => {
     expect(html).toContain('<title>Civic Signal - Local News That Matters</title>')
     expect(html).toContain('<meta name="fediverse:creator" content="@civicsignal@social.example" />')
     expect(html).not.toMatch(/actually ?relevant/i)
+  })
+
+  it('drops the analytics script and its comment for the demo, and nothing else', () => {
+    const html = withoutAnalyticsScript(indexHtml)
+    expect(html).not.toContain('simpleanalytics')
+    expect(html).not.toContain('privacy-first analytics')
+    expect(html).toContain('<script type="module" src="/src/main.tsx"></script>\n  </body>')
+    expect(html.split('\n').length).toBe(indexHtml.split('\n').length - 5)
   })
 
   it('leaves the Mastodon byline and its comment out when the profile has no Mastodon profile', () => {

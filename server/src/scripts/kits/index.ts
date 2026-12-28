@@ -6,17 +6,18 @@
  *   npm run db:seed:kit --prefix server -- --dir <path to a kit folder> [--dry-run] [--force]
  *   npm run db:seed:kit --prefix server -- --list
  *
+ * A relative --dir is read from the folder npm was run from, not from server/ (`kitFolderOf()`).
  * It prints what it will write before writing, writes it in one transaction, and never deletes.
- * A database that already has stories is refused without --force (`seedRefusal()`). Like `db:seed`,
+ * A database that already has stories is refused without --force (`seedRefusal()`); a dry run
+ * goes ahead on one and says so (`seedAction()`). Like `db:seed`,
  * it has no local-only guard: it writes to whatever DATABASE_URL names, a Render database included.
  */
 import 'dotenv/config'
-import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { PrismaClient } from '@prisma/client'
-import { parseSeedKitArgs } from './args.js'
+import { kitFolderOf, parseSeedKitArgs } from './args.js'
 import { kitDir, KitError, listKitNames, loadKit } from './kit.js'
-import { describePlan, seedRefusal } from './seedPlan.js'
+import { describePlan, seedAction } from './seedPlan.js'
 import { planFor, readSeedSnapshot, seedKit } from './seedKit.js'
 
 const say = (message: string) => console.log(`[kit] ${message}`)
@@ -51,7 +52,7 @@ async function main(): Promise<void> {
     process.exitCode = 1
     return
   }
-  const dir = 'name' in args.kit ? kitDir(args.kit.name) : path.resolve(args.kit.dir)
+  const dir = 'name' in args.kit ? kitDir(args.kit.name) : kitFolderOf(args.kit.dir)
   const kit = loadKit(dir)
   say(`kit "${kit.name}" (${dir}) into ${describeDatabase(process.env.DATABASE_URL)}`)
 
@@ -59,14 +60,15 @@ async function main(): Promise<void> {
   try {
     const snapshot = await readSeedSnapshot(db)
     for (const line of describePlan(planFor(kit, snapshot))) say(line)
-    const refusal = seedRefusal(snapshot, { force: args.force })
-    if (refusal) {
-      fail(`refused: ${refusal}`)
-      process.exitCode = 1
+    const action = seedAction(snapshot, { dryRun: args.dryRun, force: args.force })
+    if (action.kind === 'dry-run') {
+      if (action.wouldRefuse) say(`without --force the real run would be refused: ${action.wouldRefuse}`)
+      say('dry run: nothing written')
       return
     }
-    if (args.dryRun) {
-      say('dry run: nothing written')
+    if (action.kind === 'refuse') {
+      fail(`refused: ${action.reason}`)
+      process.exitCode = 1
       return
     }
     const result = await seedKit(db, kit)

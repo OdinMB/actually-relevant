@@ -233,5 +233,5 @@ The first adoption ran on 2026-10-13 (above). This is the procedure for any re-a
 | `server/package.json` | `build`: install devDependencies, pinned `tsc` |
 | `server/src/config.ts` | `parseTrustProxyHops`, `trustProxyHops`; every environment switch of the "Switch map" |
 | `server/src/jobs/jobEnableChecks.ts` | What must hold before a job may be enabled on the Jobs page |
-| `server/src/scripts/seed-jobs.ts` | Creates the job rows a database lacks, switched off but `research_stories` |
+| `server/src/scripts/jobRows.ts` | The job rows a new database gets (`JOB_ROWS`), switched off but `research_stories` and `publish_push_digest`; written by `db:seed:jobs` (`seed-jobs.ts`) and `db:seed:kit` |
 | `server/src/routes/health.ts` | `GET /health/client-ip` check |

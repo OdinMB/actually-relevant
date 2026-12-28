@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Kit, KitIssue } from './kit.js'
-import { planKitSeed, seedRefusal, type SeedSnapshot } from './seedPlan.js'
+import { planKitSeed, seedAction, seedRefusal, type SeedSnapshot } from './seedPlan.js'
 
 const issue = (slug: string, parentSlug: string | null = null): KitIssue => ({
   slug,
@@ -56,5 +56,21 @@ describe('seedRefusal', () => {
 
   it('lets an empty database or one with only issues and feeds be seeded', () => {
     expect(seedRefusal({ ...empty, issueSlugs: ['a'], feedUrls: ['https://example.org/known'] }, { force: false })).toBeNull()
+  })
+})
+
+describe('seedAction', () => {
+  const inUse = { ...empty, storyCount: 3 }
+
+  it('writes to an empty database, and to one in use only when forced', () => {
+    expect(seedAction(empty, { dryRun: false, force: false })).toEqual({ kind: 'write' })
+    expect(seedAction(inUse, { dryRun: false, force: true })).toEqual({ kind: 'write' })
+    expect(seedAction(inUse, { dryRun: false, force: false })).toEqual({ kind: 'refuse', reason: seedRefusal(inUse, { force: false }) })
+  })
+
+  it('runs a dry run on a database in use too, saying that the real run would be refused', () => {
+    expect(seedAction(inUse, { dryRun: true, force: false })).toEqual({ kind: 'dry-run', wouldRefuse: seedRefusal(inUse, { force: false }) })
+    expect(seedAction(inUse, { dryRun: true, force: true })).toEqual({ kind: 'dry-run', wouldRefuse: null })
+    expect(seedAction(empty, { dryRun: true, force: false })).toEqual({ kind: 'dry-run', wouldRefuse: null })
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { parseSeedKitArgs } from './args.js'
+import path from 'node:path'
+import { kitFolderOf, parseSeedKitArgs } from './args.js'
 
 describe('parseSeedKitArgs', () => {
   it('takes a kit by name, with the switches', () => {
@@ -9,6 +10,13 @@ describe('parseSeedKitArgs', () => {
 
   it('takes a kit folder by path', () => {
     expect(parseSeedKitArgs(['--dir', '../my-kit'])).toEqual({ command: 'seed', kit: { dir: '../my-kit' }, dryRun: false, force: false })
+  })
+
+  it('resolves --dir against the folder npm was run from, not server/ (where npm --prefix runs the script)', () => {
+    const from = path.resolve('/work/repo')
+    expect(kitFolderOf('../my-kit', { INIT_CWD: from }, '/work/repo/server')).toBe(path.resolve('/work/my-kit'))
+    expect(kitFolderOf('../my-kit', {}, '/work/repo/server')).toBe(path.resolve('/work/repo/my-kit'))
+    expect(kitFolderOf(path.resolve('/elsewhere/kit'), { INIT_CWD: from }, '/work/repo/server')).toBe(path.resolve('/elsewhere/kit'))
   })
 
   it('lists the kits when asked or when given nothing', () => {

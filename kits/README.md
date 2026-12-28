@@ -19,7 +19,7 @@ Every feed in the example kits was checked on 2026-12-28 with the crawler's own 
 npm run db:seed:kit --prefix server -- --list                 # the kits in this folder
 npm run db:seed:kit --prefix server -- climate-solutions --dry-run
 npm run db:seed:kit --prefix server -- climate-solutions
-npm run db:seed:kit --prefix server -- --dir ../my-kit        # a kit folder anywhere
+npm run db:seed:kit --prefix server -- --dir ../my-kit        # a kit folder anywhere, relative to where you run it
 ```
 
 It writes to the database `DATABASE_URL` names (from the shell, else `server/.env`), after printing what it will write:
@@ -29,9 +29,9 @@ It writes to the database `DATABASE_URL` names (from the shell, else `server/.en
 - **Job rows** are created for every job that has none, as `npm run db:seed:jobs` does: all switched off except the research step and the weekly push digest. Existing rows are never changed.
 - **Nothing is deleted.** Issues, feeds and jobs that the kit does not name stay as they are.
 
-Everything is written in one transaction, so a failure writes nothing. A database that already has stories is refused unless you add `--force`: it is a site in use, and seeding would overwrite its issues' guidelines. `--dry-run` prints the plan and writes nothing.
+Everything is written in one transaction, so a failure writes nothing. A database that already has stories is refused unless you add `--force`: it is a site in use, and seeding would overwrite its issues' guidelines. `--dry-run` prints the plan and writes nothing, on such a database too.
 
-After seeding: on the admin's Feeds page, click "Fetch All Favicons", then switch the jobs on in pipeline order (README, "Fresh Install", steps 3 to 5).
+After seeding: on the admin's Feeds page, click "Fetch All Favicons", then switch the jobs on in pipeline order (README, "Fresh Install", steps 4 and 5; the kit's seed stands in for its steps 1 to 3).
 
 `npm run db:seed` still seeds this site's issues, now read from `actually-relevant/kit.json`, with five job rows as before; a unit test holds the rows it writes to those it wrote before the move.
 
@@ -99,4 +99,4 @@ A feed changeset, the format of the admin's "Import changes" button (`.context/f
 
 ## The homepage
 
-The homepage and menu show the site's main topics, which the site profile names (`.context/site-profile.md`). After seeding a kit, set those to the kit's top-level slugs, or the homepage will look for this site's topics.
+The homepage and menu show the site's main topics, which the site profile names ([`.context/site-profile.md`](../.context/site-profile.md)). After seeding a kit, set those to the kit's top-level slugs, or the homepage will look for this site's topics; the topic pages in `shared/routes.json` and `render.yaml`, and the homepage illustrations, follow them (the guide's "Before you go public" lists every hand edit).

@@ -43,6 +43,18 @@ export function seedRefusal(snapshot: SeedSnapshot, options: { force: boolean })
   )
 }
 
+export type SeedAction = { kind: 'write' } | { kind: 'refuse'; reason: string } | { kind: 'dry-run'; wouldRefuse: string | null }
+
+/**
+ * What the command does once it has printed the plan. A dry run writes nothing, so it runs on a
+ * database in use too (the refusal's own hint points there), saying whether the real run would be refused.
+ */
+export function seedAction(snapshot: SeedSnapshot, options: { dryRun: boolean; force: boolean }): SeedAction {
+  const refusal = seedRefusal(snapshot, options)
+  if (options.dryRun) return { kind: 'dry-run', wouldRefuse: refusal }
+  return refusal === null ? { kind: 'write' } : { kind: 'refuse', reason: refusal }
+}
+
 /** The plan as lines for the terminal. */
 export function describePlan(plan: KitSeedPlan): string[] {
   const created = plan.issues.filter(i => i.action === 'create').length

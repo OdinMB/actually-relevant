@@ -22,7 +22,7 @@ vi.mock('../../services/embedding.js', () => ({
   ensureEmbeddings: vi.fn(),
 }))
 
-const { SyntheticSeedRefusal, describeSummary, foreignRows, seedSyntheticData } = await import('./seed.js')
+const { SyntheticSeedRefusal, describeSummary, foreignRows, seedSyntheticData, seedSyntheticDataIfEmpty } = await import('./seed.js')
 const { SYNTHETIC_ADMIN, isoWeek, syntheticId } = await import('./dataset.js')
 const { getClusterMembers, getHomepageData, getPublishedStories } = await import('../../services/publicStories.js')
 const { getRelatedStories } = await import('../../services/relatedStories.js')
@@ -221,6 +221,35 @@ describeDb('synthetic data set (PostgreSQL)', () => {
     await expect(seed()).rejects.toThrow(/1 feed\(s\), 1 story\(ies\) and 0 user\(s\)/)
     expect(await prisma.feed.findMany({ select: { id: true } })).toEqual([{ id: feed.id }])
     expect(await prisma.story.count()).toBe(1)
+  })
+
+  it(
+    'if empty: seeds a new database, and leaves one that holds anything as it is, its own set or a kit seeded over it',
+    async () => {
+      const first = await seedSyntheticDataIfEmpty(prisma, { now: NOW })
+      expect(first).toMatchObject({ kind: 'seeded' })
+      expect(await prisma.story.count()).toBe(45)
+
+      // A visitor's edit to the set survives a restart
+      const storyId = syntheticId('story:wendrake-tidal-barrier')
+      await prisma.story.update({ where: { id: storyId }, data: { title: 'Edited in the demo' } })
+      expect(await seedSyntheticDataIfEmpty(prisma, { now: NOW })).toMatchObject({ kind: 'kept', rows: { feeds: 15, stories: 45, users: 1 } })
+      expect((await prisma.story.findUniqueOrThrow({ where: { id: storyId } })).title).toBe('Edited in the demo')
+
+      // So does a kit seeded into it, whose feeds the plain seed refuses
+      const issue = await createIssue()
+      const feed = await createFeed(issue.id)
+      await expect(seed()).rejects.toThrow(SyntheticSeedRefusal)
+      expect(await seedSyntheticDataIfEmpty(prisma, { now: NOW })).toMatchObject({ kind: 'kept' })
+      expect(await prisma.feed.findUnique({ where: { id: feed.id } })).not.toBeNull()
+    },
+    SLOW,
+  )
+
+  it('if empty: counts a database holding only a kit (issues, no stories) as filled', async () => {
+    await createIssue()
+    expect(await seedSyntheticDataIfEmpty(prisma, { now: NOW })).toEqual({ kind: 'kept', rows: { issues: 1, feeds: 0, stories: 0, users: 0 } })
+    expect(await prisma.story.count()).toBe(0)
   })
 
   it(

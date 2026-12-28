@@ -5,7 +5,7 @@ import prerender from '@prerenderer/rollup-plugin'
 import { routePaths } from './src/routes'
 import { BRAND } from './src/config'
 import { PRERENDER_FLAG } from './src/lib/prerenderFlag'
-import { fillSiteHtml } from './src/lib/siteHtml'
+import { fillSiteHtml, withoutAnalyticsScript } from './src/lib/siteHtml'
 import { SITE_PROFILE } from './src/siteProfile'
 import path from 'path'
 
@@ -18,6 +18,8 @@ function htmlTransformPlugin(): Plugin {
       html = fillSiteHtml(html, SITE_PROFILE)
       // Inject brand description (meta description and og:description)
       html = html.replaceAll('__BRAND_DESCRIPTION__', `${BRAND.claim} ${BRAND.claimSupport}`)
+      // The demo (demo/start.sh) loads no analytics; unset, as in every build, index.html keeps the script
+      if (process.env.SIMPLE_ANALYTICS_SCRIPT === 'off') html = withoutAnalyticsScript(html)
 
       // Inject preconnect for cross-origin API
       const apiUrl = process.env.VITE_API_URL

@@ -3,9 +3,11 @@
 #   docker compose -f docker-compose.demo.yml up --build      (or: npm run demo)
 #
 # then open http://localhost:5173, and http://localhost:5173/admin with admin@example.org /
-# synthetic-admin. Stop with Ctrl+C; `docker compose -f docker-compose.demo.yml down` removes it.
-# Separate from docker-compose.yml (the development database on port 5433): its own project, database
-# and container names, and no volume, so nothing it does survives `down`.
+# synthetic-admin. Stop with Ctrl+C. The database lives in the volume demo-db, so a restart keeps what
+# you did (demo/start.sh seeds only an empty database), even after `down`; start over with
+# `docker compose -f docker-compose.demo.yml down -v`, which removes the containers and that volume.
+# Separate from docker-compose.yml (the development database on port 5433): its own project, database,
+# container and volume names.
 name: actually-relevant-demo
 
 services:
@@ -15,6 +17,8 @@ services:
       POSTGRES_DB: actually_relevant_synthetic
       POSTGRES_USER: demo
       POSTGRES_PASSWORD: demo
+    volumes:
+      - demo-db:/var/lib/postgresql/data
     # The app shares this container's network (network_mode below), so its ports are published here,
     # on this machine only: the demo's admin password is public
     ports:
@@ -34,6 +38,8 @@ services:
     # On the database's network, so it is reached on localhost: the synthetic seeder and the migration
     # step only touch a local database
     network_mode: service:db
+    # A real init as PID 1, so Ctrl+C and `docker compose stop` reach start.sh and both dev servers
+    init: true
     depends_on:
       db:
         condition: service_healthy
@@ -41,4 +47,9 @@ services:
       DATABASE_URL: postgresql://demo:demo@localhost:5432/actually_relevant_synthetic
       # The address the browser uses; a Codespace sets both (demo/codespace-start.sh)
       FRONTEND_URL: ${DEMO_FRONTEND_URL:-http://localhost:5173}
+      # Vite listens on every interface inside the container; the port is published on 127.0.0.1 only (db, above)
+      DEMO_HOST: 0.0.0.0
       __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: ${DEMO_ALLOWED_HOST:-}
+
+volumes:
+  demo-db:

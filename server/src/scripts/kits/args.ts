@@ -1,4 +1,14 @@
 /** The command line of `npm run db:seed:kit` (`index.ts`). */
+import path from 'node:path'
+
+/**
+ * The kit folder `--dir` names, as an absolute path. A relative path is read from the folder npm was
+ * run from (`INIT_CWD`), since `npm --prefix server` runs the script in `server/`; without npm, from
+ * the working directory.
+ */
+export function kitFolderOf(dir: string, env: Record<string, string | undefined> = process.env, cwd: string = process.cwd()): string {
+  return path.resolve(env.INIT_CWD ?? cwd, dir)
+}
 
 export type SeedKitArgs =
   { command: 'seed'; kit: { name: string } | { dir: string }; dryRun: boolean; force: boolean } | { command: 'list' } | { command: 'error'; message: string }

@@ -1,0 +1,20 @@
+{
+  // Open the repository in a GitHub Codespace (or a local dev container) with this configuration
+  // ("Actually Relevant demo" under Codespaces, "New with options") and the demo starts by itself:
+  // docker-compose.demo.yml with made-up content and no API keys (docs/run-your-own.md). It sits in
+  // its own folder so that it is not the repository's default dev container.
+  "name": "Actually Relevant demo",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "forwardPorts": [5173, 3001],
+  "portsAttributes": {
+    // The port is published as soon as the containers start, minutes before the site answers, so
+    // the Codespace notifies rather than opening a tab; demo/codespace-start.sh prints the address once it answers
+    "5173": { "label": "Website and admin", "onAutoForward": "notify" },
+    "3001": { "label": "API", "onAutoForward": "silent" }
+  },
+  "postStartCommand": "bash demo/codespace-start.sh"
+}
