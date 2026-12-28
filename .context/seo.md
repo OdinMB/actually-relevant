@@ -97,6 +97,16 @@ The ongoing stories (`.context/overviews.md`, "Public"; on in production since t
 
 The build-time sitemap generator (`client/scripts/generate-sitemap.ts`) is kept for local development/testing but is no longer part of the client build command.
 
+## IndexNow
+
+New pages are pushed to the IndexNow engines (Bing, Yandex, Seznam, Naver; DuckDuckGo and others read Bing's index) as they become public, so they are crawled within hours instead of whenever the sitemap is next read. Google does not take part; it keeps reading the sitemap.
+
+- **What is submitted, and when:** a story's `/stories/<slug>` when it is published (`transition()` in `storyLifecycle.ts`, every publish path: the job and an editor's), a newsletter issue's `/newsletter/<slug>` when it is published on the web (`publishNewsletter`, and `sendLive`, which publishes), and an episode's `/podcast/<id>/transcript` when it is published (`publishEpisode`, by hand or by the Saturday job). Unpublishing submits nothing; the engines find the page gone at their next visit.
+- **Never in the way:** the call is not awaited and never rejects (`services/indexNow.ts`). One JSON POST per batch of up to 10,000 URLs to `https://api.indexnow.org/indexnow` with `host`, `key`, `keyLocation` and `urlList`, through `withRetry()` (429 and 5xx retried) with a 10 s timeout; a refusal or failure is logged as a warning and the page waits for the sitemap. No personal data: only public page URLs leave.
+- **The key** (`config.indexNow.key`) is public by design: the engines check it at `https://actuallyrelevant.news/<key>.txt`, the static file `client/public/<key>.txt`. `indexNow.test.ts` fails unless the file holds the configured key. To change the key, rename the file and change the constant together.
+- **The switch:** `INDEXNOW_ENABLED` (`true` | `false`), default on only where `NODE_ENV` is `production`, so local, CI and test runs never submit. Production runs the default; set it to `false` on the API service to stop submitting.
+- **After the first deploy, check:** `curl -s https://actuallyrelevant.news/<key>.txt` prints the key (not the SPA shell), and the API's log shows `pages submitted to IndexNow` after the next publish. Bing Webmaster Tools' IndexNow page lists the URLs received once the site is verified there (an owner step).
+
 ## Adding a New Route
 
 When adding a page, add its entry (`path`, `priority`, `changefreq`) to **`shared/routes.json`**, its route to `App.tsx`, and its rewrite to `render.yaml` (the blueprint test prints the lines). `shared/routes.json` feeds both the prerender and the sitemap.

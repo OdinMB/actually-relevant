@@ -1224,6 +1224,23 @@ export const config = {
     /** In-memory cache of section images (about 75-100 KB each): the newsletter, the podcast and every topic, about a dozen today. */
     sectionImageCacheEntries: 30,
   },
+  /**
+   * IndexNow (.context/seo.md, "IndexNow"): newly public story, issue and episode pages are submitted
+   * to Bing, Yandex and the other IndexNow engines as they are published. On by default only in
+   * production (NODE_ENV), so local and test runs never submit; INDEXNOW_ENABLED=false switches it off.
+   * The key is public by design: the engines fetch it from `client/public/<key>.txt`, which must
+   * hold the same value (indexNow.test.ts).
+   */
+  indexNow: {
+    enabled:
+      parseOneOf(process.env.INDEXNOW_ENABLED, process.env.NODE_ENV === 'production' ? 'true' : 'false', ['true', 'false'] as const, 'INDEXNOW_ENABLED') ===
+      'true',
+    endpoint: 'https://api.indexnow.org/indexnow',
+    key: 'c8f0d8e07dedf5f7d7fc91cd890e9bbf',
+    /** The protocol's limit per request. */
+    maxUrlsPerRequest: 10_000,
+    timeoutMs: 10_000,
+  },
   /** Public newsletter archive (the issue list on `/newsletter`, `.context/newsletter-podcast.md`). */
   newsletterArchive: {
     cacheMaxAge: 300,
