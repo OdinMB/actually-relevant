@@ -120,7 +120,7 @@ const TECH_STACK = [
   { layer: 'Database', tech: 'PostgreSQL + pgvector (Prisma ORM)' },
   { layer: 'AI', tech: 'LangChain + OpenAI (structured output with Zod)' },
   { layer: 'Scheduling', tech: 'node-cron (in-process, DB-configured)' },
-  { layer: 'Deployment', tech: 'Render.com (easily portable)' },
+  { layer: 'Deployment', tech: 'Render.com (blueprint in render.yaml)' },
 ]
 
 const COSTS = [
@@ -131,7 +131,7 @@ const COSTS = [
   { item: 'Domain', monthly: '~$2' },
   { item: 'Podcast audio storage (Bunny)', monthly: 'cents' },
   { item: 'Newsletter sending (Plunk) and Cloudflare', monthly: 'free' },
-  { item: 'Story research (since December, capped at $30)', monthly: '~$6\u201330' },
+  { item: 'Story research (since mid-November, capped at $30)', monthly: '~$6\u201330' },
   { item: 'Ongoing-story timelines', monthly: '~$4\u20138' },
   { item: 'Glossary', monthly: 'under $1' },
 ]
@@ -147,7 +147,7 @@ const WHAT_MOVES: LeadItem[] = [
   { lead: 'The domain.', text: 'actuallyrelevant.news, with its email.' },
   {
     lead: 'The services it runs on.',
-    text: "Hosting (Render), newsletter email (Plunk), AI (OpenAI), the podcast's voices and audio (ElevenLabs and Bunny), a bot check on the forms (Cloudflare), page analytics (Simple Analytics), and a service that turns some sources' pages into feeds. The Bluesky and Mastodon accounts are handed over, and the podcast listings follow the feed, so followers and listings stay as they are. For hosting, AI, voices, and the bot check, you open your own accounts, and the site moves onto them.",
+    text: "Hosting (Render), newsletter email (Plunk), AI (OpenAI), the podcast's voices and audio (ElevenLabs and Bunny), web search for research (Tavily), a bot check on the forms (Cloudflare), page analytics (Simple Analytics), and a service that turns some sources' pages into feeds. The Bluesky and Mastodon accounts are handed over, and the podcast listings follow the feed, so followers and listings stay as they are. For hosting, AI, web search, voices, and the bot check, you open your own accounts, and the site moves onto them.",
   },
   {
     lead: 'The database.',

@@ -64,7 +64,15 @@ Crawls news sources, assesses relevance with structured AI analysis, and publish
 
    Starting the backend first applies any pending migrations and regenerates the Prisma client if the schema changed (`npm run db:prepare`, also runnable on its own). It only does this when `DATABASE_URL` points at this machine (`localhost`, `127.0.0.1` or `::1`); for any other host it warns and skips. Set `SKIP_DB_PREPARE=1` to skip it. A failing migration stops the backend from starting. See [`.context/database-migrations.md`](.context/database-migrations.md).
 
-6. Optional: to run against made-up content instead (stories, newsletters, podcast episodes and an admin login, with no paid API calls), fill a separate local database with `npm run db:seed:synthetic --prefix server` and start the server against it with the run line in "Run Locally with Synthetic Data" ([`.context/database-migrations.md`](.context/database-migrations.md)), which replaces the email, social and other outbound credentials from `server/.env` with placeholders.
+6. The database now has its schema but no content. Make the admin usable (from the repository root, with the backend's migrations applied):
+   ```bash
+   npm run db:seed --prefix server        # the issue taxonomy every feed and story belongs to
+   npm run db:seed:jobs --prefix server   # a row for every job, switched off but research and the weekly push digest
+   npm run admin:create --prefix server   # asks for an email, name and password and creates an admin login
+   ```
+   Then sign in at `localhost:5173/admin/login` and add feeds as in "Fresh Install" below. All three write to whatever `DATABASE_URL` names.
+
+7. Optional: to run against made-up content instead (stories, newsletters, podcast episodes and an admin login, with no paid API calls), fill a separate local database with `npm run db:seed:synthetic --prefix server` and start the server against it with the run line in "Run Locally with Synthetic Data" ([`.context/database-migrations.md`](.context/database-migrations.md)), which replaces the email, social and other outbound credentials from `server/.env` with placeholders.
 
 ## Deploying to Render.com
 
@@ -84,9 +92,10 @@ The database is created by hand. The backend and the static site are declared in
 
 ### 2. Backend and Static Site
 
-1. In `render.yaml`, replace the service names, the backend's region and plan, and the custom domains (`domains:`) with your own, and point the `/sitemap.xml` and `/podcast.xml` rewrites at your own backend host. Render matches services by name, so pick names no existing service in your account uses. Without a custom domain, remove the `domains:` lists and `renderSubdomainPolicy: disabled`, which would otherwise leave the site unreachable.
+1. In `render.yaml`, replace the service names, the backend's region and plan, and the custom domains (`domains:`) with your own, and point every rewrite whose destination is `https://api.actuallyrelevant.news` at your own backend host: `/sitemap.xml`, `/podcast.xml`, `/podcast-uplifting.xml`, `/stories/*`, `/newsletter/*`, `/podcast/*`, `/issues/*`, `/ongoing/*` and `/glossary/*`. Render matches services by name, so pick names no existing service in your account uses. Without a custom domain, remove the `domains:` lists and `renderSubdomainPolicy: disabled`, which would otherwise leave the site unreachable.
 2. In the dashboard, go to New → Blueprint, connect the repository and choose `render.yaml` on `main`.
 3. Fill in the prompted variable values. The tables below describe the main ones; the rest (newsletter, extraction, social posting) are optional and documented in `server/env.example`, `server/src/config.ts` and the matching `.context/` files. Render prompts for values only on this first creation; set later additions in each service's Environment tab.
+4. Deploys come from CI, not from Render: both services set `autoDeployTrigger: "off"`, and on a push to `main` the `deploy` job of `.github/workflows/ci.yml` calls each service's deploy hook once the checks pass. Copy each service's **Settings → Deploy Hook** URL into a GitHub Actions repository secret: the backend's as `RENDER_DEPLOY_HOOK_API`, the static site's as `RENDER_DEPLOY_HOOK_WEBSITE`. Without them every push to `main` turns CI red and deploys nothing. The URL is the credential, so keep it out of logs and files (see [`.context/deployment.md`](.context/deployment.md), "CI gate").
 
 ### Backend (Web Service)
 
@@ -122,7 +131,7 @@ The build generates the Prisma client, applies any pending database migrations, 
 
 The `build` script installs devDependencies itself (`npm install --include=dev`, see `.context/deployment.md`), then type-checks, bundles with Vite, and prerenders public routes using Puppeteer. Render's build environment includes Chromium, so prerendering works without extra setup.
 
-**Rewrite rules** are the static site's `routes` in `render.yaml`: `/sitemap.xml` and `/podcast.xml` to the backend's `/api/sitemap.xml` and `/api/podcast/feed.xml`, then the catch-all `/*` to `/index.html`. **Order is critical:** the `/sitemap.xml` and `/podcast.xml` rules must stay *before* the catch-all `/*` rule (Render evaluates rules top-to-bottom, first match wins). If reversed, the catch-all matches first and serves the SPA shell, resulting in a 404.
+**Rewrite rules** are the static site's `routes` in `render.yaml`. These go to the backend: `/sitemap.xml`, `/podcast.xml` and `/podcast-uplifting.xml` (to `/api/sitemap.xml` and the two shows' feeds), `/stories/*` (to `/api/story-page/*`), and the page proxies `/newsletter/*`, `/podcast/*`, `/issues/*`, `/ongoing/*` and `/glossary/*` (to `/api/page/...`). Between them sit the prerendered pages (`/<path>` to `/<path>/index.html`), and last the catch-all `/*` to `/index.html`. **Order is critical:** every one of these rules must stay *before* the catch-all `/*` rule (Render evaluates rules top-to-bottom, first match wins). If reversed, the catch-all matches first and serves the SPA shell, resulting in a 404.
 
 The sitemap rewrite proxies requests to the backend, which generates the sitemap dynamically from published stories. The podcast rewrite serves the podcast's RSS feed at its permanent public URL (`.context/podcast.md`). No static `sitemap.xml` or `podcast.xml` file should exist in `client/public/` — Render serves static files before applying rewrite rules.
 
@@ -167,12 +176,12 @@ The legal notice (`/imprint`) names the current operator, and the privacy page (
 
 ### Fresh Install
 
-After the first deploy an empty database has no issues, no feeds and only some job rows. The migrations create `cleanup_old_stories`, `poll_plunk_activity`, `send_queued_confirmations` and `research_stories` (the research step, which does nothing without `TAVILY_API_KEY`) switched on, and `social_auto_post`, `bluesky_update_metrics`, `mastodon_update_metrics`, `publish_newsletter`, `generate_podcast` and `publish_podcast` switched off. `crawl_feeds`, the four story jobs (`preassess_stories`, `assess_stories`, `select_stories`, `publish_stories`) and `generate_newsletter` have no row, and the scheduler runs only jobs that have one, so nothing is ever crawled. Run the two seeds from the Render shell, in `server/` as for `admin:create` (locally, from the repository root with `--prefix server`, after `npm run dev` has applied the migrations). Both write to whatever `DATABASE_URL` names; neither has a local-only guard.
+After the first deploy an empty database has no issues, no feeds and only some job rows. Since 2026-11-16 most jobs are steps of four chains ([`.context/scheduler.md`](.context/scheduler.md), "Chains"; the step lists are in `server/src/jobs/chainDefinitions.ts`): `intake_chain` (crawl, pre-assess, assess), `daily_edition_chain` (select, research, context, publish and the steps after it), `newsletter_chain` and `podcast_chain`. The migrations create the four chains switched on, the intake at 04:00, 10:00, 16:00 and 22:00 UTC and the daily edition at 23:00 UTC. A step never runs on its own schedule: it runs when its chain reaches it, and only if its own row is enabled. The other rows the migrations create, and whether each starts on or off, are in `.context/scheduler.md`, "Registered Jobs" (the research step, `research_stories`, starts on and does nothing without `TAVILY_API_KEY`). `crawl_feeds`, the four story jobs (`preassess_stories`, `assess_stories`, `select_stories`, `publish_stories`) and `generate_newsletter` have no row, and a chain's run fails at a step without one, so the intake and the daily edition fail at every run (each with a failure notice) and nothing is crawled until the seeds create those rows. Run the two seeds from the Render shell, in `server/` as for `admin:create` (locally, from the repository root with `--prefix server`, after `npm run dev` has applied the migrations). Both write to whatever `DATABASE_URL` names; neither has a local-only guard.
 
 1. `npm run db:seed` writes the issue taxonomy: the issues the homepage and issue pages are built around, whose guidelines the model rates every story against. Every feed belongs to one issue. Run it before you edit any issue: a second run writes the seed's names, descriptions, guidelines and page texts over the seeded issues again. It also creates five of the missing job rows, switched off.
-2. `npm run db:seed:jobs` creates every job row that does not exist yet, switched off except the research step (`research_stories`), which is on. It is safe to rerun: it only creates missing rows, and never changes an existing job's schedule, on/off switch or run history.
+2. `npm run db:seed:jobs` creates every job row that does not exist yet, switched off except the research step (`research_stories`) and the weekly push digest (`publish_push_digest`), which are on. It is safe to rerun: it only creates missing rows, and never changes an existing job's schedule, on/off switch or run history.
 3. Add sources on the admin's **Feeds** page. Each feed needs an RSS URL and an issue. Crawl one and read its extracted stories before adding many ([`.context/content-extraction.md`](.context/content-extraction.md), "Adding a New Feed"; [`.context/feed-management.md`](.context/feed-management.md)).
-4. On the admin's **Jobs** page, switch the jobs on in pipeline order: Crawl Feeds, Pre-assess Stories, Assess Stories, Select Stories, Publish Stories. Each stage works on the stories the one before it produced, so check a stage's output before turning on the next: Pre-assess, Assess and Select call OpenAI. A job that has never run waits for its first scheduled time, and its **Run** button starts it now. Schedules can be changed on the same page.
+4. On the admin's **Jobs** page, switch the steps on in pipeline order: Crawl Feeds, Pre-assess Stories and Assess Stories (the intake chain), then Select Stories and Publish Stories (the daily edition). Each stage works on the stories the one before it produced, so check a stage's output before turning on the next: Pre-assess, Assess and Select call OpenAI. A step runs at its chain's next run, and the chain's **Run** button starts it now. The chains' schedules can be changed on the same page; a step has none of its own.
 5. Optionally, once the service each one needs is configured: Social Auto-Post (it posts only to the channels whose `BLUESKY_AUTO_POST_ENABLED` or `MASTODON_AUTO_POST_ENABLED` is `true`) and the two metrics jobs; Generate Newsletter, then Publish Newsletter, which sends each week's automatic issue to every subscriber and cannot be switched on without `PLUNK_SECRET_KEY`; Generate Podcast, then Publish Podcast, neither of which can be switched on while a podcast setting is missing ([`.context/podcast.md`](.context/podcast.md)). Plunk Complaints, Clean Up Old Stories and Research Stories are on already.
 
 ## Project Structure
@@ -236,5 +245,6 @@ Check the build logs. Common issues:
 ### Health Check
 ```bash
 curl https://api.actuallyrelevant.news/health
-# Should return: {"status":"ok"}
+# Should return: {"status":"ok","database":"connected","uptime":<seconds>}
+# With the database unreachable it answers 503: {"status":"error","database":"disconnected"}
 ```
