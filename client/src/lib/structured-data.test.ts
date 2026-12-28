@@ -1,9 +1,21 @@
 import { describe, it, expect } from 'vitest'
 import indexHtml from '../../index.html?raw'
-import { buildArticleSchema, buildPodcastEpisodeSchema, toJsonLd } from './structured-data'
+import { buildArticleSchema, buildOrganizationSchema, buildPodcastEpisodeSchema, toJsonLd } from './structured-data'
+import { storyOgImageUrl } from './api'
+import { BLUESKY_PROFILE_URL, GITHUB_REPO_URL, MASTODON_PROFILE_URL } from '../config'
 import { makeStory } from '../test/stories'
 
+describe('buildOrganizationSchema', () => {
+  it("names the project's Bluesky, Mastodon and GitHub profiles as the same organization", () => {
+    expect(buildOrganizationSchema().sameAs).toEqual([BLUESKY_PROFILE_URL, MASTODON_PROFILE_URL, GITHUB_REPO_URL])
+  })
+})
+
 describe('buildArticleSchema', () => {
+  it("uses the story's own preview image, the one its og:image names", () => {
+    expect(buildArticleSchema(makeStory({ slug: 'rivers-come-back' })).image).toBe(storyOgImageUrl('rivers-come-back'))
+  })
+
   it('points machines to the page that explains the AI process, and keeps the Organization author', () => {
     const schema = buildArticleSchema(makeStory())
     expect(schema.publishingPrinciples).toBe('https://actuallyrelevant.news/methodology')

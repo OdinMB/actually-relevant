@@ -1,5 +1,6 @@
 import type { PublicOverview, PublicOverviewEntry, PublicPodcastEpisode, PublicStory, PublicStoryUpdate } from '@shared/types'
-import type { PublicIssue } from './api'
+import { storyOgImageUrl, type PublicIssue } from './api'
+import { BLUESKY_PROFILE_URL, GITHUB_REPO_URL, MASTODON_PROFILE_URL } from '../config'
 import { markdownToPlainText } from './plainText'
 import { podcastTranscriptPath, PODCAST_SHOWS } from './podcast'
 import { SEO } from './seo'
@@ -56,7 +57,8 @@ export function buildArticleSchema(story: PublicStory, updates?: readonly Pick<P
     // The page that explains that AI writes and selects the story text
     publishingPrinciples: `${SEO.siteUrl}/methodology`,
     mainEntityOfPage: `${SEO.siteUrl}/stories/${story.slug}`,
-    image: SEO.ogImage,
+    // The story's own preview image, the page's og:image
+    image: storyOgImageUrl(story.slug),
     articleSection: issueName,
   }
 }
@@ -83,7 +85,8 @@ export function buildOrganizationSchema() {
     name: SEO.siteName,
     url: SEO.siteUrl,
     logo: LOGO_URL,
-    sameAs: [],
+    // The project's own profiles, so search engines tie them to the site
+    sameAs: [BLUESKY_PROFILE_URL, MASTODON_PROFILE_URL, GITHUB_REPO_URL],
   }
 }
 
