@@ -179,6 +179,15 @@ describe('canonicalUrl', () => {
   ])('%s', (_, path, url) => {
     expect(canonicalUrl(path)).toBe(url)
   })
+
+  it.each([
+    [1, `${SEO.siteUrl}/issues/planet-climate`],
+    [2, `${SEO.siteUrl}/issues/planet-climate?page=2`],
+    [0, `${SEO.siteUrl}/issues/planet-climate`],
+    [-3, `${SEO.siteUrl}/issues/planet-climate`],
+  ])('a list on page %i names that page past the first', (pageNumber, url) => {
+    expect(canonicalUrl('/issues/planet-climate/', pageNumber)).toBe(url)
+  })
 })
 
 describe('DefaultSeo canonical link', () => {

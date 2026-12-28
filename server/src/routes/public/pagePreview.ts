@@ -19,10 +19,16 @@ import { previewTargetOf } from '../../services/pagePreviews.js'
 
 const log = createLogger('link-preview')
 
-/** Answers with the page at the site path `sitePathOf(req)` names. */
+/** The request's query as the browser would read it on the site (a repeated name: its first value). */
+function queryOf(req: Request): URLSearchParams {
+  const start = req.originalUrl.indexOf('?')
+  return new URLSearchParams(start < 0 ? '' : req.originalUrl.slice(start))
+}
+
+/** Answers with the page at the site path `sitePathOf(req)` names, with the request's query (a list's `?page=`). */
 export function previewPageHandler(sitePathOf: (req: Request) => string) {
   return async (req: Request, res: Response) => {
-    const html = await renderPreviewPage(previewTargetOf(sitePathOf(req))).catch(err => {
+    const html = await renderPreviewPage(previewTargetOf(sitePathOf(req), queryOf(req))).catch(err => {
       log.error({ err, path: req.path }, 'failed to render a link-preview page')
       return null
     })

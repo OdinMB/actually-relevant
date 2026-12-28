@@ -36,10 +36,12 @@ export function CommonOgTags({ image = SEO.ogImage, imageType }: { image?: strin
 /**
  * A page's canonical address: the site's origin and the path, with no query and no trailing slash
  * (the no-slash address is the one the sitemap and links use, `/<path>/` serves the same file), the
- * homepage keeping its one slash.
+ * homepage keeping its one slash. A list split into pages by `?page=N` passes its page: past the
+ * first, each page names itself (`?page=N`), so its own stories are not taken for duplicates of page 1's.
  */
-export function canonicalUrl(pathname: string): string {
-  return `${SEO.siteUrl}${pathname.replace(/\/+$/, '') || '/'}`
+export function canonicalUrl(pathname: string, page = 1): string {
+  const url = `${SEO.siteUrl}${pathname.replace(/\/+$/, '') || '/'}`
+  return page > 1 ? `${url}?page=${page}` : url
 }
 
 /**

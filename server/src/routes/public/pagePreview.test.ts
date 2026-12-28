@@ -368,6 +368,26 @@ describe('topic pages', () => {
   it('returns the unchanged shell for a topic that does not exist', async () => {
     expect((await request(app).get('/api/page/issues/nothing-here')).text).toBe(SHELL)
   })
+
+  it("keeps a later page of the topic's list in the canonical and og:url, as IssuePage sets them", async () => {
+    mockPrisma.issue.findFirst.mockResolvedValue({ slug: 'air-quality', name: 'Air', intro: '', description: 'The description.' })
+    const named = (html: string) => [/rel="canonical" href="([^"]*)"/.exec(html)?.[1], /property="og:url" content="([^"]*)"/.exec(html)?.[1]]
+    const topic = `${config.siteUrl}/issues/air-quality`
+
+    expect(named((await request(app).get('/api/page/issues/air-quality?page=3')).text)).toEqual([`${topic}?page=3`, `${topic}?page=3`])
+    // What IssuePage reads as the first page names the topic itself, each page cached apart
+    for (const search of ['', '?page=1', '?page=0', '?page=-2', '?page=next']) {
+      expect(named((await request(app).get(`/api/page/issues/air-quality${search}`)).text)).toEqual([topic, topic])
+    }
+    expect(named((await request(app).get('/api/page/issues/air-quality?page=2&page=5')).text)).toEqual([`${topic}?page=2`, `${topic}?page=2`])
+  })
+
+  it('reads no page on pages that are not lists', async () => {
+    const html = (await request(app).get('/api/page/newsletter/week-43-2026?page=2')).text
+    expect(html).toContain(`<link data-rh="true" rel="canonical" href="${config.siteUrl}/newsletter/week-43-2026" />`)
+    expect(previewTargetOf('/newsletter/week-43-2026', new URLSearchParams('page=2'))?.key).toBe('/newsletter/week-43-2026')
+    expect(previewTargetOf('/issues/air-quality', new URLSearchParams('page=2'))?.key).toBe('/issues/air-quality?page=2')
+  })
 })
 
 describe('ongoing story pages', () => {

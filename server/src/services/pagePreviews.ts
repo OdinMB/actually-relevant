@@ -139,6 +139,8 @@ interface PagePreview {
   /** The page's record key from the path segments after the section; null for a path that is no such page. */
   keyOf(rest: (string | null)[]): string | null
   find(key: string): Promise<LinkPreview | null>
+  /** A list the page splits by `?page=N` (IssuePage): past the first page, the page is part of its address. */
+  paginated?: true
 }
 
 const onlySegment = (rest: (string | null)[]) => (rest.length === 1 ? (rest[0] ?? null) : null)
@@ -148,7 +150,7 @@ const PAGES: Record<PreviewedSection, PagePreview> = {
   stories: { keyOf: rest => rest[0] ?? null, find: findStoryLinkPreview },
   newsletter: { keyOf: onlySegment, find: newsletterIssuePreview },
   podcast: { keyOf: rest => (rest.length === 2 && rest[1] === 'transcript' ? (rest[0] ?? null) : null), find: podcastTranscriptPreview },
-  issues: { keyOf: onlySegment, find: topicPreview },
+  issues: { keyOf: onlySegment, find: topicPreview, paginated: true },
   ongoing: { keyOf: onlySegment, find: overviewPreview },
   glossary: { keyOf: onlySegment, find: glossaryPreview },
 }
@@ -161,10 +163,28 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
-/** The page with a preview at this path of the site (`/newsletter/week-43-2026`), or null when there is none. */
-export function previewTargetOf(sitePath: string): PreviewTarget | null {
+/** The list page `?page=` names, read as IssuePage reads it: anything that is no number past 1 is the first page. */
+function listPageOf(query: URLSearchParams): number {
+  return Number.parseInt(query.get('page') ?? '1', 10) || 1
+}
+
+/**
+ * The page with a preview at this path of the site (`/newsletter/week-43-2026`), or null when there is
+ * none. `query` is the address's query: a list's later page (`?page=2`) names itself in its canonical
+ * and og:url, and is cached apart.
+ */
+export function previewTargetOf(sitePath: string, query = new URLSearchParams()): PreviewTarget | null {
   const [section, ...rest] = sitePath.split('/').filter(Boolean).map(decodeSegment)
   const page = section && Object.hasOwn(PAGES, section) ? PAGES[section as PreviewedSection] : undefined
   const key = page?.keyOf(rest)
-  return page && key ? { key: `/${section}/${key}`, find: () => page.find(key) } : null
+  if (!page || !key) return null
+  const listPage = page.paginated ? listPageOf(query) : 1
+  const ofListPage = listPage > 1 ? `?page=${listPage}` : ''
+  return {
+    key: `/${section}/${key}${ofListPage}`,
+    find: async () => {
+      const preview = await page.find(key)
+      return preview && ofListPage ? { ...preview, url: `${preview.url}${ofListPage}` } : preview
+    },
+  }
 }

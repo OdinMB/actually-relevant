@@ -18,7 +18,7 @@ import LoadFailure from '../components/LoadFailure'
 import { loadStateOf, prerenderWaitProps } from '../lib/loadState'
 import { cutAtWord } from '../lib/plainText'
 import { scrollBehavior } from '../lib/motion'
-import { SEO, CommonOgTags } from '../lib/seo'
+import { SEO, CommonOgTags, canonicalUrl } from '../lib/seo'
 import { buildCollectionPageSchema, buildBreadcrumbSchema, toJsonLd } from '../lib/structured-data'
 import { usePositivity } from '../contexts/PositivityContext'
 import { positivityToEmotionTags } from '../lib/mix-stories'
@@ -143,8 +143,11 @@ export default function IssuePage() {
     settled: storiesState === 'ready' && !storiesQuery.isPlaceholderData,
   })
 
-  // Reset to page 1 when positivity changes
+  // Back to page 1 when the reader changes the positivity, never on arrival: a link to a later page opens that page
+  const shownPositivity = useRef(positivity)
   useEffect(() => {
+    if (shownPositivity.current === positivity) return
+    shownPositivity.current = positivity
     if (page !== 1) {
       setSearchParams(prev => {
         prev.delete('page')
@@ -215,7 +218,9 @@ export default function IssuePage() {
         <meta property="og:title" content={`${issue.name} - ${SEO.siteName}`} />
         <meta property="og:description" content={cutAtWord(issue.intro || issue.description, 200)} />
         <meta property="og:type" content="website" />
-        <meta property="og:url" content={`${SEO.siteUrl}/issues/${slug}`} />
+        {/* Past the first page the list's page is part of the address */}
+        <link rel="canonical" href={canonicalUrl(`/issues/${slug}`, page)} />
+        <meta property="og:url" content={canonicalUrl(`/issues/${slug}`, page)} />
         {CommonOgTags(topicOgImage(issue.slug))}
         <link rel="alternate" type="application/rss+xml" title={`${issue.name} RSS Feed`} href={`${API_BASE}/feed/${slug}`} />
         <script type="application/ld+json">{toJsonLd(buildCollectionPageSchema(issue))}</script>
