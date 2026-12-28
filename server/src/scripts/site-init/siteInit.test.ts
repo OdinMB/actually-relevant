@@ -9,8 +9,8 @@ import { dirname, join, resolve } from 'path'
 import { fileURLToPath } from 'url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { parseSiteProfile, type SiteProfile } from '../../lib/siteProfile.js'
-import { missingPageRules, previewRuleProblems, rewriteHosts, servicesOf, shadowedRules, stalePageRules } from '../../test/renderBlueprint.js'
-import { UPSTREAM_IDENTITY } from '../../test/upstreamProfile.js'
+import { blueprintProblems, servicesOf } from '../../lib/renderBlueprint.js'
+import { UPSTREAM_IDENTITY } from '../../lib/upstreamSite.js'
 import { EDITED_FILES, runSiteInit } from './siteInit.js'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
@@ -44,7 +44,9 @@ const other = [
 let root: string
 let lines: string[]
 const read = (file: string) => readFileSync(join(root, file), 'utf8')
-const run = (argv: string[], upstreamRepository = false) => runSiteInit(argv, { repoRoot: root, upstreamRepository, log: line => lines.push(line) })
+const run = (argv: string[], upstreamRepository = false, writeFile?: (path: string, text: string) => void) =>
+  runSiteInit(argv, { repoRoot: root, upstreamRepository, log: line => lines.push(line), ...(writeFile ? { writeFile } : {}) })
+const withFlag = (flag: string, value: string) => flags.map((arg, i) => (flags[i - 1] === flag ? value : arg))
 const snapshot = () => Object.fromEntries(EDITED_FILES.map(file => [file, read(file)]))
 
 beforeEach(() => {
@@ -57,6 +59,9 @@ beforeEach(() => {
 })
 
 afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+/** Text as it stands inside a single-quoted JavaScript string, as client/src/siteProfile.test.ts reads it. */
+const inJsString = (text: string) => text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 
 /** What CI checks of the files a fork edits, against the profile in the same folder; empty when all pass. */
 function ciProblems(): string[] {
@@ -72,25 +77,19 @@ function ciProblems(): string[] {
   const topicPages = paths.filter(path => /^\/issues\/[^/]+$/.test(path)).sort()
   if (JSON.stringify(topicPages) !== JSON.stringify(profile.topics.map(t => `/issues/${t.slug}`).sort()))
     problems.push(`routes.json topic pages: ${topicPages}`)
-  // server/src/blueprint.test.ts
-  const text = read('render.yaml')
-  const { backend, staticSite } = servicesOf(text)
-  const rules = staticSite?.routes ?? []
-  const domains = backend?.lists.domains ?? []
-  for (const host of rewriteHosts(text)) if (!domains.includes(host)) problems.push(`render.yaml: rewrite host ${host} not a backend domain`)
-  if ((staticSite?.lists.domains ?? []).length === 0) problems.push('render.yaml: no static domains')
-  problems.push(...previewRuleProblems(rules, `https://${domains[0]}`).map(p => `render.yaml: ${p}`))
-  for (const r of [...missingPageRules(rules, paths), ...stalePageRules(rules, paths), ...shadowedRules(rules)]) problems.push(`render.yaml rule ${r.source}`)
-  // client/src/siteProfile.test.ts
+  // server/src/blueprint.test.ts (its checks against routes.json and the profile's addresses)
+  problems.push(...blueprintProblems(read('render.yaml'), paths, profile).map(p => `render.yaml: ${p}`))
+  // client/src/siteProfile.test.ts, which reads the name as widget.js's single-quoted strings hold it
   if (!read('client/public/robots.txt').includes(`Sitemap: ${profile.siteUrl}/sitemap.xml`)) problems.push('robots.txt')
   if ((JSON.parse(read('client/public/site.webmanifest')) as { name: string }).name !== profile.name) problems.push('site.webmanifest')
   const widget = read('client/public/widget.js')
+  const name = inJsString(profile.name)
   for (const expected of [
     `var API_BASE = '${profile.apiUrl}/api'`,
     `var SITE_URL = '${profile.siteUrl}'`,
-    `var AI_HEADER = 'AI-generated headlines from ${profile.name}'`,
-    `Powered by ${profile.name}`,
-    `script.getAttribute('data-title') || '${profile.name}'`,
+    `var AI_HEADER = 'AI-generated headlines from ${name}'`,
+    `Powered by ${name}`,
+    `script.getAttribute('data-title') || '${name}'`,
   ])
     if (!widget.includes(expected)) problems.push(`widget.js: ${expected}`)
   return problems
@@ -167,6 +166,56 @@ describe('runSiteInit', () => {
     expect(run(flags)).toBe(1)
     expect(snapshot()).toEqual(before)
     expect(lines.join('\n')).toMatch(/widget\.js/)
+  })
+
+  it('writes a name with an apostrophe so that widget.js stays valid and the checks still pass', () => {
+    expect(run(withFlag('--name', "The People's Brief"))).toBe(0)
+    expect(ciProblems()).toEqual([])
+    expect(read('client/public/widget.js')).toContain("Powered by The People\\'s Brief")
+    expect(parseSiteProfile(JSON.parse(read('shared/site-profile.json'))).crawler.productToken).toBe('ThePeoplesBrief')
+  })
+
+  it("refuses, writing nothing, a render.yaml it would write that CI's blueprint checks refuse", () => {
+    // A page rule it does not write (only topic pages) is gone, so the blueprint would miss /about
+    const text = read('render.yaml').replace('      - type: rewrite\n        source: /about\n        destination: /about/index.html\n', '')
+    writeFileSync(join(root, 'render.yaml'), text)
+    const before = snapshot()
+    expect(run(flags)).toBe(1)
+    expect(snapshot()).toEqual(before)
+    expect(lines.join('\n')).toMatch(/render\.yaml[\s\S]*page rule \/about/)
+  })
+
+  it('refuses an onrender.com address and a name with markup in it, writing nothing', () => {
+    const before = snapshot()
+    expect(run(withFlag('--site-url', 'https://climatedesk.onrender.com'))).toBe(1)
+    expect(run(withFlag('--name', 'Climate <Desk>'))).toBe(1)
+    expect(run(withFlag('--api-url', 'https://api.climatedesk.example/v1'))).toBe(1)
+    expect(snapshot()).toEqual(before)
+    expect(lines.join('\n')).toMatch(/onrender\.com/)
+  })
+
+  it("keeps a fork's podcast feed GUIDs when its address changes, and says so", () => {
+    expect(run(flags)).toBe(0)
+    const guid = parseSiteProfile(JSON.parse(read('shared/site-profile.json'))).podcast.feedGuid
+    lines = []
+    expect(run(withFlag('--site-url', 'https://desk.example'))).toBe(0)
+    expect(parseSiteProfile(JSON.parse(read('shared/site-profile.json'))).podcast.feedGuid).toBe(guid)
+    expect(lines.join('\n')).toMatch(/GUIDs kept/)
+  })
+
+  it('names the files already written when a write fails partway', () => {
+    let writes = 0
+    const failingThird = (path: string, text: string) => {
+      if (++writes === 3) throw new Error('disk full')
+      writeFileSync(path, text)
+    }
+    // Another site than the files are for, whichever profile the repository running the test has, so every file changes
+    const target = parseSiteProfile(JSON.parse(read('shared/site-profile.json'))).name === 'Climate Desk' ? other : flags
+    expect(run(target, false, failingThird)).toBe(1)
+    const report = lines.join('\n')
+    expect(report).toMatch(/disk full/)
+    expect(report).toMatch(/already written: shared\/site-profile\.json, shared\/routes\.json/)
+    expect(report).not.toMatch(/nothing written/)
   })
 
   it('lists the topic illustrations the site still lacks', () => {

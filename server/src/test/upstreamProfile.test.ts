@@ -50,7 +50,7 @@ describe("the identity pins in this site's repository", () => {
     expect(
       isUpstreamRepository() && !isUpstreamProfile(siteProfile),
       `This is ${UPSTREAM_REPOSITORY}, but shared/site-profile.json is not this site's profile, so the tests that pin this site's ` +
-        'output would be skipped. Here, keep the profile, or change UPSTREAM_IDENTITY in src/test/upstreamProfile.ts with it. ' +
+        'output would be skipped. Here, keep the profile, or change UPSTREAM_IDENTITY in src/lib/upstreamSite.ts with it. ' +
         "In a fork, point the clone's origin at the fork's own repository (.context/site-profile.md, \"A fork's own test suite\").",
     ).toBe(false)
   })

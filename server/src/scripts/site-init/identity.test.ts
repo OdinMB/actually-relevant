@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crawlerToken, podcastFeedGuid, serviceSlug, siteDomains, uuidV5 } from './identity.js'
+import { crawlerToken, podcastFeedGuid, serviceName, serviceSlug, siteDomains, uuidV5 } from './identity.js'
 
 describe('crawlerToken', () => {
   it("joins the name's words, each capitalized, into a robots.txt product token", () => {
@@ -24,6 +24,14 @@ describe('serviceSlug', () => {
 
   it('gives null when nothing is left', () => {
     expect(serviceSlug('новости')).toBeNull()
+  })
+})
+
+describe('serviceName', () => {
+  it("takes the name's slug, else the site host's first label other than www", () => {
+    expect(serviceName('Climate Desk', 'https://www.climatedesk.example')).toBe('climate-desk')
+    expect(serviceName('новости', 'https://www.noticias.example')).toBe('noticias')
+    expect(serviceName('новости', 'https://noticias.example')).toBe('noticias')
   })
 })
 

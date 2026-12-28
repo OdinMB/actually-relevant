@@ -23,7 +23,8 @@ import {
   stalePageRules,
   type Route,
   type Service,
-} from './test/renderBlueprint.js'
+} from './lib/renderBlueprint.js'
+import { siteProfile } from './lib/siteProfile.js'
 
 const SERVER_SRC = fileURLToPath(new URL('.', import.meta.url))
 const REPO_ROOT = resolve(SERVER_SRC, '..', '..')
@@ -213,7 +214,7 @@ const clientSourceFiles = filesUnder(CLIENT_SRC, p => /\.(ts|tsx)$/.test(p) && !
 const clientReads = namesMatching(/import\.meta\.env\.(VITE_[A-Z0-9_]+)/g, clientSourceFiles)
 
 // ---------------------------------------------------------------------------
-// The strict render.yaml reader: test/renderBlueprint.ts (the site:init test runs the same checks)
+// The strict render.yaml reader: lib/renderBlueprint.ts (site:init runs the same checks before it writes)
 // ---------------------------------------------------------------------------
 
 const blueprintText = readRepoFile('render.yaml')
@@ -296,6 +297,13 @@ describe('render.yaml', () => {
     expect(hosts.length).toBeGreaterThan(0)
     for (const host of hosts) expect(backend?.lists.domains ?? []).toContain(host)
     expect(staticSite?.lists.domains ?? []).not.toEqual([])
+  })
+
+  it("lists the site profile's addresses as the services' domains", () => {
+    // Addition: render.yaml is what Render deploys, so a fork's blueprint must serve the fork's own
+    // addresses (.context/site-profile.md, "What a fork still edits by hand"; site:init writes them).
+    expect(backend?.lists.domains ?? []).toContain(new URL(siteProfile.apiUrl).hostname)
+    expect(staticSite?.lists.domains ?? []).toContain(new URL(siteProfile.siteUrl).hostname)
   })
 
   it('keeps the sitemap and podcast rewrites above the SPA catch-all', () => {

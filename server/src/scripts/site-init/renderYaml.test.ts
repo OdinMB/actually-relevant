@@ -83,6 +83,33 @@ describe('rewriteRenderYaml', () => {
     )
   })
 
+  it('reads quoted sources, destinations and domains, and a rule whose destination comes first', () => {
+    const quoted = blueprint({ name: 'a', domains: ['"api.old.example"'] }, { name: 'b', domains: ["'old.example'"] }, [
+      ...rule('/sitemap.xml', '"https://api.old.example/api/sitemap.xml"'),
+      ...rule('"/issues"', '"/issues/index.html"'),
+      ...rule('"/issues/old-a"', "'/issues/old-a/index.html'"),
+      '      - type: rewrite',
+      '        destination: /issues/old-b/index.html',
+      '        source: /issues/old-b',
+      ...rule('/*', '/index.html'),
+    ])
+    const after = rewriteRenderYaml(quoted, change)
+    expect(after).not.toMatch(/old-a|old-b|old\.example/)
+    expect(after).toContain(['      - api.climatedesk.example', '    envVars:'].join('\n'))
+    expect(after).toContain(
+      [...rule('"/issues"', '"/issues/index.html"'), ...rule('/issues/x', '/issues/x/index.html'), ...rule('/issues/y', '/issues/y/index.html')].join('\n'),
+    )
+  })
+
+  it('names a service that had no name line', () => {
+    const unnamed = before.replace('    name: old\n', '')
+    expect(rewriteRenderYaml(unnamed, change)).toContain(['    runtime: static', '    name: climate-desk'].join('\n'))
+  })
+
+  it('writes a host with a $ in it as it is', () => {
+    expect(rewriteRenderYaml(before, { ...change, apiHost: 'api.$&.example' })).toContain('destination: https://api.$&.example/api/sitemap.xml')
+  })
+
   it('throws when a service or its domains are not where the blueprint keeps them', () => {
     const noStatic = before.replace('runtime: static', 'runtime: docker')
     expect(() => rewriteRenderYaml(noStatic, change)).toThrow(/render\.yaml.*static/)

@@ -41,11 +41,13 @@ export function rewriteRoutesJson(text: string, slugs: string[]): string {
   return result
 }
 
-/** client/public/robots.txt with its sitemap line at the new site. */
+/** client/public/robots.txt with one sitemap line, at the new site, where the first was (field names are case-insensitive). */
 export function rewriteRobotsTxt(text: string, siteUrl: string): string {
   const line = `Sitemap: ${siteUrl}/sitemap.xml`
-  if (/^Sitemap:.*$/m.test(text)) return text.replace(/^Sitemap:.*$/gm, () => line)
-  return `${text.replace(/\n*$/, '\n')}\n${line}\n`
+  const lines = text.split('\n')
+  const sitemaps = lines.flatMap((l, i) => (/^sitemap:/i.test(l) ? [i] : []))
+  if (sitemaps.length === 0) return `${text.replace(/\n*$/, '\n')}\n${line}\n`
+  return lines.flatMap((l, i) => (i === sitemaps[0] ? [line] : sitemaps.includes(i) ? [] : [l])).join('\n')
 }
 
 /** client/public/site.webmanifest with the site's name as `name` and `short_name`. */

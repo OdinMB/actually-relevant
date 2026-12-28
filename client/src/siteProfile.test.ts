@@ -36,12 +36,14 @@ describe('the static files a fork edits by hand agree with the site profile', ()
 
   it("widget.js calls the profile's API and links to its site under its name", () => {
     const widget = publicFile('widget.js')
+    // The name as widget.js's single-quoted strings hold it: "The People's Brief" is 'The People\'s Brief'
+    const name = SITE_PROFILE.name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
     expect(widget).toContain(`var API_BASE = '${SITE_PROFILE.apiUrl}/api'`)
     expect(widget).toContain(`var SITE_URL = '${SITE_PROFILE.siteUrl}'`)
-    expect(widget).toContain(`var AI_HEADER = 'AI-generated headlines from ${SITE_PROFILE.name}'`)
-    expect(widget).toContain(`Powered by ${SITE_PROFILE.name}`)
+    expect(widget).toContain(`var AI_HEADER = 'AI-generated headlines from ${name}'`)
+    expect(widget).toContain(`Powered by ${name}`)
     // The widget's accessible name when the embed sets no data-title
-    expect(widget).toContain(`script.getAttribute('data-title') || '${SITE_PROFILE.name}'`)
+    expect(widget).toContain(`script.getAttribute('data-title') || '${name}'`)
   })
 })
 

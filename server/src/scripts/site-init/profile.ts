@@ -5,6 +5,7 @@
  */
 import { ZodError } from 'zod'
 import { parseSiteProfile, TOPIC_COLOR_NAMES } from '../../lib/siteProfile.js'
+import { isUpstreamProfile } from '../../lib/upstreamSite.js'
 import type { Kit } from '../kits/kit.js'
 import type { SiteInitOptions } from './args.js'
 import { crawlerToken, podcastFeedGuid } from './identity.js'
@@ -17,6 +18,22 @@ export interface BuiltProfile {
   placeholders: string[]
   /** Fields the script filled with a value of its own, for the person to check. */
   derived: string[]
+  /** Whether the podcast feed GUIDs are the replaced profile's (a fork's own, permanent once public) rather than new ones. */
+  guidsKept: boolean
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/**
+ * The two feed GUIDs of the profile being replaced, when they are a fork's own: a feed's GUID never
+ * changes once the feed is public, even when its address moves. This site's are never kept, and a
+ * profile without two valid ones gives none.
+ */
+function forkGuids(base: Json): { full: string; uplifting: string } | null {
+  if (isUpstreamProfile({ name: String(base.name), siteUrl: String(base.siteUrl) })) return null
+  const full = child(child(base, 'podcast'), 'feedGuid')
+  const uplifting = child(child(child(base, 'podcast'), 'uplifting'), 'feedGuid')
+  return typeof full === 'string' && typeof uplifting === 'string' && UUID.test(full) && UUID.test(uplifting) ? { full, uplifting } : null
 }
 
 const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -61,6 +78,8 @@ export function buildSiteProfile(options: SiteInitOptions, kit: Kit, base: Json)
   const audioBaseUrl = `https://audio.${host.replace(/^www\./, '')}`
 
   const podcast = child(base, 'podcast')
+  const kept = forkGuids(base)
+  const guids = kept ?? { full: podcastFeedGuid(options.siteUrl, 'podcast.xml'), uplifting: podcastFeedGuid(options.siteUrl, 'podcast-uplifting.xml') }
   const baseTopics = child(base, 'topics')
   const topics = kit.issues
     .filter(issue => issue.parentSlug === null)
@@ -99,14 +118,14 @@ export function buildSiteProfile(options: SiteInitOptions, kit: Kit, base: Json)
       ownerEmail: email,
       audioBaseUrl,
       artworkUrl: `${audioBaseUrl}/show/artwork.jpg`,
-      feedGuid: podcastFeedGuid(options.siteUrl, 'podcast.xml'),
+      feedGuid: guids.full,
       categories: [{ name: 'News' }],
       listenLinks: [],
       uplifting: {
         ...note(child(podcast, 'uplifting')),
         showTitle: upliftingName,
         artworkUrl: '',
-        feedGuid: podcastFeedGuid(options.siteUrl, 'podcast-uplifting.xml'),
+        feedGuid: guids.uplifting,
         listenLinks: [],
       },
     },
@@ -120,7 +139,7 @@ export function buildSiteProfile(options: SiteInitOptions, kit: Kit, base: Json)
       throw new Error(`the profile would not load: ${err.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ')}`, { cause: err })
     throw err
   }
-  return { profile, placeholders, derived }
+  return { profile, placeholders, derived, guidsKept: kept !== null }
 }
 
 /** The widest line a short object or list is kept on, as the repository's Prettier width. */

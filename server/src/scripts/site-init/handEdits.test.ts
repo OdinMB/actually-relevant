@@ -55,6 +55,12 @@ describe('rewriteRobotsTxt', () => {
     )
     expect(rewriteRobotsTxt('User-agent: *\nAllow: /\n', 'https://new.example')).toBe('User-agent: *\nAllow: /\n\nSitemap: https://new.example/sitemap.xml\n')
   })
+
+  it('reads the field name in any case, and keeps one sitemap line where there were several', () => {
+    expect(rewriteRobotsTxt('sitemap: https://old.example/a.xml\nAllow: /\nSITEMAP: https://old.example/b.xml\n', 'https://new.example')).toBe(
+      'Sitemap: https://new.example/sitemap.xml\nAllow: /\n',
+    )
+  })
 })
 
 describe('rewriteWebmanifest', () => {

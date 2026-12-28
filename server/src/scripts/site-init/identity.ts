@@ -7,11 +7,11 @@ import { createHash } from 'crypto'
 /** The Podcasting 2.0 namespace a feed's `podcast:guid` is made in (podcastindex.org namespace docs). */
 export const PODCAST_GUID_NAMESPACE = 'ead4c236-bf58-58c6-a2c6-a6b28d128cb6'
 
-/** The name's ASCII letters and digits as words, accents dropped ("Ñandú" is "Nandu"). */
+/** The name's ASCII letters and digits as words, accents and apostrophes dropped ("Ñandú" is "Nandu", "People's" "Peoples"). */
 function asciiWords(name: string): string[] {
   return name
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u0300-\u036f'\u2019]/g, '')
     .split(/[^A-Za-z0-9]+/)
     .filter(word => word !== '')
 }
@@ -26,6 +26,12 @@ export function crawlerToken(name: string): string | null {
 export function serviceSlug(name: string): string | null {
   const words = asciiWords(name)
   return words.length === 0 ? null : words.join('-').toLowerCase()
+}
+
+/** The static site's Render service name: the name's slug, else the site host's first label other than `www`. */
+export function serviceName(name: string, siteUrl: string): string {
+  const labels = new URL(siteUrl).hostname.split('.')
+  return serviceSlug(name) ?? ((labels[0] === 'www' ? labels[1] : labels[0]) as string)
 }
 
 /** The static site's custom domains: an apex domain ("example.org") with its www name, any other host alone. */

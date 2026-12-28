@@ -1,10 +1,10 @@
 /**
  * Reads render.yaml as the blueprint tests do, and the checks that hold its rewrites and domains to
- * shared/routes.json and the API's address. blueprint.test.ts runs them on the repository's files;
- * the site:init test runs the same checks on the files the script writes for a fork
- * (scripts/site-init/siteInit.test.ts), so the script cannot write a blueprint the CI would refuse.
+ * shared/routes.json and the site profile's addresses. blueprint.test.ts runs them on the repository's
+ * files; `site:init` runs them (`blueprintProblems()`) on the render.yaml it is about to write, and
+ * writes nothing when one fails, so it cannot write a blueprint the CI would refuse.
  */
-import { PAGE_PREVIEW_MOUNT, PREVIEWED_SECTIONS } from '../lib/linkPreviewPaths.js'
+import { PAGE_PREVIEW_MOUNT, PREVIEWED_SECTIONS } from './linkPreviewPaths.js'
 
 export interface EnvVar {
   key: string
@@ -181,4 +181,40 @@ export function stalePageRules(rules: Route[], prerenderedPaths: string[]): Rout
 /** Rules below one that already matches their source, which Render would never reach. */
 export function shadowedRules(rules: Route[]): Route[] {
   return rules.filter((rule, i) => rules.slice(0, i).some(above => sourceMatches(above.source ?? '', rule.source ?? '')))
+}
+
+/**
+ * Everything blueprint.test.ts checks of render.yaml against shared/routes.json and the profile's
+ * addresses, as one list of problems; empty when the blueprint would pass. Throws when the reader
+ * cannot read the file. `serviceNames`, when given, are the names the two services must carry.
+ */
+export function blueprintProblems(
+  text: string,
+  prerenderedPaths: string[],
+  site: { siteUrl: string; apiUrl: string },
+  serviceNames?: { backend: string; staticSite: string },
+): string[] {
+  const { backend, staticSite } = servicesOf(text)
+  if (!backend || !staticSite) return ['render.yaml: expected a service with runtime: node and one with runtime: static']
+  const rules = staticSite.routes
+  const backendDomains = backend.lists.domains ?? []
+  const staticDomains = staticSite.lists.domains ?? []
+  const asRule = (r: Route) => `${r.source} -> ${r.destination}`
+  const catchAll = rules.findIndex(r => r.source === '/*')
+  return [
+    ...rewriteHosts(text)
+      .filter(host => !backendDomains.includes(host))
+      .map(host => `a rewrite proxies to ${host}, which is not a domain of the backend`),
+    ...(backendDomains.includes(new URL(site.apiUrl).hostname) ? [] : [`the backend's domains lack the API's host ${new URL(site.apiUrl).hostname}`]),
+    ...(staticDomains.includes(new URL(site.siteUrl).hostname) ? [] : [`the static site's domains lack the site's host ${new URL(site.siteUrl).hostname}`]),
+    ...(catchAll === rules.length - 1 && catchAll !== -1 ? [] : ['the SPA catch-all (/* -> /index.html) is not the last rule']),
+    ...previewRuleProblems(rules, `https://${backendDomains[0]}`),
+    ...missingPageRules(rules, prerenderedPaths).map(r => `missing or misplaced page rule ${asRule(r)}`),
+    ...stalePageRules(rules, prerenderedPaths).map(r => `page rule for a page not prerendered: ${asRule(r)}`),
+    ...shadowedRules(rules).map(r => `rule below one that already matches it: ${asRule(r)}`),
+    ...(serviceNames && backend.fields.name !== serviceNames.backend ? [`the backend is named ${backend.fields.name}, not ${serviceNames.backend}`] : []),
+    ...(serviceNames && staticSite.fields.name !== serviceNames.staticSite
+      ? [`the static site is named ${staticSite.fields.name}, not ${serviceNames.staticSite}`]
+      : []),
+  ]
 }

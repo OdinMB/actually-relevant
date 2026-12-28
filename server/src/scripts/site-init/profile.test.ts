@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs'
 import { describe, expect, it } from 'vitest'
 import { parseSiteProfile, SITE_PROFILE_FILE } from '../../lib/siteProfile.js'
+import { UPSTREAM_IDENTITY } from '../../lib/upstreamSite.js'
 import type { Kit, KitIssue } from '../kits/kit.js'
 import type { SiteInitOptions } from './args.js'
 import { podcastFeedGuid } from './identity.js'
@@ -103,6 +104,28 @@ describe('buildSiteProfile', () => {
   it('refuses what the server would refuse, naming the field', () => {
     expect(() => buildSiteProfile({ ...options, language: 'Spanish' }, kit, base())).toThrow(/language/)
     expect(() => buildSiteProfile({ ...options, githubRepo: 'not a url' }, kit, base())).toThrow(/githubRepo/)
+  })
+})
+
+describe('the podcast feed GUIDs', () => {
+  it("makes new ones from the address when the profile replaced is this site's", () => {
+    const upstream = { ...base(), ...UPSTREAM_IDENTITY }
+    const { profile, guidsKept } = buildSiteProfile(options, kit, upstream)
+    expect(guidsKept).toBe(false)
+    expect(parseSiteProfile(profile).podcast.feedGuid).toBe(podcastFeedGuid(options.siteUrl, 'podcast.xml'))
+  })
+
+  it("keeps a fork's own, which are permanent, even when its address changes", () => {
+    const first = buildSiteProfile(options, kit, { ...base(), ...UPSTREAM_IDENTITY }).profile
+    const { profile, guidsKept } = buildSiteProfile({ ...options, siteUrl: 'https://desk.example' }, kit, first)
+    expect(guidsKept).toBe(true)
+    expect(parseSiteProfile(profile).podcast.feedGuid).toBe(podcastFeedGuid(options.siteUrl, 'podcast.xml'))
+    expect(parseSiteProfile(profile).podcast.uplifting.feedGuid).toBe(podcastFeedGuid(options.siteUrl, 'podcast-uplifting.xml'))
+  })
+
+  it('makes new ones when the profile replaced has none that would load', () => {
+    const broken = { ...base(), name: 'Other', podcast: { feedGuid: 'not-a-uuid' } }
+    expect(buildSiteProfile(options, kit, broken).guidsKept).toBe(false)
   })
 })
 
