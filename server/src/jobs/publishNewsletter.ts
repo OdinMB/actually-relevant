@@ -34,23 +34,23 @@ export function newsletterSendProblem(): string | null {
 export function upliftingEditionProblem(): string | null {
   return config.newsletter.editionsOpen
     ? null
-    : 'Actually Uplifting needs the editions open: set PLUNK_FULL_EDITION_SEGMENT_ID and PLUNK_UPLIFTING_SEGMENT_ID (.context/newsletter-podcast.md, "Editions")'
+    : `${config.site.upliftingEditionName} needs the editions open: set PLUNK_FULL_EDITION_SEGMENT_ID and PLUNK_UPLIFTING_SEGMENT_ID (.context/newsletter-podcast.md, "Editions")`
 }
 
 /** What the notices of one edition's publish run say and are keyed by; the full edition's are as before the editions. */
 const NOTICES: Record<NewsletterEdition, { what: string; keyPrefix: string; job: string; generateJob: string }> = {
   full: { what: 'Newsletter', keyPrefix: 'newsletter', job: PUBLISH_NEWSLETTER_JOB, generateJob: 'Generate Newsletter' },
   uplifting: {
-    what: 'Actually Uplifting issue',
+    what: `${config.site.upliftingEditionName} issue`,
     keyPrefix: 'newsletter-uplifting',
     job: PUBLISH_UPLIFTING_NEWSLETTER_JOB,
-    generateJob: 'Generate Actually Uplifting Newsletter',
+    generateJob: `Generate ${config.site.upliftingEditionName} Newsletter`,
   },
 }
 
 /** Whom a sent issue of the edition reached, in the notice's words. */
 function audienceWords(edition: NewsletterEdition): string {
-  if (edition === 'uplifting') return "Actually Uplifting's subscribers"
+  if (edition === 'uplifting') return `${config.site.upliftingEditionName}'s subscribers`
   return config.newsletter.editionsOpen ? "the full edition's subscribers" : 'all subscribers'
 }
 

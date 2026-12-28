@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { BRAND } from '../../config'
+import { adminTitle } from '../../lib/adminTitle'
 import type { PodcastEdition } from '@shared/types'
 import { usePodcasts, usePodcastWeekSlot, useStartWeeklyPodcast, useCreateStandalonePodcast, useDeletePodcast } from '../../hooks/usePodcasts'
 import { PodcastWeekSlotNotice } from '../../components/admin/PodcastWeekSlotNotice'
@@ -22,9 +24,9 @@ const CLAIM_DIALOG: Record<PodcastEdition, { title: string; description: string;
     confirmLabel: "Start this week's episode",
   },
   uplifting: {
-    title: "Start this week's Actually Uplifting episode?",
-    description: "This becomes this week's Actually Uplifting episode. Friday's automatic run will then finish or skip it instead of making a new one.",
-    confirmLabel: "Start this week's Actually Uplifting episode",
+    title: `Start this week's ${BRAND.upliftingEdition} episode?`,
+    description: `This becomes this week's ${BRAND.upliftingEdition} episode. Friday's automatic run will then finish or skip it instead of making a new one.`,
+    confirmLabel: `Start this week's ${BRAND.upliftingEdition} episode`,
   },
 }
 
@@ -99,7 +101,7 @@ export default function PodcastsPage() {
   return (
     <>
       <Helmet>
-        <title>Podcasts — Admin — Actually Relevant</title>
+        <title>{adminTitle('Podcasts')}</title>
       </Helmet>
 
       <PageHeader
@@ -129,7 +131,7 @@ export default function PodcastsPage() {
         action={
           upliftingSlot && (
             <Button size="sm" variant="secondary" onClick={() => handleWeeklyClick('uplifting')} loading={startWeekly.isPending}>
-              {upliftingSlot.episode ? "Open this week's Actually Uplifting episode" : "Start this week's Actually Uplifting episode"}
+              {`${upliftingSlot.episode ? 'Open' : 'Start'} this week's ${BRAND.upliftingEdition} episode`}
             </Button>
           )
         }

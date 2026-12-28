@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { SITE_NAME } from '../../config'
 import { useAuth } from '../../lib/auth'
 import { postLoginPath } from '../../lib/authRedirect'
 import { Button } from '../../components/ui/Button'
@@ -45,7 +46,7 @@ export default function LoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
       <Helmet>
-        <title>Admin Login — Actually Relevant</title>
+        <title>{`Admin Login — ${SITE_NAME}`}</title>
       </Helmet>
       <div className="w-full max-w-sm">
         <h1 className="text-2xl font-bold text-center text-neutral-900 mb-8">Admin Login</h1>

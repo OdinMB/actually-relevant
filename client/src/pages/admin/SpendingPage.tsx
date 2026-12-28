@@ -1,5 +1,6 @@
 import { type FocusEvent, type KeyboardEvent } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import type { SpendingGroup, SpendingOverview, SpendingRow } from '@shared/types'
 import { useSetSpendLevel, useSpending } from '../../hooks/useSpending'
 import { jobDisplayName } from '../../lib/constants'
@@ -193,7 +194,7 @@ export default function SpendingPage() {
   return (
     <>
       <Helmet>
-        <title>Spending — Admin — Actually Relevant</title>
+        <title>{adminTitle('Spending')}</title>
       </Helmet>
       <PageHeader
         title="Spending"

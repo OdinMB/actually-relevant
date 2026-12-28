@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { Link } from 'react-router-dom'
 import { STORY_STATUSES } from '@shared/constants'
 import type { LifetimeGroupRow, LifetimeMonthRow, LifetimeStoryStats } from '@shared/types'
@@ -255,7 +256,7 @@ export default function StatsPage() {
   return (
     <>
       <Helmet>
-        <title>Stats — Admin — Actually Relevant</title>
+        <title>{adminTitle('Stats')}</title>
       </Helmet>
 
       <PageHeader title="Stats" description="Lifetime totals of every story ever crawled, including the ones the monthly cleanup deleted" />

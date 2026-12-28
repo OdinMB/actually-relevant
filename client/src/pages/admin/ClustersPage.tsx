@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { PlusIcon } from '@heroicons/react/24/outline'
 import { useClusters, useDissolveClusterById } from '../../hooks/useClusters'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -68,7 +69,7 @@ export default function ClustersPage() {
   return (
     <>
       <Helmet>
-        <title>Clusters — Admin — Actually Relevant</title>
+        <title>{adminTitle('Clusters')}</title>
       </Helmet>
 
       <PageHeader

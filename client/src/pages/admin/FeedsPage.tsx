@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { useQueryClient } from '@tanstack/react-query'
 import { useFeeds, useDeleteFeed, useFeedQuality } from '../../hooks/useFeeds'
 import { useIssues } from '../../hooks/useIssues'
@@ -145,7 +146,7 @@ export default function FeedsPage() {
   return (
     <>
       <Helmet>
-        <title>Feeds — Admin — Actually Relevant</title>
+        <title>{adminTitle('Feeds')}</title>
       </Helmet>
 
       <PageHeader

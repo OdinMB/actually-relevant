@@ -141,7 +141,7 @@ describeDb('runPublishUpliftingNewsletter', () => {
     expect(fakePlunk.segmentSends('seg-full')).toEqual([])
     expect((await prisma.newsletter.findUniqueOrThrow({ where: { id: uplifting.id } })).status).toBe('published')
     expect((await prisma.newsletter.findUniqueOrThrow({ where: { id: full.id } })).status).toBe('draft')
-    expect(await notices()).toEqual([expect.objectContaining({ severity: 'info', title: 'Actually Uplifting issue sent' })])
+    expect(await notices()).toEqual([expect.objectContaining({ severity: 'info', title: `${config.site.upliftingEditionName} issue sent` })])
 
     // The full edition's job finds its own issue, not the one just sent
     await runPublishNewsletter(SATURDAY)
@@ -176,7 +176,11 @@ describeDb('runPublishUpliftingNewsletter', () => {
     await runPublishUpliftingNewsletter(SATURDAY)
 
     expect(await notices()).toEqual([
-      expect.objectContaining({ severity: 'info', title: 'No Actually Uplifting issue this week', dedupeKey: `newsletter-uplifting-no-stories:${WEEK}` }),
+      expect.objectContaining({
+        severity: 'info',
+        title: `No ${config.site.upliftingEditionName} issue this week`,
+        dedupeKey: `newsletter-uplifting-no-stories:${WEEK}`,
+      }),
     ])
   })
 })

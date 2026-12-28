@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import type { OneOffNote, OneOffNotePlacement } from '@shared/types'
 import { useDeleteNote, useOneOffNotes } from '../../hooks/useOneOffNotes'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -118,7 +119,7 @@ export default function NotesPage() {
   return (
     <>
       <Helmet>
-        <title>Notes — Admin — Actually Relevant</title>
+        <title>{adminTitle('Notes')}</title>
       </Helmet>
 
       <PageHeader

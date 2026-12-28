@@ -150,7 +150,7 @@ export const NOTES: Readonly<Record<string, () => string>> = {
     'Link Overviews, the last step and off until it is switched on, files the published stories under their ongoing developments; if it fails, the run still finishes. ' +
     'Once its flex hours (the Flex column of its Whole chain row) have passed since the run started, every call goes at standard price, so a slow flex queue cannot hold up publishing for long.',
   newsletter_chain: () =>
-    `Builds this week's full newsletter and sends its test email, sends it to subscribers, then does the same for Actually Uplifting, in that order. ${CHAIN_RULES} ` +
+    `Builds this week's full newsletter and sends its test email, sends it to subscribers, then does the same for ${config.site.upliftingEditionName}, in that order. ${CHAIN_RULES} ` +
     'A step whose run was cut off by a restart is not run again, so no issue goes out twice.',
   podcast_chain: () =>
     `On Friday it builds this week's episode of each show, then holds the two publish steps until Saturday 07:00 in Berlin, when they publish what is ready. ${CHAIN_RULES} ` +
@@ -219,21 +219,21 @@ export const NOTES: Readonly<Record<string, () => string>> = {
     'It builds one issue a week, and in a week with no new stories it builds none and leaves a notice.',
   publish_newsletter: publishNewsletterNote,
   generate_uplifting_newsletter: () =>
-    `Builds this week's Actually Uplifting issue from the published uplifting stories crawled in the last ${count(config.content.storyAssignmentDays, 'day')} that no earlier Actually Uplifting issue carries, and sends it to the test list only. ` +
+    `Builds this week's ${config.site.upliftingEditionName} issue from the published uplifting stories crawled in the last ${count(config.content.storyAssignmentDays, 'day')} that no earlier ${config.site.upliftingEditionName} issue carries, and sends it to the test list only. ` +
     'A week without uplifting stories gets no issue. It can be enabled only once the newsletter editions are open.',
   publish_uplifting_newsletter: () =>
-    "Sends this week's Actually Uplifting issue to its subscribers, but only once it is built and its test email has gone out. " +
-    "If you move Generate Actually Uplifting Newsletter's schedule, move this one too. It can be enabled only once the newsletter editions are open.",
+    `Sends this week's ${config.site.upliftingEditionName} issue to its subscribers, but only once it is built and its test email has gone out. ` +
+    `If you move Generate ${config.site.upliftingEditionName} Newsletter's schedule, move this one too. It can be enabled only once the newsletter editions are open.`,
   generate_podcast: generatePodcastNote,
   publish_podcast: () =>
     `Publishes the newest ready episode of this week or last week on Saturdays, ${zoneCity(config.podcast.publishTimeZone)} time, and does nothing on other days. ` +
     `It takes only an episode that has been ready for at least ${count(config.podcast.autoPublishMinAgeHours, 'hour')}, so there is time to listen first. ` +
     'When none is ready, it leaves one warning notice for the week.',
   generate_uplifting_podcast: () =>
-    "Makes this week's Actually Uplifting episode the way Generate Podcast makes the main one. " +
+    `Makes this week's ${config.site.upliftingEditionName} episode the way Generate Podcast makes the main one. ` +
     `A week with fewer than ${config.podcast.minStories} uplifting stories gets no episode, only a notice. It can be enabled only once the show is switched on.`,
   publish_uplifting_podcast: () =>
-    "Publishes this week's ready Actually Uplifting episode the way Publish Podcast does for the main show. It can be enabled only once the show is switched on.",
+    `Publishes this week's ready ${config.site.upliftingEditionName} episode the way Publish Podcast does for the main show. It can be enabled only once the show is switched on.`,
   bluesky_weekly_post: () =>
     `Posts each newsletter issue (both editions) and podcast episode published in the last ${count(config.bluesky.weeklyPost.lookbackDays, 'day')} to Bluesky, once, with its top headlines or its title, the AI label and a link to its page. ` +
     'It writes no new text with AI and posts nothing to Mastodon. Older items are never posted, so switching it on does not post the archive. ' +

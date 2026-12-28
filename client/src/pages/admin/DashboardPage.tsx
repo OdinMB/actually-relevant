@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import type { RecentStoryWindow } from '@shared/types'
@@ -56,7 +57,7 @@ export default function DashboardPage() {
   return (
     <>
       <Helmet>
-        <title>Dashboard — Admin — Actually Relevant</title>
+        <title>{adminTitle('Dashboard')}</title>
       </Helmet>
 
       <PageHeader

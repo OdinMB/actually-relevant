@@ -188,7 +188,7 @@ describe('voiceEpisode', () => {
   it('blocks a live Actually Uplifting voicing while the show is closed, before the balance check and any reservation or TTS call', async () => {
     const err = await stages.voiceEpisode(episode({ edition: 'uplifting' }), context('admin')).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(PodcastBlockedError)
-    expect((err as Error).message).toMatch(/Actually Uplifting is switched off/)
+    expect((err as Error).message).toContain(`${config.site.upliftingEditionName} is switched off`)
     expect(mockGuards.assertBalanceCovers).not.toHaveBeenCalled()
     expect(mockGuards.reserveTtsChars).not.toHaveBeenCalled()
     expect(mockElevenLabs.textToDialogue).not.toHaveBeenCalled()

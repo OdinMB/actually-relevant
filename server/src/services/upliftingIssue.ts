@@ -81,7 +81,7 @@ export async function pickUpliftingShortlist(newsletter: { id: string; storyIds:
   const maxStories = config.newsletter.uplifting.maxStories
   if (stories.length <= maxStories) return { storyIds: stories.map(story => story.id), sections }
 
-  log.info({ newsletterId: newsletter.id, storyCount: stories.length, maxStories }, 'selecting stories for the Actually Uplifting issue')
+  log.info({ newsletterId: newsletter.id, storyCount: stories.length, maxStories }, `selecting stories for the ${config.site.upliftingEditionName} issue`)
   await rateLimitDelay()
   const llm = getLLMByTier(config.newsletter.selectModelTier).withStructuredOutput(newsletterSelectResultSchema)
   // Retried by the OpenAI SDK (maxRetries in createChatModel), not by withRetry
@@ -89,6 +89,6 @@ export async function pickUpliftingShortlist(newsletter: { id: string; storyIds:
 
   const onLonglist = new Set(sections.keys())
   const storyIds = [...new Set(response.selectedIds.filter(id => onLonglist.has(id)))].slice(0, maxStories)
-  log.info({ newsletterId: newsletter.id, selectedCount: storyIds.length }, 'Actually Uplifting story selection complete')
+  log.info({ newsletterId: newsletter.id, selectedCount: storyIds.length }, `${config.site.upliftingEditionName} story selection complete`)
   return { storyIds, sections }
 }

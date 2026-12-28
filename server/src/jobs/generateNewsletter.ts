@@ -94,12 +94,13 @@ async function weeklyStoryCount(edition: NewsletterEdition, now: Date): Promise<
 export function noStoriesNotice(edition: NewsletterEdition, weekKey: string): NoticeInput {
   const days = config.content.storyAssignmentDays
   if (edition === 'uplifting') {
+    const name = config.site.upliftingEditionName
     return {
       source: 'newsletter',
       severity: 'info',
       kind: 'newsletter_uplifting_no_stories',
-      title: 'No Actually Uplifting issue this week',
-      message: `0 stories: no published story tagged uplifting was crawled in the last ${days} days that another Actually Uplifting issue does not already carry, so there is no Actually Uplifting issue for ${weekKey}. Nothing needs doing; the edition skips a week without uplifting stories.`,
+      title: `No ${name} issue this week`,
+      message: `0 stories: no published story tagged uplifting was crawled in the last ${days} days that another ${name} issue does not already carry, so there is no ${name} issue for ${weekKey}. Nothing needs doing; the edition skips a week without uplifting stories.`,
       link: '/admin/newsletters',
       dedupeKey: `newsletter-uplifting-no-stories:${weekKey}`,
     }

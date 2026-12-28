@@ -3,7 +3,11 @@ import { screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { PodcastWeekSlot } from '@shared/types'
 import { renderAdminRoutes, Where } from '../../test/admin'
 import { makePodcast } from '../../test/podcasts'
+import { BRAND } from '../../config'
+import { escapeRegExp } from '../../test/regex'
 import PodcastsPage from './PodcastsPage'
+
+const SHOW = BRAND.upliftingEdition
 
 const mockApi = vi.hoisted(() => ({
   podcasts: {
@@ -33,7 +37,7 @@ const CLOSED_UPLIFTING: PodcastWeekSlot = {
   ...FREE,
   edition: 'uplifting',
   automaticRunEnabled: false,
-  showProblem: 'Actually Uplifting is switched off: PODCAST_UPLIFTING_ENABLED is not "true" on the API service',
+  showProblem: `${SHOW} is switched off: PODCAST_UPLIFTING_ENABLED is not "true" on the API service`,
 }
 
 /** The main show's slot answer, and Actually Uplifting's (switched off unless a test says otherwise). */
@@ -123,23 +127,23 @@ describe("PodcastsPage: Actually Uplifting's slot", () => {
     mockApi.podcasts.startWeekly.mockResolvedValue(makePodcast({ id: 'pod-up', edition: 'uplifting' }))
   })
 
-  const upliftingNotice = () => screen.findByRole('region', { name: "This week's Actually Uplifting episode" })
+  const upliftingNotice = () => screen.findByRole('region', { name: `This week's ${SHOW} episode` })
 
   it('shows the show as switched off, naming what it waits for, with no button to start it', async () => {
     slots(FREE)
     renderPage()
-    expect(await upliftingNotice()).toHaveTextContent(/Actually Uplifting is switched off: PODCAST_UPLIFTING_ENABLED/)
-    expect(screen.queryByRole('button', { name: /Actually Uplifting episode/ })).not.toBeInTheDocument()
+    expect(await upliftingNotice()).toHaveTextContent(`${SHOW} is switched off: PODCAST_UPLIFTING_ENABLED`)
+    expect(screen.queryByRole('button', { name: new RegExp(`${escapeRegExp(SHOW)} episode`) })).not.toBeInTheDocument()
   })
 
   it('starts the show’s own episode once it is open, after asking', async () => {
     slots(FREE, { ...CLOSED_UPLIFTING, automaticRunEnabled: true, showProblem: null })
     renderPage()
     await upliftingNotice()
-    fireEvent.click(await screen.findByRole('button', { name: "Start this week's Actually Uplifting episode" }))
+    fireEvent.click(await screen.findByRole('button', { name: `Start this week's ${SHOW} episode` }))
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByRole('heading', { name: "Start this week's Actually Uplifting episode?" })).toBeInTheDocument()
-    fireEvent.click(within(dialog).getByRole('button', { name: "Start this week's Actually Uplifting episode" }))
+    expect(within(dialog).getByRole('heading', { name: `Start this week's ${SHOW} episode?` })).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: `Start this week's ${SHOW} episode` }))
     expect(await screen.findByTestId('where')).toHaveTextContent('/admin/podcasts/pod-up')
     expect(mockApi.podcasts.startWeekly).toHaveBeenCalledWith('uplifting')
   })

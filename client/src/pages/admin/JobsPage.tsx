@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Helmet } from 'react-helmet-async'
+import { adminTitle } from '../../lib/adminTitle'
 import type { JobRun } from '@shared/types'
 import { useJobs } from '../../hooks/useJobs'
 import { byPipelineOrder } from '../../lib/constants'
@@ -32,7 +33,7 @@ export default function JobsPage() {
   return (
     <>
       <Helmet>
-        <title>Jobs — Admin — Actually Relevant</title>
+        <title>{adminTitle('Jobs')}</title>
       </Helmet>
 
       <PageHeader title="Jobs" description="Scheduled background jobs. Auto-refreshes every 10 seconds." />

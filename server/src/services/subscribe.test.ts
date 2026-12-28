@@ -804,8 +804,8 @@ describe('subscribe service', () => {
         const full = await messageFor('full')
         const uplifting = await messageFor('uplifting')
 
-        expect(uplifting).toContain('Actually Uplifting')
-        expect(full).not.toContain('Actually Uplifting')
+        expect(uplifting).toContain(config.site.upliftingEditionName)
+        expect(full).not.toContain(config.site.upliftingEditionName)
       })
 
       it('says a fixed line while the editions are closed, when nobody chose', async () => {
@@ -814,7 +814,7 @@ describe('subscribe service', () => {
         const uplifting = await messageFor('uplifting')
 
         expect(uplifting).toBe(full)
-        expect(full).not.toContain('Actually Uplifting')
+        expect(full).not.toContain(config.site.upliftingEditionName)
       })
 
       it("fills its push with the chosen edition while the editions are open, and whether the address is one of our own accounts'", async () => {
