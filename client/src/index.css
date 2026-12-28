@@ -22,10 +22,13 @@
 
 /* Nexa Light removed — only used in one decorative place, saves 20KB */
 
-/* Roboto — body text */
+/* Roboto — body text. WOFF2 first (about 40% of the TTF's size, the same font: CHANGES.txt beside
+   it); the TTF only for a browser without WOFF2. index.html preloads the WOFF2 files, so change both together. */
 @font-face {
   font-family: 'Roboto';
-  src: url('/fonts/Roboto/Roboto-Regular.ttf') format('truetype');
+  src:
+    url('/fonts/Roboto/Roboto-Regular.woff2') format('woff2'),
+    url('/fonts/Roboto/Roboto-Regular.ttf') format('truetype');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -36,7 +39,9 @@
 
 @font-face {
   font-family: 'Roboto';
-  src: url('/fonts/Roboto/Roboto-Bold.ttf') format('truetype');
+  src:
+    url('/fonts/Roboto/Roboto-Bold.woff2') format('woff2'),
+    url('/fonts/Roboto/Roboto-Bold.ttf') format('truetype');
   font-weight: 700;
   font-style: normal;
   font-display: swap;
