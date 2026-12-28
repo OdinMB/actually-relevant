@@ -18,6 +18,7 @@ const mockLog = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn()
 vi.mock('../lib/logger.js', () => ({ createLogger: () => mockLog }))
 
 const { publishPushDigest, digestPush, isoWeekLabel } = await import('./noticePushDigest.js')
+const { siteProfile } = await import('../lib/siteProfile.js')
 
 const MONDAY_RUN = new Date('2026-12-07T07:00:00Z')
 const BUNDLE = { newsletter_sent: { full: 2, uplifting: 1 }, plunk_bounce: { '': 3 } }
@@ -59,7 +60,7 @@ describe('digestPush', () => {
   it("lists each kind's label and count in catalog order, split by name where it has names, under the week's sequence id", () => {
     expect(digestPush('2026-11-30', BUNDLE, 2)).toEqual({
       title: 'Notices of the week of 2026-11-30',
-      message: 'Issue sent: 3 (Actually Relevant 2, Actually Uplifting 1)\nPermanent bounce: 3',
+      message: `Issue sent: 3 (${siteProfile.name} 2, ${siteProfile.upliftingEditionName} 1)\nPermanent bounce: 3`,
       priority: 2,
       link: '/admin/notices',
       sequenceId: 'actually-relevant-week-2026-W49',

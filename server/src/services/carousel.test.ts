@@ -29,6 +29,7 @@ const { createStoryImage, generateCarouselPdf, generateCarouselZip, buildCarouse
   await import('./carousel.js')
 type CarouselStory = import('./carousel.js').CarouselStory
 const { IPTC_TRAINED_ALGORITHMIC_MEDIA } = await import('../lib/aiProvenance.js')
+const { siteDomain, siteProfile } = await import('../lib/siteProfile.js')
 
 const sampleStory: CarouselStory = {
   title: 'Major AI breakthrough in quantum computing research',
@@ -80,7 +81,7 @@ describe('createStoryImage', () => {
   it('draws the AI label into the slide footer, fully inside the slide', () => {
     drawnText.length = 0
     createStoryImage(sampleStory)
-    const footer = drawnText.find(d => d.text === 'actuallyrelevant.news · AI-generated')
+    const footer = drawnText.find(d => d.text === `${siteDomain(siteProfile)} · AI-generated`)
     expect(footer).toBeDefined()
     expect(footer!.align).toBe('right')
     expect(footer!.x).toBeLessThanOrEqual(1200)

@@ -160,7 +160,10 @@ describe('runGenerateUpliftingPodcast', () => {
     mockWeekly.runWeeklyEpisode.mockResolvedValueOnce(waiting({ podcastId: 'pod-u' }))
     await runGenerateUpliftingPodcast(FRIDAY_1800)
     expect(mockWeekly.runWeeklyEpisode).toHaveBeenCalledWith({ trigger: 'cron', now: FRIDAY_1800, edition: 'uplifting' })
-    expect(mockNotify.notify.mock.calls[0][0]).toMatchObject({ title: 'Actually Uplifting episode waiting for you', link: '/admin/podcasts/pod-u' })
+    expect(mockNotify.notify.mock.calls[0][0]).toMatchObject({
+      title: `${config.podcast.uplifting.showTitle} episode waiting for you`,
+      link: '/admin/podcasts/pod-u',
+    })
   })
 
   it('sends no reminder for a short week, which has no row', async () => {

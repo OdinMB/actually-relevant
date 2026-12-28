@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { announcedText } from '../test/stories'
 import { activityAt, listItem, oldListItem } from '../test/overviews'
+import { SITE_URL } from '../config'
 
 const mockApi = vi.hoisted(() => ({ overviews: { list: vi.fn(), get: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -68,7 +69,7 @@ describe('OverviewsIndexPage', () => {
     expect(within(developing).getByRole('link', { name: /Sudan ceasefire talks/ })).toHaveAttribute('href', '/ongoing/ceasefire')
 
     expect(within(section('Gone quiet')).getByRole('link', { name: /European heat records/ })).toHaveAttribute('href', '/ongoing/heat')
-    await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://actuallyrelevant.news/ongoing'))
+    await waitFor(() => expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_URL}/ongoing`))
   })
 
   it('marks every AI-written title, each the link to its page', async () => {

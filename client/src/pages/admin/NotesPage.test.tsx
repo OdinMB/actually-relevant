@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import type { OneOffNote, OneOffNoteList } from '@shared/types'
 import { renderAdminRoutes } from '../../test/admin'
+import { BRAND } from '../../config'
 
 const mockNotes = vi.hoisted(() => ({ list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() }))
 vi.mock('../../lib/admin-api', async importOriginal => ({
@@ -62,7 +63,7 @@ describe('NotesPage', () => {
 
     const waiting = noteCard(/The editors/)
     expect(within(waiting).getByText('Newsletter (full edition)')).toBeInTheDocument()
-    expect(within(waiting).getByText('Actually Uplifting podcast')).toBeInTheDocument()
+    expect(within(waiting).getByText(`${BRAND.upliftingEdition} podcast`)).toBeInTheDocument()
     expect(within(waiting).getAllByText('Waiting')).toHaveLength(2)
     expect(within(waiting).getByRole('button', { name: 'Edit' })).toBeEnabled()
 
@@ -107,8 +108,8 @@ describe('NotesPage', () => {
     renderPage('/admin/notes?open=note-1')
     const body = await screen.findByLabelText('Note')
     expect(body).toHaveValue(WAITING_NOTE.body)
-    expect(screen.getByRole('checkbox', { name: 'Actually Uplifting podcast' })).toBeChecked()
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Actually Uplifting podcast' }))
+    expect(screen.getByRole('checkbox', { name: `${BRAND.upliftingEdition} podcast` })).toBeChecked()
+    await userEvent.click(screen.getByRole('checkbox', { name: `${BRAND.upliftingEdition} podcast` }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(mockNotes.update).toHaveBeenCalledWith('note-1', { body: WAITING_NOTE.body, signedBy: 'The editors', targets: ['newsletter_full'] })
   })

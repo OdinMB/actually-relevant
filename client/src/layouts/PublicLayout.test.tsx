@@ -5,9 +5,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import PublicLayout from './PublicLayout'
-import { BRAND } from '../config'
+import { BRAND, SITE_NAME } from '../config'
 import { toggleSaved } from '../lib/preferences'
 import { focusRingProblems } from '../test/classes'
+import { escapeRegExp } from '../test/regex'
 
 // The layout holds the signup and feedback dialogs, whose forms fetch a form token when they mount;
 // it asks whether the ongoing stories are switched on, for its "Ongoing" links
@@ -106,7 +107,7 @@ describe('PublicLayout', () => {
     expect(aiLine.textContent).toContain('Written & curated byAI')
     expect(aiLine.parentElement?.closest('a')).toBeNull()
 
-    const home = within(header).getByRole('link', { name: /Actually Relevant/ })
+    const home = within(header).getByRole('link', { name: new RegExp(escapeRegExp(SITE_NAME)) })
     expect(home).toHaveAttribute('href', '/')
     expect(home).toHaveTextContent(BRAND.claim.replace(/\.$/, ''))
     expect(home).not.toContainElement(aiLine)
@@ -115,8 +116,8 @@ describe('PublicLayout', () => {
   it('keeps the line badge out of the home link name, so the home link reads as logo and claim only', () => {
     renderLayout()
     const header = screen.getByRole('banner')
-    const home = within(header).getByRole('link', { name: /Actually Relevant/ })
-    expect(home).toHaveAccessibleName(`Actually Relevant ${BRAND.claim.replace(/\.$/, '')}`)
+    const home = within(header).getByRole('link', { name: new RegExp(escapeRegExp(SITE_NAME)) })
+    expect(home).toHaveAccessibleName(`${SITE_NAME} ${BRAND.claim.replace(/\.$/, '')}`)
   })
 
   describe('Saved link', () => {
@@ -176,7 +177,8 @@ describe('PublicLayout', () => {
 
   describe('Actually Uplifting edition', () => {
     const claim = BRAND.claim.replace(/\.$/, '')
-    const home = () => within(screen.getByRole('banner')).getByRole('link', { name: /^Actually (Relevant|Uplifting)/ })
+    const brands = new RegExp(`^(${escapeRegExp(SITE_NAME)}|${escapeRegExp(BRAND.upliftingEdition)})`)
+    const home = () => within(screen.getByRole('banner')).getByRole('link', { name: brands })
     const seeAllNews = () => within(screen.getByRole('banner')).queryByRole('link', { name: 'See all news' })
 
     beforeEach(() => {
@@ -194,10 +196,10 @@ describe('PublicLayout', () => {
       expect(within(header).getByRole('link', { name: 'Written and curated by AI: how it works' })).toBeInTheDocument()
     })
 
-    it('at any other position, shows the Actually Relevant logo and no row', () => {
+    it("at any other position, shows the site's own logo and no row", () => {
       renderLayout('/?mix=mostly-uplifting')
 
-      expect(home()).toHaveAccessibleName(`Actually Relevant ${claim}`)
+      expect(home()).toHaveAccessibleName(`${SITE_NAME} ${claim}`)
       expect(seeAllNews()).toBeNull()
     })
 
@@ -208,7 +210,7 @@ describe('PublicLayout', () => {
 
       expect(screen.getByTestId('navigation')).toHaveTextContent(/^REPLACE \/search\?q=x&mix=balanced$/)
       expect(seeAllNews()).toBeNull()
-      expect(home()).toHaveAccessibleName(`Actually Relevant ${claim}`)
+      expect(home()).toHaveAccessibleName(`${SITE_NAME} ${claim}`)
       expect(screen.getByRole('main')).toHaveFocus()
     })
 

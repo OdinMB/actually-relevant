@@ -58,6 +58,7 @@ const { pickShortlist, buildContent } = await import('./newsletter.js')
 const { pickUpliftingShortlist } = await import('./upliftingIssue.js')
 const { selectEpisodeStories, writeEpisodeScript, loadEpisodeStories } = await import('./podcastScript.js')
 const { buildResearchedStory } = await import('./researchedStory.js')
+const { isUpstreamProfile } = await import('../test/upstreamProfile.js')
 
 /** The prompts sent while `run` ran; a model failure after the last prompt is expected. */
 async function promptsOf(run: () => Promise<unknown>): Promise<string[]> {
@@ -149,7 +150,9 @@ describe('related stories prompt', () => {
   })
 })
 
-describe('social prompts', () => {
+// The social, uplifting-selection and podcast prompts name the site, so their snapshots hold only with
+// this site's profile (test/upstreamProfile.ts); a fork's are checked by siteProfile.fork.test.ts
+describe.runIf(isUpstreamProfile())('social prompts', () => {
   it('pickBestStoryForSocial sends each candidate with its fallbacks', async () => {
     mockPrisma.story.findMany.mockResolvedValue([
       {
@@ -254,7 +257,7 @@ describe('newsletter prompts', () => {
     // The longlist's order, most relevant first, as upliftingCandidateIds gives it
     const longlist = [...uplifting].reverse().map(r => r.id)
 
-    it("pickUpliftingShortlist sends a longer longlist in the longlist's order, asking for the issue size", async () => {
+    it.runIf(isUpstreamProfile())("pickUpliftingShortlist sends a longer longlist in the longlist's order, asking for the issue size", async () => {
       // findMany keeps no order of its own
       mockPrisma.story.findMany.mockResolvedValue(uplifting)
       expect(await promptsOf(() => pickUpliftingShortlist({ id: 'nl-up', storyIds: longlist }))).toMatchSnapshot()
@@ -302,7 +305,7 @@ describe('podcast prompts', () => {
     feed: { title: `Publisher ${n}`, displayTitle: n === 1 ? 'Display 1' : null, issue: { name: 'Feed issue', parent: null } },
   }))
 
-  it('selects from the pool and scripts the chosen stories', async () => {
+  it.runIf(isUpstreamProfile())('selects from the pool and scripts the chosen stories', async () => {
     mockPrisma.story.findMany.mockResolvedValue(pool)
     sent.answers = [{ raw: {}, parsed: { selectedIds: ['story-6', 'story-2', 'story-3', 'story-4', 'story-5'] } }]
     const prompts = await promptsOf(async () => writeEpisodeScript(await selectEpisodeStories(new Date('2026-10-20T00:00:00Z'), 'full'), 'weekly', 'full'))
@@ -310,7 +313,7 @@ describe('podcast prompts', () => {
     expect(prompts).toMatchSnapshot()
   })
 
-  it('scripts frozen snapshots with the stories as they are now', async () => {
+  it.runIf(isUpstreamProfile())('scripts frozen snapshots with the stories as they are now', async () => {
     mockPrisma.story.findMany.mockResolvedValue(pool)
     const snapshots = pool.slice(0, 4).map((s, i) => ({
       ref: i + 1,

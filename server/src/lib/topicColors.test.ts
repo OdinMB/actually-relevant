@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { siteProfile } from './siteProfile.js'
 import { DEFAULT_TOPIC_COLOR, topicColor, topicColorsOf } from './topicColors.js'
 
 describe('topicColorsOf', () => {
@@ -14,7 +15,9 @@ describe('topicColorsOf', () => {
 
 describe('topicColor', () => {
   it("gives a top-level topic its own color and any other topic the brand pink, as the website's category colors do", () => {
-    expect(topicColor('planet-climate')).toBe('#2dd4bf')
+    const topic = siteProfile.topics[0]!
+    expect(topicColor(topic.slug)).toBe(topicColorsOf([topic])[topic.slug])
+    expect(topicColor(topic.slug)).not.toBe(DEFAULT_TOPIC_COLOR)
     expect(topicColor('pandemics')).toBe(DEFAULT_TOPIC_COLOR)
     expect(topicColor('toString')).toBe(DEFAULT_TOPIC_COLOR)
   })

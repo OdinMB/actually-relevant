@@ -49,7 +49,7 @@ describe('checkOptOut', () => {
   })
 
   it('reserves a page robots.txt disallows for us, and names robots.txt as the reason', async () => {
-    serve({ 'https://news.example/robots.txt': { body: 'User-agent: ActuallyRelevant\nDisallow: /2026/\n' } })
+    serve({ 'https://news.example/robots.txt': { body: `User-agent: ${config.site.crawler.productToken}\nDisallow: /2026/\n` } })
     const verdict = await checkOptOut('https://news.example/2026/story', PAGE)
     expect(verdict).toMatchObject({ reserved: true, unverified: false, reason: expect.stringContaining('robots.txt') })
     expect(await checkOptOut('https://news.example/other', PAGE)).toEqual({ reserved: false })

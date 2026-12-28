@@ -5,6 +5,13 @@ import StoryCard from './StoryCard'
 import { aiMarkers, makeStory, announcedText } from '../test/stories'
 import { activityAt } from '../test/overviews'
 import { focusRingProblems, phoneAfterReach } from '../test/classes'
+import { exampleTopic } from '../siteProfile'
+import { getCategoryColor } from '../lib/category-colors'
+
+/** A sub-area of one of the site's topics, as a story names it, and the topic's color classes. */
+const PARENT = exampleTopic(2)
+const AI_AREA = { name: 'Artificial Intelligence', slug: 'artificial-intelligence', parent: { name: PARENT.name, slug: PARENT.slug } }
+const PARENT_COLOR = new RegExp(`(border|bg)-${PARENT.color}-400`)
 
 const VARIANTS = ['featured', 'compact', 'horizontal', 'equal', 'result'] as const
 
@@ -105,7 +112,9 @@ describe('StoryCard ongoing story', () => {
     // The homepage's three months, in the story's section color: the story 150 days back is not drawn
     const dots = [...strip.querySelectorAll<HTMLElement>('.rounded-full')].filter(d => d.style.backgroundColor)
     expect(dots.length).toBeGreaterThanOrEqual(3)
-    expect(dots.every(d => d.style.backgroundColor === 'rgb(248, 113, 113)')).toBe(true)
+    const hex = getCategoryColor(PARENT.slug).hex
+    const rgb = `rgb(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).join(', ')})`
+    expect(dots.every(d => d.style.backgroundColor === rgb)).toBe(true)
   })
 
   it.each(['featured', 'horizontal', 'equal'] as const)('%s: puts the foot below the card’s intro', variant => {
@@ -159,13 +168,10 @@ describe('StoryCard result line', () => {
   })
 })
 
-/** A sub-area of Existential Threats, as a story names it. */
-const AI_AREA = { name: 'Artificial Intelligence', slug: 'artificial-intelligence', parent: { name: 'Existential Threats', slug: 'existential-threats' } }
-
 describe('StoryCard section color', () => {
   it.each(VARIANTS)("%s: takes a sub-area story's section color, not the general one", variant => {
     const { container } = renderCard(variant, makeStory({ issue: AI_AREA }))
-    expect(container.innerHTML).toMatch(/(border|bg)-red-400/)
+    expect(container.innerHTML).toMatch(PARENT_COLOR)
     expect(container.innerHTML).not.toMatch(/(border|bg)-brand-400/)
   })
 
@@ -177,7 +183,7 @@ describe('StoryCard section color', () => {
   it.each(VARIANTS)("%s: takes the feed's section when the story names no issue", variant => {
     const story = makeStory({ issue: null })
     const { container } = renderCard(variant, { ...story, feed: { ...story.feed!, issue: AI_AREA } })
-    expect(container.innerHTML).toMatch(/(border|bg)-red-400/)
+    expect(container.innerHTML).toMatch(PARENT_COLOR)
   })
 })
 

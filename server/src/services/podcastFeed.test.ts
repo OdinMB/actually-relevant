@@ -8,6 +8,8 @@ import { podcastEditionInfo } from './podcastEdition.js'
 import { renderNote } from '../lib/noteText.js'
 
 const UPLIFTING = podcastEditionInfo('uplifting')
+/** Whether the profile has a support link; without one the feed carries no donation ask (the fork leak test checks that). */
+const HAS_SUPPORT = config.links.kofi !== ''
 
 const NOW = new Date('2026-10-12T08:00:00Z')
 
@@ -58,11 +60,10 @@ describe('buildPodcastFeedXml', () => {
     for (const ns of ['xmlns:itunes=', 'xmlns:podcast=', 'xmlns:atom=', 'xmlns:content=']) expect(xml).toContain(ns)
   })
 
-  it('links the Ko-fi page as podcast:funding and declares the weekly schedule as podcast:updateFrequency, on the channel only', () => {
+  it.runIf(HAS_SUPPORT)('links the Ko-fi page as podcast:funding and declares the weekly schedule as podcast:updateFrequency, on the channel only', () => {
     const xml = buildPodcastFeedXml([episode()], 'full', NOW)
     const channel = channelOnly(xml)
-    expect(config.links.kofi).toBe('https://ko-fi.com/odinmb')
-    expect(channel).toContain('<podcast:funding url="https://ko-fi.com/odinmb">Donate $5</podcast:funding>')
+    expect(channel).toContain(`<podcast:funding url="${config.links.kofi}">${config.donation.cta}</podcast:funding>`)
     expect(channel).toContain('<podcast:updateFrequency rrule="FREQ=WEEKLY">Weekly</podcast:updateFrequency>')
     for (const item of items(xml)) expect(item).not.toMatch(/podcast:(funding|updateFrequency)/)
   })
@@ -92,26 +93,29 @@ describe('buildPodcastFeedXml', () => {
     expect((edited['content:encoded'] as string).startsWith(`<p>${PODCAST_EPISODE_AI_LINE_EDITED.replace(/'/g, '&apos;')}</p>`)).toBe(true)
   })
 
-  it('asks listeners, in both descriptions, to share the show and read the newsletter, after the stories and before the donation ask', async () => {
-    const [item] = (await parser.parseString(buildPodcastFeedXml([episode()], 'full', NOW))).items
-    const html = item['content:encoded'] as string
-    const share = `<p>Know someone who&apos;d like this? Share the show: <a href="${config.siteUrl}/podcast">${config.siteUrl}/podcast</a></p>`
-    const read = `<p>Prefer to read? Get the weekly newsletter: <a href="${config.siteUrl}/newsletter">${config.siteUrl}/newsletter</a></p>`
-    expect(html.startsWith(`<p>${PODCAST_EPISODE_AI_LINE.replace(/'/g, '&apos;')}</p>`)).toBe(true)
-    expect(html.indexOf(share)).toBeGreaterThan(html.indexOf('</ol>'))
-    expect(html.indexOf(read)).toBeGreaterThan(html.indexOf(share))
-    // The donation ask stays the last paragraph
-    expect(html.slice(html.lastIndexOf('<p>'))).toContain(`<a href="${config.links.kofi}">`)
-    expect(html.lastIndexOf('<p>')).toBeGreaterThan(html.indexOf(read))
+  it.runIf(HAS_SUPPORT)(
+    'asks listeners, in both descriptions, to share the show and read the newsletter, after the stories and before the donation ask',
+    async () => {
+      const [item] = (await parser.parseString(buildPodcastFeedXml([episode()], 'full', NOW))).items
+      const html = item['content:encoded'] as string
+      const share = `<p>Know someone who&apos;d like this? Share the show: <a href="${config.siteUrl}/podcast">${config.siteUrl}/podcast</a></p>`
+      const read = `<p>Prefer to read? Get the weekly newsletter: <a href="${config.siteUrl}/newsletter">${config.siteUrl}/newsletter</a></p>`
+      expect(html.startsWith(`<p>${PODCAST_EPISODE_AI_LINE.replace(/'/g, '&apos;')}</p>`)).toBe(true)
+      expect(html.indexOf(share)).toBeGreaterThan(html.indexOf('</ol>'))
+      expect(html.indexOf(read)).toBeGreaterThan(html.indexOf(share))
+      // The donation ask stays the last paragraph
+      expect(html.slice(html.lastIndexOf('<p>'))).toContain(`<a href="${config.links.kofi}">`)
+      expect(html.lastIndexOf('<p>')).toBeGreaterThan(html.indexOf(read))
 
-    const plain = item.content!.split('\n')
-    expect(plain[0]).toBe(PODCAST_EPISODE_AI_LINE)
-    expect(plain.slice(-3, -1)).toEqual([
-      `Know someone who'd like this? Share the show: ${config.siteUrl}/podcast`,
-      `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
-    ])
-    expect(plain.at(-1)).toContain(config.links.kofi)
-  })
+      const plain = item.content!.split('\n')
+      expect(plain[0]).toBe(PODCAST_EPISODE_AI_LINE)
+      expect(plain.slice(-3, -1)).toEqual([
+        `Know someone who'd like this? Share the show: ${config.siteUrl}/podcast`,
+        `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
+      ])
+      expect(plain.at(-1)).toContain(config.links.kofi)
+    },
+  )
 
   it("puts a person's one-off note, escaped, after the summary and before the stories in both descriptions", async () => {
     const note = renderNote({ body: 'A <b>word</b> & more.\n\nSee https://example.org/a?x=1&y=2.', signedBy: 'The "editor"' })
@@ -270,7 +274,7 @@ describe("the Actually Uplifting show's feed", () => {
     expect(channel).toContain('<podcast:txt purpose="ai-content">true</podcast:txt>')
   })
 
-  it("puts the pointer to more uplifting news in each episode's description after the stories, before the donation ask", async () => {
+  it.runIf(HAS_SUPPORT)("puts the pointer to more uplifting news in each episode's description after the stories, before the donation ask", async () => {
     const xml = buildPodcastFeedXml([episode({ edition: 'uplifting' })], 'uplifting', NOW)
     const [item] = (await parser.parseString(xml)).items
     const html = item['content:encoded'] as string

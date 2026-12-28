@@ -16,6 +16,7 @@ import { ApiError } from '../lib/api'
 import { toggleSaved } from '../lib/preferences'
 import SavedPage from './SavedPage'
 import { DefaultSeo } from '../lib/seo'
+import { SITE_NAME, SITE_URL } from '../config'
 
 function renderPage(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   render(
@@ -42,11 +43,11 @@ describe('SavedPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Saved Stories' })).toBeInTheDocument()
 
     await waitFor(() => {
-      expect(headContent('meta[property="og:url"]')).toEqual(['https://actuallyrelevant.news/saved'])
+      expect(headContent('meta[property="og:url"]')).toEqual([`${SITE_URL}/saved`])
     })
-    expect(headContent('meta[property="og:title"]')).toEqual(['Saved Stories - Actually Relevant'])
-    expect(headContent('meta[property="og:description"]')).toEqual(['Your saved stories on Actually Relevant.'])
-    expect(headContent('meta[name="description"]')).toEqual(['Your saved stories on Actually Relevant.'])
+    expect(headContent('meta[property="og:title"]')).toEqual([`Saved Stories - ${SITE_NAME}`])
+    expect(headContent('meta[property="og:description"]')).toEqual([`Your saved stories on ${SITE_NAME}.`])
+    expect(headContent('meta[name="description"]')).toEqual([`Your saved stories on ${SITE_NAME}.`])
     expect(headContent('meta[property="article:author"]')).toEqual([])
   })
 })

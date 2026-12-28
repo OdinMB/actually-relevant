@@ -28,13 +28,13 @@
     "ownerEmail": "podcast@civicsignal.example",
     "audioBaseUrl": "https://audio.civicsignal.example",
     "artworkUrl": "https://audio.civicsignal.example/show/artwork.jpg",
-    "feedGuid": "3b2f4b4e-8c9a-5d6e-9f01-23456789abcd",
+    "feedGuid": "c44bdd09-c44a-589c-bab5-44caef8f7ece",
     "categories": [{ "name": "News" }],
     "listenLinks": [{ "name": "Pocket Casts", "url": "https://pca.st/civicsignal" }],
     "uplifting": {
       "showTitle": "Civic Bright Side",
       "artworkUrl": "",
-      "feedGuid": "4c3a5c5f-9d0b-5e7f-a012-3456789abcde",
+      "feedGuid": "5a73e36e-f45d-5668-999e-c9c217ab87d7",
       "listenLinks": []
     }
   },

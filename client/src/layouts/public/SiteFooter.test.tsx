@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SiteFooter from './SiteFooter'
 import { FOOTER_LEGAL, FOOTER_NAV, ISSUE_LINKS } from './navLinks'
+import { SITE_URL } from '../../config'
 
 /** WCAG 2.2 AA, 2.5.8 Target Size (Minimum). */
 const MIN_TARGET_PX = 24
@@ -76,7 +77,7 @@ describe('SiteFooter tap targets (WCAG 2.5.8)', () => {
     for (const credit of credits) {
       const url = new URL(credit.getAttribute('href') ?? '')
       expect(url.hostname).toBe('www.simpleanalytics.com')
-      expect(url.searchParams.get('utm_source')).toBe('actuallyrelevant.news')
+      expect(url.searchParams.get('utm_source')).toBe(new URL(SITE_URL).hostname)
       expect(url.searchParams.get('utm_content')).toBe('badge')
       expect(credit.getAttribute('referrerpolicy')).toBe('origin')
       expect(credit.getAttribute('rel')).not.toMatch(/noreferrer/)

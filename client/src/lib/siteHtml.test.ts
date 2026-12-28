@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SITE_PROFILE, type SiteProfile } from '../siteProfile'
 import { fillSiteHtml, withoutAnalyticsScript } from './siteHtml'
+import { isUpstreamProfile } from '../test/upstreamProfile'
 
 const indexHtml = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
 const fork = JSON.parse(readFileSync(resolve(__dirname, '../../../shared/fixtures/fork-site-profile.json'), 'utf8')) as SiteProfile
@@ -14,7 +15,8 @@ describe('fillSiteHtml', () => {
     expect(html).toContain(`<meta data-rh="true" property="og:url" content="${SITE_PROFILE.siteUrl}/" />`)
   })
 
-  it("writes this site's head lines exactly as index.html had them before the profile", () => {
+  // Pins this site's head lines, so it runs only with this site's profile (test/upstreamProfile.ts)
+  it.runIf(isUpstreamProfile())("writes this site's head lines exactly as index.html had them before the profile", () => {
     const lines = fillSiteHtml(indexHtml, SITE_PROFILE)
       .split('\n')
       .map(line => line.trim())

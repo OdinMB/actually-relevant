@@ -7,6 +7,7 @@ import { NewsletterCrossLink, PodcastCrossLink, PodcastShowCrossLink, StoryProdu
 import { PositivityProvider } from '../contexts/PositivityContext'
 import { TEXT_LINK } from '../lib/control-classes'
 import { focusRingProblems } from '../test/classes'
+import { BRAND, SITE_NAME } from '../config'
 
 const mockApi = vi.hoisted(() => ({ podcast: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -83,7 +84,7 @@ describe('PodcastCrossLink and the Actually Uplifting podcast', () => {
 
   it('offers the Actually Uplifting podcast inside the edition once that show is public', async () => {
     withProviders(<PodcastCrossLink />, '/newsletter?mix=uplifting')
-    expect(await screen.findByRole('link', { name: 'Try the Actually Uplifting podcast' })).toHaveAttribute('href', '/podcast/uplifting')
+    expect(await screen.findByRole('link', { name: `Try the ${BRAND.upliftingEdition} podcast` })).toHaveAttribute('href', '/podcast/uplifting')
   })
 
   it('keeps the main podcast inside the edition while Actually Uplifting is switched off', async () => {
@@ -96,8 +97,8 @@ describe('PodcastCrossLink and the Actually Uplifting podcast', () => {
 
 describe('PodcastShowCrossLink', () => {
   it.each([
-    ['full', 'Listen to Actually Uplifting', '/podcast/uplifting'],
-    ['uplifting', 'listen to Actually Relevant', '/podcast'],
+    ['full', `Listen to ${BRAND.upliftingEdition}`, '/podcast/uplifting'],
+    ['uplifting', `listen to ${SITE_NAME}`, '/podcast'],
   ] as const)('on the %s show points to the other one', (edition, name, href) => {
     withProviders(<PodcastShowCrossLink edition={edition} />)
     const link = screen.getByRole('link', { name })

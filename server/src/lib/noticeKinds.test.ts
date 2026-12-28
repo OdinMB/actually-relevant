@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { SRC, sourceFiles } from '../test/writeFence.js'
+import { siteProfile } from './siteProfile.js'
 import {
   NOTICE_KINDS,
   NOTICE_KIND_IDS,
@@ -52,7 +53,7 @@ describe('push defaults', () => {
 
   it('labels only code-defined names', () => {
     expect(pushNameLabel('crawl_feeds')).toBe('Crawl Feeds')
-    expect(pushNameLabel('uplifting')).toBe('Actually Uplifting')
+    expect(pushNameLabel('uplifting')).toBe(siteProfile.upliftingEditionName)
     expect(pushNameLabel('correction')).toBe('Report an error')
     expect(pushNameLabel('all')).toBe('Spending')
     expect(pushNameLabel('someone@example.com')).toBeNull()

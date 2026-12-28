@@ -19,14 +19,14 @@ vi.mock('../components/SubscribeProvider', () => ({
 }))
 
 import { PositivityProvider } from '../contexts/PositivityContext'
+import { BRAND } from '../config'
+import { SITE_PROFILE } from '../siteProfile'
 import HomePage from './HomePage'
 
-const ISSUES = [
-  { id: 'i1', name: 'Human Development', slug: 'human-development' },
-  { id: 'i2', name: 'Planet & Climate', slug: 'planet-climate' },
-  { id: 'i3', name: 'Existential Threats', slug: 'existential-threats' },
-  { id: 'i4', name: 'Science & Technology', slug: 'science-technology' },
-]
+// The site's own topics, which the homepage lays its sections out by, in their order
+const ISSUES = SITE_PROFILE.topics.map((topic, i) => ({ id: `i${i + 1}`, name: topic.name, slug: topic.slug }))
+const NAMES = ISSUES.map(issue => issue.name)
+const LAST = ISSUES.length - 1
 type Buckets = { uplifting: PublicStory[]; calm: PublicStory[]; negative: PublicStory[] }
 const none: Buckets = { uplifting: [], calm: [], negative: [] }
 
@@ -34,10 +34,11 @@ function story(id: string, day: number, emotionTag: PublicStory['emotionTag']): 
   return makeStory({ id, slug: id, title: `${id} headline`, titleLabel: `${id} label`, emotionTag, datePublished: `2026-09-${day}T00:00:00Z` })
 }
 
-function homepage(byIssue: Record<string, Partial<Buckets>>) {
+/** The homepage response with each topic's stories, by the topic's place in the profile's list. */
+function homepage(byIndex: Record<number, Partial<Buckets>>) {
   return {
     issues: ISSUES,
-    storiesByIssue: Object.fromEntries(ISSUES.map(issue => [issue.slug, { ...none, ...byIssue[issue.slug] }])),
+    storiesByIssue: Object.fromEntries(ISSUES.map((issue, i) => [issue.slug, { ...none, ...byIndex[i] }])),
   }
 }
 
@@ -70,19 +71,25 @@ function renderHome(url: string) {
 const NOTE = 'This mix of news has no stories right now. Show the balanced mix'
 const EMPTY = 'No stories published yet. Check back soon.'
 const SUPPORT = 'Free. Independent. No ads.'
-// The newsletter banner's line inside the Actually Uplifting edition, where these tests' mix is
-const NEWSLETTER = 'Actually Uplifting, once a week.'
+// The newsletter banner's line inside the uplifting edition, where these tests' mix is
+const NEWSLETTER = `${BRAND.upliftingEdition}, once a week.`
 const sectionHeadings = () => screen.queryAllByRole('heading', { level: 2 }).map(h => h.textContent)
 const section = (name: string) => screen.getByRole('heading', { level: 2, name }).closest('section')!
 const precedes = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
 
 /** Stories in every issue, none of them uplifting */
-const NO_UPLIFTING = homepage({
-  'human-development': { calm: [story('calm-1', 22, 'calm'), story('calm-2', 21, 'calm')] },
-  'planet-climate': { negative: [story('heavy-1', 20, 'frustrating')] },
-  'existential-threats': { negative: [story('heavy-2', 19, 'scary')] },
-  'science-technology': { calm: [story('calm-3', 18, 'calm')] },
-})
+const NO_UPLIFTING = homepage(
+  Object.fromEntries(
+    ISSUES.map((_, i) => [
+      i,
+      i === 0
+        ? { calm: [story('calm-1', 22, 'calm'), story('calm-2', 21, 'calm')] }
+        : i === LAST
+          ? { calm: [story(`calm-${i}`, 22 - i, 'calm')] }
+          : { negative: [story(`heavy-${i}`, 22 - i, i % 2 ? 'frustrating' : 'scary')] },
+    ]),
+  ),
+)
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -116,7 +123,7 @@ describe('HomePage when the mix leaves it with no stories', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Show the balanced mix' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: 'calm-1 headline' })).toBeInTheDocument()
-    expect(sectionHeadings()).toEqual(['Human Development', 'Planet & Climate', 'Existential Threats', 'Science & Technology'])
+    expect(sectionHeadings()).toEqual(NAMES)
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/\?mix=balanced$/)
     expect(screen.getByTestId('navigation-type')).toHaveTextContent('REPLACE')
@@ -160,60 +167,59 @@ describe('HomePage when the mix leaves it with no stories', () => {
 })
 
 describe('HomePage when the mix leaves some sections with no stories', () => {
-  it('shows only the sections with stories, and lays out and places its banners by those', async () => {
+  // Three sections shown under a hidden first one, for the banners after the second and the third: four topics or more
+  it.runIf(ISSUES.length >= 4)('shows only the sections with stories, and lays out and places its banners by those', async () => {
     mockApi.homepage.mockResolvedValue(
       homepage({
-        'human-development': { calm: [story('calm-1', 30, 'calm')] },
-        'planet-climate': { uplifting: [story('up-1', 29, 'uplifting'), story('up-2', 28, 'uplifting')] },
-        'existential-threats': { uplifting: [story('up-3', 27, 'uplifting')] },
-        'science-technology': { uplifting: [story('up-4', 26, 'uplifting')] },
+        0: { calm: [story('calm-1', 30, 'calm')] },
+        1: { uplifting: [story('up-1', 29, 'uplifting'), story('up-2', 28, 'uplifting')] },
+        2: { uplifting: [story('up-3', 27, 'uplifting')] },
+        3: { uplifting: [story('up-4', 26, 'uplifting')] },
       }),
     )
     renderHome('/?mix=uplifting')
+    const [, second, third, fourth] = NAMES as [string, string, string, string]
 
     expect(await screen.findByRole('heading', { level: 1, name: 'up-1 headline' })).toBeInTheDocument()
-    expect(sectionHeadings()).toEqual(['Planet & Climate', 'Existential Threats', 'Science & Technology'])
+    expect(sectionHeadings()).toEqual([second, third, fourth])
     expect(screen.queryByRole('status')).toBeNull()
 
     // The first section shown sits under the newsletter button's slot, which takes its top margin
     const slot = screen.getByTestId('newsletter-slot')
-    expect(precedes(slot, section('Planet & Climate'))).toBe(true)
-    expect(section('Planet & Climate')).not.toHaveClass('mt-14')
-    expect(section('Existential Threats')).toHaveClass('mt-14')
+    expect(precedes(slot, section(second))).toBe(true)
+    expect(section(second)).not.toHaveClass('mt-14')
+    expect(section(third)).toHaveClass('mt-14')
 
     // The support banner follows the second section shown, the newsletter banner the third
     const support = screen.getByText(SUPPORT)
     const newsletter = screen.getByText(NEWSLETTER)
-    expect(precedes(section('Existential Threats'), support)).toBe(true)
-    expect(precedes(support, section('Science & Technology'))).toBe(true)
-    expect(precedes(section('Science & Technology'), newsletter)).toBe(true)
+    expect(precedes(section(third), support)).toBe(true)
+    expect(precedes(support, section(fourth))).toBe(true)
+    expect(precedes(section(fourth), newsletter)).toBe(true)
   })
 
   it('ends with the last section shown, with no pull quote after it', async () => {
-    mockApi.homepage.mockResolvedValue(
-      homepage({
-        'human-development': { uplifting: [story('up-1', 30, 'uplifting'), story('up-2', 29, 'uplifting')] },
-        'planet-climate': { uplifting: [story('up-3', 28, 'uplifting')] },
-        'existential-threats': { uplifting: [story('up-4', 27, 'uplifting')] },
-        'science-technology': { calm: [story('calm-1', 26, 'calm')] },
-      }),
-    )
+    // Every topic but the last has uplifting stories, the first two
+    const byIndex: Record<number, Partial<Buckets>> = { 0: { uplifting: [story('up-1', 30, 'uplifting'), story('up-2', 29, 'uplifting')] } }
+    for (let i = 1; i < LAST; i++) byIndex[i] = { uplifting: [story(`up-${i + 2}`, 29 - i, 'uplifting')] }
+    byIndex[LAST] = { calm: [story('calm-1', 26, 'calm')] }
+    mockApi.homepage.mockResolvedValue(homepage(byIndex))
     const { container } = renderHome('/?mix=uplifting')
 
     await screen.findByRole('heading', { level: 1, name: 'up-1 headline' })
-    expect(sectionHeadings()).toEqual(['Human Development', 'Planet & Climate', 'Existential Threats'])
+    expect(sectionHeadings()).toEqual(NAMES.slice(0, LAST))
     // One pull quote, after the first section; none below the last one shown
     const pullQuotes = container.querySelectorAll('footer')
     expect(pullQuotes).toHaveLength(1)
-    expect(precedes(section('Human Development'), pullQuotes[0]!)).toBe(true)
-    expect(precedes(pullQuotes[0]!, section('Planet & Climate'))).toBe(true)
+    expect(precedes(section(NAMES[0]!), pullQuotes[0]!)).toBe(true)
+    expect(precedes(pullQuotes[0]!, section(NAMES[1]!))).toBe(true)
   })
 
   it('shows the one story a mix has as the hero, and says nothing about the rest', async () => {
     mockApi.homepage.mockResolvedValue(
       homepage({
-        'human-development': { uplifting: [story('up-1', 30, 'uplifting')] },
-        'planet-climate': { calm: [story('calm-1', 29, 'calm')] },
+        0: { uplifting: [story('up-1', 30, 'uplifting')] },
+        1: { calm: [story('calm-1', 29, 'calm')] },
       }),
     )
     renderHome('/?mix=uplifting')

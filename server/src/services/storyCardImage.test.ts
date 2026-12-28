@@ -38,9 +38,10 @@ vi.mock('@napi-rs/canvas', async importOriginal => {
 const { createStoryCardImage, fitHeadline, sourceLine, HEADLINE_SIZES } = await import('./storyCardImage.js')
 const { OG_IMAGE_SIZE } = await import('./previewImageParts.js')
 const { IPTC_TRAINED_ALGORITHMIC_MEDIA } = await import('../lib/aiProvenance.js')
+const { siteDomain, siteProfile } = await import('../lib/siteProfile.js')
 type StoryCard = import('./storyCardImage.js').StoryCard
 
-const FOOTER = 'actuallyrelevant.news · AI-generated'
+const FOOTER = `${siteDomain(siteProfile)} · AI-generated`
 const LONG_HEADLINE = 'Malaria vaccine rollout reaches twelve more countries as two manufacturers double their yearly supply of doses'
 
 const card: StoryCard = {

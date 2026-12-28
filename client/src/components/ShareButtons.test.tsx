@@ -2,9 +2,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import ShareButtons from './ShareButtons'
 import { isBox, sizeByBreakpoint } from '../test/classes'
+import { SITE_NAME } from '../config'
 
 const BLURB = 'An AI-written blurb.'
-const PREFILL = 'An AI-written blurb. (AI summary via Actually Relevant)'
+const PREFILL = `An AI-written blurb. (AI summary via ${SITE_NAME})`
 const STORY_URL = 'https://actuallyrelevant.news/stories/a'
 
 /** Every control, by accessible name, when the browser offers native sharing. */

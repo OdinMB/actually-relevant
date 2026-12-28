@@ -13,6 +13,7 @@ const { default: newslettersRouter } = await import('./newsletters.js')
 const { NEWSLETTER_TOP_LABEL } = await import('../../lib/aiLabelCopy.js')
 const { IPTC_TRAINED_ALGORITHMIC_MEDIA } = await import('../../lib/aiProvenance.js')
 const { errorHandler } = await import('../../middleware/routeErrors.js')
+const { config } = await import('../../config.js')
 
 const app = express().use('/api/newsletters', newslettersRouter).use(errorHandler)
 
@@ -129,12 +130,12 @@ describe('GET /api/newsletters/feed.xml', () => {
     expect(xml).toContain('<rss version="2.0"')
     const channel = xml.replace(/<item>[\s\S]*?<\/item>/g, '')
     expect(channel).toContain('Weekly newsletter: news that matters to humanity. Written and curated by AI.')
-    expect(channel).toContain('https://actuallyrelevant.news/newsletter')
+    expect(channel).toContain(`${config.siteUrl}/newsletter`)
     const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => m[1]!)
     expect(items).toHaveLength(2)
-    expect(items[0]).toContain('<link>https://actuallyrelevant.news/newsletter/actually-uplifting-week-42-2026</link>')
+    expect(items[0]).toContain(`<link>${config.siteUrl}/newsletter/actually-uplifting-week-42-2026</link>`)
     // Both editions in one feed, an Actually Uplifting issue named for its edition
-    expect(items[0]).toContain('<title><![CDATA[Actually Uplifting · Week 42, 2026]]></title>')
+    expect(items[0]).toContain(`<title><![CDATA[${config.site.upliftingEditionName} · Week 42, 2026]]></title>`)
     expect(items[0]).toContain('Sun, 18 Oct 2026 09:00:00 GMT')
     expect(items[0]).toContain(`${NEWSLETTER_TOP_LABEL.lead} ${NEWSLETTER_TOP_LABEL.text}`)
     expect(items[1]).toContain('<title><![CDATA[Week 41 & more]]></title>')

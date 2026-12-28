@@ -23,6 +23,7 @@ const { default: publicRouter } = await import('./index.js')
 const { _resetStoryPreviewCaches } = await import('../../services/storyPreview.js')
 const { config } = await import('../../config.js')
 const { IPTC_TRAINED_ALGORITHMIC_MEDIA } = await import('../../lib/aiProvenance.js')
+const { topicColorsOf } = await import('../../lib/topicColors.js')
 
 // helmet() as app.ts applies it, so the test sees the headers the route must remove
 const app = express()
@@ -46,6 +47,11 @@ const SHELL = `<!DOCTYPE html><html lang="en"><head>
     <script type="module" crossorigin src="/assets/index-abc123.js"></script>
   </head><body><div id="root"><main>Homepage</main></div></body></html>`
 
+// The site profile's own topics, so the card colors are the profile's whatever site runs the tests
+const [TOPIC, FEED_TOPIC] = [config.site.topics[0]!, config.site.topics[1 % config.site.topics.length]!]
+const PARENT = config.site.topics.at(-1)!
+const colorOf = (topic: typeof TOPIC) => topicColorsOf([topic])[topic.slug]
+
 const STORY = {
   slug: 'clean-air',
   title: 'Cities cut "smog" <fast>',
@@ -54,7 +60,7 @@ const STORY = {
   summary: 'A summary that is AI-written.',
   datePublished: new Date('2026-10-12T07:30:00Z'),
   sourceDatePublished: new Date('2026-10-11T07:30:00Z'),
-  issue: { name: 'Planet & Climate', slug: 'planet-climate', parent: null },
+  issue: { name: TOPIC.name, slug: TOPIC.slug, parent: null },
   feed: { title: 'Nation Feed', displayTitle: 'Nation', issue: null },
 }
 
@@ -96,27 +102,27 @@ describe('GET /api/stories/:slug/og.png', () => {
     await request(app).get('/api/stories/clean-air/og.png')
     expect(createStoryCardImage).toHaveBeenCalledWith({
       headline: 'Cities cut "smog" <fast>',
-      topic: 'Planet & Climate',
-      topicColor: '#2dd4bf',
+      topic: TOPIC.name,
+      topicColor: colorOf(TOPIC),
       publisher: 'Nation',
       date: '2026-10-11T07:30:00.000Z',
     })
   })
 
   it("colors a subtopic's dot as its parent topic", async () => {
-    mockPrisma.story.findFirst.mockResolvedValue({ ...STORY, issue: { name: 'Bioterrorism', slug: 'bioterrorism', parent: { slug: 'existential-threats' } } })
+    mockPrisma.story.findFirst.mockResolvedValue({ ...STORY, issue: { name: 'Bioterrorism', slug: 'bioterrorism', parent: { slug: PARENT.slug } } })
     await request(app).get('/api/stories/clean-air/og.png')
-    expect(createStoryCardImage.mock.calls[0][0]).toMatchObject({ topic: 'Bioterrorism', topicColor: '#f87171' })
+    expect(createStoryCardImage.mock.calls[0][0]).toMatchObject({ topic: 'Bioterrorism', topicColor: colorOf(PARENT) })
   })
 
   it("falls back to the feed's topic, then to General in the brand pink", async () => {
     mockPrisma.story.findFirst.mockResolvedValue({
       ...STORY,
       issue: null,
-      feed: { ...STORY.feed, issue: { name: 'Human Development', slug: 'human-development', parent: null } },
+      feed: { ...STORY.feed, issue: { name: FEED_TOPIC.name, slug: FEED_TOPIC.slug, parent: null } },
     })
     await request(app).get('/api/stories/clean-air/og.png')
-    expect(createStoryCardImage.mock.calls[0][0]).toMatchObject({ topic: 'Human Development', topicColor: '#fbbf24' })
+    expect(createStoryCardImage.mock.calls[0][0]).toMatchObject({ topic: FEED_TOPIC.name, topicColor: colorOf(FEED_TOPIC) })
 
     _resetStoryPreviewCaches()
     mockPrisma.story.findFirst.mockResolvedValue({ ...STORY, issue: null })
@@ -151,17 +157,17 @@ describe('GET /api/story-page/:slug', () => {
     expect(res.headers['content-type']).toMatch(/^text\/html/)
     const html = res.text
     const title = 'Air &amp; Health: Cities cut &quot;smog&quot; &lt;fast&gt;'
-    expect(html).toContain(`<title>${title} - Actually Relevant</title>`)
+    expect(html).toContain(`<title>${title} - ${config.site.name}</title>`)
     expect(html).toContain(`<meta data-rh="true" property="og:title" content="${title}" />`)
     expect(html).toContain('<meta data-rh="true" name="description" content="A summary that is AI-written." />')
-    expect(html).toContain('<link data-rh="true" rel="canonical" href="https://actuallyrelevant.news/stories/clean-air" />')
-    expect(html).toContain('<meta data-rh="true" property="og:url" content="https://actuallyrelevant.news/stories/clean-air" />')
+    expect(html).toContain(`<link data-rh="true" rel="canonical" href="${config.siteUrl}/stories/clean-air" />`)
+    expect(html).toContain(`<meta data-rh="true" property="og:url" content="${config.siteUrl}/stories/clean-air" />`)
     expect(html).toContain(`<meta data-rh="true" property="og:image" content="${config.apiUrl}/api/stories/clean-air/og.png" />`)
     expect(html).toContain(`<meta data-rh="true" name="twitter:image" content="${config.apiUrl}/api/stories/clean-air/og.png" />`)
     expect(html).toContain('<meta data-rh="true" property="og:type" content="article" />')
     expect(html).toContain('<meta data-rh="true" name="twitter:card" content="summary_large_image" />')
     // Story pages are the only pages with an article author: the shell carries none, the route adds it
-    expect(html).toContain('<meta data-rh="true" property="article:author" content="RelevanceAI by Actually Relevant" />')
+    expect(html).toContain(`<meta data-rh="true" property="article:author" content="RelevanceAI by ${config.site.name}" />`)
     expect(html.match(/property="article:author"/g)).toHaveLength(1)
     // The homepage's own tags are gone, so each tag appears once
     expect(html).not.toContain('Homepage description')

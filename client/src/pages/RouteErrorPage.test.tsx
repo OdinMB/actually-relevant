@@ -7,6 +7,7 @@ import type { ClientOnErrorFunction } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { axe } from 'vitest-axe'
 import RouteErrorPage, { logRouteError } from './RouteErrorPage'
+import { SITE_NAME } from '../config'
 
 const failure = new Error('stories.map is not a function')
 
@@ -45,11 +46,11 @@ describe('RouteErrorPage', () => {
     expect(screen.getByText('Reload the page to try again, or go to the homepage.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Go to the homepage' })).toHaveAttribute('href', '/')
     expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Actually Relevant' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: SITE_NAME })).toBeInTheDocument()
     expect(screen.queryByText(/stories\.map/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument()
     expect(document.activeElement).toBe(heading)
-    await waitFor(() => expect(document.title).toBe('Something Went Wrong - Actually Relevant'))
+    await waitFor(() => expect(document.title).toBe(`Something Went Wrong - ${SITE_NAME}`))
     expect(document.querySelector('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
     expect(await axe(container)).toHaveNoViolations()
   })

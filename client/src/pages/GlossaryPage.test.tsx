@@ -6,6 +6,7 @@ import { HelmetProvider } from 'react-helmet-async'
 import type { PublicGlossaryPage } from '@shared/types'
 import { ApiError } from '../lib/api'
 import { announcedText } from '../test/stories'
+import { SITE_NAME, SITE_URL } from '../config'
 
 const mockApi = vi.hoisted(() => ({ glossary: { list: vi.fn(), get: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -68,12 +69,12 @@ describe('GlossaryPage', () => {
     expect(screen.getByText('Checked Dec 2026 · Explains 2 stories')).toBeInTheDocument()
     const stories = screen.getByRole('region', { name: 'Stories it explains' })
     expect(within(stories).getByRole('link', { name: 'AI-generated Colombia: Coffee harvest falls' })).toHaveAttribute('href', '/stories/coffee')
-    await waitFor(() => expect(document.title).toBe('El Niño: glossary - Actually Relevant'))
+    await waitFor(() => expect(document.title).toBe(`El Niño: glossary - ${SITE_NAME}`))
     expect(document.head.querySelector('meta[name="description"]')).toHaveAttribute(
       'content',
       'El Niño is a warming of the central Pacific. Researched and written by AI.',
     )
-    expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://actuallyrelevant.news/glossary/el-nino')
+    expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_URL}/glossary/el-nino`)
   })
 
   it('marks the headword, the sentences and the stories it explains as AI-written, by their API fields', async () => {

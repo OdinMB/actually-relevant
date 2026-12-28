@@ -8,6 +8,7 @@ const { feedFaviconUrl } = await import('../lib/feedFaviconUrl.js')
 const { editionCopy } = await import('./newsletterEdition.js')
 const NEWSLETTER_TOP_LABEL_TEXT = (await import('../lib/aiLabelCopy.js')).NEWSLETTER_TOP_LABEL.text
 const { renderNote } = await import('../lib/noteText.js')
+const { isUpstreamProfile } = await import('../test/upstreamProfile.js')
 
 describe('renderHtml', () => {
   const baseNewsletter = { title: 'Week 1 — Jan 2025', edition: 'full' as const }
@@ -61,8 +62,8 @@ describe('renderHtml', () => {
 
       expect(html).toContain('href="https://staging.example"')
       expect(html).toContain('src="https://staging.example/images/logo-email.jpg"')
-      expect(html).toContain('src="https://staging.example/images/social/bluesky.png"')
-      expect(html).not.toMatch(/(href|src)="https:\/\/actuallyrelevant\.news/)
+      expect(html).toMatch(/src="https:\/\/staging\.example\/images\/social\/[a-z]+\.png"/)
+      expect(html).not.toMatch(new RegExp(`(href|src)="${original.replace(/\./g, '\\.')}`))
     } finally {
       config.siteUrl = original
     }
@@ -259,7 +260,8 @@ describe('renderHtml', () => {
     const content = storyBlock({ issue: 'Climate', title: 'Cities cut smog', publisher: 'BBC', url: 'https://example.com/smog', body: 'A third less.' })
     const askIn = (html: string) => [...new JSDOM(html).window.document.querySelectorAll('p')].find(p => p.textContent === SENTENCE)
 
-    it.each([
+    // A profile without a support link has no donation ask to come before
+    it.runIf(config.links.kofi !== '').each([
       ['a full', 'full'],
       ['an Actually Uplifting', 'uplifting'],
     ] as const)('sits after the stories and before the donation ask, in %s issue', (_name, edition) => {
@@ -333,7 +335,8 @@ describe('renderHtml', () => {
     })
   })
 
-  it('renders a full issue while the editions are closed byte for byte as its snapshot', () => {
+  // Pins this site's email byte for byte, so it runs only with this site's profile (test/upstreamProfile.ts)
+  it.runIf(isUpstreamProfile())('renders a full issue while the editions are closed byte for byte as its snapshot', () => {
     const content = storyBlock({
       issue: 'Climate',
       issueSlug: 'planet-climate',
@@ -372,7 +375,7 @@ describe('renderHtml', () => {
     it("names Actually Uplifting under the logo of its issues, in place of the full edition's tagline", () => {
       const masthead = (edition: 'full' | 'uplifting') => {
         const doc = new JSDOM(renderHtml({ ...baseNewsletter, content, edition }, 'https://x.example/n')).window.document
-        return doc.querySelector('img[alt="Actually Relevant"]')?.closest('td')?.textContent?.replace(/\s+/g, ' ').trim()
+        return doc.querySelector(`img[alt="${config.site.name}"]`)?.closest('td')?.textContent?.replace(/\s+/g, ' ').trim()
       }
       expect(masthead('uplifting')).toBe(editionCopy('uplifting').masthead!.line + ' ' + editionCopy('uplifting').masthead!.tagline)
       expect(masthead('full')).not.toContain(editionCopy('uplifting').masthead!.line)

@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
-import { NEWSLETTER_PROMISE } from '../config'
+import { BRAND, NEWSLETTER_PROMISE, SITE_NAME } from '../config'
+import { literally } from '../test/regex'
 import { inPrerenderer } from '../test/prerenderer'
 import { PositivityProvider, usePositivity } from '../contexts/PositivityContext'
 
@@ -19,6 +20,8 @@ vi.mock('../lib/api', async importOriginal => ({
 import NewsletterPage from './NewsletterPage'
 import { PublishHint } from '../components/admin/NewsletterDetail'
 import { ApiError } from '../lib/api'
+
+const UPLIFTING = BRAND.upliftingEdition
 
 /** Stand-in for the slider (one button per dial position) and a readout of the address's query. */
 function DialButtons() {
@@ -144,7 +147,7 @@ describe('NewsletterPage', () => {
     await waitFor(() => {
       const alternate = document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
       expect(alternate?.getAttribute('href')).toBe('/api/newsletters/feed.xml')
-      expect(alternate?.getAttribute('title')).toBe('Actually Relevant newsletter')
+      expect(alternate?.getAttribute('title')).toBe(`${SITE_NAME} newsletter`)
     })
   })
 
@@ -192,7 +195,7 @@ describe('NewsletterPage edition filter', () => {
     renderPage()
     await screen.findByRole('link', { name: 'Week 42, 2026' })
     expect(option('All issues')).toHaveAttribute('aria-pressed', 'true')
-    expect(option('Actually Uplifting')).toHaveAttribute('aria-pressed', 'false')
+    expect(option(UPLIFTING)).toHaveAttribute('aria-pressed', 'false')
     expect(mockApi.newsletterArchive).toHaveBeenCalledWith(1, undefined)
   })
 
@@ -202,7 +205,7 @@ describe('NewsletterPage edition filter', () => {
 
     const link = await screen.findByRole('link', { name: 'Week 42, 2026' })
     expect(link).toHaveAttribute('href', '/newsletter/actually-uplifting-week-42-2026')
-    expect(option('Actually Uplifting')).toHaveAttribute('aria-pressed', 'true')
+    expect(option(UPLIFTING)).toHaveAttribute('aria-pressed', 'true')
     expect(mockApi.newsletterArchive).toHaveBeenCalledWith(1, 'uplifting')
 
     await userEvent.click(option('All issues'))
@@ -212,7 +215,7 @@ describe('NewsletterPage edition filter', () => {
   })
 
   it.each([
-    ['/newsletter?edition=uplifting', 'uplifting', 'Actually Uplifting'],
+    ['/newsletter?edition=uplifting', 'uplifting', UPLIFTING],
     ['/newsletter?mix=uplifting&edition=all', undefined, 'All issues'],
   ])('honors %s', async (path, edition, pressed) => {
     renderPage(path)
@@ -225,14 +228,14 @@ describe('NewsletterPage edition filter', () => {
     renderPage()
 
     const items = await screen.findAllByRole('listitem')
-    expect(within(items[0]!).getByText('Actually Uplifting')).toBeInTheDocument()
-    expect(within(items[1]!).queryByText('Actually Uplifting')).toBeNull()
+    expect(within(items[0]!).getByText(UPLIFTING)).toBeInTheDocument()
+    expect(within(items[1]!).queryByText(UPLIFTING)).toBeNull()
   })
 
   it('says so when the edition has no issue yet', async () => {
     mockApi.newsletterArchive.mockResolvedValue({ data: [], total: 0, page: 1, pageSize: 20, totalPages: 0 })
     renderPage('/newsletter?edition=uplifting')
-    expect(await screen.findByText('No Actually Uplifting issues have been published yet.')).toBeInTheDocument()
+    expect(await screen.findByText(`No ${UPLIFTING} issues have been published yet.`)).toBeInTheDocument()
   })
 
   describe('as the dial moves, without a reload', () => {
@@ -249,7 +252,7 @@ describe('NewsletterPage edition filter', () => {
 
       await dial(100)
       expect(await screen.findByRole('link', { name: 'Week 42, 2026' })).toHaveAttribute('href', '/newsletter/actually-uplifting-week-42-2026')
-      expect(option('Actually Uplifting')).toHaveAttribute('aria-pressed', 'true')
+      expect(option(UPLIFTING)).toHaveAttribute('aria-pressed', 'true')
 
       await dial(75)
       expect(await screen.findByRole('link', { name: 'Week 41, 2026' })).toBeInTheDocument()
@@ -264,7 +267,7 @@ describe('NewsletterPage edition filter', () => {
       await dial(100)
 
       await waitFor(() => expect(search().has('edition')).toBe(false))
-      expect(option('Actually Uplifting')).toHaveAttribute('aria-pressed', 'true')
+      expect(option(UPLIFTING)).toHaveAttribute('aria-pressed', 'true')
       expect(search().get('mix')).toBe('uplifting')
     })
 
@@ -282,22 +285,22 @@ describe('NewsletterPage edition filter', () => {
     it('keeps a picked filter while the dial moves on the same side of the edition line', async () => {
       renderPage('/newsletter?mix=balanced', { withDial: true })
       await screen.findByRole('link', { name: 'Week 41, 2026' })
-      await userEvent.click(option('Actually Uplifting'))
+      await userEvent.click(option(UPLIFTING))
       await dial(75)
-      expect(option('Actually Uplifting')).toHaveAttribute('aria-pressed', 'true')
+      expect(option(UPLIFTING)).toHaveAttribute('aria-pressed', 'true')
       expect(search().get('edition')).toBe('uplifting')
     })
 
     it('preselects the signup form’s edition to follow the dial', async () => {
       mockApi.getSubscribeToken.mockResolvedValue({ token: 't', editionChoice: true })
       renderPage('/newsletter', { withDial: true })
-      const full = await screen.findByRole('radio', { name: /Actually Relevant/ })
+      const full = await screen.findByRole('radio', { name: literally(SITE_NAME) })
       expect(full).toBeChecked()
 
       await dial(100)
-      expect(screen.getByRole('radio', { name: /Actually Uplifting/ })).toBeChecked()
+      expect(screen.getByRole('radio', { name: literally(UPLIFTING) })).toBeChecked()
       await dial(75)
-      expect(screen.getByRole('radio', { name: /Actually Relevant/ })).toBeChecked()
+      expect(screen.getByRole('radio', { name: literally(SITE_NAME) })).toBeChecked()
     })
   })
 })

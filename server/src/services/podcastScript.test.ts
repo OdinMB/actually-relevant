@@ -265,10 +265,12 @@ describe('buildShowNotes', () => {
     expect(notes).not.toContain('/stories/null')
   })
 
-  it('ends with the donation ask and its link', () => {
+  // A profile without a support link has no donation ask (the fork leak test checks that)
+  const donationLines = config.links.kofi ? [`${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`] : []
+
+  it.runIf(donationLines.length > 0)('ends with the donation ask and its link', () => {
     const lastLine = buildShowNotes('The summary.', stories, false, 'weekly', 'full').split('\n').at(-1)
-    expect(lastLine).toContain('Donate $5: https://ko-fi.com/odinmb')
-    expect(lastLine).toContain('https://ko-fi.com/odinmb')
+    expect(lastLine).toContain(`${config.donation.cta}: ${config.links.kofi}`)
   })
 
   it('starts with the edited line when a person edited the episode', () => {
@@ -277,24 +279,26 @@ describe('buildShowNotes', () => {
 
   it('asks listeners to share the show and offers the newsletter, after the stories and before the donation ask', () => {
     const lines = buildShowNotes('The summary.', stories, false, 'weekly', 'full').split('\n')
-    expect(lines.slice(-3)).toEqual([
+    const ending = [
       `Know someone who'd like this? Share the show: ${config.siteUrl}/podcast`,
       `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
-      `${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`,
-    ])
-    expect(lines.indexOf('   Source: https://news.example/2')).toBeLessThan(lines.length - 3)
+      ...donationLines,
+    ]
+    expect(lines.slice(-ending.length)).toEqual(ending)
+    expect(lines.indexOf('   Source: https://news.example/2')).toBeLessThan(lines.length - ending.length)
     expect(lines[0]).toBe(PODCAST_EPISODE_AI_LINE)
   })
 
   it("points an Actually Uplifting episode's listeners to more uplifting news, then to its own show page to share", () => {
     const { moreLink, pagePath } = podcastEditionInfo('uplifting')
     const lines = buildShowNotes('The summary.', stories, false, 'weekly', 'uplifting').split('\n')
-    expect(lines.slice(-4)).toEqual([
+    const ending = [
       `${moreLink!.text}: ${moreLink!.url}`,
       `Know someone who'd like this? Share the show: ${config.siteUrl}${pagePath}`,
       `Prefer to read? Get the weekly newsletter: ${config.siteUrl}/newsletter`,
-      `${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`,
-    ])
+      ...donationLines,
+    ]
+    expect(lines.slice(-ending.length)).toEqual(ending)
     expect(pagePath).not.toBe('/podcast')
     expect(buildShowNotes('The summary.', stories, false, 'weekly', 'full')).not.toContain(moreLink!.url)
   })

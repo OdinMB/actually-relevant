@@ -9,6 +9,7 @@ import type { PublicOverview, PublicOverviewEntry } from '@shared/types'
 import { ApiError } from '../lib/api'
 import { inPrerenderer } from '../test/prerenderer'
 import { announcedText } from '../test/stories'
+import { SITE_NAME, SITE_URL } from '../config'
 
 const mockApi = vi.hoisted(() => ({ overviews: { get: vi.fn(), list: vi.fn() } }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -258,8 +259,8 @@ describe('OverviewPage', () => {
     await waitFor(() =>
       expect(metaContent('meta[name="description"]')).toBe('5 stories since October 2026, followed as one ongoing story. Timeline by AI, from our stories.'),
     )
-    expect(document.title).toBe('Ebola in Ituri: ongoing story - Actually Relevant')
-    expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://actuallyrelevant.news/ongoing/ebola-in-ituri')
+    expect(document.title).toBe(`Ebola in Ituri: ongoing story - ${SITE_NAME}`)
+    expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_URL}/ongoing/ebola-in-ituri`)
     expect(metaContent('meta[property="og:type"]')).toBe('website')
     expect(metaContent('meta[property="og:image"]')).toBe('/api/section-images/ongoing.png')
     const ld = Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map(s => JSON.parse(s.textContent ?? '{}'))

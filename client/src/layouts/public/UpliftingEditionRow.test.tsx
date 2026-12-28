@@ -6,6 +6,7 @@ import { Link, MemoryRouter, useLocation, useNavigationType } from 'react-router
 import { PositivityProvider } from '../../contexts/PositivityContext'
 import { focusRingProblems, isBox, sizeByBreakpoint } from '../../test/classes'
 import UpliftingEditionRow from './UpliftingEditionRow'
+import { BRAND } from '../../config'
 
 // jsdom has no modal dialog support: opening and closing only toggle the `open` attribute here.
 beforeAll(() => {
@@ -39,8 +40,8 @@ function renderRow(url: string) {
   )
 }
 
-const infoButton = () => screen.queryByRole('button', { name: 'About Actually Uplifting' })
-const dialog = () => screen.getByRole('dialog', { name: 'Actually Uplifting' })
+const infoButton = () => screen.queryByRole('button', { name: `About ${BRAND.upliftingEdition}` })
+const dialog = () => screen.getByRole('dialog', { name: BRAND.upliftingEdition })
 
 async function openAbout(url = '/uplifting') {
   const user = userEvent.setup()
@@ -67,7 +68,7 @@ describe('UpliftingEditionRow', () => {
     const { dialog } = await openAbout()
 
     expect(dialog).toHaveAttribute('open')
-    await waitFor(() => expect(within(dialog).getByRole('heading', { name: 'Actually Uplifting' })).toHaveFocus())
+    await waitFor(() => expect(within(dialog).getByRole('heading', { name: BRAND.upliftingEdition })).toHaveFocus())
   })
 
   it('closes on Escape and gives focus back to the info button', async () => {

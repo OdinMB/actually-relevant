@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import type { PublicPodcastResponse } from '@shared/types'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
-import { APPLE_PODCASTS_URL } from '../config'
+import { APPLE_PODCASTS_URL, BRAND, SITE_NAME, SITE_URL } from '../config'
 import { PODCAST_SUBSCRIBE_PATH } from '../lib/podcast'
 import { inPrerenderer } from '../test/prerenderer'
 
@@ -190,7 +190,8 @@ describe('PodcastPage', () => {
     expect(audio?.getAttribute('preload')).toBe('none')
   })
 
-  it('shows each configured app once, in its order, in the Subscribe row and not under Episodes', async () => {
+  // A profile without an Apple Podcasts link shows no Apple badge, so these two have nothing to check
+  it.runIf(APPLE_PODCASTS_URL !== null)('shows each configured app once, in its order, in the Subscribe row and not under Episodes', async () => {
     renderPage()
     await screen.findByRole('heading', { name: /W42: Clean air/ })
     const apple = screen.getAllByRole('link', { name: /Apple Podcasts/ })
@@ -209,7 +210,7 @@ describe('PodcastPage', () => {
     expect(pocketCasts[0]!.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('links Apple Podcasts with its badge before the show data loads, and keeps it if loading fails', async () => {
+  it.runIf(APPLE_PODCASTS_URL !== null)('links Apple Podcasts with its badge before the show data loads, and keeps it if loading fails', async () => {
     mockApi.podcast.mockRejectedValue(new Error('down'))
     renderPage()
     const apple = within(subscribeSection()).getByRole('link', { name: 'Listen on Apple Podcasts (opens in new tab)' })
@@ -388,23 +389,24 @@ describe('PodcastPage', () => {
     expect(await axe(container)).toHaveNoViolations()
   })
 
-  it('asks for the main show, and points to Actually Uplifting only once that show is public', async () => {
+  it('asks for the main show, and points to the uplifting show only once that show is public', async () => {
     renderPage()
     await screen.findByRole('heading', { name: /W42: Clean air/ })
     expect(mockApi.podcast).toHaveBeenCalledWith('full')
-    expect(screen.queryByRole('link', { name: 'Listen to Actually Uplifting' })).toBeNull()
+    expect(screen.queryByRole('link', { name: `Listen to ${BRAND.upliftingEdition}` })).toBeNull()
   })
 
-  it('points to Actually Uplifting under the subtitle once it is public', async () => {
+  it('points to the uplifting show under the subtitle once it is public', async () => {
     mockApi.podcast.mockResolvedValue({ ...RESPONSE, upliftingShowOpen: true })
     renderPage()
-    expect(await screen.findByRole('link', { name: 'Listen to Actually Uplifting' })).toHaveAttribute('href', '/podcast/uplifting')
+    expect(await screen.findByRole('link', { name: `Listen to ${BRAND.upliftingEdition}` })).toHaveAttribute('href', '/podcast/uplifting')
   })
 })
 
-describe('PodcastPage for Actually Uplifting', () => {
+describe('PodcastPage for the uplifting show', () => {
+  const UPLIFTING_FEED = `${SITE_URL}/podcast-uplifting.xml`
   const UPLIFTING: PublicPodcastResponse = {
-    show: { ...RESPONSE.show, title: 'Actually Uplifting', feedUrl: 'https://actuallyrelevant.news/podcast-uplifting.xml', listenLinks: [] },
+    show: { ...RESPONSE.show, title: BRAND.upliftingEdition, feedUrl: UPLIFTING_FEED, listenLinks: [] },
     episodes: [{ ...RESPONSE.episodes[0]!, id: 'podcast-u1', title: 'W42: Good news', edition: 'uplifting' }],
     upliftingShowOpen: true,
   }
@@ -416,28 +418,26 @@ describe('PodcastPage for Actually Uplifting', () => {
     expect(await screen.findByText('Page not found.')).toBeInTheDocument()
     expect(mockApi.podcast).toHaveBeenCalledWith('uplifting')
     await waitFor(() => expect(document.head.querySelector('meta[name="robots"]')?.getAttribute('content')).toBe('noindex'))
-    expect(screen.queryByRole('heading', { name: 'Actually Uplifting' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: BRAND.upliftingEdition })).toBeNull()
   })
 
   it('shows nothing of the show before the API says it is public', () => {
     mockApi.podcast.mockReturnValue(new Promise(() => {}))
     renderUplifting()
-    expect(screen.queryByRole('heading', { name: 'Actually Uplifting' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: BRAND.upliftingEdition })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Subscribe' })).toBeNull()
   })
 
   it('shows the show with its own feed and episodes, without the main show’s Apple badge, and points back to the main show', async () => {
     mockApi.podcast.mockResolvedValue(UPLIFTING)
     renderUplifting()
-    expect(await screen.findByRole('heading', { level: 1, name: 'Actually Uplifting' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: BRAND.upliftingEdition })).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: /W42: Good news/ })).toBeInTheDocument()
-    expect(within(subscribeSection()).getByText('https://actuallyrelevant.news/podcast-uplifting.xml')).toBeInTheDocument()
+    expect(within(subscribeSection()).getByText(UPLIFTING_FEED)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Apple Podcasts/ })).toBeNull()
-    expect(screen.getByRole('link', { name: 'listen to Actually Relevant' })).toHaveAttribute('href', '/podcast')
-    await waitFor(() =>
-      expect(document.head.querySelector('link[rel="alternate"]')?.getAttribute('href')).toBe('https://actuallyrelevant.news/podcast-uplifting.xml'),
-    )
-    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe('https://actuallyrelevant.news/podcast/uplifting')
+    expect(screen.getByRole('link', { name: `listen to ${SITE_NAME}` })).toHaveAttribute('href', '/podcast')
+    await waitFor(() => expect(document.head.querySelector('link[rel="alternate"]')?.getAttribute('href')).toBe(UPLIFTING_FEED))
+    expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(`${SITE_URL}/podcast/uplifting`)
   })
 
   it('has no a11y violations', async () => {
