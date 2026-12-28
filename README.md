@@ -203,7 +203,7 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines
 
 ## Stewardship
 
-Actually Relevant is actively seeking a long-term institutional owner in journalism, civic tech, or effective altruism. If your organization could give this project a home, visit [actuallyrelevant.news/stewardship](https://actuallyrelevant.news/stewardship) to learn more.
+Actually Relevant is looking for a long-term home: an organization in journalism, civic tech, or effective altruism, or a person who wants to run a news product of their own. That can start smaller than a full takeover, by co-running one part (sources, the newsletter, the podcast, a new edition) with the current maintainer. Visit [actuallyrelevant.news/stewardship](https://actuallyrelevant.news/stewardship) to learn more, or open an issue to say hello.
 
 ## License
 
