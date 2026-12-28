@@ -11,6 +11,8 @@ import BookmarkButton from '../components/BookmarkButton'
 import ShareButtons from '../components/ShareButtons'
 import { useFeedback } from '../components/FeedbackProvider'
 import { StoryProductButtons } from '../components/CrossLinks'
+import InlineSignup from '../components/InlineSignup'
+import { NEWSLETTER_PITCH } from '../config'
 import StoryAppearances from '../components/StoryAppearances'
 import RelatedStories from '../components/RelatedStories'
 import AlsoCoveredBy from '../components/AlsoCoveredBy'
@@ -214,6 +216,7 @@ export default function StoryPage() {
             paragraphNotes={placed?.paragraphNotes.map(note(false))}
             pointNotes={placed?.pointNotes.map(note(true))}
             context={placed && <StoryContext boxes={placed.section} sources={contextSources} colors={colors} wide={noted} />}
+            afterReasons={<InlineSignup heading={NEWSLETTER_PITCH} idPrefix="story-signup" className="mb-10" />}
             updates={updates}
           />
 

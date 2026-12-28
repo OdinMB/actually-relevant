@@ -11,6 +11,10 @@ export const BRAND = {
 // unsubscribe link in every email. No weekday: Saturday 04:30 UTC is still Friday in the Americas.
 export const NEWSLETTER_PROMISE = 'Free, no ads, once a week. Unsubscribe anytime.'
 
+// What the newsletter is, said where the site asks for the signup: the heading of the signup inside
+// a story, and the line under the home page's button. No count and no weekday, for the reasons above.
+export const NEWSLETTER_PITCH = 'One email a week with the stories that mattered most'
+
 // Canonical public URLs. Use these instead of writing the addresses inline.
 export const SITE_URL = 'https://actuallyrelevant.news'
 export const KOFI_URL = 'https://ko-fi.com/odinmb'

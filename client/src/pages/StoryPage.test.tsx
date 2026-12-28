@@ -338,6 +338,51 @@ describe('StoryPage newsletter and podcast buttons', () => {
   })
 })
 
+describe('StoryPage newsletter signup inside the story', () => {
+  const signup = () => screen.queryByRole('region', { name: 'One email a week with the stories that mattered most' })
+
+  beforeEach(() => {
+    mockApi.getSubscribeToken.mockReset().mockResolvedValue({ token: 'form-token', editionChoice: true })
+  })
+
+  it('sits right after Why This Matters and before Caveats, outside every AI-marked element, with the email field and the edition choice', async () => {
+    renderStory(story)
+    const block = signup()!
+    expect(block).toBeInTheDocument()
+    expect(block.closest('[data-ai-generated]')).toBeNull()
+    expect(block.querySelector('[data-ai-generated]')).toBeNull()
+    const reasons = screen.getByRole('heading', { level: 2, name: 'Why This Matters' }).closest('section')!
+    const caveats = screen.getByRole('heading', { level: 2, name: 'Caveats' })
+    expect(reasons.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(reasons).not.toContainElement(block)
+    expect(block.compareDocumentPosition(caveats) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(block).getByRole('textbox', { name: 'Email address' })).toBeInTheDocument()
+    await waitFor(() => expect(within(block).getByRole('group', { name: 'Which edition?' })).toBeInTheDocument())
+  })
+
+  it('keeps the band at the end of the page, so the signup is asked for twice, far apart', () => {
+    renderStory(story)
+    const band = screen.getByRole('region', { name: 'Get stories like this every week' })
+    expect(signup()!.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('is left out of a story without Why This Matters points, which keeps only the band', () => {
+    renderStory({ ...story, relevanceReasons: null })
+    expect(signup()).toBeNull()
+    expect(screen.getByRole('region', { name: 'Get stories like this every week' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['while the story loads', { isLoading: true }],
+    ['when the story is not found', {}],
+    ['when the story fails to load', { error: new Error('Network error') }],
+  ])('is not shown %s', (_, state: { isLoading?: boolean; error?: Error }) => {
+    Object.assign(mockStory, state)
+    renderStory(null)
+    expect(signup()).toBeNull()
+  })
+})
+
 describe('StoryPage newsletter issue and podcast episode', () => {
   const ISSUE = { slug: 'week-43-2026', title: 'Week 43, 2026', publishedAt: '2026-10-24T04:30:00.000Z', storyCount: 6 }
   const EPISODE = {
