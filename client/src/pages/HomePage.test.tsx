@@ -131,6 +131,7 @@ describe('HomePage newsletter button', () => {
 
     signup.click()
     expect(openSubscribe).toHaveBeenCalledTimes(1)
+    expect(openSubscribe).toHaveBeenCalledWith('home_button')
   })
 })
 

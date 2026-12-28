@@ -180,6 +180,7 @@ describe('PodcastTranscriptPage', () => {
 
     fireEvent.click(subscribe)
     expect(openSubscribe).toHaveBeenCalledTimes(1)
+    expect(openSubscribe).toHaveBeenCalledWith('podcast')
   })
 
   it('says the episode was not found when it is not published', async () => {
