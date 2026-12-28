@@ -22,6 +22,7 @@
  */
 import type { NewsletterEdition, Prisma } from '@prisma/client'
 import { NEWSLETTER_PREVIEW_AI_MARKER, NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
+import { cutAtWord } from '../lib/plainText.js'
 import prisma from '../lib/prisma.js'
 import { storyHeadings } from './newsletterContent.js'
 import { editionCopy } from './newsletterEdition.js'
@@ -60,19 +61,6 @@ function issueLabel(title: string): string {
   return WEEK_TITLE.exec(line)?.[1] ?? line
 }
 
-/** `text` in at most `max` characters: cut at a word where it can be, ending in an ellipsis. */
-function shorten(text: string, max: number): string {
-  // By code point, so an emoji is never split in half
-  const chars = Array.from(text)
-  if (chars.length <= max) return text
-  const cut = chars.slice(0, max - 1).join('')
-  const endsAtWord = /\s/.test(chars[max - 1] ?? '')
-  const atWord = endsAtWord ? cut : cut.replace(/\s+\S*$/, '')
-  // A word longer than half the room is cut where the room ends
-  const kept = atWord.length >= cut.length / 2 ? atWord : cut
-  return `${kept.replace(/[\s,;:–—-]+$/u, '')}…`
-}
-
 /**
  * Most relevant first; the sort is stable, so ties keep the issue's order. Unrated stories go last.
  * The first is the issue's lead story.
@@ -90,7 +78,7 @@ export function byRelevance<T extends Pick<InboxStory, 'relevance'>>(stories: T[
 export function leadLine(title: string, leadHeadline: string, editionLabel = ''): string {
   const prefix = `${editionLabel}${issueLabel(title)}: `
   const room = Math.max(MIN_HEADLINE_CHARS, SUBJECT_MAX_CHARS - Array.from(prefix).length)
-  return `${prefix}${shorten(oneLine(leadHeadline), room)}`
+  return `${prefix}${cutAtWord(oneLine(leadHeadline), room)}`
 }
 
 /**

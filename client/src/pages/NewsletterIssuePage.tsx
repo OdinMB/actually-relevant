@@ -16,6 +16,7 @@ import LoadFailure from '../components/LoadFailure'
 import NewsletterEditionTag from '../components/NewsletterEditionTag'
 import PersonNoteBlock from '../components/PersonNoteBlock'
 import { loadStateOf } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { useNewsletterIssue } from '../hooks/useNewsletterArchive'
 import { usePublicIssues } from '../hooks/usePublicIssues'
 import { NEWSLETTER_FEED_URL, sectionOgImage, type PublicIssue } from '../lib/api'
@@ -187,11 +188,11 @@ function IssueHead({ issue }: { issue: PublicNewsletterIssue }) {
     <>
       <Helmet>
         <title>{title}</title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <link rel="alternate" type="application/rss+xml" title="Actually Relevant newsletter" href={NEWSLETTER_FEED_URL} />
         <meta property="og:title" content={title} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={url} />
         <meta property="article:published_time" content={issue.publishedAt} />

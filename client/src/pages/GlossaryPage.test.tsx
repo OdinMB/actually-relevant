@@ -76,6 +76,16 @@ describe('GlossaryPage', () => {
     expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute('href', 'https://actuallyrelevant.news/glossary/el-nino')
   })
 
+  it('cuts a long first sentence at a word, so the description still ends with the AI label, as the backend does', async () => {
+    mockApi.glossary.get.mockResolvedValue({ ...page, sentences: [{ text: 'word '.repeat(60).trim(), sourceIds: ['S1'] }] })
+    renderAt('/glossary/el-nino')
+    await screen.findByRole('heading', { level: 1, name: 'El Niño' })
+    await waitFor(() =>
+      expect(document.head.querySelector('meta[name="description"]')?.getAttribute('content')).toMatch(/word… Researched and written by AI\.$/),
+    )
+    expect(document.head.querySelector('meta[name="description"]')!.getAttribute('content')!.length).toBeLessThanOrEqual(160)
+  })
+
   it('marks the headword, the sentences and the stories it explains as AI-written, by their API fields', async () => {
     mockApi.glossary.get.mockResolvedValue(page)
     renderAt('/glossary/el-nino')

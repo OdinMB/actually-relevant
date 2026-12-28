@@ -304,14 +304,16 @@ describe('podcast transcript pages', () => {
     expect(mockPrisma.podcast.findFirst.mock.calls[0][0].where).toMatchObject({ id: 'ep-1', status: 'published', stage: 'ready', dryRun: false })
   })
 
-  it('cuts the labeled description, not the summary alone, to the description limits', async () => {
+  it('cuts the labeled description, not the summary alone, to the description limits at a word', async () => {
     const summary = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
     mockPrisma.podcast.findFirst.mockResolvedValue({ ...EPISODE, episodeSummary: summary })
     const html = (await request(app).get('/api/page/podcast/ep-1/transcript')).text
     const description = `AI: ${summary}`
-    expect(html).toContain(meta('name', 'description', description.slice(0, 160)))
-    expect(html).toContain(meta('property', 'og:description', description.slice(0, 200)))
-    expect(html).toContain(meta('name', 'twitter:description', description.slice(0, 200)))
+    // The whole words that fit before the limit's last character, then the ellipsis
+    const atWord = (max: number) => `${description.slice(0, description.lastIndexOf(' ', max - 1))}…`
+    expect(html).toContain(meta('name', 'description', atWord(160)))
+    expect(html).toContain(meta('property', 'og:description', atWord(200)))
+    expect(html).toContain(meta('name', 'twitter:description', atWord(200)))
   })
 
   it('returns the unchanged shell for an episode that is not published', async () => {
@@ -409,12 +411,12 @@ describe('glossary entry pages', () => {
     expect(vi.mocked(publicGlossaryHead)).toHaveBeenCalledWith('ebola')
   })
 
-  it('cuts a long first sentence so the description still ends with the AI label', async () => {
+  it('cuts a long first sentence at a word so the description still ends with the AI label', async () => {
     vi.mocked(publicGlossaryHead).mockResolvedValueOnce({ headword: 'Ebola', first: 'word '.repeat(60).trim() })
     const html = (await request(app).get('/api/page/glossary/ebola')).text
     const description = html.match(/name="description" content="([^"]*)"/)![1]!
     expect(description.length).toBeLessThanOrEqual(160)
-    expect(description.endsWith('… Researched and written by AI.')).toBe(true)
+    expect(description.endsWith(' word… Researched and written by AI.')).toBe(true)
   })
 
   it('returns the unchanged shell for an entry not shown, or for a deeper path', async () => {

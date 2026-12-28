@@ -16,6 +16,7 @@ import { withRetry } from '../lib/retry.js'
 import { BoundedCache } from '../lib/boundedCache.js'
 import { registerPublicCache } from '../lib/publicCaches.js'
 import { escapeHtml } from '../lib/xml.js'
+import { cutAtWord } from '../lib/plainText.js'
 
 const log = createLogger('link-preview')
 
@@ -35,7 +36,7 @@ export interface LinkPreview {
   documentTitle: string
   /** og:title and twitter:title. */
   title: string
-  /** Plain text. Cut to 160 characters for `description`, to 200 for og:description and twitter:description. */
+  /** Plain text. Cut at a word to 160 characters for `description`, to 200 for og:description and twitter:description. */
   description: string
   /** The page's address on the site: og:url and the canonical link, as every page's head names itself. */
   url: string
@@ -137,12 +138,12 @@ export function buildHeadTags(preview: LinkPreview): string {
   const meta = (attr: 'name' | 'property', key: string, content: string) => `<meta data-rh="true" ${attr}="${key}" content="${escapeHtml(content)}" />`
   const tags = [
     `<title>${escapeHtml(preview.documentTitle)}</title>`,
-    meta('name', 'description', preview.description.slice(0, 160)),
+    meta('name', 'description', cutAtWord(preview.description, 160)),
     `<link data-rh="true" rel="canonical" href="${escapeHtml(preview.url)}" />`,
     meta('property', 'og:type', preview.type),
     meta('property', 'og:site_name', SITE_NAME),
     meta('property', 'og:title', preview.title),
-    meta('property', 'og:description', preview.description.slice(0, 200)),
+    meta('property', 'og:description', cutAtWord(preview.description, 200)),
     meta('property', 'og:url', preview.url),
     meta('property', 'og:image', image.url),
     ...(image.type ? [meta('property', 'og:image:type', image.type)] : []),
@@ -152,7 +153,7 @@ export function buildHeadTags(preview: LinkPreview): string {
     ...(preview.publishedTime ? [meta('property', 'article:published_time', preview.publishedTime)] : []),
     meta('name', 'twitter:card', 'summary_large_image'),
     meta('name', 'twitter:title', preview.title),
-    meta('name', 'twitter:description', preview.description.slice(0, 200)),
+    meta('name', 'twitter:description', cutAtWord(preview.description, 200)),
     meta('name', 'twitter:image', image.url),
   ]
   return tags.join('\n    ')

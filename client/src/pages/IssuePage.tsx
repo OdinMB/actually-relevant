@@ -16,6 +16,7 @@ import Pagination from '../components/Pagination'
 import { IssuePageSkeleton, IssueStoriesSkeleton } from '../components/skeletons'
 import LoadFailure from '../components/LoadFailure'
 import { loadStateOf, prerenderWaitProps } from '../lib/loadState'
+import { cutAtWord } from '../lib/plainText'
 import { scrollBehavior } from '../lib/motion'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildCollectionPageSchema, buildBreadcrumbSchema, toJsonLd } from '../lib/structured-data'
@@ -210,9 +211,9 @@ export default function IssuePage() {
         <title>
           {issue.name} - {SEO.siteName}
         </title>
-        <meta name="description" content={(issue.intro || issue.description).slice(0, 160)} />
+        <meta name="description" content={cutAtWord(issue.intro || issue.description, 160)} />
         <meta property="og:title" content={`${issue.name} - ${SEO.siteName}`} />
-        <meta property="og:description" content={(issue.intro || issue.description).slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(issue.intro || issue.description, 200)} />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={`${SEO.siteUrl}/issues/${slug}`} />
         {CommonOgTags(topicOgImage(issue.slug))}

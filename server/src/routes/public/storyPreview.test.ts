@@ -187,13 +187,15 @@ describe('GET /api/story-page/:slug', () => {
     expect(html).not.toContain('example.org')
   })
 
-  it('cuts the plain text, not the Markdown, to the description limits', async () => {
+  it('cuts the plain text, not the Markdown, to the description limits at a word, with an ellipsis, as the page does', async () => {
     const long = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
+    // The whole words that fit before the limit's last character, then the ellipsis
+    const atWord = (max: number) => `${long.slice(0, long.lastIndexOf(' ', max - 1))}…`
     mockPrisma.story.findFirst.mockResolvedValue({ ...STORY, summary: `**${long}**` })
     const html = (await request(app).get('/api/story-page/clean-air')).text
-    expect(html).toContain(`<meta data-rh="true" name="description" content="${long.slice(0, 160)}" />`)
-    expect(html).toContain(`<meta data-rh="true" property="og:description" content="${long.slice(0, 200)}" />`)
-    expect(html).toContain(`<meta data-rh="true" name="twitter:description" content="${long.slice(0, 200)}" />`)
+    expect(html).toContain(`<meta data-rh="true" name="description" content="${atWord(160)}" />`)
+    expect(html).toContain(`<meta data-rh="true" property="og:description" content="${atWord(200)}" />`)
+    expect(html).toContain(`<meta data-rh="true" name="twitter:description" content="${atWord(200)}" />`)
   })
 
   it("drops the API's security policy, which would block the site's own scripts", async () => {

@@ -2,9 +2,10 @@
  * Markdown as plain text, for the story page's preview tags (.context/seo.md, "Story link
  * previews"). Link and image text stay, their URLs go; emphasis, code, heading, quote and list
  * marks go; an escaped mark stays as the character; all whitespace, line breaks included, becomes
- * single spaces.
+ * single spaces. And plain text cut at a word to a length, for the pages' descriptions and the
+ * newsletter's subject line.
  *
- * Mirrors client/src/lib/plainText.ts, which builds the same description in the page's Helmet;
+ * Mirrors client/src/lib/plainText.ts, which builds the same descriptions in the pages' Helmet;
  * change both together (their tests share the cases).
  */
 
@@ -39,4 +40,19 @@ export function markdownToPlainText(markdown: string): string {
       .replace(/\s+/g, ' ')
       .trim()
   )
+}
+
+/**
+ * `text` in at most `max` characters: whole, or cut at a word and ended with an ellipsis. Counted by
+ * code point, so an emoji is never split in half; a word longer than half the room is cut where the
+ * room ends; a comma, colon or dash left at the cut goes.
+ */
+export function cutAtWord(text: string, max: number): string {
+  const chars = Array.from(text)
+  if (chars.length <= max) return text
+  const cut = chars.slice(0, max - 1).join('')
+  const endsAtWord = /\s/.test(chars[max - 1] ?? '')
+  const atWord = endsAtWord ? cut : cut.replace(/\s+\S*$/, '')
+  const kept = atWord.length >= cut.length / 2 ? atWord : cut
+  return `${kept.replace(/[\s,;:–—-]+$/u, '')}…`
 }

@@ -992,11 +992,13 @@ describe('StoryPage link-preview text', () => {
     expect(metaContent('meta[property="og:description"]')).toBe(plain)
   })
 
-  it('cuts the plain text, not the Markdown, to the description limits', async () => {
+  it('cuts the plain text, not the Markdown, to the description limits at a word, with an ellipsis', async () => {
     const long = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ')
+    // The whole words that fit before the limit's last character, then the ellipsis
+    const atWord = (max: number) => `${long.slice(0, long.lastIndexOf(' ', max - 1))}…`
     renderStory({ ...story, summary: `**${long}**` })
-    await waitFor(() => expect(metaContent('meta[name="description"]')).toBe(long.slice(0, 160)))
-    expect(metaContent('meta[property="og:description"]')).toBe(long.slice(0, 200))
+    await waitFor(() => expect(metaContent('meta[name="description"]')).toBe(atWord(160)))
+    expect(metaContent('meta[property="og:description"]')).toBe(atWord(200))
   })
 
   it('falls back to the title when the summary has no text', async () => {

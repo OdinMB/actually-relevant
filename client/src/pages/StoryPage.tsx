@@ -4,7 +4,7 @@ import { Helmet } from 'react-helmet-async'
 import type { ContextBoxView } from '@shared/types'
 import { usePublicStory, useStoryAppearances, useStoryContext, useStoryTimeline } from '../hooks/usePublicStories'
 import { sectionColor } from '../lib/category-colors'
-import { markdownToPlainText } from '../lib/plainText'
+import { cutAtWord, markdownToPlainText } from '../lib/plainText'
 import { getTitleLabel, getHeadline, headlineField } from '../lib/title-label'
 import { markAsRead } from '../lib/reading-history'
 import BookmarkButton from '../components/BookmarkButton'
@@ -141,11 +141,11 @@ export default function StoryPage() {
         <title>
           {displayTitle} - {SEO.siteName}
         </title>
-        <meta name="description" content={description.slice(0, 160)} />
+        <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <meta name="author" content="RelevanceAI by Actually Relevant" />
         <meta property="og:title" content={displayTitle} />
-        <meta property="og:description" content={description.slice(0, 200)} />
+        <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={url} />
         <meta property="article:author" content="RelevanceAI by Actually Relevant" />

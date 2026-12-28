@@ -9,6 +9,7 @@
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { GLOSSARY_AI_LABEL, OVERVIEW_AI_LABEL, PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX } from '../lib/aiLabelCopy.js'
+import { cutAtWord } from '../lib/plainText.js'
 import { publicOverviewHead } from './overviewPublic.js'
 import { publicGlossaryHead } from './glossaryPublic.js'
 import type { PreviewedSection } from '../lib/linkPreviewPaths.js'
@@ -134,9 +135,8 @@ async function glossaryPreview(slug: string): Promise<LinkPreview | null> {
   const g = await publicGlossaryHead(slug)
   if (!g) return null
   const title = `${g.headword}: glossary - ${SITE_NAME}`
-  // The first sentence cut so the 160-character cut never reaches the label
-  const room = 158 - GLOSSARY_AI_LABEL.length
-  const first = g.first.length > room ? `${g.first.slice(0, room - 1).trimEnd()}…` : g.first
+  // The first sentence cut at a word so the 160-character cut never reaches the label
+  const first = cutAtWord(g.first, 158 - GLOSSARY_AI_LABEL.length)
   return {
     documentTitle: title,
     title,
