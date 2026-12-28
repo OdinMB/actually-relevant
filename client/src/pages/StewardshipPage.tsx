@@ -91,7 +91,7 @@ const RECEIVE_CARDS: { icon: ReactNode; title: string; description: string; bord
       </svg>
     ),
     title: 'Low Cost',
-    description: 'About $39/month all in: hosting, AI, podcast voicing, and the domain. No weekly upkeep needed to run it as is.',
+    description: 'About $50\u201380/month all in: hosting, AI, research, podcast voicing, and the domain. No weekly upkeep needed to run it as is.',
     border: 'border-l-indigo-400',
   },
 ]
@@ -131,6 +131,9 @@ const COSTS = [
   { item: 'Domain', monthly: '~$2' },
   { item: 'Podcast audio storage (Bunny)', monthly: 'cents' },
   { item: 'Newsletter sending (Plunk) and Cloudflare', monthly: 'free' },
+  { item: 'Story research (since December, capped at $30)', monthly: '~$6\u201330' },
+  { item: 'Ongoing-story timelines', monthly: '~$4\u20138' },
+  { item: 'Glossary', monthly: 'under $1' },
 ]
 
 type LeadItem = { lead: string; text: string }
@@ -236,8 +239,8 @@ export default function StewardshipPage() {
       <div className="page-section">
         <h1 className="page-title">Looking for a Long-Term Home</h1>
         <p className="page-intro text-left max-w-none mx-0 mt-2 mb-6">
-          Actually Relevant works. It curates global news daily, runs on a clean codebase, and costs about $39 a month to operate. But it's a side project run
-          by one person, and it deserves more than that.
+          Actually Relevant works. It curates global news daily, runs on a clean codebase, and costs about $50 to $80 a month to operate. But it's a side
+          project run by one person, and it deserves more than that.
         </p>
 
         <div className="prose max-w-none">
@@ -307,7 +310,7 @@ export default function StewardshipPage() {
             className="w-full flex items-center justify-between px-5 py-3 text-left bg-neutral-50 hover:bg-neutral-100 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
             aria-expanded={costsOpen}
           >
-            <span className="text-sm font-bold text-neutral-700">Operating costs: ~$39/month</span>
+            <span className="text-sm font-bold text-neutral-700">Operating costs: ~$50{'\u2013'}80/month</span>
             <ChevronIcon open={costsOpen} className="w-5 h-5 text-neutral-400 shrink-0" />
           </button>
           {costsOpen && (
@@ -332,7 +335,7 @@ export default function StewardshipPage() {
                   ))}
                   <tr className="font-bold">
                     <td className="py-2 px-3 text-neutral-800 align-top">Total</td>
-                    <td className="py-2 px-3 text-neutral-800 align-top">~$39</td>
+                    <td className="py-2 px-3 text-neutral-800 align-top">~$50{'\u2013'}80</td>
                   </tr>
                 </tbody>
               </table>
