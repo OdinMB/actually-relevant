@@ -172,7 +172,7 @@ export class WorkingPool {
           origin: 'earlier',
           earlierStoryId: e.storyId,
           url: '',
-          outlet: 'Actually Relevant',
+          outlet: config.site.name,
           title: e.title,
           date: e.date || null,
           kind: '',

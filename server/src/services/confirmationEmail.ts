@@ -3,6 +3,7 @@
  * send. Used by a signup sent at once (`subscribe()`) and by the send_queued_confirmations job.
  */
 import { config } from '../config.js'
+import { escapeHtml } from '../lib/xml.js'
 import * as plunk from './plunk.js'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -21,7 +22,7 @@ export async function sendConfirmationEmail(email: string, token: string): Promi
   const confirmUrl = `${config.clientUrl}/subscribed?${new URLSearchParams({ token, email }).toString()}`
   await plunk.sendTransactional({
     to: email,
-    subject: 'Confirm your subscription to Actually Relevant',
+    subject: `Confirm your subscription to ${config.site.name}`,
     body: confirmationEmailHtml(confirmUrl),
   })
 }
@@ -41,7 +42,7 @@ function confirmationEmailHtml(confirmUrl: string): string {
         <table role="presentation" width="500" cellpadding="0" cellspacing="0" style="max-width:500px;width:100%;background-color:#ffffff;border-radius:8px;overflow:hidden;">
           <tr>
             <td style="padding:32px 32px 24px;text-align:center;border-bottom:3px solid #ec268f;">
-              <h1 style="margin:0;font-size:22px;font-weight:800;color:#171717;">Actually Relevant</h1>
+              <h1 style="margin:0;font-size:22px;font-weight:800;color:#171717;">${escapeHtml(config.site.name)}</h1>
             </td>
           </tr>
           <tr>
@@ -57,7 +58,7 @@ function confirmationEmailHtml(confirmUrl: string): string {
                 </tr>
               </table>
               <p style="margin:24px 0 0;font-size:13px;color:#a3a3a3;">This link expires in ${config.subscribe.confirmTokenExpiryHours} hours.</p>
-              <p style="margin:12px 0 0;font-size:13px;color:#a3a3a3;">You got this email because someone entered this address at actuallyrelevant.news. If it wasn't you, do nothing and you won't hear from us again.</p>
+              <p style="margin:12px 0 0;font-size:13px;color:#a3a3a3;">You got this email because someone entered this address at ${config.siteDomain}. If it wasn't you, do nothing and you won't hear from us again.</p>
             </td>
           </tr>
         </table>

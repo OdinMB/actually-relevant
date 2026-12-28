@@ -17,7 +17,7 @@ import { createStoryCardImage, type StoryCard } from './storyCardImage.js'
 import { _resetLinkPreviewCaches, SITE_NAME, type LinkPreview, type PreviewImage } from './linkPreview.js'
 
 /** The same author line StoryPage's Helmet sets. */
-const STORY_AUTHOR = 'RelevanceAI by Actually Relevant'
+const STORY_AUTHOR = `RelevanceAI by ${config.site.name}`
 
 /** A topic's name, and its parent's slug for the dot's color. */
 const TOPIC_SELECT = { select: { name: true, slug: true, parent: { select: { slug: true } } } } as const

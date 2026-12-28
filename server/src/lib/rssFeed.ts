@@ -16,7 +16,7 @@ export function buildFeed(options: { title: string; description: string; feedPat
     id: options.link ?? siteUrl,
     link: options.link ?? siteUrl,
     language: 'en',
-    copyright: `© ${new Date().getFullYear()} Actually Relevant`,
+    copyright: `© ${new Date().getFullYear()} ${config.site.name}`,
     feedLinks: {
       rss: `${siteUrl}${options.feedPath}`,
     },

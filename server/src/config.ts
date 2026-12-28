@@ -1,5 +1,6 @@
 import { loadCharterLimits } from './lib/charterLimits.js'
 import type { NoticeKind } from './lib/noticeKinds.js'
+import { siteDomain, siteProfile } from './lib/siteProfile.js'
 
 /** An overview's title and charter limits, shared with the admin's forms (shared/overviewCharterLimits.json). */
 const charterLimits = loadCharterLimits()
@@ -147,8 +148,8 @@ export function parseJobLeaseTiming(leaseValue: string | undefined, renewValue: 
   return { leaseSeconds, leaseRenewMs: renewSeconds * 1000 }
 }
 
-/** Canonical public URL for the site; one default for every setting built on it. */
-const siteUrl = process.env.SITE_URL || 'https://actuallyrelevant.news'
+/** Canonical public URL for the site; one default (the site profile's) for every setting built on it. */
+const siteUrl = process.env.SITE_URL || siteProfile.siteUrl
 
 /** Public API requests per window and client IP; the keyed limit defaults to ten times it. */
 const publicRateLimitMax = parseWholeNumber(process.env.RATE_LIMIT_PUBLIC_MAX, 100, 'RATE_LIMIT_PUBLIC_MAX')
@@ -212,24 +213,36 @@ export const config = {
     /** bcrypt cost for stored password hashes. */
     bcryptRounds: 12,
   },
+  /**
+   * Who this site is (shared/site-profile.json, `.context/site-profile.md`): its name, operator,
+   * crawler identity, donation page, social profiles, podcast identity and topic areas. Code reads
+   * it here; the settings below that take a value from it keep their environment overrides.
+   */
+  site: siteProfile,
+  /** The site profile's address as copy writes it, without the scheme ("actuallyrelevant.news"); never SITE_URL's. */
+  siteDomain: siteDomain(siteProfile),
   /** Canonical public URL for the site — used in social media posts, RSS feeds, sitemaps, etc. */
   siteUrl,
   /** Public API origin: the OpenAPI spec's server and absolute og:image URLs (crawlers need them absolute). */
-  apiUrl: process.env.API_URL || 'https://api.actuallyrelevant.news',
-  /** The project's donation page and social profiles, linked from the newsletter email. The client keeps its own copies (client/src/config.ts). */
+  apiUrl: process.env.API_URL || siteProfile.apiUrl,
+  /**
+   * The project's donation page and social profiles, linked from the newsletter email, from the site
+   * profile (shared/site-profile.json), which the client reads too. '' = none: the link, and for
+   * `kofi` the whole donation ask, is left out.
+   */
   links: {
-    kofi: 'https://ko-fi.com/odinmb',
-    blueskyProfile: 'https://bsky.app/profile/actuallyrelevant.bsky.social',
-    mastodonProfile: 'https://mastodon.social/@actuallyrelevant',
+    kofi: siteProfile.support?.url ?? '',
+    blueskyProfile: siteProfile.social.bluesky ?? '',
+    mastodonProfile: siteProfile.social.mastodon ?? '',
   },
   /**
    * Donation ask, one wording for the newsletter email, the podcast show notes and the feed's funding
-   * label (owner-approved, 2026-11-01: no specific cost figures). The site's own buttons keep their
-   * copy in the client.
+   * label (owner-approved, 2026-11-01: no specific cost figures), from the site profile; shown only
+   * while `links.kofi` is set. The site's own buttons keep their copy in the client.
    */
   donation: {
-    cta: 'Donate $5',
-    pitch: 'Actually Relevant is free, with no ads and no investors, but running it costs money.',
+    cta: siteProfile.support?.cta ?? '',
+    pitch: siteProfile.support?.pitch ?? '',
   },
   /**
    * AI usage preference (IETF AIPREF draft vocabulary): AI search may use the content, AI model
@@ -238,7 +251,7 @@ export const config = {
    */
   contentUsage: 'train-ai=n, search=y',
   /** Public client (frontend) URL — used to build links the visitor clicks, e.g. the subscription confirmation page. */
-  clientUrl: process.env.CLIENT_URL || 'https://actuallyrelevant.news',
+  clientUrl: process.env.CLIENT_URL || siteProfile.siteUrl,
   database: {
     // Interactive-transaction execution timeout. Prisma's default is 5000ms, which the
     // bulk publish path exceeded on the remote DB when the `selected` backlog was large.
@@ -833,7 +846,9 @@ export const config = {
     // 2026-10-28; was 32,000). The ElevenLabs balance covers it even at 1 credit per character.
     // The podcast key's own monthly limit in ElevenLabs must be at least this.
     monthlyTtsCharCap: 44000,
-    ownerEmail: 'contact@actuallyrelevant.news',
+    // The show's identity (owner email, audio host, titles, feed GUIDs, artwork, categories, listen
+    // links) is the site profile's (shared/site-profile.json, its `podcast` block)
+    ownerEmail: siteProfile.podcast.ownerEmail,
     // Audio (phase 2). ElevenLabs returns CBR MP3 at this format; the episode is re-encoded at the bitrate.
     ttsOutputFormat: 'mp3_44100_128',
     ttsSeed: 412026,
@@ -845,35 +860,30 @@ export const config = {
     stubCharsPerSecond: 16,
     // Public base URL of the Bunny pull zone (custom hostname, S4). Uploads use a fresh file name per
     // render: the CDN caches a deleted file for up to 30 days, so a path is never reused.
-    audioBaseUrl: 'https://audio.actuallyrelevant.news',
-    showTitle: 'Actually Relevant',
+    audioBaseUrl: siteProfile.podcast.audioBaseUrl,
+    showTitle: siteProfile.podcast.showTitle,
     // Publishing (phase 3). The feed's public URL is the Render rewrite of /podcast.xml to
     // /api/podcast/feed.xml (.context/seo.md); the API host is not used for it.
     feedPath: '/podcast.xml',
     // podcast:guid, fixed for good: UUIDv5 (Podcasting 2.0 namespace ead4c236-…) of
     // "actuallyrelevant.news/podcast.xml". Never change it, even if the feed moves.
-    feedGuid: '097a5224-a76e-5f98-98e0-151f653772ae',
-    showAuthor: 'Actually Relevant',
+    feedGuid: siteProfile.podcast.feedGuid,
+    showAuthor: siteProfile.podcast.showAuthor,
     // podcast:updateFrequency: an RFC 5545 rule for the weekly Saturday episode, and its display text.
     updateFrequency: { rrule: 'FREQ=WEEKLY', label: 'Weekly' },
     // Apple Podcasts categories (owner decision, 2026-10-07): Apple's exact names, a subcategory
     // nested in its parent; the feed escapes them. "Government" replaced "Society & Culture" and
     // "Technology" replaced "Science" (owner, 2026-10-07): Apple wants a subcategory for both, none
     // of which fits the show; Government and Technology have none.
-    categories: [{ name: 'News', subcategory: 'Daily News' }, { name: 'Technology' }, { name: 'Government' }] as { name: string; subcategory?: string }[],
+    categories: siteProfile.podcast.categories as { name: string; subcategory?: string }[],
     // Show artwork (itunes:image, required by Apple): 3000x3000 JPEG on Bunny under show/, built
     // deterministically from the brand logo (not AI-generated). A new image gets a new file name,
     // because the CDN caches the old one for up to 30 days.
-    artworkUrl: 'https://audio.actuallyrelevant.news/show/artwork-2026-10.jpg',
+    artworkUrl: siteProfile.podcast.artworkUrl,
     // Directory listings, in the owner's priority order: Apple, Spotify, YouTube Music, Amazon Music,
     // Pocket Casts, then the rest. Add each as it is listed (Spotify since October, Amazon Music
     // since 2026-12-13; YouTube Music not yet).
-    listenLinks: [
-      { name: 'Apple Podcasts', url: 'https://podcasts.apple.com/us/podcast/actually-relevant/id1751127139' },
-      { name: 'Spotify', url: 'https://open.spotify.com/show/7DZNtqj3CNp46wTr22b4z8' },
-      { name: 'Amazon Music', url: 'https://music.amazon.com/podcasts/08dae8dc-d37a-4ce2-a687-294e88cb7efe' },
-      { name: 'Pocket Casts', url: 'https://pca.st/mni05hsb' },
-    ] as { name: string; url: string }[],
+    listenLinks: siteProfile.podcast.listenLinks as { name: string; url: string }[],
     // The automatic publish job only takes an episode that has been ready this long: one finished by
     // Friday evening still goes out on Saturday morning, and the owner has the evening to listen.
     autoPublishMinAgeHours: 8,
@@ -897,18 +907,18 @@ export const config = {
       // The one switch, and the podcast config's one environment value: the owner flips it on the
       // API service in Render, and back, with no deploy. "true" opens; unset or "false" keeps closed.
       enabled: parseOneOf(process.env.PODCAST_UPLIFTING_ENABLED, 'false', ['true', 'false'] as const, 'PODCAST_UPLIFTING_ENABLED') === 'true',
-      showTitle: 'Actually Uplifting',
+      showTitle: siteProfile.podcast.uplifting.showTitle,
       pagePath: '/podcast/uplifting',
       // Render rewrite of /podcast-uplifting.xml to /api/podcast/uplifting/feed.xml (.context/seo.md).
       feedPath: '/podcast-uplifting.xml',
       // podcast:guid, fixed for good: UUIDv5 (Podcasting 2.0 namespace ead4c236-…) of
       // "actuallyrelevant.news/podcast-uplifting.xml". Never change it, even if the feed moves.
-      feedGuid: 'd9c75d86-b104-5e90-9439-fec127edf1c0',
+      feedGuid: siteProfile.podcast.uplifting.feedGuid,
       // 3000x3000 JPEG of the edition's wordmark, made by the owner (Nexa licence) and uploaded to
       // Bunny under a new name; empty keeps the show closed (Apple requires artwork).
-      artworkUrl: '',
+      artworkUrl: siteProfile.podcast.uplifting.artworkUrl,
       // Directory listings, added as each one lists the show.
-      listenLinks: [] as { name: string; url: string }[],
+      listenLinks: siteProfile.podcast.uplifting.listenLinks as { name: string; url: string }[],
     },
   },
   elevenlabs: {
@@ -1013,7 +1023,7 @@ export const config = {
     secretKey: process.env.PLUNK_SECRET_KEY || '',
     publicKey: process.env.PLUNK_PUBLIC_KEY || '',
     fromEmail: process.env.PLUNK_FROM_EMAIL || '',
-    fromName: process.env.PLUNK_FROM_NAME || 'Actually Relevant',
+    fromName: process.env.PLUNK_FROM_NAME || siteProfile.name,
     testSegmentId: plunkTestSegmentId,
     // The editions' audiences (ADR-0052), segments the owner creates in Plunk's dashboard
     ...editionSegments,

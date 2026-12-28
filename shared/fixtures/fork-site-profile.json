@@ -1,0 +1,46 @@
+{
+  "$comment": "A made-up fork's site profile, for the tests that check a fork's output carries nothing of this site's identity (server/src/siteProfile.fork.test.ts, client/src/siteProfile.fork.test.tsx). Every link is the fork's own or null.",
+  "name": "Civic Signal",
+  "titleTagline": "Local News That Matters",
+  "claim": "Local news that matters.",
+  "claimSupport": "Sorted by AI.",
+  "upliftingEditionName": "Civic Bright Side",
+  "siteUrl": "https://civicsignal.example",
+  "apiUrl": "https://api.civicsignal.example",
+  "operator": {
+    "name": "Civic Signal e.V.",
+    "postalAddress": ["Example Street 1", "10115 Exampletown"],
+    "email": "hello@civicsignal.example",
+    "editoriallyResponsible": { "name": "Erika Example", "postalAddress": ["Example Street 1", "10115 Exampletown"] },
+    "founderProfile": false
+  },
+  "crawler": { "productToken": "CivicSignal", "infoUrl": "https://civicsignal.example/bot" },
+  "support": null,
+  "social": {
+    "githubRepo": "https://github.com/example/civic-signal",
+    "bluesky": null,
+    "mastodon": "https://social.example/@civicsignal",
+    "applePodcasts": null
+  },
+  "podcast": {
+    "showTitle": "Civic Signal Weekly",
+    "showAuthor": "Civic Signal",
+    "ownerEmail": "podcast@civicsignal.example",
+    "audioBaseUrl": "https://audio.civicsignal.example",
+    "artworkUrl": "https://audio.civicsignal.example/show/artwork.jpg",
+    "feedGuid": "3b2f4b4e-8c9a-5d6e-9f01-23456789abcd",
+    "categories": [{ "name": "News" }],
+    "listenLinks": [{ "name": "Pocket Casts", "url": "https://pca.st/civicsignal" }],
+    "uplifting": {
+      "showTitle": "Civic Bright Side",
+      "artworkUrl": "",
+      "feedGuid": "4c3a5c5f-9d0b-5e7f-a012-3456789abcde",
+      "listenLinks": []
+    }
+  },
+  "topics": [
+    { "slug": "housing", "name": "Housing", "color": "teal" },
+    { "slug": "local-politics", "name": "Local Politics", "color": "red" },
+    { "slug": "schools", "name": "Schools", "color": "amber" }
+  ]
+}

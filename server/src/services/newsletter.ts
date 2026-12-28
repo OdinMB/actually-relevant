@@ -17,6 +17,7 @@ import { createLogger } from '../lib/logger.js'
 import { getLLMByTier, rateLimitDelay } from './llm.js'
 import { NEWSLETTER_TOP_LABEL } from '../lib/aiLabelCopy.js'
 import { escapeHtml } from '../lib/xml.js'
+import { colorStripCells, socialLinksParagraph, supportSection } from './newsletterSiteParts.js'
 import { noteHeading, noteParagraphHtml, type RenderedNote } from '../lib/noteText.js'
 import { feedFaviconUrl } from '../lib/feedFaviconUrl.js'
 import { topicColor } from '../lib/topicColors.js'
@@ -502,7 +503,7 @@ export function renderHtml(
               <!-- The logo cropped to its ink (block, fixed height): the full logo's built-in white band
                    and an inline image's line-box gap left a wide hole above the tagline in mail clients -->
               <a href="${config.siteUrl}" style="display: block; text-decoration: none;">
-                <img src="${config.siteUrl}/images/logo-email.jpg" alt="Actually Relevant" width="200" height="44" style="display: block; margin: 0 auto; width: 200px; max-width: 200px; height: 44px; border: 0;" />
+                <img src="${config.siteUrl}/images/logo-email.jpg" alt="${escapeHtml(config.site.name)}" width="200" height="44" style="display: block; margin: 0 auto; width: 200px; max-width: 200px; height: 44px; border: 0;" />
               </a>${mastheadHtml}
             </td>
           </tr>
@@ -510,10 +511,7 @@ export function renderHtml(
           <tr>
             <td style="padding: 18px 0 0; font-size: 0; line-height: 0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-                <td style="width: 25%; height: 4px; background-color: #fbbf24;"></td>
-                <td style="width: 25%; height: 4px; background-color: #2dd4bf;"></td>
-                <td style="width: 25%; height: 4px; background-color: #f87171;"></td>
-                <td style="width: 25%; height: 4px; background-color: #818cf8;"></td>
+${colorStripCells()}
               </tr></table>
             </td>
           </tr>
@@ -541,14 +539,7 @@ ${noteSection}${introSection}
             </td>
           </tr>
 
-          <!-- Support -->
-          <tr>
-            <td style="padding: 28px 32px; text-align: center; border-top: 1px solid #e5e5e5;">
-              <p style="margin: 0 0 14px; font-size: 14px; color: #525252; line-height: 1.5;">${escapeHtml(config.donation.pitch)} If this issue was worth something to you, please chip in.</p>
-              <a href="${config.links.kofi}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 10px 24px; font-size: 14px; font-weight: 600; color: #ffffff; background-color: #171717; border-radius: 8px; text-decoration: none;">&#10084; ${escapeHtml(config.donation.cta)}</a>
-            </td>
-          </tr>
-
+${supportSection()}
           <!-- AI disclosure -->
           <tr>
             <td style="padding: 28px 32px 16px; text-align: center; border-top: 1px solid #e5e5e5;">
@@ -561,13 +552,8 @@ ${noteSection}${introSection}
           <tr>
             <td style="padding: 20px 32px 24px; text-align: center; background-color: #fafafa; border-top: 1px solid #e5e5e5; margin-top: 16px;">${switchHtml}
               <p style="margin: 0 0 10px; font-size: 12px; color: #a3a3a3;">
-                <a href="${config.siteUrl}" style="color: #2563eb; text-decoration: none;">actuallyrelevant.news</a>
-              </p>
-              <p style="margin: 0 0 10px; font-size: 12px; color: #a3a3a3;">
-                <a href="${config.links.blueskyProfile}" style="color: #737373; text-decoration: none; vertical-align: middle;"><img src="${config.siteUrl}/images/social/bluesky.png" alt="Bluesky" width="14" height="14" style="display: inline-block; width: 14px; height: 14px; vertical-align: middle; margin-right: 3px;">Bluesky</a>
-                <span style="color: #d4d4d4; margin: 0 6px;">&middot;</span>
-                <a href="${config.links.mastodonProfile}" rel="me" style="color: #737373; text-decoration: none; vertical-align: middle;"><img src="${config.siteUrl}/images/social/mastodon.png" alt="Mastodon" width="14" height="14" style="display: inline-block; width: 14px; height: 14px; vertical-align: middle; margin-right: 3px;">Mastodon</a>
-              </p>
+                <a href="${config.siteUrl}" style="color: #2563eb; text-decoration: none;">${config.siteDomain}</a>
+              </p>${socialLinksParagraph()}
             </td>
           </tr>
         </table>

@@ -6,6 +6,7 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { aiGeneratedXmpDescription, aiGeneratedXmpPacket, embedXmpInPng } from '../lib/xmp.js'
 import { CAROUSEL_COPY } from '../lib/aiLabelCopy.js'
+import { config } from '../config.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ASSETS_DIR = join(__dirname, '..', '..', 'assets')
@@ -213,8 +214,8 @@ export function buildCarouselPostText(stories: CarouselStory[], filenames: strin
  * admin who exported it (AI Act Guidelines ¶94: no creator identity in the marks).
  */
 const AI_PDF_INFO = {
-  Creator: 'Actually Relevant',
-  Producer: 'Actually Relevant',
+  Creator: config.site.name,
+  Producer: config.site.name,
   Subject: 'AI-generated',
   Keywords: 'AI-generated, trainedAlgorithmicMedia',
 }

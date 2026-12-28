@@ -1,3 +1,4 @@
+import { config } from '../config.js'
 import { escapeXml } from './shared.js'
 import type { StoryForNewsletterSelect } from './newsletter-select.js'
 
@@ -11,7 +12,7 @@ import type { StoryForNewsletterSelect } from './newsletter-select.js'
  */
 export function buildUpliftingSelectPrompt(stories: StoryForNewsletterSelect[], count: number): string {
   let query = `<ROLE>
-You are a senior editorial curator selecting stories for Actually Uplifting, a weekly newsletter of only positive news about the developments that matter most to humanity.
+You are a senior editorial curator selecting stories for ${config.site.upliftingEditionName}, a weekly newsletter of only positive news about the developments that matter most to humanity.
 </ROLE>
 
 <GOAL>

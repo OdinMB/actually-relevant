@@ -84,7 +84,8 @@ export function buildPodcastFeedXml(episodes: PublishedEpisode[], edition: Podca
     el('itunes:type', 'episodic'),
     `<podcast:locked owner="${escapeXml(show.ownerEmail)}">no</podcast:locked>`,
     el('podcast:guid', show.feedGuid),
-    `<podcast:funding url="${escapeXml(config.links.kofi)}">${escapeXml(config.donation.cta)}</podcast:funding>`,
+    // No funding tag when the site profile names no donation page
+    ...(config.links.kofi ? [`<podcast:funding url="${escapeXml(config.links.kofi)}">${escapeXml(config.donation.cta)}</podcast:funding>`] : []),
     `<podcast:updateFrequency rrule="${escapeXml(config.podcast.updateFrequency.rrule)}">${escapeXml(config.podcast.updateFrequency.label)}</podcast:updateFrequency>`,
     AI_CONTENT_TXT,
     ...episodes.map(episode => itemXml(episode, show.artworkUrl)),

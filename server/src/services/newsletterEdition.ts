@@ -26,13 +26,26 @@ export interface EditionCopy {
   switchText: string
 }
 
+/** The editions' names, from the site profile (`config.site`). */
+const SITE_NAME = config.site.name
+const UPLIFTING_NAME = config.site.upliftingEditionName
+
+/** A name as the start of a slug: "Actually Uplifting" -> "actually-uplifting-". */
+export const slugPrefixOf = (name: string): string =>
+  `${name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-`
+
 const COPY: Record<NewsletterEdition, EditionCopy> = {
-  full: { name: 'Actually Relevant', label: '', slugPrefix: '', masthead: null, switchText: 'Get Actually Uplifting instead' },
+  full: { name: SITE_NAME, label: '', slugPrefix: '', masthead: null, switchText: `Get ${UPLIFTING_NAME} instead` },
   uplifting: {
-    name: 'Actually Uplifting',
-    label: 'Actually Uplifting · ',
-    slugPrefix: 'actually-uplifting-',
-    masthead: { line: 'Actually Uplifting', tagline: 'Only positive news from Actually Relevant.' },
+    name: UPLIFTING_NAME,
+    label: `${UPLIFTING_NAME} · `,
+    // Part of every published uplifting issue's address: a fork that renames the edition later
+    // changes the addresses of new issues only
+    slugPrefix: slugPrefixOf(UPLIFTING_NAME),
+    masthead: { line: UPLIFTING_NAME, tagline: `Only positive news from ${SITE_NAME}.` },
     switchText: 'Get the full picture instead',
   },
 }

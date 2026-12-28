@@ -295,6 +295,6 @@ export function buildShowNotes(
     ...items,
     '',
     ...showNotesLinks(edition).map(l => `${l.text}: ${l.url}`),
-    `${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`,
+    ...(config.links.kofi ? [`${config.donation.pitch} ${config.donation.cta}: ${config.links.kofi}`] : []),
   ].join('\n')
 }

@@ -15,6 +15,10 @@ import { minRelevanceParam, publishedBeforeParam, publishedSinceParam } from '..
 import { publicUpdateSchema } from '../services/publicUpdates.js'
 import { researchedStorySchema } from '../services/researchedStory.js'
 
+/** Who the API belongs to, in its title, contact and examples: the site profile (`config.site`). */
+const SITE = config.site
+const UPLIFTING = SITE.upliftingEditionName
+
 /** Description of a field the aiGenerated marker can name: the "AI-generated." label, then the details. */
 function aiField(details: string): string {
   return `${OPENAPI_AI_FIELD_PREFIX}${details}`
@@ -218,7 +222,7 @@ export const publicStorySchema = z
     }),
     overview: overviewRefSchema.nullable().openapi({
       description: aiField(
-        'The ongoing story this story is part of, its title written by an AI model: a development our stories follow over time, with its page at `https://actuallyrelevant.news/ongoing/{slug}`. Null for a story in none, or in one that is not public.',
+        `The ongoing story this story is part of, its title written by an AI model: a development our stories follow over time, with its page at \`${SITE.siteUrl}/ongoing/{slug}\`. Null for a story in none, or in one that is not public.`,
       ),
     }),
     aiGenerated: aiGeneratedSchema,
@@ -339,7 +343,7 @@ const homepageResponseSchema = z
   .openapi({ ref: 'HomepageResponse' })
 
 const podcastEditionDocSchema = z.enum(['full', 'uplifting']).openapi({
-  description: 'The show the episode belongs to: `full` (Actually Relevant, every kind of story) or `uplifting` (Actually Uplifting, uplifting stories only).',
+  description: `The show the episode belongs to: \`full\` (${SITE.name}, every kind of story) or \`uplifting\` (${UPLIFTING}, uplifting stories only).`,
   example: 'full',
 })
 
@@ -385,7 +389,7 @@ const podcastEpisodeSchema = z
       .url()
       .openapi({
         description: aiField('MP3 of the episode: a dialogue written by an AI model and spoken by two synthetic AI voices.'),
-        example: 'https://audio.actuallyrelevant.news/episodes/2026-W41-1a2b3c4d.mp3',
+        example: `${SITE.podcast.audioBaseUrl}/episodes/2026-W41-1a2b3c4d.mp3`,
       }),
     audioBytes: z.number().int(),
     transcriptUrl: z
@@ -450,14 +454,17 @@ const podcastEpisodeDetailSchema = podcastEpisodeSchema
 const podcastResponseSchema = z
   .object({
     show: z.object({
-      title: z.string().openapi({ example: 'Actually Relevant' }),
+      title: z.string().openapi({ example: SITE.podcast.showTitle }),
       description: z.string().openapi({ description: 'Standing show description, including that the show is written and voiced by AI.' }),
-      feedUrl: z.string().url().openapi({ example: 'https://actuallyrelevant.news/podcast.xml' }),
+      feedUrl: z
+        .string()
+        .url()
+        .openapi({ example: `${SITE.siteUrl}/podcast.xml` }),
       artworkUrl: z.string().url().openapi({ description: 'Square show artwork (3000 px JPEG), made from the brand logo, not AI-generated.' }),
       listenLinks: z.array(z.object({ name: z.string(), url: z.string().url() })),
     }),
     episodes: z.array(podcastEpisodeSchema),
-    upliftingShowOpen: z.boolean().openapi({ description: 'Whether the Actually Uplifting show is public (`?edition=uplifting` answers 404 until it is).' }),
+    upliftingShowOpen: z.boolean().openapi({ description: `Whether the ${UPLIFTING} show is public (\`?edition=uplifting\` answers 404 until it is).` }),
   })
   .openapi({ ref: 'PodcastResponse' })
 
@@ -491,14 +498,14 @@ const feedQueryDocSchema = z.object({
     .openapi({
       description:
         "The website's Mood Dial: `heavy`, `mostly-heavy`, `balanced`, `mostly-uplifting` or `uplifting`, or a number from 0 to 100 (snapped to the nearest of 0, 25, 50, 75, 100). " +
-        '`uplifting` is the Actually Uplifting edition: only stories tagged uplifting. The other positions mix positive (uplifting, calm) and negative (frustrating, scary) stories in that proportion, as the homepage does. ' +
+        `\`uplifting\` is the ${UPLIFTING} edition: only stories tagged uplifting. The other positions mix positive (uplifting, calm) and negative (frustrating, scary) stories in that proportion, as the homepage does. ` +
         'Without it, the feed has every story.',
       example: 'uplifting',
     }),
 })
 
 const newsletterEditionSchema = z.enum(['full', 'uplifting']).openapi({
-  description: 'The newsletter edition the issue belongs to: `full` (every kind of story) or `uplifting` (Actually Uplifting, uplifting stories only).',
+  description: `The newsletter edition the issue belongs to: \`full\` (every kind of story) or \`uplifting\` (${UPLIFTING}, uplifting stories only).`,
   example: 'full',
 })
 
@@ -583,18 +590,18 @@ export function getOpenAPIDocument(): ReturnType<typeof createDocument> {
   return createDocument({
     openapi: '3.1.0',
     info: {
-      title: 'Actually Relevant API',
+      title: `${SITE.name} API`,
       version: '0.1.0',
       description:
-        'Public API for Actually Relevant — an AI-curated news platform that evaluates article relevance to humanity. ' +
+        `Public API for ${SITE.name} — an AI-curated news platform that evaluates article relevance to humanity. ` +
         'Access published stories, issues, homepage data, and RSS feeds. No authentication required.\n\n' +
         `Rate limit: ${config.rateLimit.publicMax} requests per ${config.rateLimit.publicWindowMs / 60_000} minutes per client IP ` +
         '(`RateLimit-*` response headers; 429 when exceeded). Partners given an API key send it as ' +
         '`Authorization: Bearer <key>` and get a larger limit; the key is optional and grants no other access.\n\n' +
         OPENAPI_REPUBLISHER_NOTE,
       contact: {
-        name: 'Actually Relevant',
-        url: 'https://actuallyrelevant.news',
+        name: SITE.name,
+        url: SITE.siteUrl,
       },
     },
     servers: [{ url: config.apiUrl, description: 'Production' }],
@@ -827,7 +834,7 @@ export function getOpenAPIDocument(): ReturnType<typeof createDocument> {
           summary: 'Podcast show and episodes',
           description:
             'Returns the weekly podcast: show information (with the RSS feed URL for podcast apps) and every published episode, newest first. ' +
-            'Episodes are written and voiced by AI. The RSS feed itself is served at https://actuallyrelevant.news/podcast.xml.',
+            `Episodes are written and voiced by AI. The RSS feed itself is served at ${SITE.siteUrl}/podcast.xml.`,
           tags: ['Podcast'],
           parameters: [
             {
@@ -835,7 +842,7 @@ export function getOpenAPIDocument(): ReturnType<typeof createDocument> {
               in: 'query',
               required: false,
               schema: { type: 'string', enum: ['full', 'uplifting'] },
-              description: 'The show: `full` (Actually Relevant, the default) or `uplifting` (Actually Uplifting)',
+              description: `The show: \`full\` (${SITE.name}, the default) or \`uplifting\` (${UPLIFTING})`,
             },
           ],
           responses: {

@@ -1,3 +1,4 @@
+import { config } from '../config.js'
 import { escapeXml } from './shared.js'
 
 export interface StoryForMastodonPost {
@@ -15,7 +16,7 @@ export interface StoryForMastodonPost {
  */
 export function buildMastodonPostPrompt(story: StoryForMastodonPost): string {
   return `<ROLE>
-You are a social media editor for Actually Relevant, an AI-curated news platform that highlights stories important to humanity.
+You are a social media editor for ${config.site.name}, an AI-curated news platform that highlights stories important to humanity.
 </ROLE>
 
 <GOAL>

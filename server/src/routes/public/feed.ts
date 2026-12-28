@@ -73,7 +73,7 @@ function feedVariant({ minRelevance, mix }: FeedQuery) {
   return {
     cacheSuffix: `${minRelevance === undefined ? '' : `:minRelevance=${minRelevance}`}${mix === undefined ? '' : `:mix=${mix}`}`,
     query: query ? `?${query}` : '',
-    brand: mix === UPLIFTING_FEED_MIX ? 'Actually Uplifting' : 'Actually Relevant',
+    brand: mix === UPLIFTING_FEED_MIX ? config.site.upliftingEditionName : config.site.name,
     titleSuffix: labels.length > 0 ? ` (${labels.join(', ')})` : '',
   }
 }
@@ -104,7 +104,7 @@ router.get('/', failsWith('Failed to generate feed'), validateQuery(feedQuerySch
 
     const feed = buildFeed({
       title: `${variant.brand}${variant.titleSuffix}`,
-      description: rssChannelDescription(query.mix === UPLIFTING_FEED_MIX ? 'Actually Uplifting' : undefined),
+      description: rssChannelDescription(query.mix === UPLIFTING_FEED_MIX ? config.site.upliftingEditionName : undefined),
       feedPath: `/api/feed${variant.query}`,
     })
     addStoryItems(feed, stories)
@@ -130,7 +130,7 @@ router.get('/ongoing/:slug', failsWith('Failed to generate feed'), async (req, r
   }
   const xml = await cached(feedCache, `feed:ongoing:${slug}`, async () => {
     const feed = buildFeed({
-      title: `Actually Relevant — Ongoing: ${overview.title}`,
+      title: `${config.site.name} — Ongoing: ${overview.title}`,
       // The approved per-issue pattern, the ongoing story's AI title in the issue's place: no new label wording
       description: rssChannelDescription(overview.title),
       feedPath: `/api/feed/ongoing/${encodeURIComponent(slug)}`,

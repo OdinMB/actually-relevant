@@ -7,14 +7,15 @@
  * It keeps the cited text and the sources a reader needs, never the run's calls, drops or facts.
  */
 import { z } from 'zod'
+import { config } from '../config.js'
 import { BACKGROUND_KINDS, type BackgroundKind } from '../schemas/background.js'
 import { SOURCE_KINDS, type Draft } from '../schemas/research.js'
 import { citationsOf, type QuotedFact } from './readerQuotes.js'
 import { publishedFact } from './researchChecks.js'
 import type { ResearchEarlier, ResearchSource } from './researchPipeline.js'
 
-/** How the sources list and the citations name our own earlier stories. */
-export const OUR_OUTLET = 'Actually Relevant'
+/** How the sources list and the citations name our own earlier stories: the site profile's name. */
+export const OUR_OUTLET = config.site.name
 
 const citationSchema = z.object({
   sourceId: z.string().describe('Id of the cited source in `sources`.'),
@@ -44,14 +45,14 @@ function httpUrl(url: string): URL | null {
 
 /** Exported for story context's view, whose sources take the same shape. */
 export const researchedSourceSchema = z.object({
-  id: z.string().describe('`S0` is the article the story was initially found in; `E1`, `E2` … are earlier Actually Relevant stories.'),
+  id: z.string().describe(`\`S0\` is the article the story was initially found in; \`E1\`, \`E2\` … are earlier ${OUR_OUTLET} stories.`),
   origin: z
     .enum(['original', 'source', 'earlier'])
-    .describe('`original`: the article the story was initially found in. `earlier`: an earlier Actually Relevant story.'),
+    .describe(`\`original\`: the article the story was initially found in. \`earlier\`: an earlier ${OUR_OUTLET} story.`),
   outlet: z
     .string()
     .describe(
-      "The outlet's name: its feed's name for an article we crawled (the original among them); for a source found by search, the name an AI model read from its page, else its web address; `Actually Relevant` for an earlier story.",
+      `The outlet's name: its feed's name for an article we crawled (the original among them); for a source found by search, the name an AI model read from its page, else its web address; \`${OUR_OUTLET}\` for an earlier story.`,
     ),
   host: z.string().nullable().describe('Host name of the source, without `www.`; null for an earlier story.'),
   // Readers' links take it as their href, so a stored value that is not http(s) fails the read-time parse
@@ -88,7 +89,7 @@ export const researchedStorySchema = z.object({
   whyThisMatters: z.array(citedTextSchema).describe('The "Why This Matters" bullets, cited.'),
   caveats: z.array(citedTextSchema).describe('The "Caveats" bullets, cited.'),
   quoteSourceId: z.string().nullable().describe('Id of the source the key quote comes from.'),
-  sources: z.array(researchedSourceSchema).describe('The cited sources: the original article first, earlier Actually Relevant stories last.'),
+  sources: z.array(researchedSourceSchema).describe(`The cited sources: the original article first, earlier ${OUR_OUTLET} stories last.`),
   background: z
     .array(backgroundItemSchema)
     .optional()

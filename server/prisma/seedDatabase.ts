@@ -4,7 +4,11 @@
  * `migrations.seed`); `src/test/db/seed.db.test.ts` runs it against the test database, and
  * `npm run typecheck` checks this file against the generated client (`prisma/tsconfig.json`).
  */
+import { readFileSync } from 'fs'
 import type { PrismaClient } from '@prisma/client'
+
+/** The site's name, from the site profile (shared/site-profile.json; this tsconfig cannot import src/). */
+const SITE_NAME: string = JSON.parse(readFileSync(new URL('../../shared/site-profile.json', import.meta.url), 'utf8')).name
 
 interface SeedIssue {
   id: string
@@ -73,8 +77,7 @@ d) The impact of the news on the overall trajectory of global climate change, ec
 7-8: Significant impact, involving major policy shifts, technological breakthroughs, ecosystem collapse, or global initiatives that have the potential to substantially mitigate or adapt to climate change and shape the global ecological landscape.
 9-10: Exceptional impact, indicating a critical turning point or event that could have far-reaching consequences for humanity's long-term future, such as major climate tipping points, collapse of multiple ecosystems, or unprecedented global cooperation.`,
     parentId: null,
-    intro:
-      'According to the IPCC, unmitigated climate change will become extremely destructive in a few decades. Other environmental problems include pollution and loss of biodiversity. Our food production, clean water supply, and safety are at stake. Poor countries will be hit harder than wealthy countries. Actually Relevant gives this issue area the attention it deserves.',
+    intro: `According to the IPCC, unmitigated climate change will become extremely destructive in a few decades. Other environmental problems include pollution and loss of biodiversity. Our food production, clean water supply, and safety are at stake. Poor countries will be hit harder than wealthy countries. ${SITE_NAME} gives this issue area the attention it deserves.`,
     evaluationIntro: 'We evaluate the relevance of stories in Planet & Climate based on three criteria:',
     evaluationCriteria: JSON.stringify([
       'The scale of the event or development, its impact on ecosystems, species, and habitats, and the number of people significantly affected by it',

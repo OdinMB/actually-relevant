@@ -50,7 +50,7 @@ const PAUSED: NtfyPush = {
 
 const TEST: NtfyPush = {
   title: 'Test notification',
-  message: 'Push notifications from Actually Relevant reach this device.',
+  message: `Push notifications from ${config.site.name} reach this device.`,
   priority: 3,
   link: '/admin/notices/push',
 }

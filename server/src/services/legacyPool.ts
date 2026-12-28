@@ -12,7 +12,7 @@ import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { insertPoolRows, insertVersion } from './passWrites.js'
 import { publishedDay } from './researchChecks.js'
-import { researchedStorySchema } from './researchedStory.js'
+import { OUR_OUTLET, researchedStorySchema } from './researchedStory.js'
 import {
   nextFactRef,
   nextSourceRef,
@@ -165,7 +165,7 @@ export function legacyPoolOf(run: z.infer<typeof runSchema> | null, contextFacts
       origin: 'earlier',
       earlierStoryId: e.storyId,
       url: '',
-      outlet: 'Actually Relevant',
+      outlet: OUR_OUTLET,
       title: e.title,
       date: publishedDay(e.date),
       kind: '',

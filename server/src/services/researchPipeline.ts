@@ -885,7 +885,7 @@ export async function extractCoverage(
 
 /** Every fact the writer may cite, by id: the sources' and earlier stories' facts, and each one's publication date (`S2F0`). */
 export function citableFacts(sources: ResearchSource[], earlier: ResearchEarlier[]): Map<string, PoolFact> {
-  const dated = [...sources.flatMap(s => publishedFact(s.id, s.outlet, s.date)), ...earlier.flatMap(e => publishedFact(e.id, 'Actually Relevant', e.date))]
+  const dated = [...sources.flatMap(s => publishedFact(s.id, s.outlet, s.date)), ...earlier.flatMap(e => publishedFact(e.id, config.site.name, e.date))]
   return new Map([...sources.flatMap(s => s.facts), ...earlier.flatMap(e => e.facts), ...dated].map(f => [f.id, f]))
 }
 

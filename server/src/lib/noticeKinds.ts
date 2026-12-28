@@ -12,6 +12,7 @@
  * its own title and message for the admin.
  */
 import type { FeedbackCategory, NewsletterEdition, PodcastEdition } from '@prisma/client'
+import { config } from '../config.js'
 import { ALL_SPEND, EDITOR_RESEARCH, jobDisplayName, spendScopeName, type SpendScope } from '../jobs/jobDisplayName.js'
 import { JOB_NAMES, type JobName } from '../jobs/jobNames.js'
 import { FEEDBACK_CATEGORY_LABELS } from '../schemas/feedback.js'
@@ -70,7 +71,7 @@ function pushTemplate(template: (fill: never) => PushText): (fill: never) => Pus
 /** A template that takes no fill: the same words every time. */
 const fixed = (title: string, message: string) => (): PushText => ({ title, message })
 
-const EDITION_LABELS: Record<NewsletterEdition | PodcastEdition, string> = { full: 'Actually Relevant', uplifting: 'Actually Uplifting' }
+const EDITION_LABELS: Record<NewsletterEdition | PodcastEdition, string> = { full: config.site.name, uplifting: config.site.upliftingEditionName }
 
 /** Every name a push may print, with its label; the weekly digest reads its stored names back through it. */
 const NAME_LABELS: ReadonlyMap<string, string> = new Map([

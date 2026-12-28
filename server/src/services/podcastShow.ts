@@ -113,7 +113,7 @@ export function episodeDescriptionHtml(episode: PublishedEpisode): string {
     '<p>Stories in this episode:</p>',
     `<ol>${items.join('')}</ol>`,
     ...showNotesLinks(episode.edition).map(l => `<p>${escapeXml(l.text)}: ${link(l.url, l.url)}</p>`),
-    `<p>${escapeXml(config.donation.pitch)} ${link(config.links.kofi, config.donation.cta)}</p>`,
+    ...(config.links.kofi ? [`<p>${escapeXml(config.donation.pitch)} ${link(config.links.kofi, config.donation.cta)}</p>`] : []),
   ].join('')
 }
 

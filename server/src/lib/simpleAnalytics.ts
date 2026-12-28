@@ -4,10 +4,11 @@ import { createLogger } from './logger.js'
 const log = createLogger('simple-analytics')
 
 /**
- * How the server identifies itself in each event. Simple Analytics counts an event whose `ua` names
- * a bot, spider, crawler or agent, or is an HTTP library's default, as a robot's and leaves it out.
+ * How the server identifies itself in each event, named after the crawler's token in the site profile.
+ * Simple Analytics counts an event whose `ua` names a bot, spider, crawler or agent, or is an HTTP
+ * library's default, as a robot's and leaves it out.
  */
-export const SERVER_USER_AGENT = 'ActuallyRelevantServer/1.0 (+https://actuallyrelevant.news/)'
+export const SERVER_USER_AGENT = `${config.site.crawler.productToken}Server/1.0 (+${config.site.crawler.infoUrl}/)`
 
 /** A Simple Analytics event: a name of letters, digits and underscores, and flat metadata without empty values. */
 export interface AnalyticsEvent {

@@ -34,7 +34,7 @@ router.get('/', failsWith('Failed to load the newsletter archive'), validateQuer
 router.get('/feed.xml', failsWith('Failed to generate the newsletter feed'), async (_req, res) => {
   const issues = await listNewestIssues(config.feed.size)
   const feed = buildFeed({
-    title: 'Actually Relevant — Newsletter',
+    title: `${config.site.name} — Newsletter`,
     description: rssChannelDescription('Weekly newsletter'),
     feedPath: NEWSLETTER_FEED_PATH,
     link: `${config.siteUrl}/newsletter`,

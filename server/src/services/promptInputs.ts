@@ -130,8 +130,8 @@ export function socialPickStory(s: {
 
 // --- Newsletter selection and story order (newsletter.ts pickShortlist, buildContent) ---
 
-/** Fixed display order for top-level issues in the newsletter. */
-const ISSUE_ORDER = ['human-development', 'planet-climate', 'existential-threats', 'science-technology']
+/** Fixed display order for top-level issues in the newsletter: the site profile's topics, in its order. */
+const ISSUE_ORDER = config.site.topics.map(topic => topic.slug)
 
 export function newsletterIssueSortIndex(slug: string): number {
   const idx = ISSUE_ORDER.indexOf(slug)

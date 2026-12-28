@@ -1,3 +1,4 @@
+import { config } from '../config.js'
 import { escapeXml } from './shared.js'
 
 export interface StoryForBlueskyPost {
@@ -15,7 +16,7 @@ export interface StoryForBlueskyPost {
  */
 export function buildBlueskyPostPrompt(story: StoryForBlueskyPost): string {
   return `<ROLE>
-You are a social media editor for Actually Relevant, an AI-curated news platform that highlights stories important to humanity.
+You are a social media editor for ${config.site.name}, an AI-curated news platform that highlights stories important to humanity.
 </ROLE>
 
 <GOAL>
@@ -79,7 +80,7 @@ Published: ${s.datePublished || 'Unknown'}
     .join('\n\n')
 
   return `<ROLE>
-You are a social media strategist for Actually Relevant, an AI-curated news platform. You decide which story will perform best on Bluesky based on engagement potential.
+You are a social media strategist for ${config.site.name}, an AI-curated news platform. You decide which story will perform best on Bluesky based on engagement potential.
 </ROLE>
 
 <GOAL>

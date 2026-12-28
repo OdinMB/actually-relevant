@@ -18,7 +18,7 @@ import { escapeHtml } from '../lib/xml.js'
 
 const log = createLogger('link-preview')
 
-export const SITE_NAME = 'Actually Relevant'
+export const SITE_NAME = config.site.name
 
 export interface PreviewImage {
   url: string

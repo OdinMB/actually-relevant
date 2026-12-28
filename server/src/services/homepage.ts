@@ -11,8 +11,8 @@ import * as issueService from './issue.js'
 import { homepageOngoing } from './overviewPublicList.js'
 import { getHomepageData } from './publicStories.js'
 
-// Issue slugs in display order for homepage
-const HOMEPAGE_ISSUE_SLUGS = ['human-development', 'planet-climate', 'existential-threats', 'science-technology']
+// The homepage's sections: the site profile's topics, in its order
+const HOMEPAGE_ISSUE_SLUGS = config.site.topics.map(topic => topic.slug)
 const STORIES_PER_BUCKET = 7
 
 interface EmotionBuckets<S> {
