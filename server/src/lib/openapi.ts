@@ -535,6 +535,17 @@ const newsletterIssueSchema = z
     title: z.string().openapi({ example: 'Week 42, 2026' }),
     edition: newsletterEditionSchema,
     publishedAt: z.string().datetime(),
+    leadLine: z
+      .string()
+      .nullable()
+      .openapi({
+        example: 'Week 42: Cities cut smog in record time',
+        description: aiField(
+          "The issue's title with the headline an AI model wrote for its most relevant story that is still published, " +
+            'as the email subject gives it (an Actually Uplifting issue\'s led by "Actually Uplifting · "). ' +
+            'The web edition is titled by it. Null when none of its stories is still published.',
+        ),
+      }),
     aiLabel: z.object({ lead: z.string(), text: z.string() }).openapi({
       description:
         'The AI label shown at the top of the issue, in the email and on the web: `lead` ("AI", shown as a badge) is the subject of the sentence `text` completes. Join them with a space for plain text.',

@@ -6,6 +6,7 @@
  * entry here together. The static site's rewrites (render.yaml, `lib/linkPreviewPaths.ts`) send
  * these pages to the backend.
  */
+import type { NewsletterEdition } from '@prisma/client'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
 import { GLOSSARY_AI_LABEL, OVERVIEW_AI_LABEL, PODCAST_TRANSCRIPT_DESCRIPTION_PREFIX } from '../lib/aiLabelCopy.js'
@@ -16,56 +17,41 @@ import type { PreviewedSection } from '../lib/linkPreviewPaths.js'
 import { SITE_NAME, type LinkPreview, type PreviewTarget } from './linkPreview.js'
 import { findStoryLinkPreview } from './storyPreview.js'
 import { sectionImage, topicImage } from './sectionPreview.js'
-import { findPublishedIssueHead, newsletterIssueUrl } from './newsletterArchive.js'
-import { storyHeadings } from './newsletterContent.js'
-import { byRelevance, leadLine } from './newsletterInbox.js'
-import { editionCopy, labeledTitle } from './newsletterEdition.js'
+import { findIssueLeadLine, findPublishedIssueHead, newsletterIssueUrl } from './newsletterArchive.js'
+import { labeledTitle } from './newsletterEdition.js'
 import { findPublishedEpisodeHead } from './podcastPublish.js'
 
 // --- A newsletter issue, /newsletter/<slug> (IssueHead in NewsletterIssuePage.tsx) ---
 
-/** The heading of the issue's most relevant story that still has a page, as the issue shows it. */
-async function leadHeadline(content: string): Promise<string | null> {
-  const headings = storyHeadings(content)
-  const ids = [...new Set(headings.flatMap(heading => (heading.storyId ? [heading.storyId] : [])))]
-  if (ids.length === 0) return null
-  const stories = await prisma.story.findMany({
-    where: { id: { in: ids }, status: 'published', slug: { not: null } },
-    select: { id: true, slug: true, relevance: true },
-  })
-  const byId = new Map(stories.map(story => [story.id, story]))
-  const published = headings.flatMap(({ headline, storyId }) => {
-    const story = storyId ? byId.get(storyId) : undefined
-    return story?.slug ? [{ headline, relevance: story.relevance }] : []
-  })
-  return byRelevance(published)[0]?.headline ?? null
-}
-
 /**
- * The issue card's title, description and image. With a lead story, the title is the email's subject
- * line, the week and the lead's AI headline, and the image is the newsletter's with the website's
- * "AI" badge, the label that travels with the card. Without one (its stories all lost their pages, or
- * its headings predate the story markers), the page's own title and the plain newsletter image. The
- * badge as the label is the owner's decision (2026-11-05); this function alone makes the choice.
+ * The issue page's title and card: its title, description and image. With a lead line
+ * (`findIssueLeadLine`, the email's subject line: the week and the lead story's AI headline), the page
+ * title and the card title carry it, and the image is the newsletter's with the website's "AI" badge,
+ * the label that travels with the card. Without one (its stories all lost their pages, or its headings
+ * predate the story markers), the page's own title and the plain newsletter image. The badge as the
+ * label is the owner's decision (2026-11-05); this function and its mirror in `IssueHead` make the
+ * choice.
  */
-function newsletterIssueCard(pageTitle: string, description: string, aiTitle: string | null): Pick<LinkPreview, 'title' | 'description' | 'image'> {
+function newsletterIssueCard(
+  issue: { title: string; edition: NewsletterEdition },
+  description: string,
+  aiTitle: string | null,
+): Pick<LinkPreview, 'documentTitle' | 'title' | 'description' | 'image'> {
+  // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
+  const pageTitle = `${labeledTitle(issue.edition, issue.title)} - Actually Relevant Newsletter`
   return aiTitle
-    ? { title: aiTitle, description, image: sectionImage('newsletter-issue') }
-    : { title: pageTitle, description, image: sectionImage('newsletter') }
+    ? { documentTitle: `${aiTitle} - Actually Relevant Newsletter`, title: aiTitle, description, image: sectionImage('newsletter-issue') }
+    : { documentTitle: pageTitle, title: pageTitle, description, image: sectionImage('newsletter') }
 }
 
 async function newsletterIssuePreview(slug: string): Promise<LinkPreview | null> {
   const issue = await findPublishedIssueHead(slug)
   if (!issue?.slug) return null
-  // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
-  const documentTitle = `${labeledTitle(issue.edition, issue.title)} - Actually Relevant Newsletter`
-  const headline = await leadHeadline(issue.content)
   return {
-    documentTitle,
     ...newsletterIssueCard(
-      documentTitle,
+      issue,
       `${issue.title} of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.`,
-      headline && leadLine(issue.title, headline, editionCopy(issue.edition).label),
+      await findIssueLeadLine(issue),
     ),
     url: newsletterIssueUrl(issue.slug),
     type: 'article',

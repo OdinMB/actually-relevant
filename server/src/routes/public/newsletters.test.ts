@@ -164,6 +164,7 @@ describe('GET /api/newsletters/:slug', () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({
       slug: 'week-42-2026',
       title: 'Week 42, 2026',
+      edition: 'full',
       content: CONTENT,
       publishedAt: new Date('2026-10-18T09:00:00Z'),
       createdAt: new Date(),
@@ -214,7 +215,45 @@ describe('GET /api/newsletters/:slug', () => {
       // A story that is no longer published keeps its headline but loses its link
       { headline: 'Old', title: null, titleLabel: null, sourceTitle: 'Old', sourceUrl: 'https://news.example/2', publisher: 'Other', slug: null },
     ])
-    expect(res.body.aiGenerated).toEqual({ fields: ['content', 'stories'], digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA })
+    // Its headings predate the story markers, so no heading names a story to lead with
+    expect(res.body.leadLine).toBeNull()
+    expect(res.body.aiGenerated).toEqual({ fields: ['content', 'stories', 'leadLine'], digitalSourceType: IPTC_TRAINED_ALGORITHMIC_MEDIA })
+  })
+
+  it("gives the lead line its page and link preview are titled by: the title and its most relevant published story's heading", async () => {
+    const content = ['## Smog falls {story:s1}', '', '## Rivers recover {story:s2}', '', '## A story taken down {story:s3}'].join('\n')
+    const issue = {
+      slug: 'week-42-2026',
+      title: 'Week 42, 2026',
+      edition: 'full',
+      content,
+      publishedAt: new Date('2026-10-18T09:00:00Z'),
+      createdAt: new Date(),
+      selectedStoryIds: [],
+    }
+    const row = (id: string, status: string, relevance: number | null) => ({
+      id,
+      slug: id,
+      status,
+      relevance,
+      title: id,
+      titleLabel: null,
+      sourceTitle: id,
+      sourceUrl: `https://news.example/${id}`,
+      feed: null,
+    })
+    mockPrisma.story.findMany.mockResolvedValue([row('s1', 'published', 6), row('s2', 'published', 8), row('s3', 'rejected', 9)])
+    mockPrisma.newsletter.findFirst.mockResolvedValue(issue)
+
+    const res = await request(app).get('/api/newsletters/week-42-2026')
+
+    expect(res.body.leadLine).toBe('Week 42: Rivers recover')
+    // The stories the issue lists are the ones the lead is picked from: one query
+    expect(mockPrisma.story.findMany).toHaveBeenCalledOnce()
+
+    mockPrisma.newsletter.findFirst.mockResolvedValue({ ...issue, slug: 'actually-uplifting-week-42-2026', edition: 'uplifting' })
+    const uplifting = await request(app).get('/api/newsletters/actually-uplifting-week-42-2026')
+    expect(uplifting.body.leadLine).toBe('Actually Uplifting · Week 42: Rivers recover')
   })
 
   it('matches a marked heading to its story by id, after the story was renamed or the heading edited', async () => {
@@ -228,6 +267,7 @@ describe('GET /api/newsletters/:slug', () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({
       slug: 'week-42-2026',
       title: 'Week 42, 2026',
+      edition: 'full',
       content,
       publishedAt: new Date('2026-10-18T09:00:00Z'),
       createdAt: new Date(),

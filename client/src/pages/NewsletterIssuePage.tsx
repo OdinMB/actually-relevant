@@ -174,15 +174,17 @@ function issueUrl(slug: string): string {
 
 /**
  * The issue's head tags. The backend writes the same for crawlers that run no JavaScript
- * (server/src/services/pagePreviews.ts); change both together. Except: the backend's card title is
- * the email's subject line, with the lead story's AI headline, and its image then carries the "AI"
- * badge (`newsletter-issue.png`); the public JSON has no ratings to pick the lead by, so this head
- * keeps the page's title, which carries no AI text, and the plain newsletter image.
+ * (server/src/services/pagePreviews.ts, `newsletterIssueCard()`); change both together. With a lead
+ * line (the email's subject line, the week and the lead story's AI headline), the page title and the
+ * card title carry it and the card image carries the "AI" badge (`newsletter-issue.png`), the label
+ * that travels with the card (the owner's decision, 2026-11-05); without one, the page's own title,
+ * which carries no AI text, and the plain newsletter image.
  */
 function IssueHead({ issue }: { issue: PublicNewsletterIssue }) {
   const url = issueUrl(issue.slug)
   // An Actually Uplifting issue's title names its edition, so it is not taken for the full issue of its week
-  const title = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - Actually Relevant Newsletter`
+  const pageTitle = `${issue.edition === 'uplifting' ? `${BRAND.upliftingEdition} · ` : ''}${issue.title} - Actually Relevant Newsletter`
+  const title = issue.leadLine ? `${issue.leadLine} - Actually Relevant Newsletter` : pageTitle
   const description = `${issue.title} of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.`
   return (
     <>
@@ -191,12 +193,12 @@ function IssueHead({ issue }: { issue: PublicNewsletterIssue }) {
         <meta name="description" content={cutAtWord(description, 160)} />
         <link rel="canonical" href={url} />
         <link rel="alternate" type="application/rss+xml" title="Actually Relevant newsletter" href={NEWSLETTER_FEED_URL} />
-        <meta property="og:title" content={title} />
+        <meta property="og:title" content={issue.leadLine ?? pageTitle} />
         <meta property="og:description" content={cutAtWord(description, 200)} />
         <meta property="og:type" content="article" />
         <meta property="og:url" content={url} />
         <meta property="article:published_time" content={issue.publishedAt} />
-        {CommonOgTags(sectionOgImage('newsletter'))}
+        {CommonOgTags(sectionOgImage(issue.leadLine ? 'newsletter-issue' : 'newsletter'))}
       </Helmet>
       <StructuredData
         data={buildBreadcrumbSchema([{ name: 'Home', url: SEO.siteUrl }, { name: 'Newsletter', url: `${SEO.siteUrl}/newsletter` }, { name: issue.title }])}

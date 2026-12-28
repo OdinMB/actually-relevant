@@ -45,10 +45,11 @@ export interface OgImage {
 /**
  * The card image of every newsletter issue, podcast transcript page or ongoing story, and of
  * `/newsletter`, `/podcast` and `/ongoing` (1200x630 PNG, the logo and the section's name, the
- * podcast's and the ongoing story's with the website's "AI" badge, served by the API). The server's
- * link-preview pages name the same (server/src/services/sectionPreview.ts).
+ * podcast's and the ongoing story's with the website's "AI" badge, served by the API).
+ * `newsletter-issue` is the newsletter's with the badge, for an issue titled by its lead story's AI
+ * headline. The server's link-preview pages name the same (server/src/services/sectionPreview.ts).
  */
-export function sectionOgImage(section: 'newsletter' | 'podcast' | 'ongoing' | 'glossary'): OgImage {
+export function sectionOgImage(section: 'newsletter' | 'newsletter-issue' | 'podcast' | 'ongoing' | 'glossary'): OgImage {
   return { image: `${API_BASE}/section-images/${section}.png`, imageType: 'image/png' }
 }
 

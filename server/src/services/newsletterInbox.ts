@@ -2,8 +2,9 @@
  * What an issue's email shows in the inbox before it is opened: the subject line and the hidden
  * preview text (preheader). Built from the issue's stored content and its stories' stored
  * relevance, with no model call; the stories are the headings the email shows, so a heading edited
- * by hand appears as edited. The archive and the web edition keep the issue title; the web
- * edition's link preview takes the subject's form for its og:title (`pagePreviews.ts`).
+ * by hand appears as edited. The archive and the issue page's heading keep the issue title; the web
+ * edition's page title and link preview take the subject's form, led by its most relevant story that
+ * still has a page (`findIssueLeadLine`, newsletterArchive.ts).
  *
  * - Subject: `<label>: <lead headline>`, where the label is "Week 43" for a weekly title
  *   ("Week 43, 2026", `getWeekTitle()`) and the whole title otherwise, and the lead is the story with
@@ -71,8 +72,8 @@ export function byRelevance<T extends Pick<InboxStory, 'relevance'>>(stories: T[
 }
 
 /**
- * `<label>: <lead headline>`, the headline shortened to fit: the subject, and the issue's link-preview
- * title. `editionLabel` goes in front ("Actually Uplifting · ", `newsletterEdition.ts`); the full
+ * `<label>: <lead headline>`, the headline shortened to fit: the subject, and the web edition's lead
+ * line. `editionLabel` goes in front ("Actually Uplifting · ", `newsletterEdition.ts`); the full
  * edition has none.
  */
 export function leadLine(title: string, leadHeadline: string, editionLabel = ''): string {

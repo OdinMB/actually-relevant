@@ -101,7 +101,7 @@
           "aiGenerated": {
             "properties": {
               "digitalSourceType": { "const": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia", "type": "string" },
-              "fields": { "items": { "enum": ["content", "stories"], "type": "string" }, "type": "array" }
+              "fields": { "items": { "enum": ["content", "leadLine", "stories"], "type": "string" }, "type": "array" }
             },
             "required": ["digitalSourceType", "fields"],
             "type": "object"
@@ -109,6 +109,7 @@
           "aiLabel": { "properties": { "lead": { "type": "string" }, "text": { "type": "string" } }, "required": ["lead", "text"], "type": "object" },
           "content": { "type": "string" },
           "edition": { "enum": ["full", "uplifting"], "type": "string" },
+          "leadLine": { "type": ["null", "string"] },
           "note": { "oneOf": [{ "$ref": "#/components/schemas/PersonNote" }, { "type": "null" }] },
           "publishedAt": { "format": "date-time", "type": "string" },
           "slug": { "type": "string" },
@@ -130,7 +131,7 @@
           },
           "title": { "type": "string" }
         },
-        "required": ["aiGenerated", "aiLabel", "content", "edition", "note", "publishedAt", "slug", "stories", "title"],
+        "required": ["aiGenerated", "aiLabel", "content", "edition", "leadLine", "note", "publishedAt", "slug", "stories", "title"],
         "type": "object"
       },
       "NewsletterIssueSummary": {

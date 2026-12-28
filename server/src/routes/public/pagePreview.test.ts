@@ -184,12 +184,12 @@ describe('story pages', () => {
 describe('newsletter issue pages', () => {
   const DESCRIPTION = 'Week 43, 2026 of the Actually Relevant weekly newsletter: the stories that matter to humanity this week, to read on the web.'
 
-  it("previews an issue by the email's subject line, with the newsletter image that carries the AI badge", async () => {
+  it("titles an issue by the email's subject line, in the page title and the card, with the newsletter image that carries the AI badge", async () => {
     const res = await request(app).get('/api/page/newsletter/week-43-2026')
     expect(res.status).toBe(200)
-    const title = 'Week 43, 2026 - Actually Relevant Newsletter'
     // The card title carries the lead story's AI headline, so the card's image carries the AI label
     const cardTitle = 'Week 43: Rivers &amp; lakes &lt;recover&gt;'
+    const title = `${cardTitle} - Actually Relevant Newsletter`
     const description = DESCRIPTION
     const url = `${config.siteUrl}/newsletter/week-43-2026`
     expect(res.text).toBe(
@@ -229,6 +229,7 @@ describe('newsletter issue pages', () => {
   it("keeps the page's title and the plain newsletter image when none of its stories has a page", async () => {
     mockPrisma.story.findMany.mockResolvedValue([])
     const html = (await request(app).get('/api/page/newsletter/week-43-2026')).text
+    expect(html).toContain('<title>Week 43, 2026 - Actually Relevant Newsletter</title>')
     expect(html).toContain(meta('property', 'og:title', 'Week 43, 2026 - Actually Relevant Newsletter'))
     expect(html).toContain(meta('name', 'description', DESCRIPTION))
     expect(html).toContain(meta('property', 'og:description', DESCRIPTION))
@@ -242,7 +243,7 @@ describe('newsletter issue pages', () => {
   it('names the edition in the title and card title of an Actually Uplifting issue', async () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({ ...ISSUE, slug: 'actually-uplifting-week-43-2026', edition: 'uplifting' })
     const html = (await request(app).get('/api/page/newsletter/actually-uplifting-week-43-2026')).text
-    expect(html).toContain('<title>Actually Uplifting · Week 43, 2026 - Actually Relevant Newsletter</title>')
+    expect(html).toContain('<title>Actually Uplifting · Week 43: Rivers &amp; lakes &lt;recover&gt; - Actually Relevant Newsletter</title>')
     expect(html).toContain(meta('property', 'og:title', 'Actually Uplifting · Week 43: Rivers &amp; lakes &lt;recover&gt;'))
   })
 
@@ -250,6 +251,7 @@ describe('newsletter issue pages', () => {
     mockPrisma.newsletter.findFirst.mockResolvedValue({ ...ISSUE, content: '## Cities cut smog\n\nText.', publishedAt: null })
     const html = (await request(app).get('/api/page/newsletter/week-43-2026')).text
     expect(mockPrisma.story.findMany).not.toHaveBeenCalled()
+    expect(html).toContain('<title>Week 43, 2026 - Actually Relevant Newsletter</title>')
     expect(html).toContain(meta('property', 'og:title', 'Week 43, 2026 - Actually Relevant Newsletter'))
     expect(html).toContain(meta('property', 'og:description', DESCRIPTION))
     // An issue without a first-publication date is dated by its creation, as on its page
