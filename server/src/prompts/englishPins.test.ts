@@ -4,10 +4,12 @@
  * 3ce7fc2, the commit before the profile had a language. With "en" each prompt is the text it was,
  * byte for byte; a change here changes what the models are asked and the versions stored beside
  * their output, which needs `eval:recalibrate` (`.context/model-eval.md`) and new pins.
+ * They are this site's prompts, so they run only under its profile (`isUpstreamProfile()`).
  */
 import { describe, expect, it } from 'vitest'
 import { promptText } from '../lib/promptCache.js'
 import { CONTEXT_PROMPT_VERSIONS } from '../services/storyContextPipeline.js'
+import { isUpstreamProfile } from '../test/upstreamProfile.js'
 import { BACKGROUND_PROMPT_VERSION } from './background.js'
 import { GLOSSARY_PROMPT_VERSIONS } from './glossary.js'
 import { OVERVIEW_PROMPT_VERSIONS } from './overviews.js'
@@ -18,7 +20,7 @@ const fact = { id: 'S1F1', statement: 'A statement.', supportingSentence: 'A sen
 const source = { id: 'S1', outlet: 'Outlet', kind: 'news', country: 'unknown', date: '2026-12-01', relation: 'same', facts: [fact], voices: [] }
 const guidelines = { factors: 'F.', antifactors: 'A.', ratings: 'R.' }
 
-describe('the wrapped prompts under an English profile', () => {
+describe.runIf(isUpstreamProfile())('the wrapped prompts under an English profile', () => {
   it('keep the step versions they had before the profile had a language', () => {
     expect(GLOSSARY_PROMPT_VERSIONS).toEqual({ naming: 'c5080042', merge: '7f182658', entry: '163547af', helps: 'bdfd3e52' })
     expect(OVERVIEW_PROMPT_VERSIONS).toEqual({
