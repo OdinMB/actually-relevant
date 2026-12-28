@@ -111,6 +111,28 @@ describe('createPost', () => {
     expect(fetch).not.toHaveBeenCalled() // no thumbUrl
   })
 
+  it('marks the post English and turns a hashtag into a tag facet', async () => {
+    const bsky = await load()
+    vi.stubGlobal('fetch', vi.fn())
+    const text = 'Hook.\nClimate | found on Pub | AI-generated\n#Climate'
+
+    await bsky.createPost(text, linkCard, 'Pub', 'https://pub.example')
+
+    const record = agent.post.mock.calls[0][0]
+    expect(record.langs).toEqual(['en'])
+    const byteStart = new TextEncoder().encode(text.slice(0, text.indexOf('#Climate'))).length
+    expect(record.facets).toContainEqual({
+      index: { byteStart, byteEnd: byteStart + '#Climate'.length },
+      features: [{ $type: 'app.bsky.richtext.facet#tag', tag: 'Climate' }],
+    })
+  })
+
+  it('marks a reply English too', async () => {
+    const bsky = await load()
+    await bsky.createReply('See the timeline', { uri: 'at://p', cid: 'c' })
+    expect(agent.post.mock.calls[0][0].langs).toEqual(['en'])
+  })
+
   it('uploads the thumbnail and puts its blob on the card', async () => {
     const bsky = await load()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(imageResponse(2000, 'image/jpeg')))

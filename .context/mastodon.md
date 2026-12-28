@@ -33,7 +33,7 @@ Each Mastodon post consists of:
 
 The metadata line names a researched story's outside sources as Bluesky's does ("found on Publisher + 4 sources", 3+ sources, `fitSources`); the budget below subtracts the timeline line too.
 
-Mastodon posts are limited to 500 characters (configurable via `MASTODON_CHAR_LIMIT`). The LLM text max chars are calculated dynamically as `charLimit - metaLine.length - sourceUrl.length - storyUrl.length - 3` (three newlines). If the LLM overshoots, the text is trimmed with an ellipsis. Unlike Bluesky, URLs are included in the post text (not as an external embed). The source URL appears first so Mastodon's auto-generated link preview card shows the original article's og:image, title, and description. Posts use `unlisted` visibility by default (configurable via `MASTODON_VISIBILITY`).
+Mastodon posts are limited to 500 characters (configurable via `MASTODON_CHAR_LIMIT`). The LLM text max chars are calculated dynamically as `charLimit - metaLine.length - sourceUrl.length - storyUrl.length - 3` (three newlines). If the LLM overshoots, the text is trimmed with an ellipsis. Unlike Bluesky, URLs are included in the post text (not as an external embed). The source URL appears first so Mastodon's auto-generated link preview card shows the original article's og:image, title, and description. Posts use `unlisted` visibility by default (configurable via `MASTODON_VISIBILITY`). Unlike Bluesky's, a Mastodon post gets no topic hashtag from code, and its visibility stays as it is: mastodon.social's rule 1008 says accounts may not solely post AI-generated content, so the account's reach there is not widened (2026-12-28; `.context/bluesky.md`, "Post Format").
 
 ## Author byline
 

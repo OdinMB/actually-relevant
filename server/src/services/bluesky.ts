@@ -12,6 +12,7 @@ import { pickBestStoryForSocial } from './socialMedia.js'
 import type { AuthorFeedResult } from '../lib/bluesky.js'
 import { TTLCache, cached } from '../lib/cache.js'
 import { buildMetaLine, draftMetaParts, fitSources, type MetaLineParts, type SocialDraftStory } from './socialPostFormat.js'
+import { topicHashtags } from './socialHashtags.js'
 import { overviewOfStories } from './overviewPublic.js'
 import { timelineUrl } from './rssItems.js'
 import { storyOgImageUrl } from '../lib/storyPreviewUrls.js'
@@ -37,28 +38,36 @@ function buildTitleLine(titleLabel: string, title: string): string {
   return titleLabel ? `${titleLabel}: ${title}` : title
 }
 
-/**
- * Assemble the structured post text from parts.
- * Format: editorial text\nmetadata
- */
-export function assemblePostText(parts: MetaLineParts & { blurb: string }): string {
-  const metaLine = buildMetaLine(parts)
-  return `${parts.blurb}\n${metaLine}`
+/** A Bluesky post's parts beside its blurb: the shared metadata line's, and the topic's hashtags (without `#`). */
+export type BlueskyPostParts = MetaLineParts & { hashtags?: string[] }
+
+/** The hashtag line, '' without hashtags. Bluesky turns each `#Tag` into a tag facet when posting. */
+function hashtagLine(hashtags: string[] | undefined): string {
+  return hashtags && hashtags.length > 0 ? `\n${hashtags.map(tag => `#${tag}`).join(' ')}` : ''
 }
 
-/** Calculate max chars for the LLM editorial text given the metadata line. */
-export function calcMaxBlurbChars(parts: MetaLineParts): number {
+/**
+ * Assemble the structured post text from parts.
+ * Format: editorial text\nmetadata[\n#Tag], so the metadata line still ends with the AI label
+ */
+export function assemblePostText(parts: BlueskyPostParts & { blurb: string }): string {
   const metaLine = buildMetaLine(parts)
-  // 300 grapheme limit minus metadata line and newline
-  return Math.max(50, 300 - metaLine.length - 1)
+  return `${parts.blurb}\n${metaLine}${hashtagLine(parts.hashtags)}`
+}
+
+/** Calculate max chars for the LLM editorial text given the metadata line and the hashtags. */
+export function calcMaxBlurbChars(parts: BlueskyPostParts): number {
+  const metaLine = buildMetaLine(parts)
+  // 300 grapheme limit minus metadata line, its newline and the hashtag line
+  return Math.max(50, 300 - metaLine.length - 1 - hashtagLine(parts.hashtags).length)
 }
 
 /**
  * The draft prompt's input and the metadata line's parts for a story; the blurb budget is what
  * the metadata line leaves. The model-eval harness builds its post inputs with this too.
  */
-export function blueskyDraftInput(story: SocialDraftStory): { parts: MetaLineParts; prompt: StoryForBlueskyPost } {
-  const parts = fitSources(draftMetaParts(story), calcMaxBlurbChars)
+export function blueskyDraftInput(story: SocialDraftStory): { parts: BlueskyPostParts; prompt: StoryForBlueskyPost } {
+  const parts = fitSources<BlueskyPostParts>({ ...draftMetaParts(story), hashtags: topicHashtags(story.issue) }, calcMaxBlurbChars)
   return {
     parts,
     prompt: {
@@ -93,7 +102,8 @@ export async function generateDraft(storyId: string) {
     where: { id: storyId },
     include: {
       feed: true,
-      issue: true,
+      // The parent gives a subtopic's story its topic's hashtags
+      issue: { include: { parent: true } },
     },
   })
 

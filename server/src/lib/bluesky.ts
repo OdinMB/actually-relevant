@@ -66,6 +66,9 @@ async function withSessionRetry<T>(fn: (agent: AtpAgent) => Promise<T>): Promise
 // Post creation
 // ---------------------------------------------------------------------------
 
+/** Every post and reply is in English: Bluesky's language feeds and filters read `langs`, not the text. */
+const POST_LANGS = ['en']
+
 export interface LinkCardMeta {
   uri: string
   title: string
@@ -161,6 +164,7 @@ export async function createPost(fullText: string, linkCard: LinkCardMeta, publi
     const result = await a.post({
       text: rt.text,
       facets: rt.facets,
+      langs: POST_LANGS,
       embed: { $type: 'app.bsky.embed.external', external },
       createdAt: new Date().toISOString(),
     })
@@ -176,7 +180,7 @@ export async function createReply(text: string, parent: { uri: string; cid: stri
   return withSessionRetry(async a => {
     const rt = new RichText({ text })
     await rt.detectFacets(a)
-    const result = await a.post({ text: rt.text, facets: rt.facets, reply: { root: parent, parent }, createdAt: new Date().toISOString() })
+    const result = await a.post({ text: rt.text, facets: rt.facets, langs: POST_LANGS, reply: { root: parent, parent }, createdAt: new Date().toISOString() })
     return { uri: result.uri, cid: result.cid }
   })
 }
