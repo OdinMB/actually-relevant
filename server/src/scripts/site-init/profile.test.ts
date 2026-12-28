@@ -43,7 +43,8 @@ const options: SiteInitOptions = {
 
 describe('buildSiteProfile', () => {
   it("makes a profile the server accepts: the kit's top-level topics with the colors in turn, no support or social link but the source, no founder card", () => {
-    const { profile } = buildSiteProfile(options, kit, base())
+    // From this site's profile, whatever the checkout's is, so the feed GUIDs are new ones (a fork's are kept, below)
+    const { profile } = buildSiteProfile(options, kit, { ...base(), ...UPSTREAM_IDENTITY })
     const parsed = parseSiteProfile(profile)
     expect(parsed.topics.map(t => [t.slug, t.color])).toEqual([
       ['a', 'amber'],

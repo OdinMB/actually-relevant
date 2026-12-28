@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { loadSiteProfile, siteProfile } from '../../lib/siteProfile.js'
 import { buildSyntheticDataset } from './dataset.js'
 import { syntheticIssues, topicsBySlot } from './issues.js'
+import { isUpstreamProfile } from '../../test/upstreamProfile.js'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const SLOTS = ['a', 'b', 'c', 'd']
@@ -67,7 +68,8 @@ function publishedByTopic(topics: { slug: string; name: string }[]) {
 describe('the synthetic data set under a site profile', () => {
   const fork = loadSiteProfile(new URL('../../../../shared/fixtures/fork-site-profile.json', import.meta.url))
 
-  it("files everything as before under this site's profile: every item returned as it is, all six sub-issues written", () => {
+  // The set's sub-issues sit under this site's topics, so these two read them only under this site's profile
+  it.runIf(isUpstreamProfile())("files everything as before under this site's profile: every item returned as it is, all six sub-issues written", () => {
     const issues = syntheticIssues(siteProfile.topics)
     expect(issues.children).toHaveLength(6)
     const items = [...issues.topLevel, ...issues.children].flatMap(issue => [{ issue: issue.slug }, { issue: issue.slug }, { issue: issue.slug }])
@@ -75,7 +77,7 @@ describe('the synthetic data set under a site profile', () => {
     refiled.forEach((item, i) => expect(item).toBe(items[i]))
   })
 
-  it("leaves out a sub-issue whose slug is one of the profile's topics, so no issue is written twice", () => {
+  it.runIf(isUpstreamProfile())("leaves out a sub-issue whose slug is one of the profile's topics, so no issue is written twice", () => {
     const child = syntheticIssues(siteProfile.topics).children[0]!
     const topics = [
       { slug: child.parent, name: 'Parent' },
@@ -87,7 +89,8 @@ describe('the synthetic data set under a site profile', () => {
     expect(issues.topLevelOf(child.slug)).toBe(child.slug)
   })
 
-  it("names the site's own name in the podcast, never another's", () => {
+  // The set is built here for the fork fixture's name; under that fork's own profile the two names are one
+  it.runIf(siteProfile.name !== fork.name)("names the site's own name in the podcast, never another's", () => {
     const { data } = publishedByTopic(fork.topics)
     const text = JSON.stringify(data.podcasts)
     expect(text).toContain('a made-up week of Civic Signal')
