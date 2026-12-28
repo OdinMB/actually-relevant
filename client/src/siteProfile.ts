@@ -41,6 +41,13 @@ export const SITE_PROFILE: SiteProfile = profileJson as SiteProfile
 /** The top-level topics' slugs, in the order the homepage, the menu and the topic lists show them. */
 export const TOPIC_SLUGS = SITE_PROFILE.topics.map(topic => topic.slug)
 
+/** The profile's topic at `index`, counting round a shorter list: documentation examples name the site's own topics. */
+export function exampleTopic(index: number): SiteTopic {
+  const topic = SITE_PROFILE.topics[index % SITE_PROFILE.topics.length]
+  if (!topic) throw new Error('the site profile lists no topics')
+  return topic
+}
+
 /** The color the profile gives a top-level topic; undefined for any other slug. */
 export function topicColorName(slug: string): TopicColorName | undefined {
   return SITE_PROFILE.topics.find(topic => topic.slug === slug)?.color

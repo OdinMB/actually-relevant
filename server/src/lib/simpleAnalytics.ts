@@ -4,11 +4,26 @@ import { createLogger } from './logger.js'
 const log = createLogger('simple-analytics')
 
 /**
- * How the server identifies itself in each event, named after the crawler's token in the site profile.
- * Simple Analytics counts an event whose `ua` names a bot, spider, crawler or agent, or is an HTTP
- * library's default, as a robot's and leaves it out.
+ * What Simple Analytics reads as a robot's user agent: one that names a bot, spider, crawler or agent,
+ * or an HTTP library's default. It leaves such an event out.
  */
-export const SERVER_USER_AGENT = `${config.site.crawler.productToken}Server/1.0 (+${config.site.crawler.infoUrl}/)`
+export const ROBOT_UA = /bot|spider|crawl|agent|node-fetch|undici|axios|curl/i
+
+const ROBOT_WORDS = /bot|spider|crawl(er)?|agent/gi
+
+/**
+ * The user agent the server's events carry: the site's name in one word and its address, from the site
+ * profile. Never the crawler's token, which a fork often ends in "Bot" (`ClimateDeskBot`): a robot word
+ * in the name is dropped, and an address holding one is left out, so the events are always counted.
+ */
+export function serverUserAgent(site: { name: string; siteUrl: string }): string {
+  const product = `${site.name.replace(ROBOT_WORDS, '').replace(/[^A-Za-z0-9]/g, '')}Server/1.0`
+  const comment = ` (+${site.siteUrl}/)`
+  return ROBOT_UA.test(comment) ? product : product + comment
+}
+
+/** How the server identifies itself in each event (`serverUserAgent`). */
+export const SERVER_USER_AGENT = serverUserAgent(config.site)
 
 /** A Simple Analytics event: a name of letters, digits and underscores, and flat metadata without empty values. */
 export interface AnalyticsEvent {
