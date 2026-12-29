@@ -29,7 +29,16 @@ Open a [GitHub Issue](../../issues) to discuss the idea before writing code. Thi
 2. Make your changes in focused, well-scoped commits.
 3. Include tests for new features or bug fixes (Vitest for both client and server — run `npm run test --prefix client -- --run` and `npm run test --prefix server`).
 4. Follow the existing code conventions documented in `CLAUDE.md` (logging, retry logic, config patterns, American English in UI text, etc.).
-5. Open a pull request against `main` with a clear description of what changed and why.
+5. Before opening the pull request, run the checks CI runs on it, in both packages (replace `<pkg>` with `client` and then `server`). What each check does and why is in [`.context/ci.md`](.context/ci.md):
+   ```bash
+   npm run lint --prefix <pkg>            # ESLint; warnings fail too
+   npm run format --prefix <pkg>          # Prettier; CI runs format:check
+   npm run typecheck --prefix <pkg>
+   npm run test:coverage --prefix <pkg>   # tests plus the coverage floor; the server's needs TEST_DATABASE_URL, a local *_test database
+   npm run build --prefix <pkg>
+   ```
+   If you added or changed a migration, also run `npm run check:migrations --prefix server`.
+6. Open a pull request against `main` with a clear description of what changed and why.
 
 ### Code Style
 
