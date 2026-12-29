@@ -70,6 +70,10 @@ export default function PrivacyPage() {
             which topic the widget shows, and whether the request succeeded. It never includes your IP address, your browser&apos;s details, or any other
             personal data.
           </p>
+          <p className="mt-3">
+            When you sign up for the newsletter, your browser also sends Simple Analytics one anonymous event naming where on the site the signup form was (for
+            example, a story page). It carries no email address or other personal data and sets no cookies.
+          </p>
 
           <h3 className="text-lg font-normal mt-6 mb-2">Newsletter (Optional)</h3>
           <p>
