@@ -11,6 +11,7 @@ import { EmptyState } from '../../components/ui/EmptyState'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { IssueTable } from '../../components/admin/IssueTable'
 import { IssueEditPanel } from '../../components/admin/IssueEditPanel'
+import { IssueExportDialog } from '../../components/admin/IssueExportDialog'
 import { useToast } from '../../components/ui/Toast'
 
 export default function IssuesPage() {
@@ -20,6 +21,7 @@ export default function IssuesPage() {
   const { toast } = useToast()
   const [editingIssueId, setEditingIssueId] = useState<string | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
 
   const handleDelete = async () => {
     if (!deleteId) return
@@ -41,7 +43,16 @@ export default function IssuesPage() {
       <PageHeader
         title="Issues"
         description={issuesQuery.data ? `${issuesQuery.data.length} issues` : undefined}
-        actions={<Button onClick={() => navigate('/admin/issues/new')}>Add Issue</Button>}
+        actions={
+          <div className="flex gap-2">
+            {issuesQuery.data && issuesQuery.data.length > 0 && (
+              <Button variant="secondary" onClick={() => setExportOpen(true)}>
+                Export
+              </Button>
+            )}
+            <Button onClick={() => navigate('/admin/issues/new')}>Add Issue</Button>
+          </div>
+        }
       />
 
       {issuesQuery.isLoading && (
@@ -54,6 +65,7 @@ export default function IssuesPage() {
       {issuesQuery.data && issuesQuery.data.length > 0 && <IssueTable issues={issuesQuery.data} onEdit={setEditingIssueId} onDelete={setDeleteId} />}
 
       <IssueEditPanel issueId={editingIssueId} onClose={() => setEditingIssueId(null)} />
+      {issuesQuery.data && <IssueExportDialog open={exportOpen} onClose={() => setExportOpen(false)} issues={issuesQuery.data} />}
 
       <ConfirmDialog
         open={!!deleteId}
