@@ -4,7 +4,7 @@
  * classification (`checkSourceColumns`), works out which rows a window holds (`selection.ts`; every
  * row with `all`), then reads each table `tables.ts` lists, in pages by its key, scrubs every row
  * (`scrubRow`), holds it to the foreign keys (`ReferenceGuard`) and writes the copy file
- * (`copyFile.ts`). No other table of the schema is ever queried (the catalog only for its columns and
+ * (`copyFile.ts`). It first holds the login's access to the copy's tables (`access.ts`). No other table of the schema is ever queried (the catalog only for its columns and
  * foreign keys). The file is written as `<out>.partial` and renamed
  * when complete, so a failed export leaves no file under the name asked for.
  */
@@ -14,6 +14,7 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import { Prisma } from '@prisma/client'
 import type { Db, ReadOnlyDb } from '../eval/readOnlyDb.js'
+import { checkLoginAccess, loginAccess } from './access.js'
 import { headerLine, rowLine, trailerLine } from './copyFile.js'
 import { ident, newestMigration, tableColumns } from './database.js'
 import { ReferenceGuard, foreignKeys } from './references.js'
@@ -47,6 +48,8 @@ export interface ExportOptions {
   pageSize?: number
   /** How long the snapshot may stay open. */
   timeoutMs?: number
+  /** The live export's rule: refuse a login that can read any table outside the copy (`access.ts`). */
+  narrowLogin?: boolean
 }
 
 const PAGE_SIZE = 250
@@ -77,6 +80,7 @@ export async function exportEvalCopy(db: Pick<ReadOnlyDb, 'snapshot'>, out: stri
   const tally = new Map<string, number>()
   try {
     const found = await db.snapshot(async q => {
+      checkLoginAccess(await loginAccess(q), options.narrowLogin ?? false)
       const source = await tableColumns(
         q,
         EXPORTED_TABLES.map(t => t.table),

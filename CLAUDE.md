@@ -71,7 +71,7 @@ npm run db:seed:synthetic --prefix server  # Fill a local *_synthetic DB with ma
 npm run db:seed:kit --prefix server -- <kit> --dry-run  # Seed a starter kit (kits/) into DATABASE_URL, no guard (.context/starter-kits.md)
 npm run site:init --prefix server -- --kit <kit> --name <name> --site-url <url> --api-url <url> --github-repo <url> --dry-run  # A fork's identity: the profile and the files tests hold to it (.context/site-profile.md)
 npm run demo                          # The no-keys demo in Docker (docker-compose.demo.yml, demo/start.sh)
-npm run db:export:eval --prefix server -- --out ../DOCS/<date>_eval-db.jsonl.gz  # Stories-only, scrubbed copy of DATABASE_URL for cloud evals: six months of stories unless --months <n> or --all (read-only; never commit it)
+npm run db:export:eval --prefix server -- --out ../DOCS/<date>_eval-db.jsonl.gz  # Stories-only, scrubbed copy of DATABASE_URL for cloud evals: six months of stories unless --months <n> or --all (read-only; never commit it). --live: of the live database, the owner only, address from the clipboard
 npm run db:import:eval --prefix server -- --in <file>  # Load that copy into a local *_eval DB (EVAL_DATABASE_URL): migrates, then replaces everything
 ```
 
