@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import type { PublicStory } from '@shared/types'
@@ -7,6 +8,7 @@ import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { loadStateOf, prerenderWaitProps } from '../lib/loadState'
 import { buildBreadcrumbSchema, buildYearReviewSchema } from '../lib/structured-data'
 import { REVIEW_GROUPS, type YearInReview, reviewYearOf } from '../lib/yearInReview'
+import { findingsOf } from '../lib/yearFindings'
 import { bakedReviewKey, useYearInReview, type BakedReview } from '../hooks/useYearInReview'
 import { BakedData } from '../lib/bakedData'
 import { isPrerendering } from '../lib/renderComplete'
@@ -16,6 +18,7 @@ import StructuredData from '../components/StructuredData'
 import LoadFailure from '../components/LoadFailure'
 import SubscribeForm from '../components/SubscribeForm'
 import PassItOn from '../components/PassItOn'
+import YearFindings from '../components/YearFindings'
 import { PodcastCrossLink } from '../components/CrossLinks'
 import { YearInReviewSkeleton } from '../components/skeletons'
 import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
@@ -27,7 +30,8 @@ import NotFoundPage from './NotFoundPage'
  * highest-rated stories, chosen on the client from the public stories API (lib/yearInReview.ts).
  * Only `/year/2026` is a static page (prerendered with its stories, which it also bakes in as data
  * for the app's first render, lib/bakedData.tsx; in the sitemap). A year before 2026, or a later one
- * that is not over yet, is the site's not-found page.
+ * that is not over yet, is the site's not-found page. A year with findings (lib/yearFindings.ts, 2026
+ * only) adds their static section after the top story.
  */
 
 const MORE_LINK = `shrink-0 text-sm text-brand-700 hover:text-brand-800 ${FOCUS_RING} rounded px-0.5`
@@ -88,9 +92,15 @@ function StoryGroup({
   )
 }
 
-function Stories({ review, year }: { review: YearInReview; year: number }) {
+/** `findings` is the year's static findings section, if it has one: after the top story, before the areas. */
+function Stories({ review, year, findings }: { review: YearInReview; year: number; findings: ReactNode }) {
   if (review.total === 0) {
-    return <p className="py-8 text-center text-neutral-500">No stories have been published in {year} yet.</p>
+    return (
+      <>
+        <p className="py-8 text-center text-neutral-500">No stories have been published in {year} yet.</p>
+        {findings}
+      </>
+    )
   }
   return (
     <>
@@ -102,6 +112,7 @@ function Stories({ review, year }: { review: YearInReview; year: number }) {
           <StoryCard story={review.top} variant="horizontal" />
         </section>
       )}
+      {findings}
       {ISSUE_LINKS.map(area => (
         <StoryGroup
           key={area.slug}
@@ -160,6 +171,8 @@ export default function YearInReviewPage() {
   const head = headOf(year)
   const state = loadStateOf(query)
   const review = state === 'ready' ? (query.data ?? null) : null
+  const findings = findingsOf(year)
+  const findingsSection = findings && <YearFindings findings={findings} />
 
   return (
     <>
@@ -183,12 +196,18 @@ export default function YearInReviewPage() {
         <Intro year={year} total={review?.total ?? null} />
 
         {review ? (
-          <Stories review={review} year={year} />
-        ) : state === 'loading' ? (
-          // In the prerenderer the snapshot waits for the stories, so /year/2026's static HTML carries them
-          <YearInReviewSkeleton {...prerenderWaitProps(query)} />
+          <Stories review={review} year={year} findings={findingsSection} />
         ) : (
-          <LoadFailure title="The stories couldn't load" headingLevel={2} query={query} className="py-8" />
+          <>
+            {state === 'loading' ? (
+              // In the prerenderer the snapshot waits for the stories, so /year/2026's static HTML carries them
+              <YearInReviewSkeleton {...prerenderWaitProps(query)} />
+            ) : (
+              <LoadFailure title="The stories couldn't load" headingLevel={2} query={query} className="py-8" />
+            )}
+            {/* Static, so shown while the stories load or fail too */}
+            {findingsSection}
+          </>
         )}
 
         <section aria-labelledby="year-subscribe-heading" className="mt-16 border-t border-neutral-200 pt-10">

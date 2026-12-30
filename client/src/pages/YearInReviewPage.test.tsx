@@ -214,6 +214,68 @@ describe('YearInReviewPage', () => {
   })
 })
 
+describe('YearInReviewPage findings', () => {
+  const findings = () => section('What the AI read to find them')
+
+  it('shows 2026’s findings after the top story and before the areas, with the key numbers and the methodology link', async () => {
+    answer({ total: 30, pool: [[top(), ...sixOf('c', ISSUE.climate)]], fills: {} })
+    const { container } = renderYear()
+    await screen.findByRole('region', { name: ISSUE.climate.name })
+
+    const root = findings()
+    expect(root).toHaveTextContent(
+      'From May to November 2026, the AI looked at 80,213 articles from 98 news feeds. It found about one in 45 important enough to publish.',
+    )
+    for (const text of ['80,213', 'articles looked at', '1 in 45', 'published (2.2%)', 'About 1 in 3', 'between 2.1% and 2.6% in every month']) {
+      expect(root).toHaveTextContent(text)
+    }
+    expect(within(root).getByRole('link', { name: 'methodology page' })).toHaveAttribute('href', '/methodology')
+    const order = Array.from(container.querySelectorAll('section[aria-labelledby]')).map(s => s.getAttribute('aria-labelledby'))
+    expect(order.indexOf('year-findings-heading')).toBe(order.indexOf('year-top-heading') + 1)
+    expect(order.indexOf('year-findings-heading')).toBeLessThan(order.indexOf(`year-${ISSUE.climate.slug}-heading`))
+  })
+
+  it('gives screen readers the chart as a table of the six feeds, lowest first, and the all-feeds share', async () => {
+    answer({ total: 30, pool: [[top()]], fills: {} })
+    renderYear()
+    const table = await screen.findByRole('table', { name: /Share of each feed's articles the AI published/ })
+
+    const rows = within(table)
+      .getAllByRole('row')
+      .slice(1)
+      .map(row => Array.from(row.children, cell => cell.textContent))
+    expect(rows).toEqual([
+      ['The Hindu', '0.3%'],
+      ['DER SPIEGEL (top stories)', '0.9%'],
+      ['Al Jazeera', '2.0%'],
+      ['Foreign Affairs', '12.9%'],
+      ['Health Policy Watch', '14.5%'],
+      ['UN Climate Change', '28.8%'],
+      ['All 98 feeds', '2.2%'],
+    ])
+  })
+
+  it('is static: shown while the stories load', () => {
+    mockApi.stories.list.mockReturnValue(new Promise(() => {}))
+    renderYear()
+    expect(findings()).toBeInTheDocument()
+  })
+
+  it('is not on another year’s review', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-02-01T00:00:00Z'))
+    try {
+      answer({ total: 30, pool: [[top()]], fills: {} })
+      renderYear('2027')
+      expect(await screen.findByRole('heading', { level: 1, name: 'What mattered for humanity in 2027' })).toBeInTheDocument()
+      await screen.findByRole('region', { name: 'The highest-rated story of the year' })
+      expect(screen.queryByRole('region', { name: 'What the AI read to find them' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('YearInReviewPage for a year it has no review of', () => {
   it.each(['2025', '3000', 'last', '02026'])('shows the not-found page for /year/%s, kept out of search results, and asks for nothing', async year => {
     renderYear(year)
@@ -240,6 +302,7 @@ describe('YearInReviewPage in the prerenderer', () => {
       release()
       expect(await screen.findByRole('region', { name: 'The highest-rated story of the year' })).toBeInTheDocument()
       expect(container.querySelector(WAIT)).toBeNull()
+      expect(container.innerHTML).toContain('80,213')
     })
   })
 
@@ -252,6 +315,8 @@ describe('YearInReviewPage in the prerenderer', () => {
       expect(container.querySelector('.animate-pulse')).not.toBeNull()
       expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
       expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+      // The findings are static, so the snapshot carries them anyway
+      expect(screen.getByRole('region', { name: 'What the AI read to find them' })).toBeInTheDocument()
       expect(container.querySelector('script[data-baked]')).toBeNull()
     })
   })
