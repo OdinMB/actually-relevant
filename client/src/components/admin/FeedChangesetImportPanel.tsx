@@ -33,13 +33,15 @@ function readText(file: File): Promise<string> {
   })
 }
 
-function parseJson(text: string): unknown {
+function parseJson(text: string, what: string): unknown {
   try {
     return JSON.parse(text)
   } catch {
-    throw new Error('This file is not valid JSON')
+    throw new Error(`${what} is not valid JSON`)
   }
 }
+
+const PASTED = 'The pasted text'
 
 function formatValue(value: string | number | boolean | null): string {
   return value === null || value === '' ? '(empty)' : String(value)
@@ -74,12 +76,14 @@ function ChangeRow({ result }: { result: FeedChangeResult }) {
 }
 
 /**
- * The changeset import: choose a JSON file, see the server's preview of every change, and apply it
- * in one step, which is possible only while no change has an error (`.context/feed-management.md`,
- * "Changesets").
+ * The changeset import: choose a JSON file or paste the JSON, see the server's preview of every
+ * change, and apply it in one step, which is possible only while no change has an error
+ * (`.context/feed-management.md`, "Changesets").
  */
 export function FeedChangesetImportPanel({ open, onClose }: FeedChangesetImportPanelProps) {
+  /** What was checked: the file's name, or "the pasted JSON". */
   const [fileName, setFileName] = useState<string | null>(null)
+  const [pasted, setPasted] = useState('')
   const [changeset, setChangeset] = useState<unknown>(null)
   const [report, setReport] = useState<FeedChangesetReport | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -95,15 +99,18 @@ export function FeedChangesetImportPanel({ open, onClose }: FeedChangesetImportP
   }
 
   useEffect(() => {
-    if (open) reset(null)
+    if (open) {
+      reset(null)
+      setPasted('')
+    }
   }, [open])
 
-  const handleFile = async (file: File | undefined) => {
-    reset(file?.name ?? null)
-    if (!file) return
+  /** Parses the text and asks the server for its preview. */
+  const check = async (label: string, readJson: () => Promise<unknown>) => {
+    reset(label)
     setChecking(true)
     try {
-      const parsed = parseJson(await readText(file))
+      const parsed = await readJson()
       const preview = await adminApi.feeds.previewChangeset(parsed)
       setChangeset(parsed)
       setReport(preview)
@@ -113,6 +120,13 @@ export function FeedChangesetImportPanel({ open, onClose }: FeedChangesetImportP
       setChecking(false)
     }
   }
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) return reset(null)
+    return check(file.name, async () => parseJson(await readText(file), 'This file'))
+  }
+
+  const handlePaste = () => check('the pasted JSON', async () => parseJson(pasted, PASTED))
 
   const handleApply = async () => {
     try {
@@ -149,6 +163,24 @@ export function FeedChangesetImportPanel({ open, onClose }: FeedChangesetImportP
             aria-describedby="feed-changeset-file-hint"
             className="block w-full text-sm text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm file:font-medium hover:file:bg-neutral-200"
           />
+        </div>
+
+        <div>
+          <label htmlFor="feed-changeset-paste" className="mb-1 block text-sm font-medium text-neutral-700">
+            Or paste the JSON
+          </label>
+          <textarea
+            id="feed-changeset-paste"
+            rows={8}
+            value={pasted}
+            onChange={e => setPasted(e.target.value)}
+            spellCheck={false}
+            aria-describedby="feed-changeset-file-hint"
+            className="block w-full rounded-md border border-neutral-300 px-3 py-2 font-mono text-xs focus:border-brand-500 focus:ring-brand-500"
+          />
+          <Button variant="secondary" size="sm" className="mt-2" onClick={handlePaste} disabled={pasted.trim() === '' || checking}>
+            Check pasted JSON
+          </Button>
           <p id="feed-changeset-file-hint" className="mt-1 text-xs text-neutral-500">
             Nothing changes until you apply. Changes apply all together, and only when none has an error.
           </p>
@@ -172,7 +204,7 @@ export function FeedChangesetImportPanel({ open, onClose }: FeedChangesetImportP
             </h3>
             <p className="mt-1 text-sm text-neutral-600">
               {counts.ok} ready, {counts.noop} with nothing to change, {plural(counts.error, 'error')}
-              {counts.error > 0 && '. Fix the file and choose it again.'}
+              {counts.error > 0 && '. Fix the changeset and check it again.'}
             </p>
             <ol className="mt-3 space-y-2">
               {report.results.map(result => (

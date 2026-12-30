@@ -105,6 +105,34 @@ describe('FeedChangesetControls', () => {
     expect(screen.getByRole('button', { name: 'Apply 0 changes' })).toBeDisabled()
   })
 
+  it('previews pasted JSON and applies it', async () => {
+    mockFeedsApi.previewChangeset.mockResolvedValue(report(['ok', 'ok', 'noop']))
+    mockFeedsApi.applyChangeset.mockResolvedValue({ ...report(['ok', 'ok', 'noop']), applied: true })
+    renderControls()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import changes' }))
+    const check = await screen.findByRole('button', { name: 'Check pasted JSON' })
+    expect(check).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Or paste the JSON'), { target: { value: JSON.stringify(changesetFile) } })
+    fireEvent.click(check)
+
+    expect(await screen.findByText(/Checked/)).toHaveTextContent('Checked the pasted JSON')
+    expect(mockFeedsApi.previewChangeset).toHaveBeenCalledWith(changesetFile)
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply 2 changes' }))
+    await waitFor(() => expect(mockFeedsApi.applyChangeset).toHaveBeenCalledWith(changesetFile))
+  })
+
+  it('reports pasted text that is not JSON without asking the server', async () => {
+    renderControls()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import changes' }))
+    fireEvent.change(await screen.findByLabelText('Or paste the JSON'), { target: { value: '{ not json' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Check pasted JSON' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The pasted text is not valid JSON')
+    expect(mockFeedsApi.previewChangeset).not.toHaveBeenCalled()
+  })
+
   it('reports a file that is not JSON without asking the server', async () => {
     renderControls()
 

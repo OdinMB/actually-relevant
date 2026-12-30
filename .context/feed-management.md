@@ -44,7 +44,7 @@ A changeset is one JSON file of feed changes, typically researched by an AI agen
 - `POST /api/admin/feeds/changesets/preview` writes nothing and answers `{ title, results, counts: { ok, noop, error } }`. Each result is `{ index (from 0), action ('create' | 'update' | 'delete', or null for an unknown one), feedTitle (the matched or new feed's title, null when no single feed matched), reason, status, message, diff? }`, with `diff` on updates only, `[{ field, from, to }]`, `issue` shown as slugs.
 - `POST /api/admin/feeds/changesets/apply` resolves again inside one Prisma transaction (`config.database.transactionTimeoutMs`). **All or nothing:** if any change is `error` it writes nothing and answers 400 `{ error: "N of M changes have errors; nothing was applied" ("has an error" for one), applied: false, title, results, counts }` (`ChangesetHasErrorsError`); otherwise it performs every `ok` change through `createFeed`/`updateFeed`/`deleteFeed` with the transaction client and answers `{ applied: true, title, results, counts }`, the messages now saying what was done ("Created", "Updated N fields", "Deleted", "Deactivated (it has stories)"); once it has committed, the favicons of the feeds it created or gave a new `url` or `rssUrl` are fetched in the background ("Favicons"). A delete recounts stories inside the transaction, so a feed that gained a story since the preview is deactivated. A write the database refuses (a unique RSS URL taken meanwhile: 409 "A feed with this RSS URL already exists") rolls the whole changeset back.
 
-The import panel (`FeedChangesetImportPanel.tsx`) parses the file in the browser (not JSON: an error, no request), shows the preview, and enables "Apply N changes" only while no change has an error; a refused apply shows the new preview.
+The import panel (`FeedChangesetImportPanel.tsx`) takes a chosen file or pasted JSON ("Check pasted JSON"), parses it in the browser (not JSON: an error, no request), shows the preview, and enables "Apply N changes" only while no change has an error; a refused apply shows the new preview.
 
 ## Export
 
@@ -160,7 +160,7 @@ A downloaded image must have an `image/*` content type, be non-empty and be at m
 | `client/src/components/admin/FeedPaywallFields.tsx` | Paywall setting fields, shared by both |
 | `client/src/components/admin/FeedContentSourceField.tsx` | Article text (content source) field, shared by both |
 | `client/src/components/admin/FeedChangesetControls.tsx` | "Import changes" button and the instructions info icon |
-| `client/src/components/admin/FeedChangesetImportPanel.tsx` | Import panel: file, preview, apply |
+| `client/src/components/admin/FeedChangesetImportPanel.tsx` | Import panel: file or pasted JSON, preview, apply |
 | `client/src/components/admin/feedChangesetInstructions.ts` | The agent instructions text |
 | `client/src/components/admin/FeedExportDialog.tsx` | Export dialog: scope, JSON download and copy, prompt copy |
 | `client/src/components/admin/feedExport.ts` | The export JSON and its file name |
