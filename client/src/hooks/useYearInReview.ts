@@ -34,9 +34,12 @@ export async function loadYearInReview(year: number): Promise<YearInReview> {
   return assembleYearInReview({ total: count.total, pool, fills })
 }
 
-/** What the prerendered page bakes into its static HTML (`BakedData`): the review and when it was loaded. */
+/**
+ * What the prerendered page bakes into its static HTML (`BakedData`): the review and when it was loaded.
+ * `v` counts the review's shape: 2 since it carries `months` (2026-12-30); a page baked with another is ignored.
+ */
 export interface BakedReview {
-  v: 1
+  v: 2
   at: number
   review: YearInReview
 }
@@ -47,9 +50,9 @@ export const bakedReviewKey = (year: number) => `year-in-review:${year}`
 function isBakedReview(value: unknown): value is BakedReview {
   if (typeof value !== 'object' || value === null) return false
   const { v, at, review } = value as Partial<Record<keyof BakedReview, unknown>>
-  if (v !== 1 || typeof at !== 'number' || typeof review !== 'object' || review === null) return false
-  const { total, groups } = review as Partial<Record<keyof YearInReview, unknown>>
-  return typeof total === 'number' && typeof groups === 'object' && groups !== null
+  if (v !== 2 || typeof at !== 'number' || typeof review !== 'object' || review === null) return false
+  const { total, months, groups } = review as Partial<Record<keyof YearInReview, unknown>>
+  return typeof total === 'number' && Array.isArray(months) && typeof groups === 'object' && groups !== null
 }
 
 /** The review the static page baked for `year`, when it baked one of today's shape. */

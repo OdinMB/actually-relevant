@@ -1,14 +1,17 @@
-import { useId } from 'react'
+import { useId, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { TEXT_LINK } from '../lib/control-classes'
 import { percentText, type FeedYield, type YearFindings as Findings } from '../lib/yearFindings'
+import { CountUp, Reveal } from './year/Reveal'
 
 /*
  * The year in review's findings ("What the AI read to find them", `.context/public-website.md`, "Year in
  * review"): fixed numbers from `lib/yearFindings.ts`, written by people about the AI's ratings, so no AI
  * label of its own (`.context/ai-transparency.md`, row 1's listings). Static: no request, no image, so
  * nothing moves as it loads. The chart is plain HTML: the bars are hidden from screen readers, which get
- * the same numbers from a visually hidden table.
+ * the same numbers from a visually hidden table. Below the first screen the tiles rise in, their numbers
+ * count up and the bars grow as they scroll into view (`year/Reveal.tsx`); the static HTML shows the
+ * final numbers and full bars.
  */
 
 const SUBHEADING = 'mb-2 mt-10 text-xl font-bold text-neutral-900'
@@ -17,7 +20,8 @@ const TEXT = 'max-w-3xl text-neutral-600'
 const formatCount = (n: number) => n.toLocaleString('en-US')
 
 interface Tile {
-  figure: string
+  /** The figure as text, or a number that counts up as it scrolls into view, in `format`. */
+  figure: string | { value: number; format: (n: number) => string }
   label: string
   /** Full width on phones, where the two-column grid would wrap the figure. */
   wide?: boolean
@@ -25,8 +29,8 @@ interface Tile {
 
 function StatTiles({ findings }: { findings: Findings }) {
   const tiles: Tile[] = [
-    { figure: formatCount(findings.articles), label: 'articles looked at' },
-    { figure: String(findings.feeds), label: 'news feeds' },
+    { figure: { value: findings.articles, format: formatCount }, label: 'articles looked at' },
+    { figure: { value: findings.feeds, format: String }, label: 'news feeds' },
     { figure: `1 in ${findings.publishedOneIn}`, label: `published (${percentText(findings.publishedPercent)})`, wide: true },
     {
       figure: `About 1 in ${findings.offTopicOneIn}`,
@@ -37,11 +41,18 @@ function StatTiles({ findings }: { findings: Findings }) {
   return (
     <>
       <ul className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1fr_1fr_1.75fr]">
-        {tiles.map(tile => (
-          <li key={tile.label} className={`rounded-xl border border-neutral-200 bg-white p-4 ${tile.wide ? 'col-span-2 lg:col-span-1' : ''}`}>
-            <span className="block font-nexa text-3xl font-bold leading-tight text-brand-700">{tile.figure}</span>
+        {tiles.map((tile, i) => (
+          <Reveal
+            as="li"
+            key={tile.label}
+            delay={i * 100}
+            className={`rounded-xl border border-neutral-200 bg-white p-4 ${tile.wide ? 'col-span-2 lg:col-span-1' : ''}`}
+          >
+            <span className="block font-nexa text-3xl font-bold leading-tight text-brand-700">
+              {typeof tile.figure === 'string' ? tile.figure : <CountUp value={tile.figure.value} format={tile.figure.format} />}
+            </span>
             <span className="mt-1 block text-sm leading-snug text-neutral-600">{tile.label}</span>
-          </li>
+          </Reveal>
         ))}
       </ul>
       <p className="mt-2 text-sm text-neutral-600">
@@ -69,21 +80,22 @@ function FeedChart({ findings }: { findings: Findings }) {
       <figcaption id={captionId} className={`${TEXT} mb-4`}>
         {caption}
       </figcaption>
-      <div aria-hidden="true" className="space-y-3 sm:space-y-2">
-        {bars.map(bar => (
+      {/* The bars grow from the left, one after another, as the chart scrolls into view (`.reveal-bar`) */}
+      <Reveal ariaHidden className="space-y-3 sm:space-y-2">
+        {bars.map((bar, i) => (
           <div key={bar.name} data-bar={bar.name} className="grid gap-x-3 gap-y-0.5 sm:grid-cols-[13rem_1fr] sm:items-center">
             <div className={`text-sm leading-snug sm:text-right ${bar.overall ? 'font-bold text-neutral-900' : 'text-neutral-700'}`}>{bar.name}</div>
             <div className="flex items-center gap-2">
               {/* Scaled so the longest bar leaves room for its value; the value always sits outside the bar, legible however short it is */}
               <div
-                className={`h-5 shrink-0 rounded-r ${bar.overall ? 'bg-neutral-500' : 'bg-brand-600'}`}
-                style={{ width: `max(3px, calc((100% - 3.5rem) * ${(bar.percent / max).toFixed(4)}))` }}
+                className={`reveal-bar h-5 shrink-0 rounded-r ${bar.overall ? 'bg-neutral-500' : 'bg-brand-600'}`}
+                style={{ width: `max(3px, calc((100% - 3.5rem) * ${(bar.percent / max).toFixed(4)}))`, '--bar-index': i } as CSSProperties}
               />
               <span className="text-sm font-bold tabular-nums text-neutral-900">{percentText(bar.percent)}</span>
             </div>
           </div>
         ))}
-      </div>
+      </Reveal>
       {/* A table is sized to its content whatever its width says, so the 1px box is a wrapper */}
       <div className="sr-only">
         <table>
@@ -117,8 +129,13 @@ function FeedChart({ findings }: { findings: Findings }) {
 export default function YearFindings({ findings }: { findings: Findings }) {
   const { min, max } = findings.monthlyRange
   return (
-    <section aria-labelledby="year-findings-heading" className="mt-12 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-6 sm:px-8 sm:py-8">
-      <h2 id="year-findings-heading" className="section-heading">
+    <section
+      id="year-findings"
+      aria-labelledby="year-findings-heading"
+      className="scroll-mt-6 rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-8 sm:px-8 sm:py-10 lg:px-12"
+    >
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-700">The numbers behind the selection</p>
+      <h2 id="year-findings-heading" className="mb-4 mt-2 text-3xl font-bold leading-tight text-neutral-900 md:text-4xl">
         What the AI read to find them
       </h2>
       <p className={`${TEXT} text-lg`}>

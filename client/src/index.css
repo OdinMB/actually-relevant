@@ -277,6 +277,70 @@
   }
 }
 
+/* Scroll-in entrances (the year in review; hooks/useReveal.ts, .context/public-website.md, "Motion").
+   Only an element a script marked `armed` is hidden, and only on screen (never in print) for a reader
+   who has not asked for less motion; the static HTML carries no mark. Opacity and transform only, so
+   nothing moves the layout. Inside an armed or shown block, `.reveal-bar` grows from its left edge
+   (`--bar-index` staggers it); a `.reveal-spine` block grows from its top instead of fading in. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-reveal='armed'] {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+
+  [data-reveal='shown'] {
+    animation: reveal-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms) both;
+  }
+
+  [data-reveal='armed'] .reveal-bar {
+    transform: scaleX(0);
+  }
+
+  [data-reveal='shown'] .reveal-bar {
+    transform-origin: left;
+    animation: reveal-bar 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--bar-index, 0) * 90ms + 250ms) both;
+  }
+
+  .reveal-spine[data-reveal='armed'] {
+    opacity: 1;
+    transform: scaleY(0);
+  }
+
+  .reveal-spine[data-reveal='shown'] {
+    transform-origin: top;
+    animation: reveal-spine 2.4s cubic-bezier(0.3, 0.6, 0.3, 1) both;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes reveal-bar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes reveal-spine {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
 /* A reader whose system asks for less motion (WCAG 2.3.3, .context/accessibility.md, "Motion"): no
    pulsing skeletons, no spinning icons, no smooth scrolling. Outside the layers, after the utilities,
    so it wins over `.animate-*` and `.scroll-smooth`; a script's scrollTo takes `scrollBehavior()` */
