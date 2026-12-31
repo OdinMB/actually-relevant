@@ -42,18 +42,14 @@ import NotFoundPage from './NotFoundPage'
 
 /*
  * How the page says its stories were chosen: in the intro, after "Every story below was rated, picked
- * for publication and written up by AI.", and as the months' lead.
- *
- * PENDING THE OWNER (`.context/ai-transparency.md`, §11): `CURATED_COPY` is the proposed wording for a
- * year whose stories are hand-picked (lib/yearPicks.ts). It is not approved, so every year still shows
- * `RULE_COPY`, which describes the rule and no longer fits 2026. Approving it is one line: set
- * `CURATED_COPY_APPROVED` to true.
+ * for publication and written up by AI.", and as the months' lead. A year whose stories are hand-picked
+ * (lib/yearPicks.ts) says so (wording approved by the owner, 2026-12-31; `.context/ai-transparency.md`,
+ * §3); a year the rule chooses says what the rule does.
  */
-const CURATED_COPY_APPROVED = false
 const RULE_COPY = { selection: 'This page lists the ones it rated highest.', monthsLead: 'The highest-rated story of each month.' }
 const CURATED_COPY = { selection: 'The ones on this page were picked by hand from those it rated highest.', monthsLead: 'One story a month, picked by hand.' }
 
-const selectionCopyOf = (year: number) => (CURATED_COPY_APPROVED && picksOf(year) ? CURATED_COPY : RULE_COPY)
+const selectionCopyOf = (year: number) => (picksOf(year) ? CURATED_COPY : RULE_COPY)
 
 /** How many topic areas the page shows, as a word ("four" on this site); the site profile's topics. */
 const AREA_COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][ISSUE_LINKS.length - 1] ?? String(ISSUE_LINKS.length)

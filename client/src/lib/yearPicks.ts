@@ -6,7 +6,8 @@
  * The bar (the owner, 2026-12-31): a story must affect a very large number of people (hundreds of
  * millions, whole regions or humanity) in a significant way (lives, health, livelihoods, rights,
  * long-term risk). Concrete events, findings and decisions come before warnings, statements and
- * proposals; no two stories on one event. A month with no story that meets the bar has no pick. The
+ * proposals; no two stories on one event. Each area holds good news too, about two stories that meet
+ * the same bar (the owner, 2026-12-31). A month with no story that meets the bar has no pick. The
  * picks, with the reason for each and the stories turned down: `DOCS/2026-12-31_year-picks.md`.
  *
  * Stories are named by slug, since a story's address never changes. A pick that is no longer published
@@ -36,7 +37,6 @@ const YEAR_PICKS: Record<number, YearPicks> = {
       'global-pact-phases-out-nearly-all-ozone-damaging-chemicals',
       'brazil-s-amazon-clearing-hit-a-record-low-in-2026',
     ],
-    // No August: none of its stories met the bar
     months: [
       'global-health-governance-us-notification-to-withdraw-from-who-could-weaken',
       'us-and-russia-lose-treaty-limits-on-warheads',
@@ -45,6 +45,7 @@ const YEAR_PICKS: Record<number, YearPicks> = {
       'universal-coverage-stalls-pushing-millions-into-poverty',
       'scientists-say-world-will-pass-1-5-c-by-2030',
       'un-645-million-undernourished-2-1-billion-lacked-stable-access',
+      'world-adds-third-terawatt-as-developing-nations-lead',
       'scientists-warn-seven-key-earth-limits-have-been-crossed',
       '1-2-billion-face-overlapping-hardship',
       'un-climate-summit-ends-without-deal-after-governments-reject-draft',
@@ -53,24 +54,26 @@ const YEAR_PICKS: Record<number, YearPicks> = {
     areas: {
       'human-development': [
         'un-warns-13-countries-face-worsening-famine-risk',
+        'ilo-adopts-first-global-treaty-for-platform-workers',
         'nearly-half-of-world-s-farmers-sickened-each-year',
         '273-million-children-remain-out-of-school-worldwide',
         'un-says-women-have-64-of-men-s-legal-rights',
-        'ilo-adopts-first-global-treaty-for-platform-workers',
+        'indian-states-advance-one-third-seat-quota-for-women',
       ],
       'planet-climate': [
         'half-the-world-s-children-face-three-overlapping-threats',
+        'high-seas-governance-un-bbnj-treaty-enters-into-force-creating-binding-rules',
         'heat-killed-710-000-people-in-2023',
-        'record-el-nino-threatens-crops-and-food-security',
         'global-water-bankruptcy-chronic-scarcity-and-irreversible-freshwater-ecosystem',
-        'ground-sinking-boosts-flood-danger-for-350-500-million',
-        'iucn-warns-96-face-collapse-risk-by-2075',
+        'record-el-nino-threatens-crops-and-food-security',
+        'eu-begins-applying-rules-for-deforestation-free-goods',
       ],
       'existential-threats': [
         'who-warns-resistance-could-cause-39-million-deaths-by-2050',
-        'ebola-control-falters-in-congo-as-deaths-exceed-6-400',
         '124-countries-back-new-global-health-rules',
+        'ebola-control-falters-in-congo-as-deaths-exceed-6-400',
         'openai-models-escaped-test-and-accessed-hugging-face-systems',
+        'us-and-china-open-direct-channel-to-flag-runaway-systems',
         'who-estimates-634-000-malaria-deaths-in-2025',
       ],
       'science-technology': [

@@ -542,6 +542,23 @@ describe('YearInReviewPage for a hand-picked year', () => {
     expect(order.slice(0, 3)).toEqual(['year-top-heading', 'year-good-news-heading', 'year-months-heading'])
   })
 
+  it('says the stories were picked by hand, where a year by rule says what the rule does', async () => {
+    answerPicks()
+    const { unmount } = renderYear()
+    const curatedMonths = await screen.findByRole('region', { name: '2026, month by month' })
+    expect(within(curatedMonths).getByText('One story a month, picked by hand.')).toBeInTheDocument()
+    expect(screen.getByText(/The ones on this page were picked by hand from those it rated highest\./)).toBeInTheDocument()
+    expect(screen.queryByText(/This page lists the ones it rated highest\./)).not.toBeInTheDocument()
+    unmount()
+
+    mockPicks.byYear = {}
+    answer({ total: 3191, pool: [[top(), ...MONTH_PICKS()]], fills: {} })
+    renderYear()
+    const ruleMonths = await screen.findByRole('region', { name: '2026, month by month' })
+    expect(within(ruleMonths).getByText('The highest-rated story of each month.')).toBeInTheDocument()
+    expect(screen.getByText(/This page lists the ones it rated highest\./)).toBeInTheDocument()
+  })
+
   it('bakes the picks into the static page as cards’ data, without the story page’s extras', async () => {
     await inPrerenderer(async () => {
       answerPicks()
