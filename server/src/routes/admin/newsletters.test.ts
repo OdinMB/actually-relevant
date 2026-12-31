@@ -161,8 +161,38 @@ describe('Admin Newsletters API', () => {
         moves[move].mockResolvedValue(result)
         const res = await request(app).post(api(path)).set(authHeader())
         expect(res.status, path).toBe(200)
-        expect(moves[move], path).toHaveBeenCalledWith('newsletter-1')
+        // The longlist and selection take options; none sent is none passed (the weekly ones)
+        if (move === 'assignStories' || move === 'selectStories') expect(moves[move], path).toHaveBeenCalledWith('newsletter-1', {})
+        else expect(moves[move], path).toHaveBeenCalledWith('newsletter-1')
       }
+    })
+
+    it("passes an editor's longlist and selection options to the moves", async () => {
+      moves.assignStories.mockResolvedValue({ ...sampleNewsletter(), matched: 3 })
+      moves.selectStories.mockResolvedValue(sampleNewsletter())
+      const longlist = { crawledAfter: '2026-01-01T00:00:00.000Z', crawledBefore: '2026-12-31T23:59:59.999Z', minRelevance: 7, upliftingOnly: true }
+
+      expect((await request(app).post(api('/assign')).set(authHeader()).send(longlist)).status).toBe(200)
+      expect(moves.assignStories).toHaveBeenCalledWith('newsletter-1', longlist)
+      expect((await request(app).post(api('/select')).set(authHeader()).send({ total: 12, brief: '  The year in review  ' })).status).toBe(200)
+      expect(moves.selectStories).toHaveBeenCalledWith('newsletter-1', { total: 12, brief: 'The year in review' })
+    })
+
+    it('refuses options it cannot read, before any move', async () => {
+      const refused: [string, object][] = [
+        ['/assign', { crawledAfter: '2026-12-31T00:00:00.000Z', crawledBefore: '2026-01-01T00:00:00.000Z' }],
+        ['/assign', { minRelevance: 11 }],
+        ['/assign', { days: 30 }],
+        ['/select', { perTopic: 2, total: 8 }],
+        ['/select', { total: 51 }],
+        ['/select', { brief: 'x'.repeat(1001) }],
+      ]
+      for (const [path, body] of refused) {
+        const res = await request(app).post(api(path)).set(authHeader()).send(body)
+        expect(res.status, JSON.stringify(body)).toBe(400)
+      }
+      expect(moves.assignStories).not.toHaveBeenCalled()
+      expect(moves.selectStories).not.toHaveBeenCalled()
     })
 
     it('answers the HTML build with the HTML', async () => {

@@ -32,7 +32,8 @@ import { BadRequestError, ConflictError, NotFoundError, summarizeError } from '.
 import * as plunk from './plunk.js'
 import { ensureNewsletterSlug, newsletterIssueUrl } from './newsletterArchive.js'
 import { announcePage } from './indexNow.js'
-import { buildContent, pickShortlist, recentStoryIds, renderHtml } from './newsletter.js'
+import { buildContent, pickShortlist, renderHtml, type ShortlistOptions } from './newsletter.js'
+import { fullLonglist, type LonglistOptions } from './newsletterLonglist.js'
 import { loadInboxPreview } from './newsletterInbox.js'
 import { editionAudience, labeledTitle } from './newsletterEdition.js'
 import { pickUpliftingShortlist, upliftingLonglist } from './upliftingIssue.js'
@@ -137,16 +138,22 @@ async function readIssue(id: string): Promise<Newsletter> {
 
 // ──── Build moves ───────────────────────────────────────────────────────
 
+/** The assign move's answer: the issue, and how many stories matched before the longlist's cut. */
+export type NewsletterLonglist = Newsletter & { matched: number }
+
 /**
- * assign: the longlist, the stories published in the last `storyAssignmentDays` days; for Actually
- * Uplifting, the uplifting ones no other of its issues carries (`upliftingIssue.ts`).
+ * assign: the longlist, replacing the one the issue had. Without options the stories published in
+ * the last `storyAssignmentDays` days; an editor's options set the dates, topic, search, minimum
+ * rating or tone (`newsletterLonglist.ts`). For Actually Uplifting, the uplifting ones no other of
+ * its issues carries (`upliftingIssue.ts`). At most `maxLonglist` stories, the most relevant.
  */
-export async function assignStories(id: string): Promise<Newsletter> {
+export async function assignStories(id: string, options: LonglistOptions = {}): Promise<NewsletterLonglist> {
   return underLock(id, async (tx, newsletter) => {
     await assertNotFrozen(tx, newsletter)
     // On the transaction's connection: a second one from the pool could starve a small pool
-    const storyIds = newsletter.edition === 'uplifting' ? await upliftingLonglist(tx, id) : await recentStoryIds(tx)
-    return tx.newsletter.update({ where: { id }, data: { storyIds } })
+    const { storyIds, matched } = newsletter.edition === 'uplifting' ? await upliftingLonglist(tx, id, options) : await fullLonglist(tx, options)
+    const updated = await tx.newsletter.update({ where: { id }, data: { storyIds } })
+    return { ...updated, matched }
   })
 }
 
@@ -158,13 +165,23 @@ export type NewsletterSelection = Newsletter & { replacedWithNewer: ShortlistRep
  * longlist up to its size, the model picking only beyond it (`upliftingIssue.ts`). A pick with a
  * later story of the same event the issue can carry (published, on the longlist, in the pick's
  * section) gives its place to the newest such story before the write, so the content and HTML built
- * from the shortlist carry it (`storyFreshness.ts`).
+ * from the shortlist carry it (`storyFreshness.ts`). An editor's options set the count (per topic or
+ * in total) and give the model a brief; without them the selection is the weekly one.
  */
-export async function selectStories(id: string): Promise<NewsletterSelection> {
+export async function selectStories(id: string, options: ShortlistOptions = {}): Promise<NewsletterSelection> {
   const newsletter = await readIssue(id)
   await assertNotFrozen(prisma, newsletter)
   if (newsletter.storyIds.length === 0) throw new BadRequestError('No stories in longlist')
-  const picks = newsletter.edition === 'uplifting' ? await pickUpliftingShortlist(newsletter) : await pickShortlist(newsletter)
+  const max = config.newsletter.choice.maxLonglist
+  if (newsletter.storyIds.length > max) {
+    throw new BadRequestError(
+      `The longlist has ${newsletter.storyIds.length} stories; selection reads at most ${max}. Discard some, or generate a narrower longlist.`,
+    )
+  }
+  if (newsletter.edition === 'uplifting' && options.perTopic !== undefined) {
+    throw new BadRequestError(`${config.site.upliftingEditionName} issues are selected by a total, not per topic`)
+  }
+  const picks = newsletter.edition === 'uplifting' ? await pickUpliftingShortlist(newsletter, options) : await pickShortlist(newsletter, options)
   const { storyIds: selectedStoryIds, replaced } = await preferNewerCoverage(picks.storyIds, picks.sections)
   for (const replacement of replaced) log.info({ newsletterId: id, ...replacement }, 'replaced a pick with newer coverage')
   const selected = await underLock(id, async (tx, current) => {

@@ -3,6 +3,7 @@
  * model mocked. A mocked model call that sends the issue mid-call is how the race between a build
  * move and a live send is reproduced.
  */
+import { randomUUID } from 'crypto'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
@@ -424,6 +425,65 @@ describeDb('newsletter lifecycle', () => {
       ['Week 9, 2026', 'Week 9: Clean water reaches villages'],
     ])
     expect((await issueOf(issue.id)).title).toBe('Week 9, 2026')
+  })
+
+  it("builds an editor's longlist from any dates, a minimum rating and tone, newest first", async () => {
+    const feed = await createFeed((await createIssue()).id)
+    const day = (iso: string) => new Date(`${iso}T12:00:00.000Z`)
+    const march = await createStory({ feedId: feed.id, status: 'published', dateCrawled: day('2026-03-02'), relevance: 7 })
+    const june = await createStory({ feedId: feed.id, status: 'published', dateCrawled: day('2026-06-10'), relevance: 8, emotionTag: 'uplifting' })
+    await createStory({ feedId: feed.id, status: 'published', dateCrawled: day('2026-06-11'), relevance: 5 })
+    await createStory({ feedId: feed.id, status: 'rejected', dateCrawled: day('2026-06-12'), relevance: 8 })
+    await createStory({ feedId: feed.id, status: 'published', dateCrawled: day('2025-12-30'), relevance: 9 })
+    const thisWeek = await createStory({ feedId: feed.id, status: 'published', relevance: 5 })
+    const issue = await createNewsletter({ title: '2026 in review' })
+    const year = { crawledAfter: '2026-01-01T00:00:00.000Z', crawledBefore: '2026-12-31T23:59:59.999Z' }
+
+    expect(await lifecycle.assignStories(issue.id, { ...year, minRelevance: 7 })).toMatchObject({ storyIds: [june.id, march.id], matched: 2 })
+    expect((await lifecycle.assignStories(issue.id, { ...year, minRelevance: 7, upliftingOnly: true })).storyIds).toEqual([june.id])
+    // Options set, none matching: a request error that says so
+    await expect(lifecycle.assignStories(issue.id, { ...year, minRelevance: 10 })).rejects.toMatchObject({ status: 400 })
+    // No options: the weekly window, as before
+    expect((await lifecycle.assignStories(issue.id)).storyIds).toEqual([thisWeek.id])
+  })
+
+  it('keeps the most relevant stories when more match than the longlist holds, and selection refuses a longer list', async () => {
+    const feed = await createFeed((await createIssue()).id)
+    const original = config.newsletter.choice.maxLonglist
+    config.newsletter.choice.maxLonglist = 2
+    try {
+      const old = await createStory({ feedId: feed.id, status: 'published', relevance: 7, dateCrawled: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) })
+      const top = await createStory({ feedId: feed.id, status: 'published', relevance: 8 })
+      await createStory({ feedId: feed.id, status: 'published', relevance: 5 })
+      const issue = await createNewsletter()
+
+      expect(await lifecycle.assignStories(issue.id)).toMatchObject({ storyIds: [top.id, old.id], matched: 3 })
+
+      const long = await createNewsletter({ storyIds: [top.id, old.id, randomUUID()] })
+      await expect(lifecycle.selectStories(long.id)).rejects.toMatchObject({ status: 400 })
+      expect(mockInvoke).not.toHaveBeenCalled()
+    } finally {
+      config.newsletter.choice.maxLonglist = original
+    }
+  })
+
+  it("selects an editor's total with the brief, and refuses a count per topic for Actually Uplifting", async () => {
+    const feed = await createFeed((await createIssue()).id)
+    const stories = [
+      await createStory({ feedId: feed.id, status: 'published', relevance: 6 }),
+      await createStory({ feedId: feed.id, status: 'published', relevance: 7 }),
+      await createStory({ feedId: feed.id, status: 'published', relevance: 8 }),
+    ]
+    const issue = await createNewsletter({ storyIds: stories.map(s => s.id) })
+    mockInvoke.mockResolvedValueOnce({ selectedIds: stories.map(s => s.id) })
+
+    expect((await lifecycle.selectStories(issue.id, { total: 2, brief: 'Best of the year' })).selectedStoryIds).toEqual([stories[0]!.id, stories[1]!.id])
+    const prompt = String(mockInvoke.mock.calls[0]![0][0].content)
+    expect(prompt).toContain('Select: 2 stories')
+    expect(prompt).toContain("Editor's brief: Best of the year")
+
+    const uplifting = await createNewsletter({ edition: 'uplifting', storyIds: stories.map(s => s.id) })
+    await expect(lifecycle.selectStories(uplifting.id, { perTopic: 2 })).rejects.toMatchObject({ status: 400 })
   })
 
   it('answers 404 for an unknown issue and 400 for missing inputs', async () => {

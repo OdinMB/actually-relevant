@@ -730,6 +730,35 @@ export interface NoteOnPage {
   refusal: string | null
 }
 
+/**
+ * Generate Longlist's options (`POST /api/admin/newsletters/:id/assign`), each optional: when the
+ * stories were found (any date replaces the weekly window), a topic, a text search, a minimum
+ * relevance rating, uplifting stories only. None: the weekly longlist.
+ */
+export interface NewsletterLonglistOptions {
+  crawledAfter?: string
+  crawledBefore?: string
+  issueId?: string
+  search?: string
+  minRelevance?: number
+  upliftingOnly?: boolean
+}
+
+/** The assign move's answer: the issue, and how many stories matched before the longlist kept the most relevant. */
+export interface NewsletterLonglist extends Newsletter {
+  matched: number
+}
+
+/**
+ * Select Stories' options (`POST /api/admin/newsletters/:id/select`): a count per topic or a total
+ * (not both; Actually Uplifting takes a total only), and a brief the AI follows. None: the weekly selection.
+ */
+export interface NewsletterSelectOptions {
+  perTopic?: number
+  total?: number
+  brief?: string
+}
+
 /** `POST /api/admin/newsletters/:id/select`: the issue, and each pick replaced with newer coverage of it (reasons as in `StoryNewerCoverage`). */
 export interface NewsletterSelection extends Newsletter {
   replacedWithNewer: { replacedId: string; replacedTitle: string; newerId: string; newerTitle: string; reason: 'same_event' | 'same_source' }[]

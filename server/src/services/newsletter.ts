@@ -9,7 +9,7 @@ import { join } from 'path'
 import { HumanMessage } from '@langchain/core/messages'
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
-import { type NewsletterEdition, type Prisma, ContentStatus, StoryStatus } from '@prisma/client'
+import { type NewsletterEdition, type Prisma, ContentStatus } from '@prisma/client'
 import { paginate } from '../lib/paginate.js'
 import { generateCarouselZip, type CarouselStory } from './carousel.js'
 import * as plunk from './plunk.js'
@@ -26,8 +26,8 @@ import { isBasedOnLine, parseStoryHeading, storyHeading, storyMetaLines, TIMELIN
 import { overviewOfStories } from './overviewPublic.js'
 import { basedOnLine, servedSources } from './storySources.js'
 import { editionCopy, switchLinkUrl } from './newsletterEdition.js'
-import { newsletterIssue, newsletterOrder, newsletterSelectInput } from './promptInputs.js'
-import { buildNewsletterSelectPrompt } from '../prompts/index.js'
+import { byRelevanceThenNewest, newsletterIssue, newsletterOrder, newsletterSelectInput } from './promptInputs.js'
+import { buildNewsletterSelectPrompt, type EditorsRequest } from '../prompts/index.js'
 import { newsletterSelectResultSchema } from '../schemas/llm.js'
 import { BadRequestError, NotFoundError } from '../utils/errors.js'
 
@@ -72,34 +72,40 @@ export async function createNewsletter(data: { title: string; edition?: Newslett
 
 // --- Content builders: they compute, and newsletterLifecycle.ts writes what they return ---
 
-/** The longlist: ids of the stories published in the last `storyAssignmentDays` days, newest first. */
-export async function recentStoryIds(client: Prisma.TransactionClient = prisma): Promise<string[]> {
-  const stories = await client.story.findMany({
-    where: {
-      status: StoryStatus.published,
-      dateCrawled: { gte: new Date(Date.now() - config.content.storyAssignmentDays * 24 * 60 * 60 * 1000) },
-    },
-    orderBy: { dateCrawled: 'desc' },
-    select: { id: true },
-  })
-
-  const storyIds = stories.map(s => s.id)
-  if (storyIds.length === 0) throw new Error('No recent stories to assign')
-  return storyIds
-}
-
 /** The model's shortlist, and the longlist's stories by id with the top-level section each falls under (as the prompt names it). */
 export interface ShortlistPicks {
   storyIds: string[]
   sections: Map<string, string>
 }
 
-/** The shortlist the model picks from the issue's (non-empty) longlist; only longlist ids are kept. */
-export async function pickShortlist(newsletter: { id: string; storyIds: string[] }): Promise<ShortlistPicks> {
+/**
+ * Select Stories' options (`selectOptionsSchema`): a count per topic or a total, and a brief for the
+ * model. None set is the weekly selection, its prompt unchanged.
+ */
+export interface ShortlistOptions {
+  perTopic?: number
+  total?: number
+  brief?: string
+}
+
+/** What an editor's options ask of the selection prompt; undefined for the weekly selection. */
+export function editorChoice(options: ShortlistOptions): EditorsRequest | undefined {
+  if (options.perTopic === undefined && options.total === undefined && !options.brief) return undefined
+  return { ...(options.total !== undefined ? { total: options.total } : {}), ...(options.brief ? { brief: options.brief } : {}) }
+}
+
+/**
+ * The shortlist the model picks from the issue's (non-empty) longlist; only longlist ids are kept,
+ * each once, and with a total at most that many. Without options the weekly pick of
+ * `storiesPerIssue` per topic; an editor's options set the count and add a brief, and then the
+ * prompt lists the stories most relevant first with the day each was found.
+ */
+export async function pickShortlist(newsletter: { id: string; storyIds: string[] }, options: ShortlistOptions = {}): Promise<ShortlistPicks> {
   const newsletterId = newsletter.id
+  const editors = editorChoice(options)
 
   // Fetch stories with title, summary, and issue info
-  const stories = await prisma.story.findMany({
+  const rows = await prisma.story.findMany({
     where: { id: { in: newsletter.storyIds } },
     select: {
       id: true,
@@ -107,17 +113,24 @@ export async function pickShortlist(newsletter: { id: string; storyIds: string[]
       sourceTitle: true,
       summary: true,
       emotionTag: true,
+      relevance: true,
+      dateCrawled: true,
       issue: { select: { id: true, name: true, parentId: true, parent: { select: { name: true } } } },
       feed: { select: { issue: { select: { name: true, parentId: true, parent: { select: { name: true } } } } } },
     },
   })
 
   // Each story under its top-level issue name, and the distinct names
-  const { stories: storiesForPrompt, issueNames } = newsletterSelectInput(stories)
+  const { stories: storiesForPrompt, issueNames } = newsletterSelectInput(editors ? byRelevanceThenNewest(rows) : rows, Boolean(editors))
+  const perTopic = options.perTopic ?? config.newsletter.storiesPerIssue
+  const requestedCount = options.total ?? perTopic * issueNames.length
 
-  log.info({ newsletterId, storyCount: stories.length, issueCount: issueNames.length }, 'selecting stories for newsletter')
+  log.info(
+    { newsletterId, storyCount: rows.length, issueCount: issueNames.length, requestedCount, brief: Boolean(editors?.brief) },
+    'selecting stories for newsletter',
+  )
 
-  const prompt = buildNewsletterSelectPrompt(storiesForPrompt, config.newsletter.storiesPerIssue, issueNames)
+  const prompt = buildNewsletterSelectPrompt(storiesForPrompt, perTopic, issueNames, editors)
 
   await rateLimitDelay()
   const llm = getLLMByTier(config.newsletter.selectModelTier)
@@ -125,14 +138,12 @@ export async function pickShortlist(newsletter: { id: string; storyIds: string[]
   // Retried by the OpenAI SDK (maxRetries in createChatModel), not by withRetry
   const response = await structuredLlm.invoke([new HumanMessage(prompt)])
 
-  // Only keep IDs that exist in the longlist
+  // Only keep IDs that exist in the longlist; an editor's total is a ceiling
   const longlistSet = new Set(newsletter.storyIds)
-  const selectedIds = response.selectedIds.filter(id => longlistSet.has(id))
+  const kept = response.selectedIds.filter(id => longlistSet.has(id))
+  const selectedIds = options.total !== undefined ? [...new Set(kept)].slice(0, options.total) : kept
 
-  log.info(
-    { newsletterId, selectedCount: selectedIds.length, requestedCount: config.newsletter.storiesPerIssue * issueNames.length },
-    'newsletter story selection complete',
-  )
+  log.info({ newsletterId, selectedCount: selectedIds.length, requestedCount }, 'newsletter story selection complete')
 
   return { storyIds: selectedIds, sections: new Map(storiesForPrompt.map(s => [s.id, s.issueName])) }
 }

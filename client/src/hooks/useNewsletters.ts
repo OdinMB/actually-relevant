@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { adminApi } from '../lib/admin-api'
-import type { Newsletter, NewsletterEdition } from '@shared/types'
+import type { Newsletter, NewsletterEdition, NewsletterLonglistOptions, NewsletterSelectOptions } from '@shared/types'
 
 export function useNewsletters(params?: { status?: string }) {
   return useQuery({
@@ -51,8 +51,9 @@ export function useDeleteNewsletter() {
 export function useAssignNewsletterStories() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => adminApi.newsletters.assign(id),
-    onSuccess: newsletter => {
+    mutationFn: ({ id, options }: { id: string; options?: NewsletterLonglistOptions }) => adminApi.newsletters.assign(id, options),
+    // The match count is for the caller's message; the cache keeps the issue alone
+    onSuccess: ({ matched, ...newsletter }) => {
       queryClient.setQueryData(['newsletter', newsletter.id], newsletter)
       queryClient.invalidateQueries({ queryKey: ['newsletters'] })
     },
@@ -62,7 +63,7 @@ export function useAssignNewsletterStories() {
 export function useSelectNewsletterStories() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => adminApi.newsletters.select(id),
+    mutationFn: ({ id, options }: { id: string; options?: NewsletterSelectOptions }) => adminApi.newsletters.select(id, options),
     // The replacements are for the caller's message; the cache keeps the issue alone
     onSuccess: ({ replacedWithNewer, ...newsletter }) => {
       queryClient.setQueryData(['newsletter', newsletter.id], newsletter)

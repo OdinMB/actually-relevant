@@ -148,7 +148,15 @@ type SluggedIssue = { name: string; slug: string; parentId: string | null; paren
 
 /** The longlist as the selection prompt lists it, each story under its top-level issue name. */
 export function newsletterSelectInput(
-  stories: (WithIssue<NamedIssue> & { id: string; title: string | null; sourceTitle: string; summary: string | null; emotionTag: string | null })[],
+  stories: (WithIssue<NamedIssue> & {
+    id: string
+    title: string | null
+    sourceTitle: string
+    summary: string | null
+    emotionTag: string | null
+    dateCrawled?: Date
+  })[],
+  withDates = false,
 ): { stories: StoryForNewsletterSelect[]; issueNames: string[] } {
   const storiesForPrompt = stories.map(s => {
     const issue = s.issue ?? s.feed?.issue
@@ -159,9 +167,16 @@ export function newsletterSelectInput(
       summary: s.summary,
       issueName,
       emotionTag: s.emotionTag,
+      // The day found, for an editor's selection only (the weekly prompt lists no dates)
+      ...(withDates && s.dateCrawled ? { dateFound: s.dateCrawled.toISOString().slice(0, 10) } : {}),
     }
   })
   return { stories: storiesForPrompt, issueNames: [...new Set(storiesForPrompt.map(s => s.issueName))].sort() }
+}
+
+/** Stories most relevant first (unrated last), then newest; a stable sort. An editor's selection lists them so. */
+export function byRelevanceThenNewest<S extends { relevance: number | null; dateCrawled: Date }>(stories: S[]): S[] {
+  return [...stories].sort((a, b) => (b.relevance ?? -1) - (a.relevance ?? -1) || b.dateCrawled.getTime() - a.dateCrawled.getTime())
 }
 
 /**
@@ -169,10 +184,10 @@ export function newsletterSelectInput(
  * longlist's order, most relevant first, which the prompt tells the model, each story under its
  * top-level issue name as in `newsletterSelectInput`.
  */
-export function upliftingSelectInput(stories: Parameters<typeof newsletterSelectInput>[0], longlist: string[]): StoryForNewsletterSelect[] {
+export function upliftingSelectInput(stories: Parameters<typeof newsletterSelectInput>[0], longlist: string[], withDates = false): StoryForNewsletterSelect[] {
   const rank = new Map(longlist.map((id, i) => [id, i]))
   const ordered = [...stories].sort((a, b) => (rank.get(a.id) ?? longlist.length) - (rank.get(b.id) ?? longlist.length))
-  return newsletterSelectInput(ordered).stories
+  return newsletterSelectInput(ordered, withDates).stories
 }
 
 /** A story's top-level (parent) issue, or General. */
