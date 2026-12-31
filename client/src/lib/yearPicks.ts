@@ -43,7 +43,7 @@ const YEAR_PICKS: Record<number, YearPicks> = {
       'us-israel-strikes-trigger-historic-fuel-disruption-through-hormuz',
       'five-donors-cause-23-fall-in-2025-aid-funding',
       'google-says-ai-helped-create-a-previously-unknown-vulnerability',
-      'scientists-say-world-will-pass-1-5-c-by-2030',
+      'white-house-shortens-deadline-for-federal-encryption-transition',
       'openai-models-escaped-test-and-accessed-hugging-face-systems',
       'world-adds-third-terawatt-as-developing-nations-lead',
       'scientists-warn-seven-key-earth-limits-have-been-crossed',
