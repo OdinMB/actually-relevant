@@ -24,6 +24,7 @@ import { quoteAttributionLine } from '../components/ai/aiDisclosureCopy'
 import { SEO, CommonOgTags } from '../lib/seo'
 import { buildWebSiteSchema, buildOrganizationSchema, toJsonLd } from '../lib/structured-data'
 import SupportBanner from '../components/SupportBanner'
+import YearReviewBanner from '../components/year/YearReviewBanner'
 import NewsletterBanner, { NewsletterButton } from '../components/NewsletterBanner'
 import { isUpliftingPath, usePositivity, withMix } from '../contexts/PositivityContext'
 import { NEWSLETTER_PITCH, NEWSLETTER_TERMS } from '../config'
@@ -318,6 +319,8 @@ export default function HomePage() {
         <script type="application/ld+json">{toJsonLd(buildOrganizationSchema())}</script>
       </Helmet>
 
+      {/* Above the feed until the end of January 2027 (public-website.md, "Year in review") */}
+      <YearReviewBanner />
       <HomeStories />
     </>
   )
