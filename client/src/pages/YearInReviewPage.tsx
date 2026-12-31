@@ -30,7 +30,8 @@ import NotFoundPage from './NotFoundPage'
 
 /*
  * `/year/:year`, the year in review (`.context/public-website.md`, "Year in review"): the year's top
- * stories, hand-picked for a year listed in lib/yearPicks.ts (2026), else chosen by a rule over the
+ * stories, a fixed list for a year listed in lib/yearPicks.ts (2026: selected with AI help to the owner's
+ * criteria, then reviewed and changed by the owner), else chosen by a rule over the
  * ratings (lib/yearInReview.ts), loaded from the public stories API and laid out as a magazine issue:
  * the opening, the story of the year, the good news, the year month by month, a chapter per issue area,
  * then (for a year with them, lib/yearFindings.ts) the findings and the signup.
@@ -42,14 +43,27 @@ import NotFoundPage from './NotFoundPage'
 
 /*
  * How the page says its stories were chosen: in the intro, after "Every story below was rated, picked
- * for publication and written up by AI.", and as the months' lead. A year whose stories are hand-picked
- * (lib/yearPicks.ts) says so (wording approved by the owner, 2026-12-31; `.context/ai-transparency.md`,
- * §3); a year the rule chooses says what the rule does.
+ * for publication and written up by AI.", and as the months' lead. A year with a list of picks
+ * (lib/yearPicks.ts) says they were chosen with AI help and reviewed by the editor (the owner's words,
+ * approved 2026-12-31; `.context/ai-transparency.md`, §3); a year the rule chooses says what the rule does.
  */
-const RULE_COPY = { selection: 'This page lists the ones it rated highest.', monthsLead: 'The highest-rated story of each month.' }
-const CURATED_COPY = { selection: 'The ones on this page were picked by hand from those it rated highest.', monthsLead: 'One story a month, picked by hand.' }
+const RULE_COPY = {
+  selection: 'This page lists the ones it rated highest.',
+  // Every year's closing sentence; a year with picks was reviewed as a page, so there it names the daily stories
+  noReview: "No editor reviews anything before it's published.",
+  monthsLead: 'The highest-rated story of each month.',
+}
+const CURATED_COPY = {
+  selection: "The ones on this page were chosen with AI help and reviewed by the site's editor.",
+  noReview: "No editor reviews the site's daily stories before they're published.",
+  monthsLead: 'One story a month.',
+}
 
 const selectionCopyOf = (year: number) => (picksOf(year) ? CURATED_COPY : RULE_COPY)
+
+/** How the description opens: a year by rule lists what the AI rated highest; a year with picks, what was chosen. */
+const describedStories = (year: number) =>
+  picksOf(year) ? `The ${year} stories that mattered most for humanity` : `The ${year} stories an AI rated most important for humanity`
 
 /** How many topic areas the page shows, as a word ("four" on this site); the site profile's topics. */
 const AREA_COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][ISSUE_LINKS.length - 1] ?? String(ISSUE_LINKS.length)
@@ -58,7 +72,7 @@ function headOf(year: number) {
   return {
     name: `What Mattered for Humanity in ${year}`,
     title: `What Mattered for Humanity in ${year}: The Year in Review - ${SEO.siteName}`,
-    description: `The ${year} stories an AI rated most important for humanity: the year's highest-rated story, the top stories in ${AREA_COUNT} areas and the good news.`,
+    description: `${describedStories(year)}: the year's highest-rated story, the top stories in ${AREA_COUNT} areas and the good news.`,
     url: `${SEO.siteUrl}/year/${year}`,
   }
 }
@@ -95,8 +109,8 @@ function Stories({ review, year }: { review: YearInReview; year: number }) {
 
 /**
  * The page's intro: what the AI does, the year's count once it is known, and what is AI-made here. The
- * AI rated, picked and wrote up each story; which of them this page lists is a person's choice or a
- * fixed rule over its ratings, never the AI's, so the copy says so (`selectionCopyOf`).
+ * AI rated, picked and wrote up each story; which of them this page lists is an AI-assisted selection the
+ * editor reviewed, or a fixed rule over its ratings, and the copy says which (`selectionCopyOf`).
  */
 function Intro({ year, total }: { year: number; total: number | null }) {
   return (
@@ -111,8 +125,7 @@ function Intro({ year, total }: { year: number; total: number | null }) {
         )}
       </p>
       <p className="max-w-2xl text-neutral-600">
-        Every story below was rated, picked for publication and written up by AI. {selectionCopyOf(year).selection} No editor reviews anything before it&apos;s
-        published.{' '}
+        Every story below was rated, picked for publication and written up by AI. {selectionCopyOf(year).selection} {selectionCopyOf(year).noReview}{' '}
         <Link to={AI_DISCLOSURE_COPY.howItWorksHref} className={TEXT_LINK}>
           {AI_DISCLOSURE_COPY.howItWorksLinkText}
         </Link>

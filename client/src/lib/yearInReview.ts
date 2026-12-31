@@ -5,7 +5,7 @@ import type { YearPicks } from './yearPicks'
 
 /*
  * The year in review (`/year/:year`, `.context/public-website.md`, "Year in review"): which stories it
- * shows. A year with hand-picked stories (lib/yearPicks.ts, 2026) shows those (`assembleCuratedReview`);
+ * shows. A year with a fixed list of picks (lib/yearPicks.ts, 2026) shows those (`assembleCuratedReview`);
  * every other year's are chosen by the rule below, on the client from the public stories API, which
  * lists stories newest first only.
  *
@@ -191,7 +191,7 @@ export function assembleYearInReview({
 }
 
 /**
- * The review of a year with hand-picked stories (lib/yearPicks.ts), from the year's total and the picked
+ * The review of a year with a fixed list of picks (lib/yearPicks.ts), from the year's total and the picked
  * stories by slug (null, or absent, for a pick no longer published). Each list keeps the picks' order
  * and skips a pick that is missing or already shown above it, in the page's order: the story of the
  * year, the good news (the uplifting group), the months, the areas. A month's story shows under the
