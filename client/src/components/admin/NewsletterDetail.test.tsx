@@ -12,10 +12,11 @@ const mockNewsletters = vi.hoisted(() => ({
   markSendFailed: vi.fn(),
   assign: vi.fn(),
   select: vi.fn(),
+  update: vi.fn(),
   note: vi.fn(),
   attachNote: vi.fn(),
 }))
-const mockStories = vi.hoisted(() => ({ batch: vi.fn(), newerCoverage: vi.fn() }))
+const mockStories = vi.hoisted(() => ({ batch: vi.fn(), newerCoverage: vi.fn(), list: vi.fn() }))
 const mockIssues = vi.hoisted(() => ({ list: vi.fn() }))
 vi.mock('../../lib/admin-api', async importOriginal => ({
   ...(await importOriginal<typeof import('../../lib/admin-api')>()),
@@ -229,6 +230,33 @@ describe('NewsletterDetail', () => {
       }),
     )
     expect(await screen.findByText('Longlist: the 2 most relevant of 340 matching stories')).toBeInTheDocument()
+  })
+
+  it('adds a story found by search to the longlist, or to the selection leaving the longlist', async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    mockNewsletters.update.mockImplementation((_id: string, data: Partial<Newsletter>) => Promise.resolve(issue(data)))
+    const found = (id: string, title: string) =>
+      ({ id, title, sourceTitle: title, relevance: 7, dateCrawled: '2026-03-02T08:00:00Z', issue: null }) as unknown as Story
+    mockStories.list.mockResolvedValue({
+      data: [found('s7', 'Malaria vaccine reaches 20 countries'), found('s1', 'Already listed')],
+      total: 2,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    })
+    renderDetail(issue({ storyIds: ['s1'] }))
+
+    await userEvent.type(screen.getByLabelText('Search published stories'), 'malaria')
+    await userEvent.click(button('Search'))
+    expect(await screen.findByText('Malaria vaccine reaches 20 countries')).toBeInTheDocument()
+    expect(mockStories.list).toHaveBeenCalledWith({ status: 'published', search: 'malaria', sort: 'rating_desc', page: 1, pageSize: 10 })
+    // A story already on the longlist says so
+    expect(button('On longlist')).toBeDisabled()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add to longlist' })[0]!)
+    await waitFor(() => expect(mockNewsletters.update).toHaveBeenCalledWith('nl-1', { storyIds: ['s1', 's7'] }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add to selection' })[1]!)
+    await waitFor(() => expect(mockNewsletters.update).toHaveBeenCalledWith('nl-1', { storyIds: [], selectedStoryIds: ['s1'] }))
   })
 
   it('offers Actually Uplifting no count per topic and no tone filter', async () => {

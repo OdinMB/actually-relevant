@@ -29,6 +29,12 @@ describe('longlistWhere', () => {
     expect(longlistWhere({ crawledBefore: '2026-06-30T23:59:59.999Z' }, now).dateCrawled).toEqual({ lte: new Date('2026-06-30T23:59:59.999Z') })
   })
 
+  it('sets no date limit at all for any date, so a search alone reaches every published story', () => {
+    const where = longlistWhere({ anyDate: true, search: 'malaria' }, now)
+    expect(where.dateCrawled).toBeUndefined()
+    expect(where.status).toBe(StoryStatus.published)
+  })
+
   it('narrows to a topic, its subtopics included, and a text search', () => {
     const where = longlistWhere({ issueId: 'issue-1', search: 'malaria' }, now)
     expect(JSON.stringify(where.AND)).toContain('issue-1')

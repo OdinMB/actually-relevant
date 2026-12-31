@@ -26,6 +26,7 @@ const PERIODS: { value: LonglistPeriod; label: string }[] = [
   { value: 'last30', label: 'The last 30 days' },
   { value: 'thisYear', label: 'This year so far' },
   { value: 'lastYear', label: 'Last year' },
+  { value: 'any', label: 'Any time' },
   { value: 'custom', label: 'Dates of my choice' },
 ]
 

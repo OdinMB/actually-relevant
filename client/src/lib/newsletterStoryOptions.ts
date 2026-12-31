@@ -5,7 +5,7 @@ import type { NewsletterLonglistOptions, NewsletterSelectOptions } from '@shared
  * (`.context/newsletter-podcast.md`, "Story selection"). Pure, so the forms' rules are tested here.
  */
 
-export type LonglistPeriod = 'week' | 'last30' | 'thisYear' | 'lastYear' | 'custom'
+export type LonglistPeriod = 'week' | 'last30' | 'thisYear' | 'lastYear' | 'any' | 'custom'
 
 export interface LonglistForm {
   period: LonglistPeriod
@@ -26,11 +26,13 @@ const startOfDay = (day: string) => `${day}T00:00:00.000Z`
 const endOfDay = (day: string) => `${day}T23:59:59.999Z`
 
 /** The dates a period stands for, as whole UTC days; none for the weekly window. */
-function periodDates(form: LonglistForm, today: Date): Pick<NewsletterLonglistOptions, 'crawledAfter' | 'crawledBefore'> {
+function periodDates(form: LonglistForm, today: Date): Pick<NewsletterLonglistOptions, 'crawledAfter' | 'crawledBefore' | 'anyDate'> {
   const year = today.getUTCFullYear()
   switch (form.period) {
     case 'week':
       return {}
+    case 'any':
+      return { anyDate: true }
     case 'last30':
       return { crawledAfter: startOfDay(new Date(today.getTime() - 30 * DAY_MS).toISOString().slice(0, 10)) }
     case 'thisYear':

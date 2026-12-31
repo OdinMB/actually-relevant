@@ -738,6 +738,8 @@ export interface NoteOnPage {
 export interface NewsletterLonglistOptions {
   crawledAfter?: string
   crawledBefore?: string
+  /** No date limit at all (not with the dates) */
+  anyDate?: boolean
   issueId?: string
   search?: string
   minRelevance?: number
@@ -1398,6 +1400,8 @@ export interface StoryFilters {
   rating?: string
   emotionTag?: EmotionTag
   accessTier?: 'locked' | 'metered'
+  /** Title, source title or summary contains it, ignoring case */
+  search?: string
   sort?: StorySort
   page?: number
   pageSize?: number

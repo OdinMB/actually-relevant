@@ -27,6 +27,7 @@ import type { StoryListAction } from './AssignedStoriesList'
 import { NewerCoverageNote } from './NewerCoverageNote'
 import { HeldNoteCard } from './HeldNoteCard'
 import { LonglistDialog, SelectDialog } from './NewsletterStoryOptions'
+import { NewsletterStoryAdder, type AddTarget } from './NewsletterStoryAdder'
 import { longlistText } from '../../lib/newsletterStoryOptions'
 
 interface NewsletterDetailProps {
@@ -322,6 +323,21 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
     )
   }
 
+  // A story found by search: onto the longlist, or straight into the selection (leaving the longlist, as a pick from it does)
+  const handleAddStory = (storyId: string, target: AddTarget) => {
+    const data =
+      target === 'longlist'
+        ? { storyIds: [...newsletter.storyIds, storyId] }
+        : { storyIds: newsletter.storyIds.filter(id => id !== storyId), selectedStoryIds: [...newsletter.selectedStoryIds, storyId] }
+    update.mutate(
+      { id: newsletter.id, data },
+      {
+        onSuccess: () => toast('success', target === 'longlist' ? 'Added to the longlist' : 'Added to the selection'),
+        onError: err => toast('error', errorText(err, 'Failed to add story')),
+      },
+    )
+  }
+
   const handleSelectStory = (storyId: string) => {
     const newSelected = [...newsletter.selectedStoryIds, storyId]
     const newLonglist = newsletter.storyIds.filter(id => id !== storyId)
@@ -462,6 +478,13 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
           actions={longlistActions}
           isActioning={update.isPending || frozen}
           defaultExpanded={newsletter.selectedStoryIds.length === 0}
+        />
+
+        <NewsletterStoryAdder
+          storyIds={newsletter.storyIds}
+          selectedStoryIds={newsletter.selectedStoryIds}
+          onAdd={handleAddStory}
+          disabled={update.isPending || frozen}
         />
 
         {/* Content */}

@@ -20,6 +20,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export interface LonglistOptions {
   crawledAfter?: string
   crawledBefore?: string
+  /** No date limit: every published story, whenever it was found. */
+  anyDate?: boolean
   issueId?: string
   search?: string
   minRelevance?: number
@@ -40,10 +42,10 @@ export function hasLonglistOptions(options: LonglistOptions): boolean {
 /**
  * The published stories a longlist may take. Without a date the weekly window (the last
  * `storyAssignmentDays` days before `now`); with either date only the range the dates give, open on
- * the side without one.
+ * the side without one; with `anyDate` no date limit at all.
  */
 export function longlistWhere(options: LonglistOptions, now: Date = new Date()): Prisma.StoryWhereInput {
-  const dated = Boolean(options.crawledAfter || options.crawledBefore)
+  const dated = Boolean(options.crawledAfter || options.crawledBefore || options.anyDate)
   return publishedStoryWhere({
     crawledAfter: dated ? options.crawledAfter : new Date(now.getTime() - config.content.storyAssignmentDays * DAY_MS).toISOString(),
     crawledBefore: options.crawledBefore,

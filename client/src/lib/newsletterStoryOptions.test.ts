@@ -24,6 +24,7 @@ describe('longlistOptions', () => {
       crawledAfter: '2025-01-01T00:00:00.000Z',
       crawledBefore: '2025-12-31T23:59:59.999Z',
     })
+    expect(longlistOptions({ ...DEFAULT_LONGLIST_FORM, period: 'any', search: 'malaria' }, today)).toEqual({ anyDate: true, search: 'malaria' })
     expect(longlistOptions({ ...DEFAULT_LONGLIST_FORM, period: 'custom', from: '2026-03-01', to: '' }, today)).toEqual({
       crawledAfter: '2026-03-01T00:00:00.000Z',
     })

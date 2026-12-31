@@ -25,6 +25,8 @@ export const longlistOptionsSchema = z
   .object({
     crawledAfter: z.string().datetime().optional(),
     crawledBefore: z.string().datetime().optional(),
+    /** No date limit at all: every published story, whenever found (with a search or filter, typically). */
+    anyDate: z.boolean().optional(),
     issueId: z.string().min(1).optional(),
     search: z.string().trim().max(200).optional(),
     minRelevance: z.number().int().min(1).max(10).optional(),
@@ -35,6 +37,7 @@ export const longlistOptionsSchema = z
     message: 'The start date must not be after the end date',
     path: ['crawledBefore'],
   })
+  .refine(o => !o.anyDate || (!o.crawledAfter && !o.crawledBefore), { message: 'Any date takes no dates', path: ['anyDate'] })
   .default({})
 
 /**

@@ -182,6 +182,7 @@ describe('Admin Newsletters API', () => {
       const refused: [string, object][] = [
         ['/assign', { crawledAfter: '2026-12-31T00:00:00.000Z', crawledBefore: '2026-01-01T00:00:00.000Z' }],
         ['/assign', { minRelevance: 11 }],
+        ['/assign', { anyDate: true, crawledAfter: '2026-01-01T00:00:00.000Z' }],
         ['/assign', { days: 30 }],
         ['/select', { perTopic: 2, total: 8 }],
         ['/select', { total: 51 }],
