@@ -1,7 +1,8 @@
 /*
- * The year in review's hand-picked stories (`.context/public-website.md`, "Year in review"). The owner
- * picks them by hand: for a year listed here the page shows exactly these stories, in this order, and
- * no rule chooses any of them; every other year is chosen by the rule in lib/yearInReview.ts.
+ * The year in review's fixed list of stories (`.context/public-website.md`, "Year in review"). An AI
+ * selected them to the owner's criteria below, then the owner reviewed and changed the selection: for a
+ * year listed here the page shows exactly these stories, in this order, and no rule chooses any of them;
+ * every other year is chosen by the rule in lib/yearInReview.ts.
  *
  * The bar (the owner, 2026-12-31): a story must affect a very large number of people (hundreds of
  * millions, whole regions or humanity) in a significant way (lives, health, livelihoods, rights,
@@ -87,7 +88,7 @@ const YEAR_PICKS: Record<number, YearPicks> = {
   },
 }
 
-/** The year's hand-picked stories, or null for a year the rule chooses. */
+/** The year's picked stories, or null for a year the rule chooses. */
 export function picksOf(year: number): YearPicks | null {
   return YEAR_PICKS[year] ?? null
 }

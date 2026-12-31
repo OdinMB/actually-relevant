@@ -232,7 +232,7 @@ describe('assembleCuratedReview', () => {
   })
 })
 
-describe('the hand-picked years', () => {
+describe('the years with picks', () => {
   // This site's picks, in this site's areas: a fork deletes them (lib/yearPicks.ts)
   it.runIf(isUpstreamProfile())('names each 2026 story once, at most six to a list and only the site’s areas', () => {
     const picks = picksOf(2026)

@@ -40,7 +40,7 @@ async function loadPick(slug: string): Promise<PublicStory | null> {
 }
 
 /**
- * A hand-picked year's stories (lib/yearPicks.ts): the year's total and each pick by its slug, all at
+ * A picked year's stories (lib/yearPicks.ts): the year's total and each pick by its slug, all at
  * once, so one round trip. The API lists no stories by slug, and a story is about 2 KB compressed, so
  * this is far less than the year's rated stories that would hold the picks.
  */
@@ -52,7 +52,7 @@ async function loadCurated(year: number, picks: YearPicks): Promise<YearInReview
 }
 
 /**
- * The review's stories (lib/yearInReview.ts). A hand-picked year loads its picks; any other year its
+ * The review's stories (lib/yearInReview.ts). A year with picks loads them; any other year its
  * total and pool together, then a fill for each group short of stories rated 7 or more, at once. Two
  * round trips; three when the pool runs past one page.
  */
@@ -102,7 +102,7 @@ function bakedReview(year: number | null): BakedReview | undefined {
  * page is an archive of a fixed year, so its static HTML is meant to carry them. A visitor starts from
  * the review the static page baked, as of the build, so the first render shows what the static page
  * shows; it is older than `staleTime`, so the stories are asked for again at once, in the background,
- * and replace it when they come (a failed refetch keeps it). A hand-picked year's stories never go
+ * and replace it when they come (a failed refetch keeps it). A picked year's stories never go
  * stale: its picks are fixed and each deploy bakes them again, and reloading them costs a visitor about
  * 40 of the public API's 100 requests per 15 minutes, which the story pages they open next need.
  */

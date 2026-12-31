@@ -6,7 +6,7 @@ import YearHeading, { YEAR_CONTAINER } from './YearHeading'
 
 /*
  * The year in review's good news (`.context/public-website.md`, "Year in review"), right after the story
- * of the year: the hand-picked good news of a year with picks, else the stories tagged uplifting that the
+ * of the year: the picked good news of a year with picks, else the stories tagged uplifting that the
  * months and areas did not show, on a warm band with a low sun in its corner, linking the Actually
  * Uplifting edition. The sun is drawn in CSS and still: decorative, and nothing on it moves.
  */

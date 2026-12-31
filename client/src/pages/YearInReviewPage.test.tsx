@@ -17,7 +17,7 @@ vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
 }))
-// No year is hand-picked unless a test says so, so the rule's tests run on 2026 whatever lib/yearPicks.ts holds
+// No year has picks unless a test says so, so the rule's tests run on 2026 whatever lib/yearPicks.ts holds
 const mockPicks = vi.hoisted(() => ({ byYear: {} as Record<number, YearPicks> }))
 vi.mock('../lib/yearPicks', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/yearPicks')>()),
@@ -492,7 +492,7 @@ describe('YearInReviewPage layout', () => {
   })
 })
 
-describe('YearInReviewPage for a hand-picked year', () => {
+describe('YearInReviewPage for a year with picks', () => {
   const PICKS: YearPicks = {
     top: 'p-top',
     goodNews: ['p-up2', 'p-up1'],
@@ -542,13 +542,16 @@ describe('YearInReviewPage for a hand-picked year', () => {
     expect(order.slice(0, 3)).toEqual(['year-top-heading', 'year-good-news-heading', 'year-months-heading'])
   })
 
-  it('says the stories were picked by hand, where a year by rule says what the rule does', async () => {
+  it('says the stories were chosen with AI help and reviewed by the editor, where a year by rule says what the rule does', async () => {
+    const description = () => document.head.querySelector('meta[name="description"]')?.getAttribute('content') ?? ''
     answerPicks()
     const { unmount } = renderYear()
     const curatedMonths = await screen.findByRole('region', { name: '2026, month by month' })
-    expect(within(curatedMonths).getByText('One story a month, picked by hand.')).toBeInTheDocument()
-    expect(screen.getByText(/The ones on this page were picked by hand from those it rated highest\./)).toBeInTheDocument()
+    expect(within(curatedMonths).getByText('One story a month.')).toBeInTheDocument()
+    expect(screen.getByText(/The ones on this page were chosen with AI help and reviewed by the site's editor\./)).toBeInTheDocument()
     expect(screen.queryByText(/This page lists the ones it rated highest\./)).not.toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/by hand/)
+    await waitFor(() => expect(description()).toMatch(/^The 2026 stories that mattered most for humanity: /))
     unmount()
 
     mockPicks.byYear = {}
@@ -557,6 +560,7 @@ describe('YearInReviewPage for a hand-picked year', () => {
     const ruleMonths = await screen.findByRole('region', { name: '2026, month by month' })
     expect(within(ruleMonths).getByText('The highest-rated story of each month.')).toBeInTheDocument()
     expect(screen.getByText(/This page lists the ones it rated highest\./)).toBeInTheDocument()
+    await waitFor(() => expect(description()).toMatch(/^The 2026 stories an AI rated most important for humanity: /))
   })
 
   it('bakes the picks into the static page as cards’ data, without the story page’s extras', async () => {
