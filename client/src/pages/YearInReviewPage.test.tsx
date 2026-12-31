@@ -548,7 +548,11 @@ describe('YearInReviewPage for a year with picks', () => {
     const { unmount } = renderYear()
     const curatedMonths = await screen.findByRole('region', { name: '2026, month by month' })
     expect(within(curatedMonths).getByText('One story a month.')).toBeInTheDocument()
-    expect(screen.getByText(/The ones on this page were chosen with AI help and reviewed by the site's editor\./)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /The ones on this page were chosen with AI help and reviewed by the site's editor\. No editor reviews the site's daily stories before they're published\./,
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/This page lists the ones it rated highest\./)).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/by hand/)
     await waitFor(() => expect(description()).toMatch(/^The 2026 stories that mattered most for humanity: /))
@@ -559,7 +563,7 @@ describe('YearInReviewPage for a year with picks', () => {
     renderYear()
     const ruleMonths = await screen.findByRole('region', { name: '2026, month by month' })
     expect(within(ruleMonths).getByText('The highest-rated story of each month.')).toBeInTheDocument()
-    expect(screen.getByText(/This page lists the ones it rated highest\./)).toBeInTheDocument()
+    expect(screen.getByText(/This page lists the ones it rated highest\. No editor reviews anything before it's published\./)).toBeInTheDocument()
     await waitFor(() => expect(description()).toMatch(/^The 2026 stories an AI rated most important for humanity: /))
   })
 

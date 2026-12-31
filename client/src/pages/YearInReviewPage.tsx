@@ -47,8 +47,17 @@ import NotFoundPage from './NotFoundPage'
  * (lib/yearPicks.ts) says they were chosen with AI help and reviewed by the editor (the owner's words,
  * approved 2026-12-31; `.context/ai-transparency.md`, §3); a year the rule chooses says what the rule does.
  */
-const RULE_COPY = { selection: 'This page lists the ones it rated highest.', monthsLead: 'The highest-rated story of each month.' }
-const CURATED_COPY = { selection: "The ones on this page were chosen with AI help and reviewed by the site's editor.", monthsLead: 'One story a month.' }
+const RULE_COPY = {
+  selection: 'This page lists the ones it rated highest.',
+  // Every year's closing sentence; a year with picks was reviewed as a page, so there it names the daily stories
+  noReview: "No editor reviews anything before it's published.",
+  monthsLead: 'The highest-rated story of each month.',
+}
+const CURATED_COPY = {
+  selection: "The ones on this page were chosen with AI help and reviewed by the site's editor.",
+  noReview: "No editor reviews the site's daily stories before they're published.",
+  monthsLead: 'One story a month.',
+}
 
 const selectionCopyOf = (year: number) => (picksOf(year) ? CURATED_COPY : RULE_COPY)
 
@@ -116,8 +125,7 @@ function Intro({ year, total }: { year: number; total: number | null }) {
         )}
       </p>
       <p className="max-w-2xl text-neutral-600">
-        Every story below was rated, picked for publication and written up by AI. {selectionCopyOf(year).selection} No editor reviews anything before it&apos;s
-        published.{' '}
+        Every story below was rated, picked for publication and written up by AI. {selectionCopyOf(year).selection} {selectionCopyOf(year).noReview}{' '}
         <Link to={AI_DISCLOSURE_COPY.howItWorksHref} className={TEXT_LINK}>
           {AI_DISCLOSURE_COPY.howItWorksLinkText}
         </Link>
