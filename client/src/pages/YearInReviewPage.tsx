@@ -6,6 +6,7 @@ import { TEXT_LINK } from '../lib/control-classes'
 import { loadStateOf, prerenderWaitProps } from '../lib/loadState'
 import { buildBreadcrumbSchema, buildYearReviewSchema } from '../lib/structured-data'
 import { type YearInReview, reviewYearOf, shownStories } from '../lib/yearInReview'
+import { picksOf } from '../lib/yearPicks'
 import { findingsOf } from '../lib/yearFindings'
 import { bakedReviewKey, useYearInReview, type BakedReview } from '../hooks/useYearInReview'
 import { BakedData } from '../lib/bakedData'
@@ -28,15 +29,31 @@ import { AI_DISCLOSURE_COPY } from '../components/ai/aiDisclosureCopy'
 import NotFoundPage from './NotFoundPage'
 
 /*
- * `/year/:year`, the year in review (`.context/public-website.md`, "Year in review"): the year's
- * highest-rated stories, chosen on the client from the public stories API (lib/yearInReview.ts), laid out
- * as a magazine issue: the opening, the story of the year, the year month by month, a chapter per issue
- * area, the good news, then (for a year with them, lib/yearFindings.ts) the findings and the signup.
+ * `/year/:year`, the year in review (`.context/public-website.md`, "Year in review"): the year's top
+ * stories, hand-picked for a year listed in lib/yearPicks.ts (2026), else chosen by a rule over the
+ * ratings (lib/yearInReview.ts), loaded from the public stories API and laid out as a magazine issue:
+ * the opening, the story of the year, the good news, the year month by month, a chapter per issue area,
+ * then (for a year with them, lib/yearFindings.ts) the findings and the signup.
  * Only `/year/2026` is a static page (prerendered with its stories, which it also bakes in as data for
  * the app's first render, lib/bakedData.tsx; in the sitemap). A year before 2026, or a later one that is
  * not over yet, is the site's not-found page. Blocks below the first screen rise in as they scroll into
  * view (components/year/Reveal.tsx); the static HTML shows everything.
  */
+
+/*
+ * How the page says its stories were chosen: in the intro, after "Every story below was rated, picked
+ * for publication and written up by AI.", and as the months' lead.
+ *
+ * PENDING THE OWNER (`.context/ai-transparency.md`, §11): `CURATED_COPY` is the proposed wording for a
+ * year whose stories are hand-picked (lib/yearPicks.ts). It is not approved, so every year still shows
+ * `RULE_COPY`, which describes the rule and no longer fits 2026. Approving it is one line: set
+ * `CURATED_COPY_APPROVED` to true.
+ */
+const CURATED_COPY_APPROVED = false
+const RULE_COPY = { selection: 'This page lists the ones it rated highest.', monthsLead: 'The highest-rated story of each month.' }
+const CURATED_COPY = { selection: 'The ones on this page were picked by hand from those it rated highest.', monthsLead: 'One story a month, picked by hand.' }
+
+const selectionCopyOf = (year: number) => (CURATED_COPY_APPROVED && picksOf(year) ? CURATED_COPY : RULE_COPY)
 
 /** How many topic areas the page shows, as a word ("four" on this site); the site profile's topics. */
 const AREA_COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][ISSUE_LINKS.length - 1] ?? String(ISSUE_LINKS.length)
@@ -55,11 +72,11 @@ function contentsOf(review: YearInReview | null, hasFindings: boolean): Contents
   if (!review || review.total === 0) return []
   const entries: ContentsEntry[] = []
   if (review.top) entries.push({ id: 'year-top', label: 'Story of the year' })
+  if ((review.groups.uplifting ?? []).length > 0) entries.push({ id: 'year-good-news', label: 'The good news' })
   if (review.months.length > 0) entries.push({ id: 'year-months', label: 'Month by month' })
   for (const area of ISSUE_LINKS) {
     if ((review.groups[area.slug] ?? []).length > 0) entries.push({ id: `year-${area.slug}`, label: area.label, dotClass: getCategoryColor(area.slug).dotBg })
   }
-  if ((review.groups.uplifting ?? []).length > 0) entries.push({ id: 'year-good-news', label: 'The good news' })
   if (hasFindings) entries.push({ id: 'year-findings', label: 'The numbers' })
   return entries
 }
@@ -71,24 +88,24 @@ function Stories({ review, year }: { review: YearInReview; year: number }) {
   return (
     <>
       {review.top && <YearSpotlight year={year} story={review.top} />}
-      <YearMonths year={year} months={review.months} />
+      <YearGoodNews year={year} stories={review.groups.uplifting ?? []} />
+      <YearMonths year={year} months={review.months} lead={selectionCopyOf(year).monthsLead} />
       {ISSUE_LINKS.map((area, i) => (
         <YearChapter key={area.slug} number={i + 1} area={area} stories={review.groups[area.slug] ?? []} />
       ))}
-      <YearGoodNews year={year} stories={review.groups.uplifting ?? []} />
     </>
   )
 }
 
 /**
  * The page's intro: what the AI does, the year's count once it is known, and what is AI-made here. The
- * AI rated, picked and wrote up each story; which of them this page lists is a fixed rule over its
- * ratings, so the copy says "lists the ones it rated highest", not that AI selected them.
+ * AI rated, picked and wrote up each story; which of them this page lists is a person's choice or a
+ * fixed rule over its ratings, never the AI's, so the copy says so (`selectionCopyOf`).
  */
 function Intro({ year, total }: { year: number; total: number | null }) {
   return (
     <>
-      <p className="mx-auto mb-4 max-w-2xl text-lg text-neutral-700 sm:text-xl">
+      <p className="mb-4 max-w-2xl text-lg text-neutral-700 sm:text-xl">
         An AI reads the news every day from sources around the world and rates each story for how much it matters to humanity.
         {total != null && total > 0 && (
           <>
@@ -97,9 +114,9 @@ function Intro({ year, total }: { year: number; total: number | null }) {
           </>
         )}
       </p>
-      <p className="mx-auto max-w-2xl text-neutral-600">
-        Every story below was rated, picked for publication and written up by AI. This page lists the ones it rated highest. No editor reviews anything before
-        it&apos;s published.{' '}
+      <p className="max-w-2xl text-neutral-600">
+        Every story below was rated, picked for publication and written up by AI. {selectionCopyOf(year).selection} No editor reviews anything before it&apos;s
+        published.{' '}
         <Link to={AI_DISCLOSURE_COPY.howItWorksHref} className={TEXT_LINK}>
           {AI_DISCLOSURE_COPY.howItWorksLinkText}
         </Link>

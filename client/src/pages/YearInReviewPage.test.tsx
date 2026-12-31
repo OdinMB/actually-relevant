@@ -12,14 +12,21 @@ import type { StoryListParams } from '../lib/api'
 import { BRAND, SITE_URL } from '../config'
 import { exampleTopic, SITE_PROFILE, type SiteTopic } from '../siteProfile'
 
-const mockApi = vi.hoisted(() => ({ stories: { list: vi.fn() }, getSubscribeToken: vi.fn() }))
+const mockApi = vi.hoisted(() => ({ stories: { list: vi.fn(), get: vi.fn() }, getSubscribeToken: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/api')>()),
   publicApi: mockApi,
 }))
+// No year is hand-picked unless a test says so, so the rule's tests run on 2026 whatever lib/yearPicks.ts holds
+const mockPicks = vi.hoisted(() => ({ byYear: {} as Record<number, YearPicks> }))
+vi.mock('../lib/yearPicks', async importOriginal => ({
+  ...(await importOriginal<typeof import('../lib/yearPicks')>()),
+  picksOf: (year: number) => mockPicks.byYear[year] ?? null,
+}))
 
 import { ApiError } from '../lib/api'
-import { assembleYearInReview } from '../lib/yearInReview'
+import { assembleCuratedReview, assembleYearInReview } from '../lib/yearInReview'
+import type { YearPicks } from '../lib/yearPicks'
 import { _resetBakedData, captureBakedData } from '../lib/bakedData'
 import { toJsonLd } from '../lib/structured-data'
 import YearInReviewPage from './YearInReviewPage'
@@ -117,6 +124,7 @@ const sixOf = (prefix: string, issue: (typeof ISSUE)[keyof typeof ISSUE], overri
 beforeEach(() => {
   vi.clearAllMocks()
   _resetBakedData()
+  mockPicks.byYear = {}
   day = 0
   mockApi.getSubscribeToken.mockResolvedValue({ token: 'form-token' })
 })
@@ -461,10 +469,134 @@ describe('YearInReviewPage layout', () => {
     expect(spotlight).toHaveTextContent(/chosen by\s*AI/)
   })
 
+  it('shows the good news right after the story of the year, before the months and the areas', async () => {
+    // In no area, so only the good news shows them
+    const uplifting = [story('u1', 7, { emotionTag: 'uplifting', issue: GENERAL }), story('u2', 7, { emotionTag: 'uplifting', issue: GENERAL })]
+    answer({ total: 30, pool: [[top(), ...MONTH_PICKS(), ...sixOf('c', ISSUE.climate), ...uplifting]], fills: {} })
+    const { container } = renderYear()
+    await screen.findByRole('region', { name: 'The good news of 2026' })
+
+    const order = Array.from(container.querySelectorAll('section[aria-labelledby]')).map(s => s.getAttribute('aria-labelledby'))
+    expect(order.slice(0, 4)).toEqual(['year-top-heading', 'year-good-news-heading', 'year-months-heading', `year-${ISSUE.climate.slug}-heading`])
+    const contents = within(screen.getByRole('navigation', { name: 'In this review' }))
+      .getAllByRole('link')
+      .map(link => link.textContent)
+    expect(contents.slice(0, 4)).toEqual(['Story of the year', 'The good news', 'Month by month', ISSUE.climate.name])
+  })
+
   it('has no contents row and no months while the stories load', () => {
     mockApi.stories.list.mockReturnValue(new Promise(() => {}))
     renderYear()
     expect(screen.queryByRole('navigation', { name: 'In this review' })).toBeNull()
     expect(screen.queryByRole('region', { name: '2026, month by month' })).toBeNull()
+  })
+})
+
+describe('YearInReviewPage for a hand-picked year', () => {
+  const PICKS: YearPicks = {
+    top: 'p-top',
+    goodNews: ['p-up2', 'p-up1'],
+    months: ['p-jan', 'p-gone', 'p-mar'],
+    areas: { [ISSUE.climate.slug]: ['p-c2', 'p-c1'], [ISSUE.human.slug]: ['p-h1'] },
+  }
+  /** The picked stories the API still has: p-gone is no longer published. */
+  const published = () =>
+    new Map<string, PublicStory | null>(
+      [
+        story('p-top', 8),
+        story('p-up1', 6, { emotionTag: 'uplifting' }),
+        story('p-up2', 5, { emotionTag: 'uplifting', issue: ISSUE.health }),
+        makeStory({ id: 'p-jan', slug: 'p-jan', title: 'Headline p-jan', relevance: 7, datePublished: '2026-01-31T12:00:00Z', issue: GENERAL }),
+        makeStory({ id: 'p-mar', slug: 'p-mar', title: 'Headline p-mar', relevance: 6, datePublished: '2026-03-13T12:00:00Z', issue: GENERAL }),
+        story('p-c1', 7),
+        story('p-c2', 6),
+        story('p-h1', 6, { issue: ISSUE.health }),
+      ].map(s => [s.id, s]),
+    )
+
+  function answerPicks(stories = published(), total = 3191) {
+    mockPicks.byYear[2026] = PICKS
+    mockApi.stories.list.mockImplementation(async (params: StoryListParams) => page([], params.pageSize === 1 ? total : 0))
+    mockApi.stories.get.mockImplementation(async (slug: string) => {
+      const found = stories.get(slug)
+      if (!found) throw new ApiError(404, 'Story not found')
+      return { ...found, research: null, researched: false, updates: [] }
+    })
+  }
+
+  it('shows the picks in their order, the good news after the story of the year, and skips one no longer published', async () => {
+    answerPicks()
+    const { container } = renderYear()
+
+    expect(await screen.findByText(/In 2026 it published 3,191 stories\./)).toBeInTheDocument()
+    expect(headlines(section('The highest-rated story of the year'))).toEqual(['Headline p-top'])
+    expect(headlines(section('The good news of 2026'))).toEqual(['Headline p-up2', 'Headline p-up1'])
+    const months = section('2026, month by month')
+    expect(headlines(months)).toEqual(['Headline p-jan', 'Headline p-mar'])
+    expect(within(months).getByText('January')).toHaveAttribute('datetime', '2026-01')
+    expect(within(months).getByText('March')).toHaveAttribute('datetime', '2026-03')
+    expect(headlines(section(ISSUE.climate.name))).toEqual(['Headline p-c2', 'Headline p-c1'])
+    expect(headlines(section(ISSUE.human.name))).toEqual(['Headline p-h1'])
+
+    const order = Array.from(container.querySelectorAll('section[aria-labelledby]')).map(s => s.getAttribute('aria-labelledby'))
+    expect(order.slice(0, 3)).toEqual(['year-top-heading', 'year-good-news-heading', 'year-months-heading'])
+  })
+
+  it('bakes the picks into the static page as cards’ data, without the story page’s extras', async () => {
+    await inPrerenderer(async () => {
+      answerPicks()
+      const { container } = renderYear()
+      await screen.findByRole('region', { name: ISSUE.climate.name })
+      const baked = container.querySelector('script[data-baked="year-in-review:2026"]')?.textContent ?? ''
+      expect(baked).toContain('Headline p-up2')
+      expect(baked).not.toContain('"researched"')
+      expect(baked).not.toContain('"updates"')
+    })
+  })
+
+  it('asks for each pick once by its address and for the year’s total, and never for the rule’s pool', async () => {
+    answerPicks()
+    renderYear()
+    await screen.findByRole('region', { name: ISSUE.climate.name })
+
+    const asked = mockApi.stories.get.mock.calls.map(call => call[0])
+    expect([...asked].sort()).toEqual(['p-c1', 'p-c2', 'p-gone', 'p-h1', 'p-jan', 'p-mar', 'p-top', 'p-up1', 'p-up2'])
+    expect(mockApi.stories.list).toHaveBeenCalledTimes(1)
+    expect(mockApi.stories.list).toHaveBeenCalledWith({ publishedSince: '2026-01-01T00:00:00.000Z', publishedBefore: '2027-01-01T00:00:00.000Z', pageSize: 1 })
+  })
+
+  it('says the stories could not load when a pick fails for another reason than being gone', async () => {
+    answerPicks()
+    mockApi.stories.get.mockRejectedValueOnce(new ApiError(503, 'Service Unavailable'))
+    renderYear()
+    expect(await screen.findByRole('heading', { level: 2, name: "The stories couldn't load" })).toBeInTheDocument()
+  })
+
+  it('shows a visitor the baked picks and does not load them again', async () => {
+    const review = assembleCuratedReview({ total: 3000, picks: PICKS, stories: published() })
+    const doc = document.implementation.createHTMLDocument('static')
+    doc.body.innerHTML = `<script type="application/json" data-baked="year-in-review:2026">${toJsonLd({ v: 2, at: 0, review })}</script>`
+    captureBakedData(doc)
+    answerPicks()
+    renderYear()
+
+    expect(headlines(section('The good news of 2026'))).toEqual(['Headline p-up2', 'Headline p-up1'])
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(mockApi.stories.get).not.toHaveBeenCalled()
+    expect(mockApi.stories.list).not.toHaveBeenCalled()
+  })
+
+  it('leaves a later year to the rule', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2028-02-01T00:00:00Z'))
+    try {
+      answerPicks()
+      renderYear('2027')
+      await screen.findByRole('heading', { level: 1, name: 'What mattered for humanity in 2027' })
+      await waitFor(() => expect(mockApi.stories.list).toHaveBeenCalledWith(expect.objectContaining({ minRelevance: 7 })))
+      expect(mockApi.stories.get).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

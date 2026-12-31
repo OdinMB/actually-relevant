@@ -1,7 +1,19 @@
 import { describe, it, expect } from 'vitest'
 import type { PublicStory } from '@shared/types'
 import { makeStory } from '../test/stories'
-import { assembleYearInReview, fillGroups, rankStories, REVIEW_GROUPS, reviewYearOf, shownStories, yearWindow, type ReviewGroup } from './yearInReview'
+import {
+  assembleCuratedReview,
+  assembleYearInReview,
+  fillGroups,
+  rankStories,
+  REVIEW_GROUPS,
+  reviewYearOf,
+  shownStories,
+  yearWindow,
+  type ReviewGroup,
+} from './yearInReview'
+import { pickedSlugs, picksOf, type YearPicks } from './yearPicks'
+import { isUpstreamProfile } from '../test/upstreamProfile'
 
 const climate = { name: 'Planet & Climate', slug: 'planet-climate', parent: null }
 const health = { name: 'Health', slug: 'health', parent: { name: 'Human Development', slug: 'human-development' } }
@@ -149,6 +161,97 @@ describe('shownStories', () => {
     ]
     const review = assembleYearInReview({ total: 9, pool, fills: {}, groups: GROUPS })
     expect(ids(shownStories(review, GROUPS))).toEqual(['top', 'up', 'm-03', 'c1', 'c0'])
+  })
+
+  it('lists the good news right after the top story, where the page shows it', () => {
+    const review = {
+      total: 9,
+      top: story('top', 9, '01-01'),
+      months: [{ month: 2, story: monthPick('03') }],
+      groups: { 'planet-climate': [story('c', 7, '04-01')], 'human-development': [], uplifting: [story('up', 7, '05-01')] },
+    }
+    expect(ids(shownStories(review, GROUPS))).toEqual(['top', 'up', 'm-03', 'c'])
+  })
+})
+
+describe('assembleCuratedReview', () => {
+  const picks: YearPicks = {
+    top: 'top',
+    goodNews: ['up-b', 'up-a'],
+    months: ['jan', 'mar'],
+    areas: { 'planet-climate': ['c2', 'c1', 'c3'], 'human-development': ['h1'] },
+  }
+  const stories = (...list: PublicStory[]) => new Map<string, PublicStory | null>(list.map(s => [s.id, s]))
+  const all = () =>
+    stories(
+      story('top', 8, '04-17'),
+      story('up-a', 6, '02-01', { emotionTag: 'uplifting' }),
+      story('up-b', 7, '11-03', { emotionTag: 'uplifting' }),
+      story('jan', 7, '01-31', { issue: general }),
+      story('mar', 7, '03-13', { issue: general }),
+      story('c1', 7, '06-01'),
+      story('c2', 6, '07-01'),
+      story('c3', 5, '08-01'),
+      story('h1', 6, '09-01', { issue: health }),
+    )
+
+  it('shows each list in the picks’ order, whatever the ratings or dates, and each month’s pick under its own month', () => {
+    const review = assembleCuratedReview({ total: 3191, picks, stories: all(), groups: GROUPS })
+    expect(review.total).toBe(3191)
+    expect(review.top?.id).toBe('top')
+    expect(ids(review.groups.uplifting ?? [])).toEqual(['up-b', 'up-a'])
+    expect(review.months.map(m => [m.month, m.story.id])).toEqual([
+      [0, 'jan'],
+      [2, 'mar'],
+    ])
+    expect(ids(review.groups['planet-climate'] ?? [])).toEqual(['c2', 'c1', 'c3'])
+    expect(ids(review.groups['human-development'] ?? [])).toEqual(['h1'])
+  })
+
+  it('skips a pick that is no longer published, keeping the rest in place', () => {
+    const found = all()
+    found.set('c1', null)
+    found.delete('top')
+    found.delete('jan')
+    const review = assembleCuratedReview({ total: 10, picks, stories: found, groups: GROUPS })
+    expect(review.top).toBeNull()
+    expect(review.months.map(m => m.story.id)).toEqual(['mar'])
+    expect(ids(review.groups['planet-climate'] ?? [])).toEqual(['c2', 'c3'])
+  })
+
+  it('shows a story once, where the page first shows it, even when two picks name it or two slugs lead to it', () => {
+    const twice: YearPicks = { ...picks, goodNews: ['up-b', 'top'], areas: { 'planet-climate': ['c1', 'mar', 'old-c1'], 'human-development': ['h1'] } }
+    const found = all()
+    // An old address that now leads to c1, as a merged story's does
+    found.set('old-c1', found.get('c1') ?? null)
+    const review = assembleCuratedReview({ total: 10, picks: twice, stories: found, groups: GROUPS })
+    expect(ids(review.groups.uplifting ?? [])).toEqual(['up-b'])
+    expect(ids(review.groups['planet-climate'] ?? [])).toEqual(['c1'])
+    const shown = ids(shownStories(review, GROUPS))
+    expect(new Set(shown).size).toBe(shown.length)
+  })
+})
+
+describe('the hand-picked years', () => {
+  // This site's picks, in this site's areas: a fork deletes them (lib/yearPicks.ts)
+  it.runIf(isUpstreamProfile())('names each 2026 story once, at most six to a list and only the site’s areas', () => {
+    const picks = picksOf(2026)
+    expect(picks).not.toBeNull()
+    if (!picks) return
+    const named = [picks.top, ...picks.goodNews, ...picks.months, ...Object.values(picks.areas).flat()]
+    expect(pickedSlugs(picks)).toHaveLength(named.length)
+    expect(picks.goodNews.length).toBeLessThanOrEqual(6)
+    expect(picks.months.length).toBeLessThanOrEqual(12)
+    const areaKeys = new Set(REVIEW_GROUPS.filter(g => g.filter.issueSlug).map(g => g.key))
+    for (const [area, slugs] of Object.entries(picks.areas)) {
+      expect(areaKeys.has(area)).toBe(true)
+      expect(slugs.length).toBeLessThanOrEqual(6)
+    }
+  })
+
+  it('leaves every later year to the rule', () => {
+    expect(picksOf(2027)).toBeNull()
+    expect(picksOf(2030)).toBeNull()
   })
 })
 

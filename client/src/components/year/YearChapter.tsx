@@ -8,13 +8,16 @@ import { MORE_LINK, YEAR_CONTAINER } from './YearHeading'
 
 /*
  * One issue area of the year in review as a chapter (`.context/public-website.md`, "Year in review"): a
- * numbered heading ruled in the area's color, then its stories as a spread. The lead (its highest rated)
+ * numbered heading ruled in the area's color, then its stories as a spread. The lead (its first story)
  * is a large card with the area's pattern, the next two stand beside it, the rest in a row below. Every
  * other chapter puts the lead on the right from lg up, so the chapters do not repeat one grid.
  */
 
 /** Stories beside the lead; the rest go in the row below. */
 const BESIDE_LEAD = 2
+
+/** The row below takes as many columns as it has stories, up to three, so a short row leaves no empty slot. */
+const BELOW_COLUMNS: Record<number, string> = { 1: '', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3' }
 
 export default function YearChapter({
   number,
@@ -79,7 +82,7 @@ export default function YearChapter({
         )}
       </div>
       {below.length > 0 && (
-        <div className="relative mt-5 grid gap-5 md:grid-cols-3">
+        <div className={`relative mt-5 grid gap-5 ${BELOW_COLUMNS[Math.min(below.length, 3)] ?? ''}`}>
           {below.map((story, i) => (
             <Reveal key={story.id} delay={i * 120}>
               <StoryCard story={story} variant="compact" fullHeight />

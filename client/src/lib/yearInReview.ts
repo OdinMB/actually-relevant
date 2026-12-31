@@ -1,10 +1,13 @@
 import type { EmotionTag, PublicStory } from '@shared/types'
 import { ISSUE_LINKS } from '../layouts/public/navLinks'
 import { sectionSlugOf } from './category-colors'
+import type { YearPicks } from './yearPicks'
 
 /*
  * The year in review (`/year/:year`, `.context/public-website.md`, "Year in review"): which stories it
- * shows, chosen on the client from the public stories API, which lists stories newest first only.
+ * shows. A year with hand-picked stories (lib/yearPicks.ts, 2026) shows those (`assembleCuratedReview`);
+ * every other year's are chosen by the rule below, on the client from the public stories API, which
+ * lists stories newest first only.
  *
  * - The top story: the highest rated of the year, the most recent on a tie.
  * - The months: for each calendar month (UTC), its highest-rated story rated 7 or more, the most recent
@@ -13,8 +16,9 @@ import { sectionSlugOf } from './category-colors'
  * - Each issue area, then the good news (stories tagged uplifting): up to six, the highest rated first,
  *   then the most recent. Stories rated 7 or more come first; a group with fewer than six of them is
  *   filled with its most recent stories rated 6, never anything lower.
- * - Every story shows once, in the page's order: top story, months, areas, good news. Each list skips
- *   the stories shown above it.
+ * - Every story shows once. The lists are chosen in this order: top story, months, areas, good news,
+ *   each skipping the stories an earlier one took. The page shows the good news second, but it is chosen
+ *   last, so it holds the uplifting stories the rest left.
  *
  * Every story rated 7 or more in the year is loaded (the pool), so the 7s are ranked over the whole
  * year; the 6s that fill a group are its newest, since the API cannot sort by rating.
@@ -73,9 +77,9 @@ export interface ReviewMonth {
 export interface YearInReview {
   /** Every story published in the year. */
   total: number
-  /** The highest-rated story of the year; null when none is rated 7 or more. */
+  /** The story of the year: by the rule the highest rated, null when none is rated 7 or more. */
   top: PublicStory | null
-  /** Each month's highest-rated story rated 7 or more, in calendar order; months without one are left out. */
+  /** A story a month in calendar order (by the rule each month's highest rated 7 or more); months without one are left out. */
   months: ReviewMonth[]
   /** Each group's stories by its key; no story is in two groups, nor is the top story or a month's in any. */
   groups: Record<string, PublicStory[]>
@@ -146,10 +150,16 @@ function pick(pool: PublicStory[], fills: Record<string, PublicStory[]>, groups:
   return { top, months, groups: byGroup }
 }
 
-/** Every story the page shows, each once, in the page's order (top, months, areas, good news): what the JSON-LD lists. */
+/** Every story the page shows, each once, in the page's order (top, good news, months, areas): what the JSON-LD lists. */
 export function shownStories(review: YearInReview, groups: ReviewGroup[] = REVIEW_GROUPS): PublicStory[] {
   const seen = new Map<string, PublicStory>()
-  const inOrder = [review.top, ...review.months.map(m => m.story), ...groups.flatMap(group => review.groups[group.key] ?? [])]
+  const areas = groups.filter(group => group.key !== UPLIFTING)
+  const inOrder = [
+    review.top,
+    ...(review.groups[UPLIFTING] ?? []),
+    ...review.months.map(m => m.story),
+    ...areas.flatMap(group => review.groups[group.key] ?? []),
+  ]
   for (const story of inOrder) {
     if (story && !seen.has(story.id)) seen.set(story.id, story)
   }
@@ -178,4 +188,39 @@ export function assembleYearInReview({
   groups?: ReviewGroup[]
 }): YearInReview {
   return { total, ...pick(pool, fills, groups) }
+}
+
+/**
+ * The review of a year with hand-picked stories (lib/yearPicks.ts), from the year's total and the picked
+ * stories by slug (null, or absent, for a pick no longer published). Each list keeps the picks' order
+ * and skips a pick that is missing or already shown above it, in the page's order: the story of the
+ * year, the good news (the uplifting group), the months, the areas. A month's story shows under the
+ * month it was published in (UTC).
+ */
+export function assembleCuratedReview({
+  total,
+  picks,
+  stories,
+  groups = REVIEW_GROUPS,
+}: {
+  total: number
+  picks: YearPicks
+  stories: ReadonlyMap<string, PublicStory | null>
+  groups?: ReviewGroup[]
+}): YearInReview {
+  const shown = new Set<string>()
+  const take = (slugs: string[]) =>
+    slugs.flatMap(slug => {
+      const story = stories.get(slug)
+      if (!story || shown.has(story.id)) return []
+      shown.add(story.id)
+      return [story]
+    })
+  const top = take([picks.top])[0] ?? null
+  const byGroup: Record<string, PublicStory[]> = { [UPLIFTING]: take(picks.goodNews) }
+  const months = take(picks.months).flatMap(story => (story.datePublished ? [{ month: new Date(story.datePublished).getUTCMonth(), story }] : []))
+  for (const group of groups) {
+    if (group.key !== UPLIFTING) byGroup[group.key] = take(picks.areas[group.key] ?? [])
+  }
+  return { total, top, months, groups: byGroup }
 }

@@ -6,8 +6,8 @@ import { Reveal } from './Reveal'
 import YearHeading, { YEAR_CONTAINER } from './YearHeading'
 
 /*
- * The year in review's "month by month" (`.context/public-website.md`, "Year in review"): each month's
- * highest-rated story on a timeline, in calendar order. On phones one column beside a line on the left;
+ * The year in review's "month by month" (`.context/public-website.md`, "Year in review"): a story a
+ * month on a timeline, in calendar order. On phones one column beside a line on the left;
  * from md up the months alternate sides of a center line, each overlapping the one before by half its
  * height (each spans two of the grid's rows), so the year reads in half the height. The DOM order is the
  * calendar's, whatever the side, so keyboard and screen reader follow the year.
@@ -47,7 +47,8 @@ function MonthEntry({ year, entry, index }: { year: number; entry: ReviewMonth; 
   )
 }
 
-export default function YearMonths({ year, months }: { year: number; months: ReviewMonth[] }) {
+/** `lead` says how the months' stories were chosen. */
+export default function YearMonths({ year, months, lead }: { year: number; months: ReviewMonth[]; lead: string }) {
   if (months.length === 0) return null
   return (
     <section
@@ -60,7 +61,7 @@ export default function YearMonths({ year, months }: { year: number; months: Rev
           id="year-months-heading"
           kicker="The year as it happened"
           title={`${year}, month by month`}
-          lead="The highest-rated story of each month."
+          lead={lead}
           center
           className="mb-10 md:mb-14"
         />

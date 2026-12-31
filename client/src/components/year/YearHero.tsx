@@ -36,8 +36,8 @@ export default function YearHero({ year, intro, contents }: { year: number; intr
         ))}
       </div>
 
-      {/* Centered on phones and tablets; from lg the year stands on the left and the intro beside it */}
-      <div className="relative mx-auto max-w-4xl px-4 pb-12 pt-10 text-center md:pb-16 md:pt-16 lg:grid lg:max-w-6xl lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-16 lg:pb-14 lg:pt-14 lg:text-left">
+      {/* Left-aligned throughout: on phones and tablets one column, from lg the year on the left and the intro beside it */}
+      <div className="relative mx-auto max-w-4xl px-4 pb-12 pt-10 md:pb-16 md:pt-16 lg:grid lg:max-w-6xl lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-16 lg:pb-14 lg:pt-14">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.3em] text-brand-700">The year in review</p>
           <h1 className="mt-4 font-bold text-neutral-900">
@@ -46,7 +46,7 @@ export default function YearHero({ year, intro, contents }: { year: number; intr
               {year}
             </span>
           </h1>
-          <div aria-hidden="true" className="mx-auto mb-8 mt-3 flex h-1.5 w-40 overflow-hidden rounded-full md:w-56 lg:mx-0 lg:mb-0">
+          <div aria-hidden="true" className="mb-8 mt-3 flex h-1.5 w-40 overflow-hidden rounded-full md:w-56 lg:mb-0">
             {ISSUE_LINKS.map(area => (
               <span key={area.slug} className={`flex-1 ${getCategoryColor(area.slug).dotBg}`} />
             ))}
@@ -56,7 +56,7 @@ export default function YearHero({ year, intro, contents }: { year: number; intr
           {intro}
           {contents.length > 0 && (
             <nav aria-label="In this review" className="mt-8 lg:mt-6">
-              <ul className="flex flex-wrap justify-center gap-1.5 sm:gap-2 lg:justify-start">
+              <ul className="flex flex-wrap gap-1.5 sm:gap-2">
                 {contents.map(entry => (
                   <li key={entry.id}>
                     <a

@@ -55,8 +55,10 @@ export function _resetContentWait(): void {
  * same delay for. That holds even when the content marker came and went between two checks (it was
  * noted), and only then: a page that waited for its chunk alone is snapshotted at once, so data it
  * loads unawaited has no extra time to reach its static HTML.
+ * The cap is 15 s: the year in review's hand-picked stories, about 40 requests at once, take about
+ * 6 s from the live API (2026-12-31), past the 5 s it was. The renderer itself gives up at 30 s.
  */
-export function signalRenderComplete(doc: Document = document, { initialDelayMs = 100, pollMs = 50, maxWaitMs = 5000 } = {}): void {
+export function signalRenderComplete(doc: Document = document, { initialDelayMs = 100, pollMs = 50, maxWaitMs = 15_000 } = {}): void {
   const deadline = Date.now() + maxWaitMs
   const fire = () => doc.dispatchEvent(new Event('render-complete'))
   const check = () => {
