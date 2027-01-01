@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { FOCUS_RING, TEXT_LINK } from '../lib/control-classes'
 import { percentText, type FeedYield, type YearFindings as Findings } from '../lib/yearFindings'
-import { InfoIcon } from '../layouts/public/icons'
 import ModalDialog from './ModalDialog'
 import { CountUp, Reveal } from './year/Reveal'
 
@@ -13,8 +12,8 @@ import { CountUp, Reveal } from './year/Reveal'
  * nothing moves as it loads. The chart is plain HTML: the bars are hidden from screen readers, which get
  * the same numbers from a visually hidden table. Below the first screen the tiles rise in, their numbers
  * count up and the bars grow as they scroll into view (`year/Reveal.tsx`); the static HTML shows the
- * final numbers and full bars. What the numbers can and can't say is a dialog a button under the tiles
- * opens (the owner, 2027-01-01), its list in the static HTML too.
+ * final numbers and full bars. What the numbers can and can't say is a dialog a button in the tiles'
+ * footnote opens (the owner, 2027-01-01), its list in the static HTML too.
  */
 
 const SUBHEADING = 'mb-2 mt-10 text-xl font-bold text-neutral-900'
@@ -58,10 +57,7 @@ function StatTiles({ findings }: { findings: Findings }) {
           </Reveal>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-neutral-600">
-        *In a random sample of {formatCount(findings.sampleSize)} headlines, coded by topic without seeing the ratings.
-      </p>
-      <Limits findings={findings} />
+      <Footnote findings={findings} />
     </>
   )
 }
@@ -69,12 +65,13 @@ function StatTiles({ findings }: { findings: Findings }) {
 const LIMITS_TITLE = 'What these numbers can and can\u2019t say'
 
 /**
- * The numbers' limits, in a dialog a link-style button beside the tiles opens. The list stays in the
- * page while closed (`keepMounted`), so the static HTML carries it. Focus starts on the heading, as in
- * the site's other text dialog (UpliftingEditionDialog), so a screen reader reads the list from its
- * start; ModalDialog gives focus back to the button on close.
+ * The tiles' footnote, and at the end of its line (the owner, 2027-01-01) a link-style button that opens
+ * the numbers' limits in a dialog. The list stays in the page while closed (`keepMounted`), so the static
+ * HTML carries it. Focus starts on the heading, as in the site's other text dialog
+ * (UpliftingEditionDialog), so a screen reader reads the list from its start; ModalDialog gives focus
+ * back to the button on close.
  */
-function Limits({ findings }: { findings: Findings }) {
+function Footnote({ findings }: { findings: Findings }) {
   const [open, setOpen] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
 
@@ -86,15 +83,17 @@ function Limits({ findings }: { findings: Findings }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-haspopup="dialog"
-        className={`mt-3 inline-flex min-h-6 items-center gap-1.5 text-sm font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800 hover:decoration-brand-600 ${FOCUS_RING} rounded`}
-      >
-        <InfoIcon className="h-4 w-4 shrink-0" />
-        What these numbers can&rsquo;t say
-      </button>
+      <p className="mt-2 text-sm leading-6 text-neutral-600">
+        *In a random sample of {formatCount(findings.sampleSize)} headlines, coded by topic without seeing the ratings.{' '}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-haspopup="dialog"
+          className={`inline text-left text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-800 hover:decoration-brand-600 ${FOCUS_RING} rounded`}
+        >
+          What these numbers can&rsquo;t say
+        </button>
+      </p>
       <ModalDialog open={open} onClose={() => setOpen(false)} title={LIMITS_TITLE} keepMounted wide>
         <h2 ref={headingRef} tabIndex={-1} className="mb-4 pr-8 text-xl font-bold text-neutral-900 focus:outline-none">
           {LIMITS_TITLE}
