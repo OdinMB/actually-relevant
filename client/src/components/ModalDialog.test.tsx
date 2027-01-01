@@ -82,6 +82,29 @@ describe('ModalDialog', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Email address' })).toBeInTheDocument()
   })
 
+  it('keeps static content in the page while closed, when asked', async () => {
+    function StaticPage() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open
+          </button>
+          <ModalDialog open={open} onClose={() => setOpen(false)} title="Limits" keepMounted>
+            <p>What the numbers can&apos;t say</p>
+          </ModalDialog>
+        </>
+      )
+    }
+    const { container } = render(<StaticPage />)
+    const dialog = container.querySelector('dialog')
+    expect(dialog).not.toHaveAttribute('open')
+    expect(dialog).toHaveTextContent("What the numbers can't say")
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getByRole('dialog', { name: 'Limits' })).toHaveTextContent("What the numbers can't say")
+  })
+
   it('closes on Escape, and keeps the browser from closing it on its own', async () => {
     const { dialog } = await openDialog()
 

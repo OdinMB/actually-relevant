@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -120,6 +120,16 @@ const headlines = (root: HTMLElement) =>
 const top = () => story('top', 9, { issue: ISSUE.human })
 const sixOf = (prefix: string, issue: (typeof ISSUE)[keyof typeof ISSUE], overrides: Partial<PublicStory> = {}) =>
   Array.from({ length: 6 }, (_, i) => story(`${prefix}${i}`, 7, { issue, ...overrides }))
+
+// jsdom has no modal dialog support: opening and closing only toggle the `open` attribute here.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute('open')
+  }
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -250,7 +260,7 @@ describe('YearInReviewPage', () => {
 describe('YearInReviewPage findings', () => {
   const findings = () => section('What the AI read to find them')
 
-  it('shows 2026’s findings after the stories and before the signup, with the key numbers and the methodology link', async () => {
+  it('shows 2026’s findings after the stories and before the signup, with the key numbers, the sample and the fairness note', async () => {
     answer({ total: 30, pool: [[top(), ...sixOf('c', ISSUE.climate)]], fills: {} })
     const { container } = renderYear()
     await screen.findByRole('region', { name: ISSUE.climate.name })
@@ -262,7 +272,13 @@ describe('YearInReviewPage findings', () => {
     for (const text of ['80,213', 'articles looked at', '1 in 45', 'published (2.2%)', 'About 1 in 3', 'between 2.1% and 2.6% in every month']) {
       expect(root).toHaveTextContent(text)
     }
-    expect(within(root).getByRole('link', { name: 'methodology page' })).toHaveAttribute('href', '/methodology')
+    // On the page, not in the limits' dialog
+    for (const text of [
+      /^\*In a random sample of 1,200 headlines, coded by topic without seeing the ratings\.$/,
+      /^This doesn't make a national paper worse\./,
+    ]) {
+      expect(within(root).getByText(text).closest('dialog')).toBeNull()
+    }
     const order = Array.from(container.querySelectorAll('section[aria-labelledby]')).map(s => s.getAttribute('aria-labelledby'))
     expect(order.indexOf('year-findings-heading')).toBeGreaterThan(order.indexOf(`year-${ISSUE.climate.slug}-heading`))
     expect(order.indexOf('year-findings-heading')).toBe(order.indexOf('year-subscribe-heading') - 1)
@@ -286,6 +302,37 @@ describe('YearInReviewPage findings', () => {
       ['UN Climate Change', '28.8%'],
       ['All 98 feeds', '2.2%'],
     ])
+  })
+
+  it('shows what the numbers can and can’t say in a dialog a button opens, its list in the page while closed', async () => {
+    answer({ total: 30, pool: [[top()]], fills: {} })
+    const { container } = renderYear()
+    const user = userEvent.setup()
+    await screen.findByRole('region', { name: 'The highest-rated story of the year' })
+    const limitsDialog = container.querySelector('dialog[aria-label="What these numbers can and can’t say"]')
+    // Closed, yet the static HTML carries the list
+    expect(limitsDialog).not.toHaveAttribute('open')
+    expect(limitsDialog).toHaveTextContent('The AI makes mistakes. It over-rates war and geopolitics and under-rates domestic policy.')
+    expect(limitsDialog).toHaveTextContent('Only May to November is complete, because older articles are deleted each month.')
+
+    const button = within(findings()).getByRole('button', { name: 'What these numbers can’t say' })
+    await user.click(button)
+    const dialog = screen.getByRole('dialog', { name: 'What these numbers can and can’t say' })
+    expect(dialog).toHaveAttribute('open')
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(6)
+    expect(within(dialog).getByRole('link', { name: 'methodology page' })).toHaveAttribute('href', '/methodology')
+    // Focus starts on the heading, so a screen reader reads the list from its start
+    await waitFor(() => expect(within(dialog).getByRole('heading', { name: 'What these numbers can and can’t say' })).toHaveFocus())
+    expect(await axe(container)).toHaveNoViolations()
+
+    // Escape closes it, and focus goes back to the button; so does Close
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(dialog).not.toHaveAttribute('open')
+    expect(button).toHaveFocus()
+    await user.click(button)
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(dialog).not.toHaveAttribute('open')
+    expect(button).toHaveFocus()
   })
 
   it('is static: shown while the stories load', () => {
@@ -482,6 +529,21 @@ describe('YearInReviewPage layout', () => {
       .getAllByRole('link')
       .map(link => link.textContent)
     expect(contents.slice(0, 4)).toEqual(['Story of the year', 'The good news', 'Month by month', ISSUE.climate.name])
+  })
+
+  it('holds the intro once, between the h1 and the story of the year, which phones show before it', async () => {
+    answer({ total: 30, pool: [[top(), ...MONTH_PICKS(), ...sixOf('c', ISSUE.climate)]], fills: {} })
+    renderYear()
+    const spotlight = await screen.findByRole('region', { name: 'The highest-rated story of the year' })
+
+    const disclosure = screen.getAllByText(/Every story below was rated, picked for publication and written up by AI\./)
+    expect(disclosure).toHaveLength(1)
+    const h1 = screen.getByRole('heading', { level: 1 })
+    const contents = screen.getByRole('navigation', { name: 'In this review' })
+    // The page's order for screen readers and the keyboard: h1, intro, contents, story of the year
+    expect(h1.compareDocumentPosition(disclosure[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(disclosure[0]!.compareDocumentPosition(contents) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(contents.compareDocumentPosition(spotlight) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('has no contents row and no months while the stories load', () => {

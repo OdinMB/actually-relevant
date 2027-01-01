@@ -34,7 +34,8 @@ import NotFoundPage from './NotFoundPage'
  * criteria, then reviewed and changed by the owner), else chosen by a rule over the
  * ratings (lib/yearInReview.ts), loaded from the public stories API and laid out as a magazine issue:
  * the opening, the story of the year, the good news, the year month by month, a chapter per issue area,
- * then (for a year with them, lib/yearFindings.ts) the findings and the signup.
+ * then (for a year with them, lib/yearFindings.ts) the findings and the signup. Below lg the opening is
+ * only the h1, and its intro follows the story of the year (components/year/YearHero.tsx).
  * Only `/year/2026` is a static page (prerendered with its stories, which it also bakes in as data for
  * the app's first render, lib/bakedData.tsx; in the sitemap). A year before 2026, or a later one that is
  * not over yet, is the site's not-found page. Blocks below the first screen rise in as they scroll into
@@ -91,13 +92,13 @@ function contentsOf(review: YearInReview | null, hasFindings: boolean): Contents
   return entries
 }
 
+/** Every section after the story of the year. */
 function Stories({ review, year }: { review: YearInReview; year: number }) {
   if (review.total === 0) {
     return <p className={`${YEAR_CONTAINER} py-12 text-center text-neutral-500`}>No stories have been published in {year} yet.</p>
   }
   return (
     <>
-      {review.top && <YearSpotlight year={year} story={review.top} />}
       <YearGoodNews year={year} stories={review.groups.uplifting ?? []} />
       <YearMonths year={year} months={review.months} lead={selectionCopyOf(year).monthsLead} />
       {ISSUE_LINKS.map((area, i) => (
@@ -169,7 +170,13 @@ export default function YearInReviewPage() {
       {/* The static page carries the review as data too, so a visitor's first render shows these stories, not a skeleton */}
       {review && isPrerendering() && <BakedData id={bakedReviewKey(year)} value={{ v: 2, at: query.dataUpdatedAt, review } satisfies BakedReview} />}
 
-      <YearHero year={year} intro={<Intro year={year} total={review?.total ?? null} />} contents={contentsOf(review, findings != null)} />
+      <YearHero
+        year={year}
+        intro={<Intro year={year} total={review?.total ?? null} />}
+        contents={contentsOf(review, findings != null)}
+        // The story of the year: the opening places it, after the intro from lg and before it below
+        lead={review && review.total > 0 && review.top ? <YearSpotlight year={year} story={review.top} /> : undefined}
+      />
 
       {review ? (
         <Stories review={review} year={year} />

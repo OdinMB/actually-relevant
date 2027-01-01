@@ -8,7 +8,9 @@
  * millions, whole regions or humanity) in a significant way (lives, health, livelihoods, rights,
  * long-term risk). Concrete events, findings and decisions come before warnings, statements and
  * proposals; no two stories on one event. Each area holds good news too, about two stories that meet
- * the same bar (the owner, 2026-12-31). A month with no story that meets the bar has no pick. The
+ * the same bar (the owner, 2026-12-31). A good-news pick reports something that happened or was found
+ * that year, from news reporting or a primary source, not an opinion piece (the owner, 2027-01-01).
+ * A month with no story that meets the bar has no pick. The
  * picks, with the reason for each and the stories turned down: `DOCS/2026-12-31_year-picks.md`.
  *
  * Stories are named by slug, since a story's address never changes. A pick that is no longer published
@@ -35,7 +37,7 @@ const YEAR_PICKS: Record<number, YearPicks> = {
       'fda-clears-40-shot-to-prevent-hiv',
       '25-african-countries-introduce-new-malaria-vaccine-early-cuts-seen',
       'india-s-rate-fell-90-from-2011-to-2023',
-      'global-pact-phases-out-nearly-all-ozone-damaging-chemicals',
+      'china-s-co2-output-fell-3-1-in-one-quarter',
       'brazil-s-amazon-clearing-hit-a-record-low-in-2026',
     ],
     months: [

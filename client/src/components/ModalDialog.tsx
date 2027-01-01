@@ -10,6 +10,13 @@ interface ModalDialogProps {
    */
   title: string
   children: ReactNode
+  /**
+   * Keep the content in the page while closed: for static text the page's HTML should carry (the year
+   * in review's limits of its numbers). A closed <dialog> shows nothing and is out of the accessibility tree.
+   */
+  keepMounted?: boolean
+  /** A wider box (32rem, not 28rem), for text rather than a form. */
+  wide?: boolean
 }
 
 /**
@@ -19,9 +26,9 @@ interface ModalDialogProps {
  *
  * The content mounts only while the dialog is open. Every page holds these dialogs and the forms
  * fetch a form token when they mount, so each open starts a fresh form and a closed dialog
- * requests nothing.
+ * requests nothing. `keepMounted` is for static text instead.
  */
-export default function ModalDialog({ open, onClose, title, children }: ModalDialogProps) {
+export default function ModalDialog({ open, onClose, title, children, keepMounted = false, wide = false }: ModalDialogProps) {
   const dialogProps = useModalDialog(open, onClose)
 
   return (
@@ -31,11 +38,11 @@ export default function ModalDialog({ open, onClose, title, children }: ModalDia
       onClick={e => {
         if (e.target === e.currentTarget) onClose()
       }}
-      className="fixed inset-0 z-50 m-auto w-full max-w-md rounded-xl bg-white p-0 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className={`fixed inset-0 z-50 m-auto w-full ${wide ? 'max-w-lg' : 'max-w-md'} rounded-xl bg-white p-0 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm`}
       aria-label={title}
     >
       <div className="p-6 sm:p-8">
-        {open && children}
+        {(open || keepMounted) && children}
         <button
           type="button"
           onClick={onClose}
