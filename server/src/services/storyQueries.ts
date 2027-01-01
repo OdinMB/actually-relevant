@@ -105,9 +105,11 @@ function buildWhereClause(filters: StoryFilters): Prisma.StoryWhereInput {
 
 /**
  * The admin list's where clause for published stories only, with its issue, date and text-search
- * semantics (the podcast's story finder uses it, so the two never drift apart).
+ * semantics (the podcast's story finder and a newsletter's longlist use it, so they never drift apart).
  */
-export function publishedStoryWhere(filters: Pick<StoryFilters, 'issueId' | 'crawledAfter' | 'crawledBefore' | 'search'>): Prisma.StoryWhereInput {
+export function publishedStoryWhere(
+  filters: Pick<StoryFilters, 'issueId' | 'crawledAfter' | 'crawledBefore' | 'search' | 'ratingMin' | 'emotionTag'>,
+): Prisma.StoryWhereInput {
   return buildWhereClause({ ...filters, status: StoryStatus.published })
 }
 

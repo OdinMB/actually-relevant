@@ -1,10 +1,14 @@
 import { loadCharterLimits } from './lib/charterLimits.js'
+import { loadNewsletterChoiceLimits } from './lib/newsletterChoiceLimits.js'
 import type { NoticeKind } from './lib/noticeKinds.js'
 import { resolveOpenAiEndpoints } from './lib/openaiEndpoints.js'
 import { siteDomain, siteProfile } from './lib/siteProfile.js'
 
 /** An overview's title and charter limits, shared with the admin's forms (shared/overviewCharterLimits.json). */
 const charterLimits = loadCharterLimits()
+
+/** What an editor may ask of a newsletter's longlist and selection, shared with the admin's forms (shared/newsletterChoiceLimits.json). */
+const newsletterChoiceLimits = loadNewsletterChoiceLimits()
 
 /** Every `reasoning_effort` value an OpenAI model accepts; each model accepts a subset (see createChatModel). */
 export const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
@@ -832,6 +836,11 @@ export const config = {
     get editionsOpen(): boolean {
       return Boolean(config.plunk.fullEditionSegmentId && config.plunk.upliftingSegmentId)
     },
+    // An editor's longlist and selection options (services/newsletterLonglist.ts, .context/newsletter-podcast.md,
+    // "Story selection"), from shared/newsletterChoiceLimits.json, which the admin's forms read too.
+    // maxLonglist bounds the selection prompt and the admin's story list request (its ids travel in
+    // one URL); the rest bound what an editor can ask the selection for.
+    choice: { ...newsletterChoiceLimits },
     // Actually Uplifting's issue (services/upliftingIssue.ts). Code-only, no env overrides: up to
     // maxStories uplifting stories of the week are all taken; more, and the model picks maxStories.
     uplifting: {

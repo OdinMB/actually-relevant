@@ -181,7 +181,7 @@ export function buildOverviewSchema(
 }
 
 /**
- * The year in review (`/year/<year>`): a collection of the year's highest-rated stories, each once, in
+ * The year in review (`/year/<year>`): a collection of the year's top stories (picked, or the highest rated by the rule), each once, in
  * the order the page shows them. Stories without a page (no slug) are left out.
  */
 export function buildYearReviewSchema(

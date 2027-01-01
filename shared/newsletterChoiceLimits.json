@@ -1,0 +1,7 @@
+{
+  "$comment": "What an editor may ask of a newsletter issue's longlist and selection (.context/newsletter-podcast.md, \"Story selection\"). The server reads it into config.newsletter.choice (server/src/lib/newsletterChoiceLimits.ts) and checks every request against it; the admin's Generate Longlist and Select Stories forms import it. maxLonglist bounds the selection prompt and the admin's story list request, whose ids travel in one URL.",
+  "maxLonglist": 200,
+  "maxPerTopic": 10,
+  "maxTotal": 50,
+  "maxBriefChars": 1000
+}

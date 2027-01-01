@@ -9,6 +9,9 @@ import type {
   Newsletter,
   NewsletterEdition,
   NewsletterSelection,
+  NewsletterLonglist,
+  NewsletterLonglistOptions,
+  NewsletterSelectOptions,
   NewsletterSend,
   ActivePodcastRun,
   Podcast,
@@ -368,8 +371,12 @@ export const adminApi = {
     create: (data: { title: string; edition?: NewsletterEdition }) => request<Newsletter>('/newsletters', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Newsletter>) => request<Newsletter>(`/newsletters/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: string) => request<void>(`/newsletters/${id}`, { method: 'DELETE' }),
-    assign: (id: string) => request<Newsletter>(`/newsletters/${id}/assign`, { method: 'POST' }),
-    select: (id: string) => request<NewsletterSelection>(`/newsletters/${id}/select`, { method: 'POST' }),
+    /** The longlist, replacing the issue's; no options is the weekly one. */
+    assign: (id: string, options: NewsletterLonglistOptions = {}) =>
+      request<NewsletterLonglist>(`/newsletters/${id}/assign`, { method: 'POST', body: JSON.stringify(options) }),
+    /** The AI's shortlist from the longlist; no options is the weekly selection. */
+    select: (id: string, options: NewsletterSelectOptions = {}) =>
+      request<NewsletterSelection>(`/newsletters/${id}/select`, { method: 'POST', body: JSON.stringify(options) }),
     generate: (id: string) => request<Newsletter>(`/newsletters/${id}/generate`, { method: 'POST' }),
     carousel: (id: string) => requestBlob(`/newsletters/${id}/carousel`, { method: 'POST' }),
     generateHtml: (id: string) => request<{ html: string }>(`/newsletters/${id}/html`, { method: 'POST' }),

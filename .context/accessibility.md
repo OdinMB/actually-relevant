@@ -85,7 +85,8 @@ This site targets WCAG 2.2 Level AA compliance.
 - When the reader's system asks for less motion (`prefers-reduced-motion: reduce`), nothing pulses, spins or scrolls smoothly. One `@media` rule at the end of `client/src/index.css` stops `.animate-pulse` (skeletons) and `.animate-spin` (spinners) and sets `scroll-behavior: auto !important` on every element. It stands outside the Tailwind layers, after `@tailwind utilities`, so it wins over the utilities; inside an `@layer` it would be moved ahead of them and lose. Tailwind appends variant classes after it (the file has no `@tailwind variants`), so a variant animation such as `md:animate-pulse` would still run: give one `motion-safe:` instead
 - The stylesheet cannot reach a script's scroll: a `scrollTo` or `scrollIntoView` that scrolls smoothly passes `behavior: scrollBehavior()` (`client/src/lib/motion.ts`: `'smooth'`, or `'auto'` under reduced motion), never `'smooth'` written out (the issue page's pagination)
 - A movement on hover or focus takes `motion-safe:` (the ongoing links' arrow, `OngoingLink.tsx`, `OngoingTitle.tsx`); a sliding panel takes `motion-reduce:transition-none` (`ContextSheet.tsx`)
-- Tests: `motion.test.ts` (the helper, and the stylesheet's rule read as text), `IssuePage.test.tsx`
+- A scroll-in entrance (the year in review, `components/year/Reveal.tsx`) never hides content by default: a script marks only an element below the screen, never in the prerenderer or under reduced motion, and the stylesheet hides a marked one only inside `@media screen and (prefers-reduced-motion: no-preference)`; opacity and transform only, nothing loops (`.context/public-website.md`, "Year in review", Motion)
+- Tests: `motion.test.ts` (the helper, and the stylesheet's rule read as text), `IssuePage.test.tsx`, `Reveal.test.tsx`
 
 ### Navigation
 

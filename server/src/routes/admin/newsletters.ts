@@ -6,7 +6,14 @@ import * as lifecycle from '../../services/newsletterLifecycle.js'
 import { validateBody, validateQuery } from '../../middleware/validate.js'
 import { expensiveOpLimiter } from '../../middleware/rateLimit.js'
 import { failsWith } from '../../middleware/routeErrors.js'
-import { createNewsletterSchema, updateNewsletterSchema, newsletterQuerySchema, sendLiveSchema } from '../../schemas/newsletter.js'
+import {
+  createNewsletterSchema,
+  updateNewsletterSchema,
+  newsletterQuerySchema,
+  sendLiveSchema,
+  longlistOptionsSchema,
+  selectOptionsSchema,
+} from '../../schemas/newsletter.js'
 import { attachNoteSchema } from '../../schemas/oneOffNote.js'
 
 // Reads go to newsletter.ts; every write is a move of newsletterLifecycle.ts. Errors: the services
@@ -49,13 +56,20 @@ router.delete('/:id', failsWith('Failed to delete newsletter', newsletterNotFoun
   res.status(204).send()
 })
 
-router.post('/:id/assign', failsWith('Failed to assign stories', newsletterNotFound), async (req, res) => {
-  res.json(await lifecycle.assignStories(req.params.id!))
+// Both take an optional body of options; none gives the weekly longlist and selection
+router.post('/:id/assign', failsWith('Failed to assign stories', newsletterNotFound), validateBody(longlistOptionsSchema), async (req, res) => {
+  res.json(await lifecycle.assignStories(req.params.id!, req.body))
 })
 
-router.post('/:id/select', failsWith('Failed to select stories', newsletterNotFound), expensiveOpLimiter, async (req, res) => {
-  res.json(await lifecycle.selectStories(req.params.id!))
-})
+router.post(
+  '/:id/select',
+  failsWith('Failed to select stories', newsletterNotFound),
+  expensiveOpLimiter,
+  validateBody(selectOptionsSchema),
+  async (req, res) => {
+    res.json(await lifecycle.selectStories(req.params.id!, req.body))
+  },
+)
 
 router.post('/:id/generate', failsWith('Failed to generate newsletter content', newsletterNotFound), expensiveOpLimiter, async (req, res) => {
   res.json(await lifecycle.generateContent(req.params.id!))

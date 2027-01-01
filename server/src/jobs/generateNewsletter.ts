@@ -1,10 +1,11 @@
 import prisma from '../lib/prisma.js'
 import { config } from '../config.js'
-import { type NewsletterEdition, StoryStatus } from '@prisma/client'
+import type { NewsletterEdition } from '@prisma/client'
 import { createLogger } from '../lib/logger.js'
 import { notify } from '../lib/notify.js'
 import type { NoticeInput } from '../services/adminNotices.js'
 import { createNewsletter } from '../services/newsletter.js'
+import { longlistWhere } from '../services/newsletterLonglist.js'
 import { upliftingCandidateIds } from '../services/upliftingIssue.js'
 import { assignStories, selectStories, generateContent, generateHtml, sendTest, deleteNewsletter } from '../services/newsletterLifecycle.js'
 
@@ -77,13 +78,8 @@ async function checkWeeklySlot(now: Date, weekKey: string, edition: NewsletterEd
 /** How many stories this week's issue of the edition could carry: the same lists its assign move reads. */
 async function weeklyStoryCount(edition: NewsletterEdition, now: Date): Promise<number> {
   if (edition === 'uplifting') return (await upliftingCandidateIds()).length
-  // Must match the query in newsletter.recentStoryIds() to avoid false positives
-  return prisma.story.count({
-    where: {
-      status: StoryStatus.published,
-      dateCrawled: { gte: new Date(now.getTime() - config.content.storyAssignmentDays * DAY_MS) },
-    },
-  })
+  // The weekly longlist's own query (newsletterLonglist.ts), so the count and the assign move agree
+  return prisma.story.count({ where: longlistWhere({}, now) })
 }
 
 /**

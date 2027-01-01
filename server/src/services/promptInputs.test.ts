@@ -260,6 +260,38 @@ describe('newsletter prompts', () => {
     })
   })
 
+  describe("an editor's selection", () => {
+    // Rated rows, so the editor's prompt lists them most relevant first: 5 and 2 rated 7, then 1, 3 and 4
+    const rated = rows.map(r => ({ ...r, relevance: r.id === 'story-5' || r.id === 'story-2' ? 7 : 5 }))
+
+    it.runIf(isUpstreamProfile())('sends a total and the brief, the stories most relevant first with the day each was found', async () => {
+      mockPrisma.story.findMany.mockResolvedValue(rated)
+      const prompts = await promptsOf(() =>
+        pickShortlist({ id: 'nl-1', storyIds: rows.map(r => r.id) }, { total: 3, brief: 'The year in review: <one per quarter>' }),
+      )
+      expect(prompts).toMatchSnapshot()
+      const prompt = prompts[0]!
+      expect(prompt).not.toContain('weekly')
+      expect(prompt).toContain("Editor's brief: The year in review: &lt;one per quarter&gt;")
+      expect(prompt.indexOf('<ID>story-5</ID>')).toBeLessThan(prompt.indexOf('<ID>story-1</ID>'))
+      expect(prompt).toContain('<DATE>2026-10-15</DATE>')
+    })
+
+    it('sends a changed count per topic with no brief and no brief rule', async () => {
+      mockPrisma.story.findMany.mockResolvedValue(rated)
+      const [prompt] = await promptsOf(() => pickShortlist({ id: 'nl-1', storyIds: rows.map(r => r.id) }, { perTopic: 3 }))
+      expect(prompt).toContain('Stories per category: 3 (12 stories total)')
+      expect(prompt).not.toContain("editor's brief")
+      expect(prompt).not.toContain('weekly')
+    })
+
+    it('keeps at most the total, each story once', async () => {
+      mockPrisma.story.findMany.mockResolvedValue(rated)
+      sent.answers = [{ selectedIds: ['story-2', 'story-2', 'story-5', 'story-1'] }]
+      expect((await pickShortlist({ id: 'nl-1', storyIds: rows.map(r => r.id) }, { total: 2 })).storyIds).toEqual(['story-2', 'story-5'])
+    })
+  })
+
   describe('Actually Uplifting', () => {
     const issues = [otherIssue, childIssue, parentIssue, null]
     const uplifting = Array.from({ length: 11 }, (_, i) => row(i + 1, issues[i % 4] ?? null, null, { emotionTag: 'uplifting' }))
@@ -281,6 +313,18 @@ describe('newsletter prompts', () => {
         }),
       ).toEqual([])
       expect(picks?.storyIds).toEqual(longlist.slice(1))
+    })
+
+    it("asks for an editor's total with the brief, and takes all without a call when the longlist fits it", async () => {
+      const dated = uplifting.map((r, i) => ({ ...r, dateCrawled: new Date(Date.UTC(2026, i, 3)) }))
+      mockPrisma.story.findMany.mockResolvedValue(dated)
+      const [prompt] = await promptsOf(() => pickUpliftingShortlist({ id: 'nl-up', storyIds: longlist }, { total: 4, brief: 'Best of the year' }))
+      expect(prompt).toContain('Select: 4 stories')
+      expect(prompt).toContain("Editor's brief: Best of the year")
+      expect(prompt).toContain('<DATE>2026-01-03</DATE>')
+      expect(prompt).not.toContain('weekly')
+
+      expect(await promptsOf(() => pickUpliftingShortlist({ id: 'nl-up', storyIds: longlist }, { total: 11, brief: 'Best of the year' }))).toEqual([])
     })
   })
 

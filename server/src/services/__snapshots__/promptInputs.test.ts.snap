@@ -517,6 +517,88 @@ Stories: 11
 ]
 `;
 
+exports[`newsletter prompts > an editor's selection > sends a total and the brief, the stories most relevant first with the day each was found 1`] = `
+[
+  "<ROLE>
+You are a senior editorial curator selecting stories for an issue of a newsletter about the most relevant developments for humanity.
+</ROLE>
+
+<GOAL>
+Select exactly as many stories as <REQUEST> asks for, from any of the issue categories it lists.
+
+Return only the IDs of the selected stories.
+
+If fewer stories are available than that number, select all of them.
+
+<REQUEST> carries an editor's brief for this issue. Follow it; apply the selection criteria below wherever it leaves the choice open, and where the two conflict, the brief wins.
+</GOAL>
+
+<SELECTION_CRITERIA>
+- Pick stories that complement each other — avoid two stories covering the same event or angle.
+- Prefer stories with concrete, demonstrated real-world impact over announcements or speculation.
+- Prefer stories about systemic shifts (policy changes, new norms, international agreements) over isolated incidents.
+- Prefer stories with broad scale and lasting consequences.
+- Cover as many of the issue categories as the stories allow, with a mix of tone and subject matter to keep the newsletter engaging.
+- Uplifting stories: Aim for at least one third to one half of the total selected stories to be uplifting (tagged "uplifting" in the Emotion field). When choosing between stories of similar relevance, prefer the uplifting one. This does not mean forcing low-relevance uplifting stories over high-relevance alternatives — relevance still matters.
+- The articles are listed from the highest relevance rating down: between stories that are otherwise comparable, prefer the one listed first.
+- <DATE> is the day the story was found; use it where the brief asks about time.
+</SELECTION_CRITERIA>
+
+<ARTICLES>
+<ARTICLE>
+<ID>story-5</ID>
+<ISSUE>Planet &amp; Climate</ISSUE>
+<EMOTION>calm</EMOTION>
+<DATE>2026-10-15</DATE>
+<TITLE>Title 5</TITLE>
+<SUMMARY>Summary 5</SUMMARY>
+</ARTICLE>
+<ARTICLE>
+<ID>story-2</ID>
+<ISSUE>Human Development</ISSUE>
+<EMOTION>calm</EMOTION>
+<DATE>2026-10-12</DATE>
+<TITLE>Source title 2</TITLE>
+<SUMMARY>Summary 2</SUMMARY>
+</ARTICLE>
+<ARTICLE>
+<ID>story-4</ID>
+<ISSUE>General</ISSUE>
+<EMOTION>calm</EMOTION>
+<DATE>2026-10-14</DATE>
+<TITLE>Title 4</TITLE>
+<SUMMARY>Summary 4</SUMMARY>
+</ARTICLE>
+<ARTICLE>
+<ID>story-3</ID>
+<ISSUE>Planet &amp; Climate</ISSUE>
+<EMOTION>calm</EMOTION>
+<DATE>2026-10-13</DATE>
+<TITLE>Title 3</TITLE>
+<SUMMARY></SUMMARY>
+</ARTICLE>
+<ARTICLE>
+<ID>story-1</ID>
+<ISSUE>Science &amp; Technology</ISSUE>
+<EMOTION>calm</EMOTION>
+<DATE>2026-10-11</DATE>
+<TITLE>Title 1</TITLE>
+<SUMMARY>Summary 1</SUMMARY>
+</ARTICLE>
+</ARTICLES>
+
+<REQUEST>
+Select: 3 stories
+Issue categories (4):
+1. General
+2. Human Development
+3. Planet & Climate
+4. Science & Technology
+Editor's brief: The year in review: &lt;one per quarter&gt;
+</REQUEST>",
+]
+`;
+
 exports[`newsletter prompts > pickShortlist sends the longlist with each story top-level issue 1`] = `
 [
   "<ROLE>

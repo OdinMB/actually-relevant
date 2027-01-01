@@ -17,10 +17,15 @@ import { SITE_LOCALE } from '../siteProfile'
 
 interface StoryCardProps {
   story: PublicStory
-  /** `result`: a line of the search page's results list, its day beside it. */
-  variant?: 'featured' | 'compact' | 'horizontal' | 'equal' | 'result'
+  /**
+   * `result`: a line of the search page's results list, its day beside it. `spotlight`: the year in
+   * review's story of the year, the largest card.
+   */
+  variant?: 'featured' | 'compact' | 'horizontal' | 'equal' | 'result' | 'spotlight'
   /** A result inside its ongoing story's group on the search page: no "Ongoing" tag and no foot (the owner, 2026-12-04). */
   inGroup?: boolean
+  /** Fills its grid cell's height (a featured or compact card beside a taller neighbor; `equal` and `spotlight` always do). */
+  fullHeight?: boolean
 }
 
 const RESULT_DAY = new Intl.DateTimeFormat(SITE_LOCALE, { month: 'short', day: 'numeric', timeZone: 'UTC' })
@@ -97,7 +102,7 @@ function SourceLine({ story, size, sourceIcons, date = true }: { story: PublicSt
   )
 }
 
-export default function StoryCard({ story, variant = 'featured', inGroup = false }: StoryCardProps) {
+export default function StoryCard({ story, variant = 'featured', inGroup = false, fullHeight = false }: StoryCardProps) {
   // A sub-area's story takes its section's color and pattern (Existential Threats' AI stories are red, not the general pink)
   const section = sectionSlugOf(story.issue ?? story.feed?.issue)
   const colors = getCategoryColor(section)
@@ -175,16 +180,47 @@ export default function StoryCard({ story, variant = 'featured', inGroup = false
     )
   }
 
+  // === SPOTLIGHT variant (the year in review's story of the year: the featured card, larger) ===
+  if (variant === 'spotlight') {
+    return (
+      <article
+        className="group story-card-hover relative h-full overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm hover:shadow-xl hover:shadow-brand-100/50 transition-all duration-200"
+        style={hoverStyle}
+      >
+        <div className={`h-1.5 ${colors.dotBg}`} aria-hidden="true" />
+        {Pattern && <Pattern opacity={0.14} />}
+        <div className="relative z-10 p-6 sm:p-8 md:p-10">
+          <div className="flex items-start justify-between gap-2">
+            <Link to={`/stories/${story.slug}`} className={`block flex-1 min-w-0 ${FOCUS_RING} rounded`}>
+              <StoryTitleLabel story={story} className="mb-3" ongoing={ongoingColor} />
+              <CardHeadline
+                story={story}
+                className={`text-3xl sm:text-4xl lg:text-5xl font-bold leading-[1.08] text-neutral-900 mb-4 group-hover:text-brand-800 transition-colors ${readClass}`}
+              />
+            </Link>
+            {story.slug && <BookmarkButton slug={story.slug} size="sm" hoverReveal className="shrink-0" />}
+          </div>
+
+          <SourceLine story={story} size="sm" sourceIcons />
+
+          {intro && <CardIntro intro={intro} className="mt-5 max-w-2xl text-lg leading-relaxed text-neutral-700 md:text-xl" />}
+          <OngoingFoot overview={story.overview} color={colors} variant="full" markDate={story.datePublished} className="mt-6" />
+        </div>
+      </article>
+    )
+  }
+
   // === FEATURED variant ===
   if (variant === 'featured') {
     return (
       <article
-        className={`group story-card-hover relative overflow-hidden rounded-lg border border-neutral-200 bg-white hover:shadow-xl hover:shadow-brand-100/50 transition-all duration-200`}
+        className={`group story-card-hover relative overflow-hidden rounded-lg border border-neutral-200 bg-white hover:shadow-xl hover:shadow-brand-100/50 transition-all duration-200 ${fullHeight ? 'flex h-full flex-col' : ''}`}
         style={hoverStyle}
       >
         <div className={`rounded-t-lg ${colors.dotBg}`} style={{ height: '4px' }} aria-hidden="true" />
-        {Pattern && <Pattern opacity={0.12} />}
-        <div className="relative z-10 p-6 md:p-8">
+        {Pattern && <Pattern opacity={fullHeight ? 0.2 : 0.12} />}
+        {/* Stretched beside taller neighbors, the text sits at the card's foot and the pattern fills the space above, as on a cover */}
+        <div className={`relative z-10 p-6 md:p-8 ${fullHeight ? 'mt-auto' : ''}`}>
           <div className="flex items-start justify-between gap-2">
             <Link to={`/stories/${story.slug}`} className={`block flex-1 min-w-0 ${FOCUS_RING} rounded`}>
               <StoryTitleLabel story={story} className="mb-1" ongoing={ongoingColor} />
@@ -233,7 +269,7 @@ export default function StoryCard({ story, variant = 'featured', inGroup = false
   // === COMPACT variant ===
   return (
     <article
-      className={`group story-card-hover relative overflow-hidden border-l-4 ${colors.border} rounded-r-lg bg-white pl-4 pr-4 py-4 hover:shadow-md hover:shadow-brand-100/30 transition-all duration-200`}
+      className={`group story-card-hover relative overflow-hidden border-l-4 ${colors.border} rounded-r-lg bg-white pl-4 pr-4 py-4 hover:shadow-md hover:shadow-brand-100/30 transition-all duration-200 ${fullHeight ? 'h-full' : ''}`}
       style={hoverStyle}
     >
       <div className="flex items-start gap-2">

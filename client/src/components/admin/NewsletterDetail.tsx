@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Newsletter, NewsletterEdition, NewsletterSelection, NewsletterSend } from '@shared/types'
+import type { Newsletter, NewsletterEdition, NewsletterLonglistOptions, NewsletterSelection, NewsletterSelectOptions, NewsletterSend } from '@shared/types'
 import { BRAND } from '../../config'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -26,6 +26,9 @@ import { AssignedStoriesList } from './AssignedStoriesList'
 import type { StoryListAction } from './AssignedStoriesList'
 import { NewerCoverageNote } from './NewerCoverageNote'
 import { HeldNoteCard } from './HeldNoteCard'
+import { LonglistDialog, SelectDialog } from './NewsletterStoryOptions'
+import { NewsletterStoryAdder, type AddTarget } from './NewsletterStoryAdder'
+import { longlistText } from '../../lib/newsletterStoryOptions'
 
 interface NewsletterDetailProps {
   newsletter: Newsletter
@@ -189,6 +192,8 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
     setStoredHtml(newsletter.html)
   }
   const [editingHtml, setEditingHtml] = useState(false)
+  // Generate Longlist's and Select Stories' options, one dialog at a time
+  const [optionsOpen, setOptionsOpen] = useState<'longlist' | 'select' | null>(null)
   const { toast } = useToast()
 
   const update = useUpdateNewsletter()
@@ -296,6 +301,43 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
     }
   }
 
+  const handleGenerateLonglist = (options: NewsletterLonglistOptions) => {
+    setOptionsOpen(null)
+    assign.mutate(
+      { id: newsletter.id, options },
+      {
+        onSuccess: longlist => toast('success', longlistText(longlist)),
+        onError: err => toast('error', errorText(err, 'Failed to generate longlist')),
+      },
+    )
+  }
+
+  const handleSelectStories = (options: NewsletterSelectOptions) => {
+    setOptionsOpen(null)
+    selectStories.mutate(
+      { id: newsletter.id, options },
+      {
+        onSuccess: selection => toast('success', selectedText(selection)),
+        onError: err => toast('error', errorText(err, 'Selection failed')),
+      },
+    )
+  }
+
+  // A story found by search: onto the longlist, or straight into the selection (leaving the longlist, as a pick from it does)
+  const handleAddStory = (storyId: string, target: AddTarget) => {
+    const data =
+      target === 'longlist'
+        ? { storyIds: [...newsletter.storyIds, storyId] }
+        : { storyIds: newsletter.storyIds.filter(id => id !== storyId), selectedStoryIds: [...newsletter.selectedStoryIds, storyId] }
+    update.mutate(
+      { id: newsletter.id, data },
+      {
+        onSuccess: () => toast('success', target === 'longlist' ? 'Added to the longlist' : 'Added to the selection'),
+        onError: err => toast('error', errorText(err, 'Failed to add story')),
+      },
+    )
+  }
+
   const handleSelectStory = (storyId: string) => {
     const newSelected = [...newsletter.selectedStoryIds, storyId]
     const newLonglist = newsletter.storyIds.filter(id => id !== storyId)
@@ -385,32 +427,10 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
 
         {/* Actions */}
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              assign.mutate(newsletter.id, {
-                onSuccess: () => toast('success', 'Longlist generated'),
-                onError: err => toast('error', errorText(err, 'Failed to generate longlist')),
-              })
-            }
-            loading={assign.isPending}
-            disabled={frozen}
-          >
+          <Button variant="secondary" size="sm" onClick={() => setOptionsOpen('longlist')} loading={assign.isPending} disabled={frozen}>
             Generate Longlist
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              selectStories.mutate(newsletter.id, {
-                onSuccess: selection => toast('success', selectedText(selection)),
-                onError: err => toast('error', errorText(err, 'Selection failed')),
-              })
-            }
-            loading={selectStories.isPending}
-            disabled={frozen}
-          >
+          <Button variant="secondary" size="sm" onClick={() => setOptionsOpen('select')} loading={selectStories.isPending} disabled={frozen}>
             {selectStories.isPending ? 'Selecting... (this may take a minute)' : 'Select Stories'}
           </Button>
           <Button
@@ -458,6 +478,13 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
           actions={longlistActions}
           isActioning={update.isPending || frozen}
           defaultExpanded={newsletter.selectedStoryIds.length === 0}
+        />
+
+        <NewsletterStoryAdder
+          storyIds={newsletter.storyIds}
+          selectedStoryIds={newsletter.selectedStoryIds}
+          onAdd={handleAddStory}
+          disabled={update.isPending || frozen}
         />
 
         {/* Content */}
@@ -562,6 +589,9 @@ export function NewsletterDetail({ newsletter }: NewsletterDetailProps) {
       </div>
       {/* Spacer for fixed bar */}
       <div className="h-14" />
+
+      <LonglistDialog open={optionsOpen === 'longlist'} onClose={() => setOptionsOpen(null)} edition={newsletter.edition} onGenerate={handleGenerateLonglist} />
+      <SelectDialog open={optionsOpen === 'select'} onClose={() => setOptionsOpen(null)} edition={newsletter.edition} onSelect={handleSelectStories} />
     </>
   )
 }

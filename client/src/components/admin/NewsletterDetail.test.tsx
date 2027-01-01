@@ -7,11 +7,20 @@ import type { Newsletter, NewsletterSend, Story } from '@shared/types'
 import { ToastProvider } from '../ui/Toast'
 import { BRAND } from '../../config'
 
-const mockNewsletters = vi.hoisted(() => ({ listSends: vi.fn(), markSendFailed: vi.fn(), select: vi.fn(), note: vi.fn(), attachNote: vi.fn() }))
-const mockStories = vi.hoisted(() => ({ batch: vi.fn(), newerCoverage: vi.fn() }))
+const mockNewsletters = vi.hoisted(() => ({
+  listSends: vi.fn(),
+  markSendFailed: vi.fn(),
+  assign: vi.fn(),
+  select: vi.fn(),
+  update: vi.fn(),
+  note: vi.fn(),
+  attachNote: vi.fn(),
+}))
+const mockStories = vi.hoisted(() => ({ batch: vi.fn(), newerCoverage: vi.fn(), list: vi.fn() }))
+const mockIssues = vi.hoisted(() => ({ list: vi.fn() }))
 vi.mock('../../lib/admin-api', async importOriginal => ({
   ...(await importOriginal<typeof import('../../lib/admin-api')>()),
-  adminApi: { newsletters: mockNewsletters, stories: mockStories },
+  adminApi: { newsletters: mockNewsletters, stories: mockStories, issues: mockIssues },
 }))
 
 import { NewsletterDetail } from './NewsletterDetail'
@@ -76,6 +85,7 @@ beforeEach(() => {
   mockStories.batch.mockResolvedValue([])
   mockStories.newerCoverage.mockResolvedValue([])
   mockNewsletters.note.mockResolvedValue({ note: null, waiting: [], refusal: null })
+  mockIssues.list.mockResolvedValue([])
 })
 
 const story = (id: string, title: string) => ({ id, title, sourceTitle: title, dateCrawled: '2026-10-20T00:00:00Z', relevance: 7 }) as Story
@@ -174,11 +184,93 @@ describe('NewsletterDetail', () => {
     renderDetail(issue({ storyIds: ['s1', 's9'] }))
 
     await userEvent.click(button('Select Stories'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }))
     expect(await screen.findByText('Stories selected. Replaced with newer coverage: US orders total blockade of key oil route')).toBeInTheDocument()
-    expect(mockNewsletters.select).toHaveBeenCalledWith('nl-1')
+    // Untouched, the dialog asks for the weekly selection
+    expect(mockNewsletters.select).toHaveBeenCalledWith('nl-1', {})
 
     await userEvent.click(button('Select Stories'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }))
     expect(await screen.findByText('Stories selected')).toBeInTheDocument()
+  })
+
+  it("sends an editor's total and brief from the Select Stories dialog", async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    mockNewsletters.select.mockResolvedValue({ ...issue(), replacedWithNewer: [] })
+    renderDetail(issue({ storyIds: ['s1', 's2'] }))
+
+    await userEvent.click(button('Select Stories'))
+    await userEvent.click(await screen.findByRole('radio', { name: 'A number in total' }))
+    const select = screen.getByRole('button', { name: 'Select' })
+    // A count is needed before it can be sent
+    expect(select).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Stories in total'), '12')
+    await userEvent.type(screen.getByLabelText('Brief for the AI (optional)'), 'The year in review')
+    await userEvent.click(select)
+
+    await waitFor(() => expect(mockNewsletters.select).toHaveBeenCalledWith('nl-1', { total: 12, brief: 'The year in review' }))
+  })
+
+  it("generates an editor's longlist and names how many matched when it kept the most relevant", async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    mockNewsletters.assign.mockResolvedValue({ ...issue({ storyIds: ['s1', 's2'] }), matched: 340 })
+    renderDetail(issue())
+
+    await userEvent.click(button('Generate Longlist'))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Last year' }))
+    await userEvent.selectOptions(screen.getByLabelText('Relevance rating'), '7')
+    await userEvent.click(screen.getByRole('button', { name: 'Generate' }))
+
+    const year = new Date().getUTCFullYear() - 1
+    await waitFor(() =>
+      expect(mockNewsletters.assign).toHaveBeenCalledWith('nl-1', {
+        crawledAfter: `${year}-01-01T00:00:00.000Z`,
+        crawledBefore: `${year}-12-31T23:59:59.999Z`,
+        minRelevance: 7,
+      }),
+    )
+    expect(await screen.findByText('Longlist: the 2 most relevant of 340 matching stories')).toBeInTheDocument()
+  })
+
+  it('adds a story found by search to the longlist, or to the selection leaving the longlist', async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    mockNewsletters.update.mockImplementation((_id: string, data: Partial<Newsletter>) => Promise.resolve(issue(data)))
+    const found = (id: string, title: string) =>
+      ({ id, title, sourceTitle: title, relevance: 7, dateCrawled: '2026-03-02T08:00:00Z', issue: null }) as unknown as Story
+    mockStories.list.mockResolvedValue({
+      data: [found('s7', 'Malaria vaccine reaches 20 countries'), found('s1', 'Already listed')],
+      total: 2,
+      page: 1,
+      pageSize: 10,
+      totalPages: 1,
+    })
+    renderDetail(issue({ storyIds: ['s1'] }))
+
+    await userEvent.type(screen.getByLabelText('Search published stories'), 'malaria')
+    await userEvent.click(button('Search'))
+    expect(await screen.findByText('Malaria vaccine reaches 20 countries')).toBeInTheDocument()
+    expect(mockStories.list).toHaveBeenCalledWith({ status: 'published', search: 'malaria', sort: 'rating_desc', page: 1, pageSize: 10 })
+    // A story already on the longlist says so
+    expect(button('On longlist')).toBeDisabled()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add to longlist' })[0]!)
+    await waitFor(() => expect(mockNewsletters.update).toHaveBeenCalledWith('nl-1', { storyIds: ['s1', 's7'] }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add to selection' })[1]!)
+    await waitFor(() => expect(mockNewsletters.update).toHaveBeenCalledWith('nl-1', { storyIds: [], selectedStoryIds: ['s1'] }))
+  })
+
+  it('offers Actually Uplifting no count per topic and no tone filter', async () => {
+    mockNewsletters.listSends.mockResolvedValue([])
+    renderDetail(issue({ edition: 'uplifting' }))
+
+    await userEvent.click(button('Select Stories'))
+    expect(await screen.findByRole('radio', { name: 'A number in total' })).toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'A number per topic' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    await userEvent.click(button('Generate Longlist'))
+    expect(await screen.findByRole('radio', { name: 'Last year' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Uplifting stories only')).toBeNull()
   })
 
   it('shows the email a note change rendered on the server, but keeps an HTML edit in progress', async () => {
