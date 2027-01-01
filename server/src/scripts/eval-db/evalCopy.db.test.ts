@@ -17,6 +17,7 @@ import { createPass, createPassBox, createPoolFact, createPoolSource } from '../
 import { createContextBox, createContextFact, createContextRun, createResearchRun } from '../../test/db/storyContext.js'
 import { readPrismaSchema } from '../../test/prismaSchema.js'
 import { openReadOnlyDb } from '../eval/readOnlyDb.js'
+import { READER_LOGIN, readerStatements } from './access.js'
 import { headerLine, rowLine, trailerLine } from './copyFile.js'
 import { exportEvalCopy } from './exportCopy.js'
 import { importEvalCopy } from './importCopy.js'
@@ -479,6 +480,40 @@ describeDb('the eval copy (PostgreSQL)', () => {
     await expect(exportWindow(file, new Date())).rejects.toThrow(/context_facts\.run_id/)
     expect(existsSync(file)).toBe(false)
     expect(existsSync(`${file}.partial`)).toBe(false)
+  })
+
+  it('the live export reads through a login limited to the copy: the reader SQL makes one that exports it whole, a wider login is refused, and so is one missing a table', async () => {
+    await fillDatabase()
+    // The test password is set here only; on the live database it is typed at psql's hidden prompt
+    for (const statement of readerStatements()) await prisma.$executeRawUnsafe(statement)
+    await prisma.$executeRawUnsafe(`ALTER ROLE ${READER_LOGIN} PASSWORD 'reader-test-only'`)
+    const readerUrl = new URL(process.env.DATABASE_URL!)
+    readerUrl.username = READER_LOGIN
+    readerUrl.password = 'reader-test-only'
+    const exportAs = async (url: string, file: string, narrowLogin: boolean) => {
+      const session = await openReadOnlyDb(url)
+      return exportEvalCopy(session, file, { window: 'all', narrowLogin }).finally(() => session.close())
+    }
+    try {
+      const wide = await exportAs(process.env.DATABASE_URL!, join(dir, 'wide.jsonl.gz'), false)
+      const narrow = await exportAs(readerUrl.toString(), join(dir, 'reader.jsonl.gz'), true)
+      expect(narrow.counts).toEqual(wide.counts)
+      expect(narrow.migration).toBe(wide.migration)
+
+      // The test database's own login can read users and the rest: the live export refuses it
+      const refusedWide = join(dir, 'refused-wide.jsonl.gz')
+      await expect(exportAs(process.env.DATABASE_URL!, refusedWide, true)).rejects.toThrow(/can also read .*users/)
+      expect(existsSync(refusedWide)).toBe(false)
+
+      // A table the reader was not granted would otherwise look absent and leave the copy silently
+      await prisma.$executeRawUnsafe(`REVOKE SELECT ON pool_facts FROM ${READER_LOGIN}`)
+      const refusedMissing = join(dir, 'refused-missing.jsonl.gz')
+      await expect(exportAs(readerUrl.toString(), refusedMissing, true)).rejects.toThrow(/cannot read pool_facts/)
+      expect(existsSync(refusedMissing)).toBe(false)
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP OWNED BY ${READER_LOGIN}`)
+      await prisma.$executeRawUnsafe(`DROP ROLE ${READER_LOGIN}`)
+    }
   })
 
   it("reads the copy's foreign keys from the database as the schema declares them", async () => {

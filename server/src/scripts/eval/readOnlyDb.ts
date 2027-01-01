@@ -98,8 +98,8 @@ const snapshotOn =
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: timeoutMs, maxWait: 30_000 },
     )
 
-export async function openReadOnlyDb(): Promise<ReadOnlyDb> {
-  const url = process.env.DATABASE_URL
+/** The read-only session on `url`, DATABASE_URL unless another address is given (the eval copy's live export). */
+export async function openReadOnlyDb(url = process.env.DATABASE_URL): Promise<ReadOnlyDb> {
   if (!url) throw new Error('DATABASE_URL is not set')
   const dbClass = classifyDb(url)
 

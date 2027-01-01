@@ -1,20 +1,26 @@
 /**
  * Export the stories-only eval copy (`.context/database-migrations.md`, "A Stories-Only Copy for Cloud
- * Evals"): the owner runs it against his local database, through the eval's read-only session, and
- * takes the file to the cloud session's project files.
+ * Evals"): the owner runs it, through the eval's read-only session, and takes the file to the cloud
+ * session's project files.
  *
- *   npm run db:export:eval --prefix server -- --out ../DOCS/2026-11-26_eval-db.jsonl.gz [--months <n> | --all]
+ *   npm run db:export:eval --prefix server -- --out ../DOCS/2026-11-26_eval-db.jsonl.gz [--months <n> | --all] [--live]
+ *   npm run db:export:eval --prefix server -- --reader-sql
  *
  * Six months of stories unless `--months` names another number or `--all` asks for every story.
  * Reads DATABASE_URL as the evals do (server/.env, a value in the shell winning) and prints only
- * local or remote for it; writes nothing to any database.
+ * local or remote for it. With `--live` it reads the live database instead, through the reader login
+ * whose address it takes from the clipboard (`live.ts`) and which may read the copy's tables only
+ * (`access.ts`); it prints only that login's name. `--reader-sql` prints the SQL that makes that
+ * login. Writes nothing to any database.
  */
 import 'dotenv/config'
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { classifyDb, openReadOnlyDb, readOnlyStatus } from '../eval/readOnlyDb.js'
+import { readerSql } from './access.js'
 import { exportEvalCopy, type ExportSummary } from './exportCopy.js'
+import { addressFromClipboard, liveRefusal, loginOf } from './live.js'
 import { EXCLUDED_TABLES } from './tables.js'
 import { describeWindow, parseWindowArgs, type WindowChoice } from './window.js'
 
@@ -44,6 +50,11 @@ function describeExport(s: ExportSummary, out: string): string[] {
 
 async function main(): Promise<void> {
   const argv = process.argv.slice(2)
+  if (argv.includes('--reader-sql')) {
+    console.log(readerSql())
+    return
+  }
+  const live = argv.includes('--live')
   const at = argv.indexOf('--out')
   const out = at >= 0 ? argv[at + 1] : undefined
   if (!out) {
@@ -59,8 +70,26 @@ async function main(): Promise<void> {
     process.exitCode = 1
     return
   }
-  console.log(`database: ${classifyDb(process.env.DATABASE_URL ?? '')}`)
-  const db = await openReadOnlyDb().catch((err: unknown) => {
+  let address: string | undefined
+  if (live) {
+    const refusal = liveRefusal(process.env, Boolean(process.stdin.isTTY && process.stdout.isTTY), process.platform)
+    if (refusal) {
+      fail(refusal)
+      process.exitCode = 1
+      return
+    }
+    try {
+      address = await addressFromClipboard(say)
+    } catch (err) {
+      fail(err instanceof Error ? err.message : String(err))
+      process.exitCode = 1
+      return
+    }
+    console.log(`database: live, as ${loginOf(address)}`)
+  } else {
+    console.log(`database: ${classifyDb(process.env.DATABASE_URL ?? '')}`)
+  }
+  const db = await openReadOnlyDb(address ?? process.env.DATABASE_URL).catch((err: unknown) => {
     fail(err instanceof Error ? err.message : String(err))
     return null
   })
@@ -72,7 +101,7 @@ async function main(): Promise<void> {
     say(`read-only session: ${await readOnlyStatus(db)} (${db.mode} mode)`)
     // The folder named (the gitignored DOCS/, usually) may not exist yet
     mkdirSync(dirname(resolve(out)), { recursive: true })
-    for (const line of describeExport(await exportEvalCopy(db, resolve(out), { window }), resolve(out))) say(line)
+    for (const line of describeExport(await exportEvalCopy(db, resolve(out), { window, narrowLogin: live }), resolve(out))) say(line)
   } catch (err) {
     fail(err instanceof Error ? err.message : String(err))
     process.exitCode = 1
