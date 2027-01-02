@@ -5,7 +5,7 @@
 
 An open-source engine for running your own AI news-curation site. You pick the sources and write down, per topic, what makes a story matter. The engine reads the feeds every few hours, has a language model rate each story against your criteria, merges duplicates, and publishes the stories that pass: a website, a weekly newsletter, a two-voice podcast, RSS feeds and a free API. No person needs to be in the loop, and everything the AI writes is labeled as AI.
 
-It runs [actuallyrelevant.news](https://actuallyrelevant.news), which rates about 90 sources worldwide by relevance to humanity and its long-term future, for about $26 a month at its core. A Spanish-language site in Chile runs on a fork of it.
+It runs [actuallyrelevant.news](https://actuallyrelevant.news), which rates about 90 sources worldwide by relevance to humanity and its long-term future, for about $26 a month at its core. [Impacto Indígena News](https://impactoindigena.news), a program of [Fundación Koñwepang-Millakir](https://fundacionkm.org) in Chile, runs on [a fork of it](https://github.com/Fundacion-KM/impactoindigena-news).
 
 <p>
   <img src="docs/images/home.webp" alt="The actuallyrelevant.news homepage: stories grouped by topic, with a dial for more or fewer uplifting stories" width="49%">
