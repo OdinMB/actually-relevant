@@ -540,6 +540,8 @@ export const EXCLUDED_TABLES: Readonly<Record<string, string>> = {
   notice_push_days: 'push counts and failures, which no eval reads',
   notice_push_weeks: "the weekly push digest's counts, which no eval reads",
   notice_push_milestones: 'the good-news thresholds the owner was pinged for, which no eval reads',
+  api_usage_days: 'daily totals of public API calls, which no eval reads',
+  api_usage_day_addresses: 'how many addresses called the API each day, which no eval reads',
   newsletters: "the newsletter's issues (eval:models' newsletter suite finds none in the copy and reports the shortfall)",
   newsletter_sends: 'what was sent to subscribers, and when',
   podcasts: 'podcast episodes',

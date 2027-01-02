@@ -43,9 +43,10 @@ The admin dashboard is a React SPA at `/admin/*`, JWT-based auth with httpOnly r
   /admin/users        → UsersPage (admin-only user management)
   /admin/spending     → SpendingPage (spending per job, warning levels)
   /admin/stats        → StatsPage (lifetime totals)
+  /admin/api-usage    → ApiUsagePage (who calls the public API and how much, widget views; ?days=7|90, 30 by default; .context/public-website.md, "Usage counting")
 ```
 
-The sidebar ends with Users, Spending and Stats, in that order.
+The sidebar ends with Users, Spending, Stats and API usage, in that order.
 
 ## Key Patterns
 

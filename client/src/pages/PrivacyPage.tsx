@@ -70,11 +70,19 @@ export default function PrivacyPage() {
             </a>{' '}
             has more on the service.
           </p>
+
+          <h3 className="text-lg font-normal mt-6 mb-2">Use of Our API and News Widget</h3>
+          <p>
+            To see how our public API is used and to notice abuse, our own server counts the calls it gets from other websites and programs, and the views of
+            our news widget on other websites. We store daily totals: the calling website&apos;s address (such as example.com), the name of the calling program
+            (such as &ldquo;python-requests&rdquo;, or just &ldquo;browser&rdquo;), which part of the API was used, and whether the call succeeded. We delete
+            them after 400 days.
+          </p>
           <p className="mt-3">
-            <strong>Counts from our server.</strong> Our server also sends Pirsch counts of requests to our public API from other websites and apps, and of
-            views of our news widget on other websites. A count carries only the calling or embedding website&apos;s address (such as example.com), which part
-            of the API was used or which topic the widget shows, and whether the request succeeded. It never includes your IP address or your browser&apos;s
-            details.
+            To tell how many different callers there are, the server keeps a scrambled form of their IP addresses in its working memory until the day is over.
+            We store only how many there were and how many calls the busiest one made, never an IP address. None of this goes to Pirsch. The legal basis is our
+            legitimate interest in keeping the API available and free of abuse (Art. 6(1)(f) GDPR). A browser that sends &ldquo;Do Not Track&rdquo; is not
+            counted.
           </p>
 
           <h3 className="text-lg font-normal mt-6 mb-2">Newsletter (Optional)</h3>
@@ -163,7 +171,7 @@ export default function PrivacyPage() {
                   <td className="align-top py-2 pr-4">Counting visits</td>
                   <td className="align-top py-2">
                     Page address, the website you came from, IP address, and browser details with each page view; newsletter signups and donation link clicks.
-                    From our server, counts of API requests and widget views with the calling or embedding website&apos;s address. No cookies.
+                    No cookies.
                   </td>
                 </tr>
                 <tr className="border-b border-neutral-100">

@@ -1,4 +1,5 @@
 import type {
+  ApiUsageOverview,
   Story,
   StoryNewerCoverage,
   StoryCluster,
@@ -538,6 +539,9 @@ export const adminApi = {
     setLevel: (scope: SpendScope, levelUsd: number | null) =>
       request<{ scope: SpendScope; levelUsd: number | null }>(`/spending/warnings/${scope}`, { method: 'PUT', body: JSON.stringify({ levelUsd }) }),
   },
+
+  // Outside calls of the public API and widget views, as daily totals
+  apiUsage: (days: number) => request<ApiUsageOverview>(`/api-usage?days=${days}`),
 
   // Public caches: empty the server's in-memory copies so visitors' next requests read the database
   cache: {

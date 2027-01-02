@@ -12,6 +12,7 @@ import { backfillSourceSummariesAtBoot } from './jobs/sourceSummaryBoot.js'
 import { installProcessErrorHandlers } from './lib/processErrors.js'
 import { startHomepageRefresh, stopHomepageRefresh } from './services/homepage.js'
 import { logMemory, startMemoryMonitor, stopMemoryMonitor } from './lib/memoryMonitor.js'
+import { startApiUsageWrites, stopApiUsageWrites } from './services/apiUsage.js'
 import app from './app.js'
 
 // Before the server listens and the scheduler starts, so every later crash goes through pino
@@ -38,6 +39,7 @@ export function startBackgroundWork(): void {
   // A memory line now and every few minutes, so a host memory alert comes with numbers
   logMemory()
   startMemoryMonitor()
+  startApiUsageWrites()
   // Retries with backoff while the database is unavailable; alerts once. Schedules nothing with
   // SCHEDULER_ENABLED=false (scheduler.ts)
   startScheduler()
@@ -87,6 +89,8 @@ export async function shutdown(): Promise<void> {
   await new Promise<void>(resolve => {
     server.close(() => resolve())
   })
+  // The last minute's API usage (one transaction, never throws)
+  await stopApiUsageWrites()
 
   // 3. Wait for running tasks to drain (with deadline so cleanup always runs)
   const drainDeadline = Date.now() + FORCE_EXIT_MS - 1000

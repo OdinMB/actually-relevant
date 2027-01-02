@@ -1387,6 +1387,31 @@ export interface SpendingOverview {
   voices: { usedChars: number; capChars: number }
 }
 
+// --- API usage (the admin's "API usage" page; server/src/services/apiUsage.ts) ---
+
+/** One UTC day's outside calls of the public API and widget views. */
+export interface ApiUsageDayRow {
+  /** `YYYY-MM-DD`. */
+  day: string
+  requests: number
+  /** Of these, the ones the rate limit refused. */
+  limited: number
+  widgetViews: number
+  /** How many addresses the API calls came from, at least; 0 when none is known. */
+  addresses: number
+  /** The address with the most calls that day: how many, at least, and by which program. */
+  busiest: { requests: number; program: string } | null
+}
+
+/** GET /api/admin/api-usage: the newest day first, the rest most-used first. */
+export interface ApiUsageOverview {
+  days: ApiUsageDayRow[]
+  /** By calling site (`direct` for none) and program. */
+  callers: { caller: string; program: string; requests: number; limited: number }[]
+  routes: { route: string; requests: number }[]
+  widgetSites: { site: string; views: number }[]
+}
+
 // --- Query/filter types ---
 
 export interface StoryFilters {

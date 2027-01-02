@@ -25,6 +25,7 @@ import {
   BanknotesIcon,
   QueueListIcon,
   BookOpenIcon,
+  SignalIcon,
 } from '@heroicons/react/24/outline'
 import { useAuth } from '../lib/auth'
 import { adminApi } from '../lib/admin-api'
@@ -60,6 +61,7 @@ const navigation = [
   { name: 'Users', href: '/admin/users', icon: UsersIcon },
   { name: 'Spending', href: '/admin/spending', icon: BanknotesIcon },
   { name: 'Stats', href: '/admin/stats', icon: ChartBarIcon },
+  { name: 'API usage', href: '/admin/api-usage', icon: SignalIcon },
 ]
 
 /** Nav items that show only while their feature is in use. */

@@ -64,6 +64,8 @@ const mockStopHomepageRefresh = vi.hoisted(() => vi.fn())
 vi.mock('./services/homepage.js', () => ({ startHomepageRefresh: mockStartHomepageRefresh, stopHomepageRefresh: mockStopHomepageRefresh }))
 const mockMemory = vi.hoisted(() => ({ logMemory: vi.fn(), startMemoryMonitor: vi.fn(), stopMemoryMonitor: vi.fn() }))
 vi.mock('./lib/memoryMonitor.js', () => mockMemory)
+const mockApiUsage = vi.hoisted(() => ({ startApiUsageWrites: vi.fn(), stopApiUsageWrites: vi.fn() }))
+vi.mock('./services/apiUsage.js', () => mockApiUsage)
 
 const { config } = await import('./config.js')
 
@@ -104,6 +106,7 @@ describe('server index', () => {
       expect(mockStopScheduler).toHaveBeenCalledTimes(1)
       expect(mockStopHomepageRefresh).toHaveBeenCalledTimes(1)
       expect(mockMemory.stopMemoryMonitor).toHaveBeenCalledTimes(1)
+      expect(mockApiUsage.stopApiUsageWrites).toHaveBeenCalledTimes(1)
       expect(mockServerClose).toHaveBeenCalledTimes(1)
       expect(mockTaskRegistryDestroy).toHaveBeenCalledTimes(1)
       expect(mockPrisma.$disconnect).toHaveBeenCalledTimes(1)

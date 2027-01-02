@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import request from 'supertest'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -34,6 +34,8 @@ const mockPrisma = vi.hoisted(() => ({
 }))
 
 vi.mock('./lib/prisma.js', () => ({ default: mockPrisma }))
+const mockRecordUsage = vi.hoisted(() => vi.fn<(event: unknown) => void>())
+vi.mock('./services/apiUsage.js', () => ({ recordUsage: mockRecordUsage, getApiUsage: vi.fn() }))
 vi.mock('./services/crawler.js', () => ({
   crawlFeed: vi.fn(),
   crawlAllDueFeeds: vi.fn(),
@@ -173,36 +175,21 @@ describe('CORS', () => {
 })
 
 describe('usage counting (.context/public-website.md, "Usage counting")', () => {
-  const fetchMock = vi.fn<typeof fetch>()
-
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks()
-    const { _resetUsageState } = await import('./lib/pirsch.js')
-    _resetUsageState()
-    fetchMock.mockImplementation(async () => new Response('', { status: 200 }))
-    vi.stubGlobal('fetch', fetchMock)
-    vi.stubEnv('PIRSCH_ACCESS_KEY', 'test-key')
   })
 
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.unstubAllGlobals()
-  })
-
-  /** The events the app posted to Pirsch. */
-  const sentEvents = () => fetchMock.mock.calls.filter(([url]) => url === config.pirsch.eventsUrl).map(([, init]) => JSON.parse(String(init?.body)))
-
-  it('reports an outside call and a widget load through the real routes, and nothing from the site', async () => {
+  it('counts an outside call and a widget load through the real routes, and nothing from the site', async () => {
     mockPrisma.story.findMany.mockResolvedValue([])
     mockPrisma.story.count.mockResolvedValue(0)
     await request(app).get('/api/docs/openapi.json').set('Origin', 'https://news.example.org').expect(200)
     await request(app).get('/api/stories?pageSize=3&page=1&ref=widget').set('Origin', 'https://blog.example.com').expect(200)
     await request(app).get('/api/stories').set('Origin', config.siteUrl).expect(200)
 
-    await vi.waitFor(() => expect(sentEvents()).toHaveLength(2))
-    expect(sentEvents()).toEqual([
-      expect.objectContaining({ event_name: 'API request', event_meta: { route: '/api/docs/openapi.json', caller: 'news.example.org', status: '200' } }),
-      expect.objectContaining({ event_name: 'Widget view', event_meta: { site: 'blog.example.com' } }),
+    await vi.waitFor(() => expect(mockRecordUsage).toHaveBeenCalledTimes(2))
+    expect(mockRecordUsage.mock.calls.map(([event]) => event)).toEqual([
+      { kind: 'api', route: '/api/docs/openapi.json', caller: 'news.example.org', status: 200 },
+      { kind: 'widget', route: '/api/stories', caller: 'blog.example.com', status: 200 },
     ])
   })
 })

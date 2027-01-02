@@ -73,6 +73,7 @@ const NoticesPage = lazy(() => import('./pages/admin/NoticesPage'))
 const NoticePushPage = lazy(() => import('./pages/admin/NoticePushPage'))
 const StatsPage = lazy(() => import('./pages/admin/StatsPage'))
 const SpendingPage = lazy(() => import('./pages/admin/SpendingPage'))
+const ApiUsagePage = lazy(() => import('./pages/admin/ApiUsagePage'))
 
 /** Preload the admin layout and dashboard chunks (call from LoginPage). */
 export function preloadAdminChunks() {
@@ -457,6 +458,7 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
       <Route path="notices/push" element={<NoticePushPage />} />
       <Route path="stats" element={<StatsPage />} />
       <Route path="spending" element={<SpendingPage />} />
+      <Route path="api-usage" element={<ApiUsagePage />} />
     </Route>
 
     {/* Catch-all */}

@@ -157,10 +157,6 @@ services:
       # Feedback form: HMAC key for the stored IP hash; unset refuses feedback (ADR-0037)
       - key: FEEDBACK_IP_HASH_SECRET
         sync: false
-      # Usage counting in Pirsch (.context/public-website.md, "Usage counting"): a key that can only
-      # send, made for this site in Pirsch. It is the only switch; remove it to stop the counting
-      - key: PIRSCH_ACCESS_KEY
-        sync: false
 
   # Frontend: React static site with prerendered public routes.
   - type: web

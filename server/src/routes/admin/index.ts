@@ -18,6 +18,7 @@ import cacheRouter from './cache.js'
 import researchRouter from './research.js'
 import researchPassRouter from './researchPass.js'
 import spendingRouter from './spending.js'
+import apiUsageRouter from './apiUsage.js'
 import storyContextRouter from './storyContext.js'
 import overviewRouter from './overviews.js'
 import glossaryRouter from './glossary.js'
@@ -54,6 +55,7 @@ router.use('/research-passes', researchPassRouter)
 // Ongoing-story overviews: the list, one overview, a story's block, editor actions and undo (.context/overviews.md, "Admin")
 router.use('/overviews', overviewRouter)
 router.use('/spending', spendingRouter)
+router.use('/api-usage', apiUsageRouter)
 // The automatic glossary: entries, their stories, an editor's removals (.context/glossary.md, "Admin")
 router.use('/glossary', glossaryRouter)
 

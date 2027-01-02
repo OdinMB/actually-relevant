@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import express, { Router } from 'express'
 import request from 'supertest'
 
-const mockSend = vi.hoisted(() => vi.fn<(event: unknown) => Promise<void>>())
-vi.mock('../lib/pirsch.js', () => ({ sendUsageEvent: mockSend }))
+const mockRecord = vi.hoisted(() => vi.fn<(event: unknown, from: { ip: string | undefined; program: string }) => void>())
+vi.mock('../services/apiUsage.js', () => ({ recordUsage: mockRecord }))
 
 const { countUsage } = await import('./usageCounting.js')
 
@@ -30,8 +30,6 @@ const settle = () => new Promise(resolve => setImmediate(resolve))
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockSend.mockResolvedValue(undefined)
-  vi.stubEnv('PIRSCH_ACCESS_KEY', 'test-key')
   vi.stubEnv('FRONTEND_URL', 'https://actuallyrelevant.news')
 })
 
@@ -40,60 +38,48 @@ afterEach(() => {
 })
 
 describe('countUsage', () => {
-  it('sends nothing without an access key', async () => {
-    vi.stubEnv('PIRSCH_ACCESS_KEY', '')
-    await request(buildApp()).get('/api/stories').set('Origin', 'https://news.example.org').expect(200)
-    await settle()
-    expect(mockSend).not.toHaveBeenCalled()
+  it('counts an outside call once its response has finished, by the route it was routed to, with its address and program', async () => {
+    await request(buildApp())
+      .get('/api/stories/a-story-slug')
+      .set('Origin', 'https://news.example.org')
+      .set('X-Forwarded-For', '198.51.100.23')
+      .set('User-Agent', 'python-requests/2.32.3')
+      .expect(200)
+    await vi.waitFor(() => expect(mockRecord).toHaveBeenCalledTimes(1))
+    expect(mockRecord).toHaveBeenCalledWith(
+      { kind: 'api', route: '/api/stories/:slug', caller: 'news.example.org', status: 200 },
+      { ip: '198.51.100.23', program: 'python-requests' },
+    )
   })
 
-  it('counts an outside call once its response has finished, by the route it was routed to', async () => {
-    await request(buildApp()).get('/api/stories/a-story-slug').set('Origin', 'https://news.example.org').expect(200)
-    await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
-    expect(mockSend).toHaveBeenCalledWith({
-      name: 'API request',
-      path: '/api',
-      details: { route: '/api/stories/:slug', caller: 'news.example.org', status: 200 },
-    })
-  })
-
-  it("sends none of the caller's IP address, user agent, query values or the requested slug", async () => {
+  it("counts none of the caller's user agent details, query values or the requested slug", async () => {
     await request(buildApp())
       .get('/api/stories/jane-does-story?search=jane%20doe%20diagnosis&page=2')
       .set('Origin', 'https://news.example.org')
-      .set('X-Forwarded-For', '198.51.100.23')
       .set('User-Agent', 'Mozilla/5.0 (JaneDoeLaptop)')
       .expect(200)
-    await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
-    const sent = JSON.stringify(mockSend.mock.calls)
-    for (const personal of ['198.51.100.23', 'JaneDoeLaptop', 'Mozilla', 'diagnosis', 'jane', 'page']) expect(sent).not.toContain(personal)
+    await vi.waitFor(() => expect(mockRecord).toHaveBeenCalledTimes(1))
+    const counted = JSON.stringify(mockRecord.mock.calls)
+    for (const personal of ['JaneDoeLaptop', 'Mozilla', 'diagnosis', 'jane', 'page']) expect(counted).not.toContain(personal)
   })
 
-  it('counts a widget load as a widget view with its issue filter, and nothing else', async () => {
+  it('counts a widget load as a widget view, and nothing else', async () => {
     await request(buildApp()).get('/api/stories?pageSize=3&page=1&issueSlug=planet-climate&ref=widget').set('Origin', 'https://blog.example.com').expect(200)
-    await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(mockRecord).toHaveBeenCalledTimes(1))
     await settle()
-    expect(mockSend).toHaveBeenCalledTimes(1)
-    expect(mockSend).toHaveBeenCalledWith({ name: 'Widget view', path: '/widget.js', details: { site: 'blog.example.com', issue: 'planet-climate' } })
+    expect(mockRecord.mock.calls.map(([event]) => event)).toEqual([{ kind: 'widget', route: '/api/stories', caller: 'blog.example.com', status: 200 }])
   })
 
   it('counts nothing from the site FRONTEND_URL names', async () => {
     await request(buildApp()).get('/api/stories').set('Origin', 'https://actuallyrelevant.news').expect(200)
     await settle()
-    expect(mockSend).not.toHaveBeenCalled()
+    expect(mockRecord).not.toHaveBeenCalled()
   })
 
   it('counts nothing for a browser sending Do Not Track or Global Privacy Control', async () => {
     await request(buildApp()).get('/api/stories').set('Origin', 'https://news.example.org').set('DNT', '1').expect(200)
     await request(buildApp()).get('/api/stories').set('Origin', 'https://news.example.org').set('Sec-GPC', '1').expect(200)
     await settle()
-    expect(mockSend).not.toHaveBeenCalled()
-  })
-
-  it('never holds up the response, even when the send never completes', async () => {
-    mockSend.mockReturnValue(new Promise<void>(() => {}))
-    const res = await request(buildApp()).get('/api/stories').set('Origin', 'https://news.example.org')
-    expect(res.status).toBe(200)
-    expect(res.body).toEqual({ data: [] })
+    expect(mockRecord).not.toHaveBeenCalled()
   })
 })

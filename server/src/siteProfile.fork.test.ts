@@ -32,7 +32,6 @@ import * as aiLabels from './lib/aiLabelCopy.js'
 import { CRAWLER_PRODUCT_TOKEN, CRAWLER_USER_AGENT } from './lib/crawlerIdentity.js'
 import { NOTICE_KIND_IDS, NOTICE_KINDS, pushTextOf } from './lib/noticeKinds.js'
 import { getOpenAPIDocument } from './lib/openapi.js'
-import { SERVER_USER_AGENT } from './lib/pirsch.js'
 import { buildFeed } from './lib/rssFeed.js'
 import { TOPIC_COLORS } from './lib/topicColors.js'
 import { buildBlueskyPickBestPrompt, buildBlueskyPostPrompt } from './prompts/bluesky.js'
@@ -77,10 +76,9 @@ const post = { id: 's1', title: 'Title', titleLabel: 'Label', summary: 'Summary.
 const kinds = ['weekly', 'standalone', 'uplifting'] as const
 
 describe("a fork's site profile", () => {
-  it('names the fork in the crawler and analytics user agents', () => {
+  it('names the fork in the crawler user agent', () => {
     expect(CRAWLER_PRODUCT_TOKEN).toBe('CivicSignal')
     expect(CRAWLER_USER_AGENT).toBe('CivicSignal/1.0 (news curation bot; +https://civicsignal.example/bot)')
-    expect(SERVER_USER_AGENT).not.toMatch(THIS_SITE)
   })
 
   it("sets the server's addresses, sender name, links and podcast identity", () => {

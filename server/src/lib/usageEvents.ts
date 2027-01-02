@@ -1,11 +1,17 @@
-import type { UsageEvent } from './pirsch.js'
-
 /**
- * Which requests usage counting reports to Pirsch, and what it says about them
- * (.context/public-website.md, "Usage counting"). Only what this module puts in an event leaves
- * the server: a route pattern, a calling site's hostname, an HTTP status and the widget's issue
- * filter; never an address, a user agent, a query value or an id from the path.
+ * Which requests usage counting counts, and under what (.context/public-website.md, "Usage
+ * counting"): a route pattern, a calling site's hostname and an HTTP status; never a query value or
+ * an id from the path.
  */
+
+export interface UsageEvent {
+  /** A call of the public API, or a load of the embeddable widget. */
+  kind: 'api' | 'widget'
+  route: string
+  /** The calling or embedding site's hostname, or `direct` when the request names none. */
+  caller: string
+  status: number
+}
 
 /** What usage counting reads off a request and its response. */
 export interface UsageRequest {
@@ -16,8 +22,6 @@ export interface UsageRequest {
   referer: string | undefined
   /** The request carries the widget's marker, `ref=widget` (client/public/widget.js). */
   fromWidget: boolean
-  /** The `issueSlug` query value: the widget's issue filter. */
-  issueSlug: string | undefined
   /** The browser sent `DNT: 1` or `Sec-GPC: 1`. */
   doNotTrack: boolean
   status: number
@@ -97,13 +101,10 @@ function reportableHost(host: string): string {
   return /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith('[') ? 'ip-address' : host
 }
 
-/** An issue slug's shape and length; anything else the embedding site configured is left out. */
-const ISSUE_SLUG = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
-
 /**
- * The event to send for a finished request, or null when it is not counted: anything but a GET of
+ * What a finished request counts as, or null when it is not counted: anything but a GET of
  * a counted route, a browser asking not to be tracked, and every call from our own site. A widget
- * request is a "Widget view" and nothing else; any other is an "API request".
+ * request is a widget view and nothing else; any other is an API call.
  */
 export function usageEvent(request: UsageRequest, ownHosts: readonly string[]): UsageEvent | null {
   if (request.method !== 'GET' || request.doNotTrack) return null
@@ -112,11 +113,10 @@ export function usageEvent(request: UsageRequest, ownHosts: readonly string[]): 
 
   const host = webHostname(request.origin) ?? webHostname(request.referer)
   if (host && isOwnHost(host, ownHosts)) return null
-  const caller = host ? reportableHost(host) : undefined
-
-  if (request.fromWidget && route === WIDGET_ROUTE) {
-    const issue = request.issueSlug && ISSUE_SLUG.test(request.issueSlug) ? request.issueSlug : undefined
-    return { name: 'Widget view', path: '/widget.js', details: { site: caller ?? 'unknown', ...(issue ? { issue } : {}) } }
+  return {
+    kind: request.fromWidget && route === WIDGET_ROUTE ? 'widget' : 'api',
+    route,
+    caller: host ? reportableHost(host) : 'direct',
+    status: request.status,
   }
-  return { name: 'API request', path: '/api', details: { route, caller: caller ?? 'direct', status: request.status } }
 }

@@ -1326,22 +1326,16 @@ export const config = {
     listLimit: 100,
   },
   /**
-   * Usage counting (.context/public-website.md, "Usage counting"): a Pirsch event per widget load and
-   * per outside call of the public API. The access key is its only switch: a write-only key made for
-   * this one site in Pirsch. The browser's page views need no key (client/src/lib/analytics.ts).
+   * Usage counting (.context/public-website.md, "Usage counting"): daily totals of outside calls of the
+   * public API and of widget views, in our own database (services/apiUsage.ts).
    */
-  pirsch: {
-    get accessKey(): string {
-      return process.env.PIRSCH_ACCESS_KEY || ''
-    },
-    eventsUrl: 'https://api.pirsch.io/api/v1/event',
-    timeoutMs: 3000,
-    /**
-     * At most this many events of each name per process and UTC day; the rest are dropped. Every public
-     * API call can cause one, and the owner's sites share one monthly allowance of 10,000 page views and
-     * events, past which Pirsch stops counting all of them. At 100 the two events take at most 6,200 a month.
-     */
-    maxEventsPerDay: 100,
+  apiUsage: {
+    writeEveryMs: 60 * 1000,
+    keepDays: 400,
+    /** Calling sites and programs told apart per process and day; the rest are counted as `other`. */
+    maxNamesPerDay: 500,
+    /** Addresses told apart per process and day, in memory only. */
+    maxAddressesPerDay: 20_000,
   },
   /**
    * Process memory log (lib/memoryMonitor.ts, .context/logging.md "Memory"). Render's starter

@@ -1613,6 +1613,34 @@ model NoticePushMilestone {
   @@map("notice_push_milestones")
 }
 
+/// Outside calls of the public API and widget views, as daily totals (services/apiUsage.ts). Never an address, a user agent or a requested id
+model ApiUsageDay {
+  day      DateTime @db.Date
+  /// `api` or `widget`
+  kind     String
+  /// The route pattern, such as `/api/stories/:slug`
+  route    String
+  /// The calling or embedding site's hostname, or `direct` with none
+  caller   String
+  /// The calling program's name, from its user agent (lib/callingProgram.ts)
+  program  String
+  status   Int
+  requests Int
+
+  @@id([day, kind, route, caller, program, status])
+  @@map("api_usage_days")
+}
+
+/// How many addresses a day's API calls came from and how many the busiest one made, both lower bounds: a restart counts anew and the higher figure stays
+model ApiUsageDayAddresses {
+  day             DateTime @id @db.Date
+  addresses       Int
+  busiestRequests Int      @map("busiest_requests")
+  busiestProgram  String   @map("busiest_program")
+
+  @@map("api_usage_day_addresses")
+}
+
 // --- Auth Tables ---
 
 model User {
