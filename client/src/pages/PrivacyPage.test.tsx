@@ -36,4 +36,14 @@ describe('PrivacyPage', () => {
     expect(pageText(container)).not.toContain('nothing is stored on your device')
     expect(pageText(container)).not.toContain('The only data stored on your device')
   })
+
+  it('says plainly what the visitor statistics receive, and how not to be counted', () => {
+    const { container } = renderPrivacy()
+    const text = pageText(container)
+    expect(text).toContain('Pirsch also receives your IP address')
+    expect(text).toContain('This is a form of fingerprinting.')
+    expect(text).toContain('if your browser sends “Do Not Track”, you are not counted')
+    // Claims the statistics would not bear out
+    expect(text).not.toMatch(/anonymous|fully GDPR/i)
+  })
 })

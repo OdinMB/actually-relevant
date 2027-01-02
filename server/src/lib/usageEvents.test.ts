@@ -75,35 +75,36 @@ describe('ownSiteHosts', () => {
 
 describe('usageEvent', () => {
   describe('an outside call of the public API', () => {
-    it('is an api_request with its route, the calling site from Origin, and the status', () => {
+    it('is an API request with its route, the calling site from Origin, and the status', () => {
       expect(usageEvent(request({ path: '/api/stories/a-story-slug', origin: 'https://news.example.org', status: 404 }), OWN_HOSTS)).toEqual({
-        event: 'api_request',
-        metadata: { route: '/api/stories/:slug', caller: 'news.example.org', status: 404 },
+        name: 'API request',
+        path: '/api',
+        details: { route: '/api/stories/:slug', caller: 'news.example.org', status: 404 },
       })
     })
 
     it('takes the calling site from Referer when there is no Origin, without its path or query', () => {
       const event = usageEvent(request({ referer: 'https://blog.example.com/post/1?reader=jane' }), OWN_HOSTS)
-      expect(event?.metadata.caller).toBe('blog.example.com')
+      expect(event?.details.caller).toBe('blog.example.com')
     })
 
     it('names a caller with neither header "direct" (server-to-server)', () => {
-      expect(usageEvent(request(), OWN_HOSTS)?.metadata.caller).toBe('direct')
+      expect(usageEvent(request(), OWN_HOSTS)?.details.caller).toBe('direct')
     })
 
     it('reads an opaque or non-web origin as no origin', () => {
-      expect(usageEvent(request({ origin: 'null' }), OWN_HOSTS)?.metadata.caller).toBe('direct')
-      expect(usageEvent(request({ origin: 'chrome-extension://abcdefghijklmnop' }), OWN_HOSTS)?.metadata.caller).toBe('direct')
-      expect(usageEvent(request({ origin: 'null', referer: 'https://blog.example.com/' }), OWN_HOSTS)?.metadata.caller).toBe('blog.example.com')
+      expect(usageEvent(request({ origin: 'null' }), OWN_HOSTS)?.details.caller).toBe('direct')
+      expect(usageEvent(request({ origin: 'chrome-extension://abcdefghijklmnop' }), OWN_HOSTS)?.details.caller).toBe('direct')
+      expect(usageEvent(request({ origin: 'null', referer: 'https://blog.example.com/' }), OWN_HOSTS)?.details.caller).toBe('blog.example.com')
     })
 
     it('never sends a site addressed by IP, which can name a person', () => {
-      expect(usageEvent(request({ origin: 'http://203.0.113.7:8080' }), OWN_HOSTS)?.metadata.caller).toBe('ip-address')
-      expect(usageEvent(request({ referer: 'http://[2001:db8::1]/page' }), OWN_HOSTS)?.metadata.caller).toBe('ip-address')
+      expect(usageEvent(request({ origin: 'http://203.0.113.7:8080' }), OWN_HOSTS)?.details.caller).toBe('ip-address')
+      expect(usageEvent(request({ referer: 'http://[2001:db8::1]/page' }), OWN_HOSTS)?.details.caller).toBe('ip-address')
     })
 
     it('counts a site whose name merely ends like ours', () => {
-      expect(usageEvent(request({ origin: 'https://notactuallyrelevant.news' }), OWN_HOSTS)?.metadata.caller).toBe('notactuallyrelevant.news')
+      expect(usageEvent(request({ origin: 'https://notactuallyrelevant.news' }), OWN_HOSTS)?.details.caller).toBe('notactuallyrelevant.news')
     })
   })
 
@@ -122,26 +123,26 @@ describe('usageEvent', () => {
   })
 
   describe('a widget load', () => {
-    it('is a widget_view with the embedding site and the issue filter, not also an api_request', () => {
+    it('is a widget view with the embedding site and the issue filter, not also an API request', () => {
       const event = usageEvent(request({ fromWidget: true, origin: 'https://blog.example.com', issueSlug: 'planet-climate' }), OWN_HOSTS)
-      expect(event).toEqual({ event: 'widget_view', metadata: { site: 'blog.example.com', issue: 'planet-climate' } })
+      expect(event).toEqual({ name: 'Widget view', path: '/widget.js', details: { site: 'blog.example.com', issue: 'planet-climate' } })
     })
 
     it('names the site "unknown" when the browser sent neither Origin nor Referer, and leaves out an absent filter', () => {
-      expect(usageEvent(request({ fromWidget: true }), OWN_HOSTS)).toEqual({ event: 'widget_view', metadata: { site: 'unknown' } })
+      expect(usageEvent(request({ fromWidget: true }), OWN_HOSTS)).toMatchObject({ name: 'Widget view', details: { site: 'unknown' } })
     })
 
     it('leaves out an issue filter that is not shaped like an issue slug', () => {
       const event = usageEvent(request({ fromWidget: true, origin: 'https://blog.example.com', issueSlug: 'Jane Doe <jane@example.com>' }), OWN_HOSTS)
-      expect(event).toEqual({ event: 'widget_view', metadata: { site: 'blog.example.com' } })
+      expect(event?.details).toEqual({ site: 'blog.example.com' })
     })
 
     it('is not counted on our own site (the widget page preview)', () => {
       expect(usageEvent(request({ fromWidget: true, origin: 'https://actuallyrelevant.news' }), OWN_HOSTS)).toBeNull()
     })
 
-    it('is an ordinary api_request when the marker comes with another route', () => {
-      expect(usageEvent(request({ fromWidget: true, path: '/api/issues', origin: 'https://blog.example.com' }), OWN_HOSTS)?.event).toBe('api_request')
+    it('is an ordinary API request when the marker comes with another route', () => {
+      expect(usageEvent(request({ fromWidget: true, path: '/api/issues', origin: 'https://blog.example.com' }), OWN_HOSTS)?.name).toBe('API request')
     })
   })
 

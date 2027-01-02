@@ -63,6 +63,13 @@ const siteProfileSchema = commented({
   crawler: commented({ productToken: z.string().regex(/^[A-Za-z0-9_-]+$/, 'a robots.txt product token: letters, digits, _ and -'), infoUrl: baseUrl }),
   support: commented({ url: link, cta: text, pitch: text }).nullable(),
   social: commented({ githubRepo: link, bluesky: link.nullable(), mastodon: link.nullable(), applePodcasts: link.nullable() }),
+  // Visitor statistics, which only the client sends by this code (client/src/lib/analytics.ts); none when null or left out
+  analytics: commented({
+    pirschCode: z
+      .string()
+      .regex(/^[A-Za-z0-9]+$/, "a Pirsch site's identification code")
+      .nullable(),
+  }).default({ pirschCode: null }),
   podcast: commented({
     showTitle: text,
     showAuthor: text,

@@ -192,7 +192,7 @@ const DIFFERENTIATORS: { icon: ReactNode; title: string; description: string; bo
       </svg>
     ),
     title: 'No Ads, No Tracking',
-    description: 'No ads, no third-party trackers, no cookies of our own. Privacy-first analytics only.',
+    description: 'No ads, no advertising trackers, no cookies of our own. We count visits without cookies.',
     border: 'border-l-amber-400',
   },
   {

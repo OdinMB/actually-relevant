@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useModalDialog } from '../../hooks/useModalDialog'
+import { countSupportClick } from '../../lib/analytics'
 import { getCategoryColor } from '../../lib/category-colors'
 import { KOFI_URL } from '../../config'
 import { MoodDialPanel } from '../../components/PositivitySlider'
@@ -100,7 +101,7 @@ export default function MobileMenu({ open, onClose, savedCount, ongoing = false 
               </Link>
             )}
             {KOFI_URL && (
-              <a href={KOFI_URL} target="_blank" rel="noopener noreferrer" className={MENU_ACTION_LINK}>
+              <a href={KOFI_URL} onClick={() => countSupportClick('menu')} target="_blank" rel="noopener noreferrer" className={MENU_ACTION_LINK}>
                 <HeartIcon className="w-3.5 h-3.5 shrink-0" />
                 Support Us
                 <span className="sr-only">(opens in new tab)</span>

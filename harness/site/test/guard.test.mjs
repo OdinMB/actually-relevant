@@ -230,7 +230,7 @@ test('the request policy lets through only the two ports the run started', () =>
   }
   for (const url of [
     'https://example.com/',
-    'https://scripts.simpleanalyticscdn.com/latest.js',
+    'https://api.pirsch.io/hit?code=x',
     'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
     'http://127.0.0.1:9/',
     'http://127.0.0.1:3001/api/homepage',
@@ -244,13 +244,8 @@ test('the request policy lets through only the two ports the run started', () =>
   }
 })
 
-test("index.html's analytics script is one the request policy blocks", () => {
-  const { problems, blocked } = checkIndexHtml(indexHtml, [apiOrigin, siteOrigin])
-  assert.deepEqual(problems, [])
-  assert.ok(
-    blocked.some(url => url.startsWith('https://scripts.simpleanalyticscdn.com/')),
-    blocked.join(', '),
-  )
+test('index.html loads nothing from outside, and a script it gained would be one the request policy blocks', () => {
+  assert.deepEqual(checkIndexHtml(indexHtml, [apiOrigin, siteOrigin]), { problems: [], blocked: [] })
   assert.deepEqual(checkIndexHtml('<script src="//cdn.example.com/x.js"></script>', [apiOrigin]).blocked, ['https://cdn.example.com/x.js'])
 })
 

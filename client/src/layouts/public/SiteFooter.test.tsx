@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import SiteFooter from './SiteFooter'
 import { FOOTER_LEGAL, FOOTER_NAV, ISSUE_LINKS } from './navLinks'
-import { SITE_URL } from '../../config'
+import { KOFI_URL } from '../../config'
+import { siteStats } from '../../lib/analytics'
 
 /** WCAG 2.2 AA, 2.5.8 Target Size (Minimum). */
 const MIN_TARGET_PX = 24
@@ -66,22 +67,16 @@ describe('SiteFooter tap targets (WCAG 2.5.8)', () => {
     expect(problems).toEqual([])
   })
 
-  it('carries the Simple Analytics credit link their badge checker looks for, on phones and from md up', () => {
+  // A fork without a donation page has no such link (config.ts, KOFI_URL)
+  it.runIf(KOFI_URL !== null)('counts a click on the donation link as coming from the footer', () => {
+    const countEvent = vi.spyOn(siteStats, 'event')
     render(
       <MemoryRouter>
         <SiteFooter />
       </MemoryRouter>,
     )
-    const credits = within(screen.getByRole('contentinfo')).getAllByRole('link', { name: /privacy-first analytics by simple analytics/i })
-    expect(credits).toHaveLength(2)
-    for (const credit of credits) {
-      const url = new URL(credit.getAttribute('href') ?? '')
-      expect(url.hostname).toBe('www.simpleanalytics.com')
-      expect(url.searchParams.get('utm_source')).toBe(new URL(SITE_URL).hostname)
-      expect(url.searchParams.get('utm_content')).toBe('badge')
-      expect(credit.getAttribute('referrerpolicy')).toBe('origin')
-      expect(credit.getAttribute('rel')).not.toMatch(/noreferrer/)
-    }
+    fireEvent.click(screen.getByRole('link', { name: /^Support Us/ }))
+    expect(countEvent).toHaveBeenCalledWith('Support click', { place: 'footer' })
   })
 
   it('flags a link that is inline, has no height class, or drops under 24px at a breakpoint', () => {

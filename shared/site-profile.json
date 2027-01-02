@@ -37,6 +37,10 @@
     "mastodon": "https://mastodon.social/@actuallyrelevant",
     "applePodcasts": "https://podcasts.apple.com/us/podcast/actually-relevant/id1751127139"
   },
+  "analytics": {
+    "$comment": "Visitor statistics with Pirsch. pirschCode is the identification code of this site in Pirsch (public: it only allows sending); null counts nobody. The browser sends page views only from siteUrl's hostname.",
+    "pirschCode": "qppADG5A4AKacwW5E75ppkY1sLehoEw6"
+  },
   "podcast": {
     "$comment": "The show's public identity. feedGuid is the feed's permanent podcast:guid: never change it once the feed is public, even if the feed moves. A fork makes its own, a UUIDv5 (Podcasting 2.0 namespace ead4c236-bf58-58c6-a2c6-a6b28d128cb6) of its feed address without the scheme.",
     "showTitle": "Actually Relevant",

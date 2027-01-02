@@ -36,7 +36,7 @@ export OPENAI_API_KEY=sk-none OPENAI_BASE_URL=https://api.openai.com/v1 OPENAI_A
   BLUESKY_AUTO_POST_ENABLED=false BLUESKY_SERVICE_URL=http://localhost:9 BLUESKY_HANDLE=none.invalid BLUESKY_APP_PASSWORD=none \
   MASTODON_AUTO_POST_ENABLED=false MASTODON_URL=http://localhost:9 MASTODON_TOKEN=none \
   ELEVENLABS_API_KEY=none BUNNY_STORAGE_ZONE=none BUNNY_STORAGE_PASSWORD=none TAVILY_API_KEY=none WEBHOOK_URL=http://localhost:9 \
-  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none SIMPLE_ANALYTICS_EVENTS_ENABLED=false INDEXNOW_ENABLED=false TURNSTILE_SECRET_KEY= PUBLIC_API_KEY=
+  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none PIRSCH_ACCESS_KEY=none INDEXNOW_ENABLED=false TURNSTILE_SECRET_KEY= PUBLIC_API_KEY=
 export FORM_TOKEN_SECRET="$(random_hex)"
 
 npm run db:prepare --prefix server
@@ -54,8 +54,8 @@ trap 'exit 143' TERM INT
 SKIP_DB_PREPARE=1 npm run dev --prefix server &
 # The website proxies /api to the API on port 3001 (client/vite.config.ts), so the browser needs one port only.
 # This machine only, unless DEMO_HOST says otherwise (the container sets 0.0.0.0, published on 127.0.0.1):
-# the admin's demo password is public. The index.html leaves out the analytics script (vite.config.ts).
-SIMPLE_ANALYTICS_SCRIPT=off VITE_API_URL='' npm run dev --prefix client -- --host "${DEMO_HOST:-127.0.0.1}" --port 5173 --strictPort &
+# the admin's demo password is public. The browser counts no visit: it does so only on the site's own hostname.
+VITE_API_URL='' npm run dev --prefix client -- --host "${DEMO_HOST:-127.0.0.1}" --port 5173 --strictPort &
 
 echo "[demo] website: ${FRONTEND_URL}   admin: ${FRONTEND_URL}/admin   login: admin@example.org / synthetic-admin"
 wait -n

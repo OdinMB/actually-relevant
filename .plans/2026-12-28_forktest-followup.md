@@ -4,7 +4,6 @@ Branch `claude/n5tsjs-forktest`, commit 72ec76e. Report: /mnt/project-files/2026
 
 ## Controversial Decisions
 
-- The Simple Analytics server user agent is now built from the site's name and `siteUrl` instead of the crawler token and `crawler.infoUrl` (same string for this site). Reason: forks naturally name crawlers `…Bot`, and Simple Analytics drops events whose UA names a bot. A non-ASCII-only site name would yield a bare `Server/1.0`; accepted.
 - Example topics in the OpenAPI document and the free API page are the profile's topics at positions 0, 1 and 2 (wrapping), chosen so this site's values stay byte-identical. A fork gets its own topics, in an order it may not have picked.
 - The methodology page (an owner-voice page) now reads the crawler token from the profile; the rest of that page stays a hand edit.
 - The newsletter banner's "Don't miss what's actually relevant." was documented as a hand edit rather than made a profile field (a new profile key is a product call).

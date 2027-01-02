@@ -1,9 +1,9 @@
+import { siteStats } from './analytics'
+
 /**
- * Which surface a newsletter signup came from, counted as a Simple Analytics event
- * (`.context/subscription.md`, "Signup sources"): only an event name, such as
- * `newsletter_signup_story_end`, through the `sa_event` function of the Simple Analytics script the
- * site already loads (index.html). No address, no id and no other data leaves with it. Nothing is
- * counted while the script is not loaded (blocked, Do Not Track, not yet arrived) or in tests.
+ * Which surface a newsletter signup came from, counted as the Pirsch event "Newsletter sign-up" with
+ * that surface as its `place` (`.context/subscription.md`, "Signup sources"). No address, no id and
+ * no other data leaves with it.
  */
 
 /** Where a signup form was opened or shown. `other`: a form whose surface was not named. */
@@ -27,19 +27,10 @@ export const SIGNUP_SOURCES = [
 
 export type SignupSource = (typeof SIGNUP_SOURCES)[number]
 
-/** The event a completed signup from `source` counts as: lowercase letters and underscores, as Simple Analytics wants. */
-export function signupEventName(source: SignupSource): string {
-  return `newsletter_signup_${source}`
-}
+/** The event's name. Keep it: a renamed event starts a new line in the statistics. */
+export const SIGNUP_EVENT = 'Newsletter sign-up'
 
-type SaEvent = (eventName: string) => void
-
-/** Count one completed signup from `source`; never throws. */
+/** Count one completed signup from `source`. */
 export function countSignup(source: SignupSource = 'other'): void {
-  try {
-    const saEvent = (window as Window & { sa_event?: SaEvent }).sa_event
-    if (typeof saEvent === 'function') saEvent(signupEventName(source))
-  } catch {
-    // Counting never stands in the reader's way
-  }
+  siteStats.event(SIGNUP_EVENT, { place: source })
 }

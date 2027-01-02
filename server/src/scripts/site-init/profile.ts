@@ -119,6 +119,8 @@ export function buildSiteProfile(options: SiteInitOptions, kit: Kit, base: Json)
     crawler: { ...note(child(base, 'crawler')), productToken: token, infoUrl: options.siteUrl },
     support: null,
     social: { ...note(child(base, 'social')), githubRepo: options.githubRepo, bluesky: null, mastodon: null, applePodcasts: null },
+    // Never the replaced site's: a fork's visitors would count in its statistics
+    analytics: { ...note(child(base, 'analytics')), pirschCode: null },
     podcast: {
       ...note(podcast),
       showTitle: options.name,

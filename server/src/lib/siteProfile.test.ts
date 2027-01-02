@@ -65,6 +65,13 @@ describe('site profile', () => {
       expect(() => parseSiteProfile({ ...raw(), language })).toThrow(/language/)
   })
 
+  it('counts no visitors when the profile names no Pirsch code, and refuses an address in its place', () => {
+    const json = raw()
+    delete json.analytics
+    expect(parseSiteProfile(json).analytics.pirschCode).toBeNull()
+    expect(() => parseSiteProfile({ ...raw(), analytics: { pirschCode: 'https://example.org' } })).toThrow(/identification code/)
+  })
+
   it('refuses a GitHub link that is missing, since the AGPL asks for the source', () => {
     const json = raw()
     json.social = { githubRepo: null, bluesky: null, mastodon: null, applePodcasts: null }

@@ -60,7 +60,7 @@ DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_syn
   BLUESKY_AUTO_POST_ENABLED=false BLUESKY_SERVICE_URL=http://localhost:9 BLUESKY_HANDLE=none.invalid BLUESKY_APP_PASSWORD=none \
   MASTODON_AUTO_POST_ENABLED=false MASTODON_URL=http://localhost:9 MASTODON_TOKEN=none \
   ELEVENLABS_API_KEY=none BUNNY_STORAGE_ZONE=none BUNNY_STORAGE_PASSWORD=none TAVILY_API_KEY=none WEBHOOK_URL=http://localhost:9 \
-  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none SIMPLE_ANALYTICS_EVENTS_ENABLED=false INDEXNOW_ENABLED=false TURNSTILE_SECRET_KEY=none \
+  NTFY_URL=http://localhost:9 NTFY_TOPIC=none NTFY_TOKEN=none PIRSCH_ACCESS_KEY=none INDEXNOW_ENABLED=false TURNSTILE_SECRET_KEY=none \
   npm run dev --prefix server
 ```
 
@@ -71,7 +71,7 @@ DATABASE_URL=postgresql://ardev:ardev_local@localhost:5433/actually_relevant_syn
 - the OpenAI addresses name OpenAI's own API (the default), so a `server/.env` that points the engine at another OpenAI-compatible server, or embeddings at their own with their own key, does not reach it;
 - the switches read `false`, so auto-posting and signups are off;
 - the Bluesky, Mastodon, webhook and ntfy URLs point at `localhost:9`, where nothing listens, so those calls fail on the machine (no admin notice reaches the owner's phone);
-- `TURNSTILE_SECRET_KEY=none` keeps the real Cloudflare secret from loading (signups are off anyway), and usage events to Simple Analytics stay off;
+- `TURNSTILE_SECRET_KEY=none` keeps the real Cloudflare secret from loading (signups are off anyway), and `PIRSCH_ACCESS_KEY=none` the real Pirsch key, so Pirsch refuses any usage event;
 - Plunk, ElevenLabs, Bunny, Diffbot and PipFeed have fixed hosts in the code, and each rejects its placeholder key, so a newsletter send, a subscriber listing or an upload is refused there. Under `NODE_ENV=development` the podcast episodes the server makes or rewinds are dry runs, like the seeded draft, and their silent stub voice never calls ElevenLabs;
 - `TAVILY_API_KEY=none` keeps the real Tavily key from loading. It switches story research on, but a run started there fails its queries call on `sk-none` before any search, so it ends as `fallback` and spends nothing (a failed model call counts $0; a search would get Tavily's 401).
 

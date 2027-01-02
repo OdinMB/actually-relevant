@@ -247,7 +247,7 @@ test('the outputs: report, console, blocked requests and API requests, counts in
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'site-harness-out-'))
   t.after(() => fs.rmSync(out, { recursive: true, force: true }))
   const run = createRunRecord({ opts: parseArgs(['--out', out, '--fail', '/api/homepage=500']), startedAt: new Date('2026-10-26T12:00:00Z') })
-  run.blocked.push({ viewport: 'phone', step: 1, url: 'https://scripts.simpleanalyticscdn.com/latest.js', method: 'GET', resourceType: 'script' })
+  run.blocked.push({ viewport: 'phone', step: 1, url: 'https://cdn.example.com/x.js', method: 'GET', resourceType: 'script' })
   run.api.push(
     { method: 'GET', path: '/api/homepage', status: 500, handled: true, injected: true },
     { method: 'GET', path: '/api/nothing', status: 404, handled: false, injected: false },

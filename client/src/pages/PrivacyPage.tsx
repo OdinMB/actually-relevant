@@ -9,12 +9,12 @@ export default function PrivacyPage() {
         <title>Privacy Policy - {SEO.siteName}</title>
         <meta
           name="description"
-          content={`${SEO.siteName} respects your privacy. We set no cookies and use no tracking pixels or invasive analytics. Learn what minimal data we collect.`}
+          content={`${SEO.siteName} respects your privacy. We set no cookies and use no tracking pixels. Learn what we collect and how we count visits.`}
         />
         <meta property="og:title" content={`Privacy Policy - ${SEO.siteName}`} />
         <meta
           property="og:description"
-          content={`${SEO.siteName} respects your privacy. We set no cookies and use no tracking pixels or invasive analytics.`}
+          content={`${SEO.siteName} respects your privacy. We set no cookies and use no tracking pixels. Learn what we collect and how we count visits.`}
         />
         <meta property="og:type" content="website" />
         <meta property="og:url" content={`${SEO.siteUrl}/privacy`} />
@@ -26,53 +26,43 @@ export default function PrivacyPage() {
 
         <div className="prose max-w-none">
           <p>
-            We do not set cookies, and we do not use tracking pixels, Google Analytics, advertising scripts, or any other invasive data collection. Your browser
-            keeps your dial position, saved stories, and reading history on your device, and they never leave it.
+            We do not set cookies, and we use no tracking pixels, Google Analytics, or advertising scripts. We count visits with a German service, and explain
+            below what it receives. Your browser keeps your dial position, saved stories, and reading history on your device, and they never leave it.
           </p>
 
           <h2 className="section-heading mt-10">What We Collect</h2>
 
-          <h3 className="text-lg font-normal mt-6 mb-2">Website Analytics</h3>
+          <h3 className="text-lg font-normal mt-6 mb-2">Visitor Statistics</h3>
           <p>
             We use{' '}
-            <a href="https://www.simpleanalytics.com/" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
-              Simple Analytics
+            <a href="https://pirsch.io/" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
+              Pirsch
             </a>
-            , a privacy-focused analytics service that:
-          </p>
-          <ul className="list-disc pl-6 space-y-1 mt-2">
-            <li>
-              Does <strong>not</strong> use cookies
-            </li>
-            <li>
-              Does <strong>not</strong> track individual visitors
-            </li>
-            <li>
-              Does <strong>not</strong> store personal data
-            </li>
-            <li>
-              Does <strong>not</strong> store your IP address
-            </li>
-            <li>Respects Do Not Track settings</li>
-            <li>Is fully GDPR, CCPA, and PECR compliant</li>
-          </ul>
-          <p className="mt-3">
-            Simple Analytics collects only aggregated, anonymous data such as page views and referrer sources. No information is ever tied to you as an
-            individual. You can view their privacy policy at{' '}
-            <a href="https://simpleanalytics.com/privacy" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
-              simpleanalytics.com/privacy
-            </a>
-            .
+            , a German service, to count visits. Pirsch processes this data on our behalf under a data processing agreement. When you open a page, your browser
+            tells Pirsch the page&apos;s address and the website you came from. As with any web request, Pirsch also receives your IP address and your
+            browser&apos;s details. From these it calculates a visitor number, so that several pages opened on the same day count as one visitor. This is a form
+            of fingerprinting. Pirsch states that the calculation changes every day, so that it cannot recognize you after 24 hours or on another website, that
+            it does not store your IP address, and that its servers are in Germany. It keeps your browser&apos;s full identification for up to 30 days, apart
+            from the visits, to tell bots from people.
           </p>
           <p className="mt-3">
-            Our server also sends Simple Analytics anonymous counts of requests to our public API from other websites and apps, and of views of our news widget
-            on other websites. A count carries only the calling or embedding website&apos;s address (such as example.com), which part of the API was used or
-            which topic the widget shows, and whether the request succeeded. It never includes your IP address, your browser&apos;s details, or any other
-            personal data.
+            We see totals: pages, referring websites, countries, regions and cities (worked out from the IP address), languages, browsers, operating systems,
+            and device types. We also count two actions: newsletter signups and clicks on our donation links, each with the place on the site where it happened.
+            We never tell Pirsch what you type, what you search for, or your email address. Visits to our story list embedded on other websites are not counted.
+            We keep these statistics for as long as we use Pirsch. They set no cookie and store nothing on your device.
           </p>
           <p className="mt-3">
-            When you sign up for the newsletter, your browser also sends Simple Analytics one anonymous event naming where on the site the signup form was (for
-            example, a story page). It carries no email address or other personal data and sets no cookies.
+            The legal basis is our legitimate interest in knowing which parts of the site are used (Art. 6(1)(f) GDPR). You can object at any time: if your
+            browser sends &ldquo;Do Not Track&rdquo;, you are not counted, or write to us at the address below. Pirsch&apos;s own{' '}
+            <a href="https://pirsch.io/privacy" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
+              privacy policy
+            </a>{' '}
+            has more on the service.
+          </p>
+          <p className="mt-3">
+            Our server also sends Pirsch counts of requests to our public API from other websites and apps, and of views of our news widget on other websites. A
+            count carries only the calling or embedding website&apos;s address (such as example.com), which part of the API was used or which topic the widget
+            shows, and whether the request succeeded. It never includes your IP address or your browser&apos;s details.
           </p>
 
           <h3 className="text-lg font-normal mt-6 mb-2">Newsletter (Optional)</h3>
@@ -153,15 +143,15 @@ export default function PrivacyPage() {
               <tbody className="text-neutral-600">
                 <tr className="border-b border-neutral-100">
                   <td className="align-top py-2 pr-4">
-                    <a href="https://www.simpleanalytics.com/" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
-                      Simple Analytics
-                    </a>
+                    <a href="https://pirsch.io/" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
+                      Pirsch
+                    </a>{' '}
+                    (Emvi Software GmbH, Germany)
                   </td>
-                  <td className="align-top py-2 pr-4">Privacy-first analytics</td>
+                  <td className="align-top py-2 pr-4">Counting visits</td>
                   <td className="align-top py-2">
-                    Anonymous page views, and anonymous counts of API requests and widget views that our server sends with the calling or embedding
-                    website&apos;s address. Your IP address reaches it with each page view, and it states that it drops the address without storing it. No
-                    cookies.
+                    Page address, the website you came from, IP address, and browser details with each page view; newsletter signups and donation link clicks.
+                    From our server, counts of API requests and widget views with the calling or embedding website&apos;s address. No cookies.
                   </td>
                 </tr>
                 <tr className="border-b border-neutral-100">
@@ -246,10 +236,10 @@ export default function PrivacyPage() {
             We also use OpenAI models to analyze news articles, which involves no visitor data.
           </p>
           <p className="mt-4">
-            All fonts used on this site are self-hosted. We load no fonts, scripts, or other resources from external CDNs like Google, with three exceptions
-            that receive your IP address. On every page, your browser loads the Simple Analytics script and sends it the page view, so Simple Analytics receives
-            your IP address; it states that it drops the address from every request and never stores it. On the podcast page, an episode loads from Bunny.net
-            only when you press play. On the newsletter signup and feedback forms, Cloudflare Turnstile loads only when you submit the form.
+            All fonts used on this site are self-hosted. We load no fonts, scripts, or other resources from external CDNs like Google, with two exceptions that
+            receive your IP address. On the podcast page, an episode loads from Bunny.net only when you press play. On the newsletter signup and feedback forms,
+            Cloudflare Turnstile loads only when you submit the form. The visitor statistics load nothing from Pirsch, but your browser sends it each page view,
+            as described above.
           </p>
 
           <h2 className="section-heading mt-10">Your Rights</h2>

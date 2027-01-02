@@ -32,8 +32,8 @@ import * as aiLabels from './lib/aiLabelCopy.js'
 import { CRAWLER_PRODUCT_TOKEN, CRAWLER_USER_AGENT } from './lib/crawlerIdentity.js'
 import { NOTICE_KIND_IDS, NOTICE_KINDS, pushTextOf } from './lib/noticeKinds.js'
 import { getOpenAPIDocument } from './lib/openapi.js'
+import { SERVER_USER_AGENT } from './lib/pirsch.js'
 import { buildFeed } from './lib/rssFeed.js'
-import { ROBOT_UA, SERVER_USER_AGENT } from './lib/simpleAnalytics.js'
 import { TOPIC_COLORS } from './lib/topicColors.js'
 import { buildBlueskyPickBestPrompt, buildBlueskyPostPrompt } from './prompts/bluesky.js'
 import { buildMastodonPostPrompt } from './prompts/mastodon.js'
@@ -81,8 +81,6 @@ describe("a fork's site profile", () => {
     expect(CRAWLER_PRODUCT_TOKEN).toBe('CivicSignal')
     expect(CRAWLER_USER_AGENT).toBe('CivicSignal/1.0 (news curation bot; +https://civicsignal.example/bot)')
     expect(SERVER_USER_AGENT).not.toMatch(THIS_SITE)
-    // The fork's crawler page is at /bot: the analytics events must still not read as a robot's
-    expect(SERVER_USER_AGENT).not.toMatch(ROBOT_UA)
   })
 
   it("sets the server's addresses, sender name, links and podcast identity", () => {

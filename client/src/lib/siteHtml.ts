@@ -20,18 +20,6 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-/** The analytics script at the end of index.html's body, with its comment line. */
-const ANALYTICS_LINES =
-  /\n[ \t]*<!-- 100% privacy-first analytics -->\n[ \t]*<script\s+async\s+src="https:\/\/scripts\.simpleanalyticscdn\.com\/[^"]*"\s*><\/script>/
-
-/**
- * index.html without the Simple Analytics script, for the demo (`demo/start.sh` sets
- * SIMPLE_ANALYTICS_SCRIPT=off for vite.config.ts): a visitor's browser then loads nothing from it.
- */
-export function withoutAnalyticsScript(html: string): string {
-  return html.replace(ANALYTICS_LINES, '')
-}
-
 /** Every occurrence of the placeholder replaced, HTML-escaped (the client's lib target predates replaceAll). */
 function fill(html: string, placeholder: string, value: string): string {
   return html.split(placeholder).join(escapeHtml(value))

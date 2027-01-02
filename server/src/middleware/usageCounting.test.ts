@@ -3,9 +3,8 @@ import express, { Router } from 'express'
 import request from 'supertest'
 
 const mockSend = vi.hoisted(() => vi.fn<(event: unknown) => Promise<void>>())
-vi.mock('../lib/simpleAnalytics.js', () => ({ sendAnalyticsEvent: mockSend }))
+vi.mock('../lib/pirsch.js', () => ({ sendUsageEvent: mockSend }))
 
-const { config } = await import('../config.js')
 const { countUsage } = await import('./usageCounting.js')
 
 /** The app's shape where it matters: the counter at the app level, the routes in routers mounted below it. */
@@ -29,23 +28,20 @@ function buildApp() {
 /** Long enough for a response's `finish` handlers to have run. */
 const settle = () => new Promise(resolve => setImmediate(resolve))
 
-const originalFrontendUrl = process.env.FRONTEND_URL
-
 beforeEach(() => {
   vi.clearAllMocks()
   mockSend.mockResolvedValue(undefined)
-  config.simpleAnalytics.eventsEnabled = true
-  process.env.FRONTEND_URL = 'https://actuallyrelevant.news'
+  vi.stubEnv('PIRSCH_ACCESS_KEY', 'test-key')
+  vi.stubEnv('FRONTEND_URL', 'https://actuallyrelevant.news')
 })
 
 afterEach(() => {
-  config.simpleAnalytics.eventsEnabled = false
-  process.env.FRONTEND_URL = originalFrontendUrl
+  vi.unstubAllEnvs()
 })
 
 describe('countUsage', () => {
-  it('sends nothing while the switch is off', async () => {
-    config.simpleAnalytics.eventsEnabled = false
+  it('sends nothing without an access key', async () => {
+    vi.stubEnv('PIRSCH_ACCESS_KEY', '')
     await request(buildApp()).get('/api/stories').set('Origin', 'https://news.example.org').expect(200)
     await settle()
     expect(mockSend).not.toHaveBeenCalled()
@@ -54,7 +50,11 @@ describe('countUsage', () => {
   it('counts an outside call once its response has finished, by the route it was routed to', async () => {
     await request(buildApp()).get('/api/stories/a-story-slug').set('Origin', 'https://news.example.org').expect(200)
     await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
-    expect(mockSend).toHaveBeenCalledWith({ event: 'api_request', metadata: { route: '/api/stories/:slug', caller: 'news.example.org', status: 200 } })
+    expect(mockSend).toHaveBeenCalledWith({
+      name: 'API request',
+      path: '/api',
+      details: { route: '/api/stories/:slug', caller: 'news.example.org', status: 200 },
+    })
   })
 
   it("sends none of the caller's IP address, user agent, query values or the requested slug", async () => {
@@ -69,12 +69,12 @@ describe('countUsage', () => {
     for (const personal of ['198.51.100.23', 'JaneDoeLaptop', 'Mozilla', 'diagnosis', 'jane', 'page']) expect(sent).not.toContain(personal)
   })
 
-  it('counts a widget load as a widget_view with its issue filter, and nothing else', async () => {
+  it('counts a widget load as a widget view with its issue filter, and nothing else', async () => {
     await request(buildApp()).get('/api/stories?pageSize=3&page=1&issueSlug=planet-climate&ref=widget').set('Origin', 'https://blog.example.com').expect(200)
     await vi.waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1))
     await settle()
     expect(mockSend).toHaveBeenCalledTimes(1)
-    expect(mockSend).toHaveBeenCalledWith({ event: 'widget_view', metadata: { site: 'blog.example.com', issue: 'planet-climate' } })
+    expect(mockSend).toHaveBeenCalledWith({ name: 'Widget view', path: '/widget.js', details: { site: 'blog.example.com', issue: 'planet-climate' } })
   })
 
   it('counts nothing from the site FRONTEND_URL names', async () => {

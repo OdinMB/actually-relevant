@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import InlineSignup from './InlineSignup'
+import { siteStats } from '../lib/analytics'
 import { ApiError } from '../lib/api'
 import { stubIntersectionObserver } from '../test/intersectionObserver'
 
@@ -83,15 +84,14 @@ describe('InlineSignup', () => {
   })
 
   it('counts an accepted signup under the surface it is given', async () => {
-    const saEvent = vi.fn()
-    vi.stubGlobal('sa_event', saEvent)
+    const countEvent = vi.spyOn(siteStats, 'event')
     mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
     const user = userEvent.setup()
     renderBlock()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled())
     await user.type(screen.getByRole('textbox', { name: 'Email address' }), 'hello@example.com')
     await user.click(screen.getByRole('button', { name: 'Subscribe' }))
-    await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_story_inline'))
+    await waitFor(() => expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'story_inline' }))
   })
 
   it('mounts the form at once where the browser has no IntersectionObserver', async () => {

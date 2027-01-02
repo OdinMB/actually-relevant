@@ -3,6 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import SubscribeForm from './SubscribeForm'
+import { siteStats } from '../lib/analytics'
 import { ApiError } from '../lib/api'
 import { NEWSLETTER_PROMISE, SITE_NAME } from '../config'
 import type { TurnstileRenderOptions } from '../lib/turnstile'
@@ -369,42 +370,37 @@ describe('SubscribeForm', () => {
   })
 
   describe('signup source', () => {
-    afterEach(() => {
-      delete (window as Window & { sa_event?: unknown }).sa_event
-    })
-
     async function submitWith(result: { success: boolean; message: string }, source?: 'story_end') {
-      const saEvent = vi.fn()
-      ;(window as Window & { sa_event?: unknown }).sa_event = saEvent
+      const countEvent = vi.spyOn(siteStats, 'event')
+      countEvent.mockClear()
       mockSubscribe.mockResolvedValue(result)
       const user = userEvent.setup()
       render(<SubscribeForm idPrefix="test" {...(source ? { source } : {})} />)
       await waitFor(() => expect(screen.getByRole('button', { name: /subscribe/i })).toBeEnabled())
       await user.type(screen.getByPlaceholderText('you@example.com'), 'hello@example.com')
       await user.click(screen.getByRole('button', { name: /subscribe/i }))
-      return saEvent
+      return countEvent
     }
 
     it('counts an accepted signup as an event naming only its surface, nothing of the address', async () => {
-      const saEvent = await submitWith({ success: true, message: 'ok' }, 'story_end')
+      const countEvent = await submitWith({ success: true, message: 'ok' }, 'story_end')
 
       await screen.findByRole('heading', { name: 'Check your email' })
-      expect(saEvent).toHaveBeenCalledTimes(1)
-      expect(saEvent).toHaveBeenCalledWith('newsletter_signup_story_end')
+      expect(countEvent.mock.calls).toEqual([['Newsletter sign-up', { place: 'story_end' }]])
     })
 
     it('counts a form with no surface named as "other"', async () => {
-      const saEvent = await submitWith({ success: true, message: 'ok' })
+      const countEvent = await submitWith({ success: true, message: 'ok' })
 
       await screen.findByRole('heading', { name: 'Check your email' })
-      expect(saEvent).toHaveBeenCalledWith('newsletter_signup_other')
+      expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'other' })
     })
 
     it('counts nothing when the signup is refused', async () => {
-      const saEvent = await submitWith({ success: false, message: 'Invalid email address' }, 'story_end')
+      const countEvent = await submitWith({ success: false, message: 'Invalid email address' }, 'story_end')
 
       await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Invalid email address'))
-      expect(saEvent).not.toHaveBeenCalled()
+      expect(countEvent).not.toHaveBeenCalled()
     })
   })
 

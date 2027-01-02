@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import type { PublicNewsletterIssue } from '@shared/types'
+import { siteStats } from '../lib/analytics'
 import { ApiError } from '../lib/api'
 import { BRAND, SITE_NAME, SITE_URL } from '../config'
 import { exampleTopic, SITE_PROFILE, type SiteTopic } from '../siteProfile'
@@ -320,17 +321,12 @@ describe('NewsletterIssuePage', () => {
     })
 
     it('counts a signup from it as issue_top, apart from the footer dialog', async () => {
-      const saEvent = vi.fn()
-      vi.stubGlobal('sa_event', saEvent)
+      const countEvent = vi.spyOn(siteStats, 'event')
       mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
-      try {
-        renderPage()
-        await screen.findByRole('heading', { level: 1 })
-        await signUpIn(topSignup())
-        await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_issue_top'))
-      } finally {
-        vi.unstubAllGlobals()
-      }
+      renderPage()
+      await screen.findByRole('heading', { level: 1 })
+      await signUpIn(topSignup())
+      await waitFor(() => expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'issue_top' }))
     })
 
     it('leaves itself out while signups are paused', async () => {

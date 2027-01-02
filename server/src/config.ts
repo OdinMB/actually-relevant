@@ -1326,21 +1326,22 @@ export const config = {
     listLimit: 100,
   },
   /**
-   * Usage counting (.context/public-website.md, "Usage counting"): an anonymous Simple Analytics
-   * event per widget load and per outside call of the public API. Off unless
-   * SIMPLE_ANALYTICS_EVENTS_ENABLED is `true`; render.yaml turns it on in production.
+   * Usage counting (.context/public-website.md, "Usage counting"): a Pirsch event per widget load and
+   * per outside call of the public API. The access key is its only switch: a write-only key made for
+   * this one site in Pirsch. The browser's page views need no key (client/src/lib/analytics.ts).
    */
-  simpleAnalytics: {
-    eventsEnabled: parseOneOf(process.env.SIMPLE_ANALYTICS_EVENTS_ENABLED, 'false', ['true', 'false'] as const, 'SIMPLE_ANALYTICS_EVENTS_ENABLED') === 'true',
-    /** The Simple Analytics site the events count toward: the site's own, where its page views are. */
-    hostname: new URL(siteUrl).hostname,
-    eventsUrl: 'https://queue.simpleanalyticscdn.com/events',
+  pirsch: {
+    get accessKey(): string {
+      return process.env.PIRSCH_ACCESS_KEY || ''
+    },
+    eventsUrl: 'https://api.pirsch.io/api/v1/event',
     timeoutMs: 3000,
     /**
-     * At most this many events per process and hour; the rest are dropped. Every public API call can
-     * cause one, so the cap keeps a caller looping on the API from using up the plan's data points.
+     * At most this many events of each name per process and UTC day; the rest are dropped. Every public
+     * API call can cause one, and the owner's sites share one monthly allowance of 10,000 page views and
+     * events, past which Pirsch stops counting all of them. At 30 the two events take at most 1,860 a month.
      */
-    maxEventsPerHour: 200,
+    maxEventsPerDay: 30,
   },
   /**
    * Process memory log (lib/memoryMonitor.ts, .context/logging.md "Memory"). Render's starter

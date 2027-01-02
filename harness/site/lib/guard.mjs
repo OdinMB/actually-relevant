@@ -280,8 +280,8 @@ export function externalUrlsInHtml(html) {
 }
 
 /**
- * Assertion 4: every outside script or stylesheet the client's index.html loads (the analytics
- * script) is one the browser's request policy blocks. Returns the problems and the URLs blocked.
+ * Assertion 4: every outside script or stylesheet the client's index.html loads (none
+ * today) is one the browser's request policy blocks. Returns the problems and the URLs blocked.
  */
 export function checkIndexHtml(html, startedOrigins) {
   const problems = []

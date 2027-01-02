@@ -37,6 +37,8 @@ export interface SiteProfile {
   crawler: { productToken: string; infoUrl: string }
   support: { url: string; cta: string; pitch: string } | null
   social: { githubRepo: string; bluesky: string | null; mastodon: string | null; applePodcasts: string | null }
+  /** Visitor statistics (lib/analytics.ts); none counted when left out or null. */
+  analytics?: { pirschCode: string | null }
   topics: SiteTopic[]
 }
 

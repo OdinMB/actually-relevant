@@ -1,4 +1,5 @@
 import { KOFI_URL } from '../config'
+import { countSupportClick } from '../lib/analytics'
 
 function HeartIcon({ className }: { className?: string }) {
   return (
@@ -12,13 +13,14 @@ interface SupportButtonProps {
   className?: string
 }
 
-/** The donate button; nothing when the site profile names no donation page. */
+/** The About page's donate button; nothing when the site profile names no donation page. */
 export default function SupportButton({ className = '' }: SupportButtonProps) {
   if (!KOFI_URL) return null
   return (
     <div className={`text-center ${className}`}>
       <a
         href={KOFI_URL}
+        onClick={() => countSupportClick('about')}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"

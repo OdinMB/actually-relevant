@@ -48,7 +48,7 @@ const options: SiteInitOptions = {
 describe('buildSiteProfile', () => {
   it("makes a profile the server accepts: the kit's top-level topics with the colors in turn, no support or social link but the source, no founder card", () => {
     // From this site's profile, whatever the checkout's is, so the feed GUIDs are new ones (a fork's are kept, below)
-    const { profile } = buildSiteProfile(options, kit, { ...base(), ...UPSTREAM_IDENTITY })
+    const { profile } = buildSiteProfile(options, kit, { ...base(), ...UPSTREAM_IDENTITY, analytics: { pirschCode: 'upstreamcode' } })
     const parsed = parseSiteProfile(profile)
     expect(parsed.topics.map(t => [t.slug, t.color])).toEqual([
       ['a', 'amber'],
@@ -66,6 +66,7 @@ describe('buildSiteProfile', () => {
       support: null,
       social: { githubRepo: 'https://github.com/example/climate-desk', bluesky: null, mastodon: null, applePodcasts: null },
     })
+    expect(parsed.analytics.pirschCode).toBeNull()
     expect(parsed.operator.founderProfile).toBe(false)
     expect(parsed.podcast.feedGuid).toBe(podcastFeedGuid('https://climatedesk.example', 'podcast.xml'))
     expect(parsed.podcast.uplifting.feedGuid).toBe(podcastFeedGuid('https://climatedesk.example', 'podcast-uplifting.xml'))

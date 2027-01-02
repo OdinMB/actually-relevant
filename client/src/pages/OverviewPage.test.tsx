@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import type { PublicOverview, PublicOverviewEntry } from '@shared/types'
+import { siteStats } from '../lib/analytics'
 import { ApiError } from '../lib/api'
 import { inPrerenderer } from '../test/prerenderer'
 import { announcedText } from '../test/stories'
@@ -269,16 +270,11 @@ describe('OverviewPage', () => {
   })
 
   it('counts a signup from it as ongoing_inline', async () => {
-    const saEvent = vi.fn()
-    vi.stubGlobal('sa_event', saEvent)
+    const countEvent = vi.spyOn(siteStats, 'event')
     mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
-    try {
-      renderPage()
-      await signUpIn(await screen.findByRole('region', { name: 'Follow stories like this: one email a week' }))
-      await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_ongoing_inline'))
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    renderPage()
+    await signUpIn(await screen.findByRole('region', { name: 'Follow stories like this: one email a week' }))
+    await waitFor(() => expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'ongoing_inline' }))
   })
 
   it("sets the head tags the server's link preview writes, with the ongoing-story image and its JSON-LD", async () => {

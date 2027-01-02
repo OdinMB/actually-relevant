@@ -5,11 +5,12 @@ import { buildBreadcrumbSchema } from '../lib/structured-data'
 import StructuredData from '../components/StructuredData'
 import LandingCta from '../components/LandingCta'
 import { KOFI_URL } from '../config'
+import { countSupportClick } from '../lib/analytics'
 
 const META = {
   title: 'News Without Ads or Tracking \u2014 Actually Relevant',
   description:
-    'News and a weekly newsletter with zero ads, zero tracking, and zero clickbait. We set no cookies and build no analytics profiles. Just the stories that matter.',
+    'News and a weekly newsletter with zero ads, zero tracking, and zero clickbait. We set no cookies and build no reader profiles. Just the stories that matter.',
   url: `${SEO.siteUrl}/no-ads-no-tracking`,
 }
 
@@ -164,7 +165,9 @@ export default function NoAdsNoTrackingPage() {
         </div>
         <div className="prose max-w-none mt-4">
           <p>
-            For details on what data we collect (or rather don't collect), see our{' '}
+            We do count visits. A German service, Pirsch, tells us how many people read which pages, without cookies. From your IP address and browser details
+            it works out that several pages opened on the same day belong to one visitor. It states that it cannot recognize you the next day or on another
+            website. If your browser sends &ldquo;Do Not Track&rdquo;, you are not counted. For the details, see our{' '}
             <Link to="/privacy" className="text-brand-700 hover:text-brand-800 underline focus-visible:ring-2 focus-visible:ring-brand-500 rounded">
               privacy policy
             </Link>
@@ -184,6 +187,7 @@ export default function NoAdsNoTrackingPage() {
             <p className="text-lg text-neutral-600 leading-relaxed mb-4 max-w-xl mx-auto">Free. Independent. No ads.</p>
             <a
               href={KOFI_URL}
+              onClick={() => countSupportClick('no_ads_page')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"

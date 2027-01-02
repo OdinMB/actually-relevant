@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import SubscribeModal from './SubscribeModal'
 import SubscribeProvider, { useSubscribe } from './SubscribeProvider'
 import { NEWSLETTER_PROMISE } from '../config'
+import { siteStats } from '../lib/analytics'
 
 const mockApi = vi.hoisted(() => ({ getSubscribeToken: vi.fn(), subscribe: vi.fn() }))
 vi.mock('../lib/api', async importOriginal => ({
@@ -128,8 +129,7 @@ describe('SubscribeProvider', () => {
   }
 
   it('counts the signup under the surface the dialog was opened from', async () => {
-    const saEvent = vi.fn()
-    ;(window as Window & { sa_event?: unknown }).sa_event = saEvent
+    const countEvent = vi.spyOn(siteStats, 'event')
     const user = userEvent.setup()
     mockApi.subscribe.mockResolvedValue({ success: true })
     render(
@@ -147,7 +147,6 @@ describe('SubscribeProvider', () => {
     await user.click(within(dialog).getByRole('button', { name: /^subscribe$/i }))
 
     expect(await within(dialog).findByRole('heading', { name: 'Check your email' })).toBeInTheDocument()
-    expect(saEvent).toHaveBeenCalledWith('newsletter_signup_story_end')
-    delete (window as Window & { sa_event?: unknown }).sa_event
+    expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'story_end' })
   })
 })

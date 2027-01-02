@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import StoryPage from './StoryPage'
 import FeedbackProvider from '../components/FeedbackProvider'
 import SubscribeProvider from '../components/SubscribeProvider'
+import { siteStats } from '../lib/analytics'
 import { getCategoryColor } from '../lib/category-colors'
 import { TEXT_LINK } from '../lib/control-classes'
 import { focusRingProblems, sizeByBreakpoint } from '../test/classes'
@@ -364,16 +365,11 @@ describe('StoryPage newsletter signup inside the story', () => {
   })
 
   it('counts a signup from it as story_inline, apart from the band', async () => {
-    const saEvent = vi.fn()
-    vi.stubGlobal('sa_event', saEvent)
+    const countEvent = vi.spyOn(siteStats, 'event')
     mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
-    try {
-      renderStory(story)
-      await signUpIn(signup()!)
-      await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_story_inline'))
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    renderStory(story)
+    await signUpIn(signup()!)
+    await waitFor(() => expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'story_inline' }))
   })
 
   it('keeps the band at the end of the page, so the signup is asked for twice, far apart', () => {

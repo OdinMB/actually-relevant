@@ -1,4 +1,5 @@
 import { KOFI_URL } from '../config'
+import { countSupportClick } from '../lib/analytics'
 
 function HeartIcon({ className }: { className?: string }) {
   return (
@@ -21,6 +22,7 @@ export default function SupportBanner() {
       <p className="text-lg text-neutral-600 leading-relaxed mb-4">Free. Independent. No ads.</p>
       <a
         href={KOFI_URL}
+        onClick={() => countSupportClick('home')}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-neutral-800 rounded-lg hover:bg-neutral-700 transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2"

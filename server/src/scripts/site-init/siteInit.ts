@@ -86,7 +86,7 @@ function byHand(root: string, site: SiteProfile): string[] {
     "  - the pages in this site's founder's own voice: /about, /stewardship, /compare, /news-fatigue, /no-ads-no-tracking, /methodology, /thank-you (rewrite or remove)",
     "  - the newsletter banner's tagline (client/src/components/NewsletterBanner.tsx)",
     "  - the legal notice and privacy page, written for an operator in Germany under the GDPR with this site's services (client/src/pages/ImprintPage.tsx, PrivacyPage.tsx): rewrite them for yours",
-    '  - the Simple Analytics script in client/index.html (or build with SIMPLE_ANALYTICS_SCRIPT=off), the footer credit and the privacy page on it',
+    "  - visitor statistics: none until analytics.pirschCode in shared/site-profile.json holds your own Pirsch site's code; the privacy page describes them either way",
     "  - render.yaml's region and plan; the Render deploy hooks as CI secrets; .github/FUNDING.yml and the README",
     ...(isEnglish(site.language)
       ? []

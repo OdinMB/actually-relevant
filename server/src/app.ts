@@ -125,8 +125,8 @@ app.use('/api/admin/feeds/changesets', express.json({ limit: '512kb' }))
 app.use(express.json({ limit: '100kb' }))
 app.use(cookieParser())
 
-// Widget loads and outside calls of the public API, counted in Simple Analytics after each response
-// (off unless SIMPLE_ANALYTICS_EVENTS_ENABLED; .context/public-website.md, "Usage counting")
+// Widget loads and outside calls of the public API, counted in Pirsch after each response
+// (off without PIRSCH_ACCESS_KEY; .context/public-website.md, "Usage counting")
 app.use(countUsage)
 
 // Routes

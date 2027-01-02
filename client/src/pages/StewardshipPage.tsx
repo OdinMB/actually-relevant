@@ -147,7 +147,7 @@ const WHAT_MOVES: LeadItem[] = [
   { lead: 'The domain.', text: 'actuallyrelevant.news, with its email.' },
   {
     lead: 'The services it runs on.',
-    text: "Hosting (Render), newsletter email (Plunk), AI (OpenAI), the podcast's voices and audio (ElevenLabs and Bunny), web search for research (Tavily), a bot check on the forms (Cloudflare), page analytics (Simple Analytics), and a service that turns some sources' pages into feeds. The Bluesky and Mastodon accounts are handed over, and the podcast listings follow the feed, so followers and listings stay as they are. For hosting, AI, web search, voices, and the bot check, you open your own accounts, and the site moves onto them.",
+    text: "Hosting (Render), newsletter email (Plunk), AI (OpenAI), the podcast's voices and audio (ElevenLabs and Bunny), web search for research (Tavily), a bot check on the forms (Cloudflare), visitor statistics (Pirsch), and a service that turns some sources' pages into feeds. The Bluesky and Mastodon accounts are handed over, and the podcast listings follow the feed, so followers and listings stay as they are. For hosting, AI, web search, voices, visitor statistics, and the bot check, you open your own accounts, and the site moves onto them.",
   },
   {
     lead: 'The database.',

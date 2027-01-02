@@ -1,6 +1,6 @@
 import type { Request, RequestHandler } from 'express'
 import { config } from '../config.js'
-import { sendAnalyticsEvent } from '../lib/simpleAnalytics.js'
+import { sendUsageEvent } from '../lib/pirsch.js'
 import { ownSiteHosts, usageEvent, type UsageRequest } from '../lib/usageEvents.js'
 
 /** The facts counting needs, read when the request arrives: the routers rewrite `req.url`, and so `req.path`, on the way down. */
@@ -17,16 +17,16 @@ function arrivalFacts(req: Request): Omit<UsageRequest, 'status'> {
 }
 
 /**
- * Counts widget loads and outside calls of the public API in Simple Analytics
+ * Counts widget loads and outside calls of the public API in Pirsch
  * (.context/public-website.md, "Usage counting"). The event goes out after the response has
  * finished and is never awaited, so counting cannot delay or fail a request.
  */
 export const countUsage: RequestHandler = (req, res, next) => {
-  if (!config.simpleAnalytics.eventsEnabled) return next()
+  if (!config.pirsch.accessKey) return next()
   const facts = arrivalFacts(req)
   res.on('finish', () => {
     const event = usageEvent({ ...facts, status: res.statusCode }, ownSiteHosts([config.frontendUrl, config.siteUrl]))
-    if (event) void sendAnalyticsEvent(event)
+    if (event) void sendUsageEvent(event)
   })
   next()
 }

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import type { PublicGlossaryPage } from '@shared/types'
+import { siteStats } from '../lib/analytics'
 import { ApiError } from '../lib/api'
 import { announcedText } from '../test/stories'
 import { SITE_NAME, SITE_URL } from '../config'
@@ -115,17 +116,12 @@ describe('GlossaryPage', () => {
   })
 
   it('counts a signup from it as glossary_inline', async () => {
-    const saEvent = vi.fn()
-    vi.stubGlobal('sa_event', saEvent)
+    const countEvent = vi.spyOn(siteStats, 'event')
     mockApi.glossary.get.mockResolvedValue(page)
     mockApi.subscribe.mockResolvedValue({ success: true, message: 'ok' })
-    try {
-      renderAt('/glossary/el-nino')
-      await signUpIn(await screen.findByRole('region', { name: 'Follow stories like this: one email a week' }))
-      await waitFor(() => expect(saEvent).toHaveBeenCalledWith('newsletter_signup_glossary_inline'))
-    } finally {
-      vi.unstubAllGlobals()
-    }
+    renderAt('/glossary/el-nino')
+    await signUpIn(await screen.findByRole('region', { name: 'Follow stories like this: one email a week' }))
+    await waitFor(() => expect(countEvent).toHaveBeenCalledWith('Newsletter sign-up', { place: 'glossary_inline' }))
   })
 
   it('is not found, with noindex, for an entry not shown or while the glossary is off', async () => {

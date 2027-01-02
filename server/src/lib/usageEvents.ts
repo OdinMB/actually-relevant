@@ -1,7 +1,7 @@
-import type { AnalyticsEvent } from './simpleAnalytics.js'
+import type { UsageEvent } from './pirsch.js'
 
 /**
- * Which requests usage counting reports to Simple Analytics, and what it says about them
+ * Which requests usage counting reports to Pirsch, and what it says about them
  * (.context/public-website.md, "Usage counting"). Only what this module puts in an event leaves
  * the server: a route pattern, a calling site's hostname, an HTTP status and the widget's issue
  * filter; never an address, a user agent, a query value or an id from the path.
@@ -103,9 +103,9 @@ const ISSUE_SLUG = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/
 /**
  * The event to send for a finished request, or null when it is not counted: anything but a GET of
  * a counted route, a browser asking not to be tracked, and every call from our own site. A widget
- * request is a `widget_view` and nothing else; any other is an `api_request`.
+ * request is a "Widget view" and nothing else; any other is an "API request".
  */
-export function usageEvent(request: UsageRequest, ownHosts: readonly string[]): AnalyticsEvent | null {
+export function usageEvent(request: UsageRequest, ownHosts: readonly string[]): UsageEvent | null {
   if (request.method !== 'GET' || request.doNotTrack) return null
   const route = countedRoute(request.path)
   if (!route) return null
@@ -116,7 +116,7 @@ export function usageEvent(request: UsageRequest, ownHosts: readonly string[]): 
 
   if (request.fromWidget && route === WIDGET_ROUTE) {
     const issue = request.issueSlug && ISSUE_SLUG.test(request.issueSlug) ? request.issueSlug : undefined
-    return { event: 'widget_view', metadata: { site: caller ?? 'unknown', ...(issue ? { issue } : {}) } }
+    return { name: 'Widget view', path: '/widget.js', details: { site: caller ?? 'unknown', ...(issue ? { issue } : {}) } }
   }
-  return { event: 'api_request', metadata: { route, caller: caller ?? 'direct', status: request.status } }
+  return { name: 'API request', path: '/api', details: { route, caller: caller ?? 'direct', status: request.status } }
 }

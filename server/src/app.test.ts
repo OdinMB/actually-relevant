@@ -177,20 +177,20 @@ describe('usage counting (.context/public-website.md, "Usage counting")', () => 
 
   beforeEach(async () => {
     vi.clearAllMocks()
-    const { _resetAnalyticsState } = await import('./lib/simpleAnalytics.js')
-    _resetAnalyticsState()
+    const { _resetUsageState } = await import('./lib/pirsch.js')
+    _resetUsageState()
     fetchMock.mockImplementation(async () => new Response('', { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    config.simpleAnalytics.eventsEnabled = true
+    vi.stubEnv('PIRSCH_ACCESS_KEY', 'test-key')
   })
 
   afterEach(() => {
-    config.simpleAnalytics.eventsEnabled = false
+    vi.unstubAllEnvs()
     vi.unstubAllGlobals()
   })
 
-  /** The events the app posted to Simple Analytics. */
-  const sentEvents = () => fetchMock.mock.calls.filter(([url]) => url === config.simpleAnalytics.eventsUrl).map(([, init]) => JSON.parse(String(init?.body)))
+  /** The events the app posted to Pirsch. */
+  const sentEvents = () => fetchMock.mock.calls.filter(([url]) => url === config.pirsch.eventsUrl).map(([, init]) => JSON.parse(String(init?.body)))
 
   it('reports an outside call and a widget load through the real routes, and nothing from the site', async () => {
     mockPrisma.story.findMany.mockResolvedValue([])
@@ -201,8 +201,8 @@ describe('usage counting (.context/public-website.md, "Usage counting")', () => 
 
     await vi.waitFor(() => expect(sentEvents()).toHaveLength(2))
     expect(sentEvents()).toEqual([
-      expect.objectContaining({ event: 'api_request', metadata: { route: '/api/docs/openapi.json', caller: 'news.example.org', status: 200 } }),
-      expect.objectContaining({ event: 'widget_view', metadata: { site: 'blog.example.com' } }),
+      expect.objectContaining({ event_name: 'API request', event_meta: { route: '/api/docs/openapi.json', caller: 'news.example.org', status: '200' } }),
+      expect.objectContaining({ event_name: 'Widget view', event_meta: { site: 'blog.example.com' } }),
     ])
   })
 })
