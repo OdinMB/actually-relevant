@@ -52,7 +52,7 @@ export default function AboutPage() {
           </p>
           <p>
             So I built what I wanted: an AI that reads lots of news sources across multiple languages and surfaces only the stories that genuinely matter to
-            humanity. No ads, no tracking, no personalization bubbles. When assessing relevance, every human counts the same, no matter where they live. A
+            humanity. No ads, no ad tracking, no personalization bubbles. When assessing relevance, every human counts the same, no matter where they live. A
             policy change that affects the entire elderly care system in China is more important than most policy debates in Washington.
           </p>
 
@@ -130,7 +130,7 @@ export default function AboutPage() {
             </li>
             <li>
               <Link to="/no-ads-no-tracking" className="text-brand-700 hover:text-brand-800 font-normal">
-                No Ads, No Tracking
+                No Ads, No Ad Tracking
               </Link>{' '}
               &mdash; Our commitment to privacy and independence
             </li>

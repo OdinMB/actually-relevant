@@ -1339,9 +1339,9 @@ export const config = {
     /**
      * At most this many events of each name per process and UTC day; the rest are dropped. Every public
      * API call can cause one, and the owner's sites share one monthly allowance of 10,000 page views and
-     * events, past which Pirsch stops counting all of them. At 30 the two events take at most 1,860 a month.
+     * events, past which Pirsch stops counting all of them. At 100 the two events take at most 6,200 a month.
      */
-    maxEventsPerDay: 30,
+    maxEventsPerDay: 100,
   },
   /**
    * Process memory log (lib/memoryMonitor.ts, .context/logging.md "Memory"). Render's starter

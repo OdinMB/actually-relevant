@@ -272,7 +272,7 @@ export default function NewsFatiguePage() {
               </Link>
             </li>
             <li>
-              <strong>No tracking.</strong> We set no cookies, build no reader profiles, and use no advertising trackers.
+              <strong>No ad tracking.</strong> We set no cookies, build no reader profiles, and use no advertising trackers. We only count visits.
             </li>
             <li>
               <strong>No personalization bubbles.</strong> Everyone sees the same curated stories.

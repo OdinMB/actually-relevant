@@ -8,9 +8,9 @@ import { KOFI_URL } from '../config'
 import { countSupportClick } from '../lib/analytics'
 
 const META = {
-  title: 'News Without Ads or Tracking \u2014 Actually Relevant',
+  title: 'News Without Ads or Ad Tracking \u2014 Actually Relevant',
   description:
-    'News and a weekly newsletter with zero ads, zero tracking, and zero clickbait. We set no cookies and build no reader profiles. Just the stories that matter.',
+    'News and a weekly newsletter with zero ads, zero ad tracking, and zero clickbait. We set no cookies and build no reader profiles. Just the stories that matter.',
   url: `${SEO.siteUrl}/no-ads-no-tracking`,
 }
 
@@ -30,12 +30,12 @@ const pageSchema = {
 
 const breadcrumb = buildBreadcrumbSchema([
   { name: 'Home', url: SEO.siteUrl },
-  { name: 'No Ads, No Tracking', url: META.url },
+  { name: 'No Ads, No Ad Tracking', url: META.url },
 ])
 
 const COMPARISON = [
   { us: 'No ads', them: 'Display, native, and sponsored ads' },
-  { us: 'No tracking', them: 'Dozens of third-party trackers' },
+  { us: 'No ad tracking', them: 'Dozens of third-party trackers' },
   { us: 'No clickbait', them: 'Engagement-optimized headlines' },
   { us: 'Funded by donations', them: 'Funded by advertising' },
   { us: 'Never sells data', them: 'Data often sold or shared' },
@@ -64,7 +64,7 @@ export default function NoAdsNoTrackingPage() {
       <StructuredData data={[pageSchema, breadcrumb]} />
 
       <div className="page-section">
-        <h1 className="page-title">News Without Ads, Tracking, or Clickbait</h1>
+        <h1 className="page-title">News Without Ads, Ad Tracking, or Clickbait</h1>
         <div className="prose max-w-none">
           <p className="text-lg text-neutral-600 leading-relaxed">
             Most free news services make money from your data. Here's how Actually Relevant is different.
@@ -163,11 +163,12 @@ export default function NoAdsNoTrackingPage() {
             </div>
           ))}
         </div>
+        <h2 className="section-heading mt-10">What We Do Count</h2>
         <div className="prose max-w-none mt-4">
           <p>
-            We do count visits. A German service, Pirsch, tells us how many people read which pages, without cookies. From your IP address and browser details
-            it works out that several pages opened on the same day belong to one visitor. It states that it cannot recognize you the next day or on another
-            website. If your browser sends &ldquo;Do Not Track&rdquo;, you are not counted. For the details, see our{' '}
+            We count visits, to learn which parts of the site are used. A German service, Pirsch, tells us how many people read which pages, without cookies.
+            From your IP address and browser details it works out that several pages opened on the same day belong to one visitor. It states that it cannot
+            recognize you the next day or on another website. If your browser sends &ldquo;Do Not Track&rdquo;, you are not counted. For the details, see our{' '}
             <Link to="/privacy" className="text-brand-700 hover:text-brand-800 underline focus-visible:ring-2 focus-visible:ring-brand-500 rounded">
               privacy policy
             </Link>

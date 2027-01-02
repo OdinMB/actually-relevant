@@ -92,7 +92,7 @@ const ROWS: { us: CellValue; them: CellValue[] }[] = [
     ],
   },
   {
-    us: { text: 'No tracking', check: true },
+    us: { text: 'No ad tracking', check: true },
     them: [
       'Google account + cross-product tracking',
       'Device data + ad targeting',
@@ -191,7 +191,7 @@ const DIFFERENTIATORS: { icon: ReactNode; title: string; description: string; bo
         />
       </svg>
     ),
-    title: 'No Ads, No Tracking',
+    title: 'No Ads, No Ad Tracking',
     description: 'No ads, no advertising trackers, no cookies of our own. We count visits without cookies.',
     border: 'border-l-amber-400',
   },
@@ -228,7 +228,7 @@ const PERSONAS: { title: string; description: string; link: string; linkText: st
   },
   {
     title: 'Privacy-conscious readers',
-    description: 'No ads, no tracking, no data harvesting.',
+    description: 'No ads, no ad tracking, no data harvesting.',
     link: '/no-ads-no-tracking',
     linkText: 'Our commitment',
     border: 'border-l-amber-400',
@@ -280,7 +280,7 @@ export default function ComparePage() {
         <h1 className="page-title">How Does Actually Relevant Compare?</h1>
         <p className="text-lg text-neutral-600 leading-relaxed">
           Most news aggregators optimize for engagement. More clicks, more time on site, more ad impressions. Actually Relevant does something different: it
-          uses AI to find the stories that matter most to humanity, with no ads, no tracking, and full source transparency.
+          uses AI to find the stories that matter most to humanity, with no ads, no ad tracking, and full source transparency.
         </p>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8">

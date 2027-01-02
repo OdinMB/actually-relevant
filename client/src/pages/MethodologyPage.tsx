@@ -286,7 +286,7 @@ export default function MethodologyPage() {
               .
             </li>
             <li>
-              <strong>We don't sell data.</strong> No tracking, no reader profiles, no ad targeting.
+              <strong>We don't sell data.</strong> No ad tracking, no reader profiles, no ad targeting.
             </li>
           </ul>
 

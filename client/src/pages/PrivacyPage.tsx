@@ -38,31 +38,43 @@ export default function PrivacyPage() {
             <a href="https://pirsch.io/" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
               Pirsch
             </a>
-            , a German service, to count visits. Pirsch processes this data on our behalf under a data processing agreement. When you open a page, your browser
-            tells Pirsch the page&apos;s address and the website you came from. As with any web request, Pirsch also receives your IP address and your
-            browser&apos;s details. From these it calculates a visitor number, so that several pages opened on the same day count as one visitor. This is a form
-            of fingerprinting. Pirsch states that the calculation changes every day, so that it cannot recognize you after 24 hours or on another website, that
-            it does not store your IP address, and that its servers are in Germany. It keeps your browser&apos;s full identification for up to 30 days, apart
-            from the visits, to tell bots from people.
+            , a German service, to count visits. It processes this data on our behalf under a data processing agreement. The statistics are not used for
+            advertising, set no cookie, and store nothing on your device.
           </p>
           <p className="mt-3">
-            We see totals: pages, referring websites, countries, regions and cities (worked out from the IP address), languages, browsers, operating systems,
-            and device types. We also count two actions: newsletter signups and clicks on our donation links, each with the place on the site where it happened.
-            We never tell Pirsch what you type, what you search for, or your email address. Visits to our story list embedded on other websites are not counted.
-            We keep these statistics for as long as we use Pirsch. They set no cookie and store nothing on your device.
+            <strong>What Pirsch receives.</strong> When you open a page, your browser tells Pirsch the page&apos;s address and the website you came from. As
+            with any web request, Pirsch also receives your IP address and your browser&apos;s details. We also count two actions: newsletter signups and clicks
+            on our donation links, each with the place on the site where it happened. We never tell Pirsch what you type, what you search for, or your email
+            address. Visits to our story list embedded on other websites are not counted.
           </p>
           <p className="mt-3">
-            The legal basis is our legitimate interest in knowing which parts of the site are used (Art. 6(1)(f) GDPR). You can object at any time: if your
-            browser sends &ldquo;Do Not Track&rdquo;, you are not counted, or write to us at the address below. Pirsch&apos;s own{' '}
+            <strong>How visitors are counted.</strong> From your IP address and browser details, Pirsch calculates a visitor number, so that several pages
+            opened on the same day count as one visitor. This is a form of fingerprinting. Pirsch states that the calculation changes every day, so that it
+            cannot recognize you after 24 hours or on another website.
+          </p>
+          <p className="mt-3">
+            <strong>What we see.</strong> We see totals: pages, referring websites, countries, regions and cities (worked out from the IP address), languages,
+            browsers, operating systems, and device types.
+          </p>
+          <p className="mt-3">
+            <strong>Where the data is, and for how long.</strong> Pirsch states that its servers are in Germany and that it does not store your IP address. It
+            keeps your browser&apos;s full identification for up to 30 days, apart from the visits, to tell bots from people. We keep the statistics for as long
+            as we use Pirsch.
+          </p>
+          <p className="mt-3">
+            <strong>Legal basis and how to object.</strong> The legal basis is our legitimate interest in knowing which parts of the site are used (Art. 6(1)(f)
+            GDPR). You can object at any time: if your browser sends &ldquo;Do Not Track&rdquo;, you are not counted, or write to us at the address below.
+            Pirsch&apos;s own{' '}
             <a href="https://pirsch.io/privacy" className="text-brand-700 hover:text-brand-800" target="_blank" rel="noopener noreferrer">
               privacy policy
             </a>{' '}
             has more on the service.
           </p>
           <p className="mt-3">
-            Our server also sends Pirsch counts of requests to our public API from other websites and apps, and of views of our news widget on other websites. A
-            count carries only the calling or embedding website&apos;s address (such as example.com), which part of the API was used or which topic the widget
-            shows, and whether the request succeeded. It never includes your IP address or your browser&apos;s details.
+            <strong>Counts from our server.</strong> Our server also sends Pirsch counts of requests to our public API from other websites and apps, and of
+            views of our news widget on other websites. A count carries only the calling or embedding website&apos;s address (such as example.com), which part
+            of the API was used or which topic the widget shows, and whether the request succeeded. It never includes your IP address or your browser&apos;s
+            details.
           </p>
 
           <h3 className="text-lg font-normal mt-6 mb-2">Newsletter (Optional)</h3>
